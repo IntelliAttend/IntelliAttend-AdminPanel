@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliAttend | Super Admin</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="../js/auth.js"></script>
+    <script>checkAuth('super_admin');</script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar glass">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-crown"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>IntelliAttend</h1>
+                    <span>Super Admin</span>
+                </div>
+            </div>
+
+            <ul class="nav-links">
+                <li class="section-title">Governance</li>
+                <li class="active" data-page="tenants">
+                    <i class="fas fa-university"></i>
+                    <span>College Tenants</span>
+                </li>
+                <li data-page="configs">
+                    <i class="fas fa-cogs"></i>
+                    <span>System Configs</span>
+                </li>
+
+                <li class="section-title">Security & Audit</li>
+                <li data-page="audit-logs">
+                    <i class="fas fa-list-check"></i>
+                    <span>Audit Logs</span>
+                </li>
+                <li data-page="fraud-monitor">
+                    <i class="fas fa-user-shield"></i>
+                    <span>Fraud & Trust</span>
+                </li>
+            </ul>
+
+            <div class="user-profile">
+                <img src="https://ui-avatars.com/api/?name=Super+Admin&background=d946ef&color=fff" alt="Super Admin">
+                <div class="user-info">
+                    <span class="name">System God</span>
+                    <span class="role">Platform Owner</span>
+                </div>
+                <div class="settings-btn">
+                    <i class="fas fa-sign-out-alt"></i>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="content">
+            <header class="top-bar">
+                <div class="search-box glass">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="global-search" placeholder="Search tenants, logs...">
+                </div>
+            </header>
+
+            <!-- Notification Toast -->
+            <div id="notification-area" class="notification-area"></div>
+
+            <!-- DYNAMIC SECTIONS -->
+
+            <!-- 1. TENANTS SECTION -->
+            <section id="tenants" class="page-section active">
+                <div class="page-header">
+                    <h2>College Tenant Management</h2>
+                    <p>Onboard, suspend, or configure educational institutions.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- List of Tenants -->
+                    <div class="card glass flex-1">
+                        <div class="card-header">
+                            <h3>Registered Campuses</h3>
+                            <button class="btn-sm" id="refresh-tenants"><i class="fas fa-sync"></i></button>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table" id="tenants-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Tier</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Onboard Form -->
+                    <div class="card glass form-container side-form">
+                        <h3><i class="fas fa-plus-circle"></i> Onboard New College</h3>
+                        <form id="onboard-tenant-form">
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" id="t-name" class="glass-input" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Short Name (ID)</label>
+                                <input type="text" id="t-short" class="glass-input" placeholder="e.g. IIT_HYD" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Contact Email</label>
+                                <input type="email" id="t-email" class="glass-input" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Tier</label>
+                                <select id="t-tier" class="glass-input">
+                                    <option value="standard">Standard</option>
+                                    <option value="premium">Premium</option>
+                                    <option value="enterprise">Enterprise</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn-primary">Onboard Tenant</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. CONFIGS SECTION -->
+            <section id="configs" class="page-section hidden">
+                <div class="page-header">
+                    <h2>Global System Configuration</h2>
+                    <p class="warning-text"><i class="fas fa-exclamation-triangle"></i> Changes here affect ALL COLLEGES
+                        immediately.</p>
+                </div>
+
+                <div class="config-grid">
+                    <div class="card glass">
+                        <h3><i class="fas fa-qrcode"></i> QR Security</h3>
+                        <div class="form-group">
+                            <label>QR Rotation Speed (Seconds)</label>
+                            <input type="number" id="conf-qr-rot" class="glass-input" min="1" max="60">
+                            <p class="hint">Lower is more secure but requires better internet.</p>
+                        </div>
+                        <div class="form-group">
+                            <label>Attendance Window (Minutes)</label>
+                            <input type="number" id="conf-window" class="glass-input" min="1">
+                        </div>
+                    </div>
+
+                    <div class="card glass">
+                        <h3><i class="fas fa-map-marker-alt"></i> Location & Trust</h3>
+                        <div class="form-group">
+                            <label>GPS Radius Tolerance (Meters)</label>
+                            <input type="number" id="conf-gps" class="glass-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Wi-Fi Trust Strictness</label>
+                            <select id="conf-wifi" class="glass-input">
+                                <option value="high">High (Exact BSSID Match)</option>
+                                <option value="medium">Medium (SSID Match)</option>
+                                <option value="low">Low (Presence Only)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="card glass danger-zone">
+                        <h3><i class="fas fa-skull"></i> Danger Zone</h3>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="conf-maintenance">
+                            <label for="conf-maintenance">Enable Maintenance Mode (Stops all attendance)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-bar">
+                    <button id="save-configs" class="btn-primary large">Save Global Configs</button>
+                </div>
+            </section>
+
+            <!-- 3. AUDIT LOGS SECTION -->
+            <section id="audit-logs" class="page-section hidden">
+                <div class="page-header">
+                    <h2>Immutable Audit Logs</h2>
+                    <p>Track every administrative action across the platform.</p>
+                </div>
+
+                <div class="card glass full-width">
+                    <table class="data-table" id="audit-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Actor</th>
+                                <th>Action</th>
+                                <th>Resource</th>
+                                <th>IP Address</th>
+                                <th>Device</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-logs-body">
+                            <!-- JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <div id="notif-container"></div>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

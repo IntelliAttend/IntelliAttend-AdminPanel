@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliAttend Admin | Institution Onboarding</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="js/auth.js"></script>
+    <script>checkAuth('admin');</script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar glass">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>IntelliAttend</h1>
+                    <span>Admin</span>
+                </div>
+            </div>
+
+            <ul class="nav-links">
+                <li class="section-title">Overview</li>
+                <li data-page="vault">
+                    <i class="fas fa-vault"></i>
+                    <span>Campus Vault</span>
+                </li>
+                <li data-page="analytics">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Intelligence</span>
+                </li>
+
+                <li class="section-title">Infrastructure</li>
+                <li class="active" data-page="institution">
+                    <i class="fas fa-university"></i>
+                    <span>Institution</span>
+                </li>
+                <li data-page="campuses">
+                    <i class="fas fa-map-location-dot"></i>
+                    <span>Campuses</span>
+                </li>
+                <li data-page="blocks">
+                    <i class="fas fa-building"></i>
+                    <span>Blocks</span>
+                </li>
+                <li data-page="rooms">
+                    <i class="fas fa-door-open"></i>
+                    <span>Rooms</span>
+                </li>
+
+                <li class="section-title">Academics</li>
+                <li data-page="departments">
+                    <i class="fas fa-sitemap"></i>
+                    <span>Departments</span>
+                </li>
+                <li data-page="subjects">
+                    <i class="fas fa-book"></i>
+                    <span>Subjects</span>
+                </li>
+                <li data-page="sections">
+                    <i class="fas fa-layer-group"></i>
+                    <span>Sections</span>
+                </li>
+                <li data-page="timetable">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>Timetable</span>
+                </li>
+
+                <li class="section-title">Management</li>
+                <li data-page="users">
+                    <i class="fas fa-users"></i>
+                    <span>Users & Profiles</span>
+                </li>
+                <li data-page="sessions">
+                    <i class="fas fa-clock-rotate-left"></i>
+                    <span>Active Sessions</span>
+                </li>
+            </ul>
+
+            <div class="user-profile">
+                <img src="https://i.pravatar.cc/150?u=admin" alt="Admin Profile">
+                <div class="user-info">
+                    <span class="name">Admin User</span>
+                    <span class="role">Super Admin</span>
+                </div>
+                <div class="settings-btn" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="content">
+            <header class="top-bar">
+                <div class="search-box glass">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search data...">
+                </div>
+                <div class="top-actions">
+                    <div class="notification-btn">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge"></span>
+                    </div>
+                </div>
+            </header>
+
+            <section id="main-section" class="main-section">
+                <!-- Content will be dynamically loaded here -->
+                <div class="page-header">
+                    <h2>Institution Onboarding</h2>
+                    <p>Set up your university details to get started.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="form-container glass">
+                        <div class="form-header">
+                            <h3>University Details</h3>
+                        </div>
+                        <form id="institution-form">
+                            <div class="form-group">
+                                <label for="full-name">Full Name</label>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-university"></i>
+                                    <input type="text" id="full-name" placeholder="e.g., State University of Technology"
+                                        required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="short-name">Short Name</label>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-tag"></i>
+                                    <input type="text" id="short-name" placeholder="e.g., SUT" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="campus-address">Campus Address</label>
+                                <div class="input-with-icon">
+                                    <i class="fas fa-location-dot"></i>
+                                    <input type="text" id="campus-address"
+                                        placeholder="e.g., 123 Main St, Cityville, ST 12345" required>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary">
+                                Create Institution <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="sidebar-info">
+                        <div class="card glass info-card">
+                            <h3>Quick Tips</h3>
+                            <ul>
+                                <li><i class="fas fa-check"></i> Use official university name.</li>
+                                <li><i class="fas fa-check"></i> Keep short name concise.</li>
+                                <li><i class="fas fa-check"></i> Verify address for location services.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="notif-container"></div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/analytics.js"></script>
+</body>
+
+</html>

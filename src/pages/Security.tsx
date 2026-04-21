@@ -1,0 +1,111 @@
+import React from 'react';
+import { Box, Typography, Card, Chip, Alert, CircularProgress, Tooltip, Avatar } from '@mui/material';
+import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { ShieldAlert, Info, AlertTriangle } from 'lucide-react';
+import { useSecurityEvents } from '../hooks/useApi';
+
+const columns: GridColDef[] = [
+  { 
+    field: 'severity', 
+    headerName: 'Severity', 
+    width: 130,
+    renderCell: (params) => {
+      const severity = params.value as string;
+      const color = severity === 'HIGH' ? 'error' : severity === 'MEDIUM' ? 'warning' : 'info';
+      const Icon = severity === 'HIGH' ? ShieldAlert : severity === 'MEDIUM' ? AlertTriangle : Info;
+      return (
+        <Chip 
+          icon={<Icon size={14} />}
+          label={severity} 
+          color={color} 
+          size="small" 
+          variant="filled"
+          sx={{ fontWeight: 700, width: 100 }}
+        />
+      );
+    }
+  },
+  { 
+    field: 'created_at', 
+    headerName: 'Timestamp', 
+    width: 200,
+    renderCell: (params) => {
+      if (!params.value) return 'Just now';
+      const date = new Date(params.value);
+      return date.toLocaleString();
+    }
+  },
+  { field: 'action_type', headerName: 'Event Type', width: 220 },
+  { field: 'user_id', headerName: 'User / Target', width: 180 },
+  { field: 'description', headerName: 'Incident Description', width: 400, flex: 1 },
+  { 
+    field: 'resolved', 
+    headerName: 'Resolution', 
+    width: 130,
+    renderCell: (params) => (
+      <Chip 
+        label={params.value ? 'Resolved' : 'Unresolved'} 
+        variant="outlined" 
+        size="small" 
+        color={params.value ? 'success' : 'error'}
+      />
+    )
+  },
+];
+
+const Security: React.FC = () => {
+  const { data: events, isLoading, isError } = useSecurityEvents();
+
+  return (
+    <Box>
+       <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <Box>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+            Security Audit
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            System-wide audit trail of security incidents, hardware handshakes, and administrative overrides.
+          </Typography>
+        </Box>
+      </Box>
+
+      {isError && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          Failed to load security audit logs.
+        </Alert>
+      )}
+
+      <Card sx={{ height: 700, width: '100%', position: 'relative' }}>
+        {isLoading && (
+          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+            <CircularProgress color="primary" />
+          </Box>
+        )}
+        <DataGrid
+          rows={events || []}
+          getRowId={(row) => row.event_id || row.id || Math.random()}
+          columns={columns}
+          initialState={{
+            pagination: {
+              paginationModel: { page: 0, pageSize: 15 },
+            },
+            sorting: {
+              sortModel: [{ field: 'created_at', sort: 'desc' }],
+            },
+          }}
+          pageSizeOptions={[15, 30, 50]}
+          disableRowSelectionOnClick
+          sx={{
+            border: 'none',
+            '& .MuiDataGrid-columnHeaders': {
+              bgcolor: 'rgba(0,0,0,0.02)',
+              borderBottom: '1px solid rgba(0,0,0,0.1)',
+            },
+          }}
+        />
+      </Card>
+    </Box>
+  );
+};
+
+export default Security;

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliAttend | Admin Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/login.css">
+</head>
+
+<body>
+    <div class="login-container">
+        <!-- 1. Login Flow -->
+        <div id="login-flow" class="glass-card auth-flow active">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fas fa-university"></i>
+                </div>
+                <h1>IntelliAttend Admin</h1>
+                <p>College Administration Portal</p>
+            </div>
+
+            <form id="login-form">
+                <input type="hidden" id="login-role" value="admin">
+
+                <div class="form-group">
+                    <label>Admin ID</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-id-card"></i>
+                        <input type="text" id="login-id" placeholder="Enter your unique ID" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="login-password" placeholder="••••••••" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" id="login-btn">
+                    Authorize Access <i class="fas fa-key"></i>
+                </button>
+            </form>
+
+            <div class="links-row">
+                <a class="link" onclick="switchFlow('username-flow')">Forgot Admin ID?</a>
+                <a class="link" onclick="switchFlow('password-flow')">Forgot Password?</a>
+            </div>
+        </div>
+
+        <!-- 2. Forgot Username Flow -->
+        <div id="username-flow" class="glass-card auth-flow">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fas fa-magnifying-glass"></i>
+                </div>
+                <h1>Recover Admin ID</h1>
+                <p>Enter your registered email address.</p>
+            </div>
+
+            <form id="username-form">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="recover-email" placeholder="admin@example.com" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" id="recover-user-btn">
+                    Send ID <i class="fas fa-paper-plane"></i>
+                </button>
+            </form>
+
+            <div class="links-row">
+                <a class="link" onclick="switchFlow('login-flow')"><i class="fas fa-arrow-left"></i> Back to Login</a>
+            </div>
+        </div>
+
+        <!-- 3. Forgot Password Flow -->
+        <div id="password-flow" class="glass-card auth-flow">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fas fa-user-lock"></i>
+                </div>
+                <h1>Reset Password</h1>
+                <p>Verification required for reset.</p>
+            </div>
+
+            <form id="password-form">
+                <div class="form-group">
+                    <label>Admin ID</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-id-card"></i>
+                        <input type="text" id="reset-id" placeholder="Enter your ID" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Registered Email</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="reset-email" placeholder="admin@example.com" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" id="reset-init-btn">
+                    Verify & Send Token <i class="fas fa-shield-check"></i>
+                </button>
+            </form>
+
+            <div class="links-row">
+                <a class="link" onclick="switchFlow('login-flow')"><i class="fas fa-arrow-left"></i> Back to Login</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="notif-container"></div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        function switchFlow(flowId) {
+            document.querySelectorAll('.auth-flow').forEach(f => f.classList.remove('active'));
+            document.getElementById(flowId).classList.add('active');
+        }
+    </script>
+</body>
+
+</html>
