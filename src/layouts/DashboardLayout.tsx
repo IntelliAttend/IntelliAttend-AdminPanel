@@ -115,9 +115,18 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <Box sx={{ p: 2 }}>
         <Divider sx={{ mb: 1 }} />
         <ListItem disablePadding>
-          <ListItemButton sx={{ borderRadius: 2 }}>
-            <ListItemIcon sx={{ minWidth: 40 }}><Settings size={20} /></ListItemIcon>
-            <ListItemText primary="Settings" primaryTypographyProps={{ variant: 'body2' }} />
+          <ListItemButton 
+            onClick={() => navigate('/settings')}
+            sx={{ 
+              borderRadius: 2,
+              bgcolor: location.pathname === '/settings' ? theme.palette.primary.light : 'transparent',
+              color: location.pathname === '/settings' ? theme.palette.primary.dark : 'inherit',
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: 40, color: location.pathname === '/settings' ? theme.palette.primary.dark : 'inherit' }}>
+              <Settings size={20} />
+            </ListItemIcon>
+            <ListItemText primary="Settings" primaryTypographyProps={{ variant: 'body2', fontWeight: location.pathname === '/settings' ? 600 : 400 }} />
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>

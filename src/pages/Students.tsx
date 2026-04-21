@@ -1,8 +1,9 @@
 import React from 'react';
 import { Box, Typography, Card, Chip, Stack, Alert, CircularProgress, Tooltip } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
-import { UserCheck, ShieldOff } from 'lucide-react';
-import { useStudents } from '../hooks/useApi';
+import { UserCheck, ShieldOff, Search, Download } from 'lucide-react';
+import { useRealTimeStudents } from '../hooks/useRealTimeData';
+import { Button } from '@mui/material';
 
 const columns: GridColDef[] = [
   { 
@@ -52,15 +53,39 @@ const columns: GridColDef[] = [
     )
   },
 ];
-
 const Students: React.FC = () => {
-  const { data: students, isLoading, isError } = useStudents();
+  const { data: students, loading: isLoading, error } = useRealTimeStudents();
 
   // Mapping Firestore docs to DataGrid rows (ensuring 'id' field exists)
   const rows = students?.map((s, idx) => ({
     id: s.roll_number || s.email || idx,
     ...s
   })) || [];
+
+  const handleExportCSV = () => {
+    if (!students || students.length === 0) return;
+    
+    const headers = ['Roll Number', 'Full Name', 'Department', 'Section', 'Year', 'Attendance %', 'Status'];
+    const csvRows = [
+      headers.join(','),
+      ...students.map(s => [
+        s.roll_number,
+        `"${s.full_name || ''}"`,
+        s.department_id,
+        s.section_id,
+        s.year,
+        s.attendance_percentage?.toFixed(2) || '0',
+        s.status || 'active'
+      ].join(','))
+    ];
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', `Student_Registry_${new Date().toISOString().split('T')[0]}.csv`);
+    a.click();
+  };
 
   return (
     <Box>
@@ -74,15 +99,23 @@ const Students: React.FC = () => {
           </Typography>
         </Box>
         <Stack direction="row" spacing={2}>
+           <Button 
+            variant="outlined" 
+            startIcon={<Download size={18} />} 
+            onClick={handleExportCSV}
+            disabled={!students || students.length === 0}
+           >
+            Export CSV
+           </Button>
            <Tooltip title="Read-only mode enforcement">
             <Chip icon={<ShieldOff size={14} />} label="No Write Access" variant="outlined" color="error" />
            </Tooltip>
         </Stack>
       </Box>
 
-      {isError && (
+      {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
-          Failed to fetch student data from backend.
+          Connection error: Failed to sync with real-time student registry.
         </Alert>
       )}
 

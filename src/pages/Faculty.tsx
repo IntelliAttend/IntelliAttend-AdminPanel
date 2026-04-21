@@ -1,8 +1,8 @@
 import React from 'react';
-import { Box, Typography, Card, Chip, Stack, Alert, CircularProgress, Tooltip, Avatar } from '@mui/material';
+import { Box, Typography, Card, Chip, Stack, Alert, CircularProgress, Tooltip, Avatar, Button } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
-import { ShieldOff } from 'lucide-react';
-import { useFaculty } from '../hooks/useApi';
+import { ShieldOff, Download } from 'lucide-react';
+import { useRealTimeFaculty } from '../hooks/useRealTimeData';
 
 const columns: GridColDef[] = [
   { 
@@ -35,14 +35,36 @@ const columns: GridColDef[] = [
     )
   },
 ];
-
 const Faculty: React.FC = () => {
-  const { data: faculty, isLoading, isError } = useFaculty();
+  const { data: faculty, loading: isLoading, error } = useRealTimeFaculty();
 
   const rows = faculty?.map((f, idx) => ({
     id: f.email || idx,
     ...f
   })) || [];
+
+  const handleExportCSV = () => {
+    if (!faculty || faculty.length === 0) return;
+    
+    const headers = ['Full Name', 'Email Address', 'Department', 'Designation', 'Status'];
+    const csvRows = [
+      headers.join(','),
+      ...faculty.map(f => [
+        `"${f.name || ''}"`,
+        f.email,
+        f.department_id || '',
+        f.designation || '',
+        f.account_status || 'ACTIVE'
+      ].join(','))
+    ];
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', `Faculty_Directory_${new Date().toISOString().split('T')[0]}.csv`);
+    a.click();
+  };
 
   return (
     <Box>
@@ -56,15 +78,23 @@ const Faculty: React.FC = () => {
           </Typography>
         </Box>
         <Stack direction="row" spacing={2}>
+           <Button 
+            variant="outlined" 
+            startIcon={<Download size={18} />} 
+            onClick={handleExportCSV}
+            disabled={!faculty || faculty.length === 0}
+           >
+            Export CSV
+           </Button>
            <Tooltip title="Administrative control disabled">
             <Chip icon={<ShieldOff size={14} />} label="View Only" variant="outlined" color="error" />
            </Tooltip>
         </Stack>
       </Box>
 
-      {isError && (
+      {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
-          Failed to fetch faculty data.
+          Connection error: Failed to sync with real-time faculty directory.
         </Alert>
       )}
 

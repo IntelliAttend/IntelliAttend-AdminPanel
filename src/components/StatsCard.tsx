@@ -1,3 +1,4 @@
+import React from 'react';
 import { Box, Card, CardContent, Typography, useTheme, Skeleton } from '@mui/material';
 
 interface StatsCardProps {

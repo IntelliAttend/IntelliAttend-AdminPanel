@@ -68,7 +68,8 @@ export const useSnapshot = () =>
       const { data } = await apiClient.get('/api/v1/admin/snapshot');
       return data;
     },
-    staleTime: 60_000,
+    staleTime: 300_000,
+    gcTime: 600_000,
   });
 
 /** All departments (optionally filtered by institution) */
@@ -80,7 +81,8 @@ export const useDepartments = (institutionId?: string) =>
       const { data } = await apiClient.get('/api/v1/admin/departments', { params });
       return data;
     },
-    staleTime: 120_000,
+    staleTime: 300_000,
+    gcTime: 600_000,
   });
 
 /** All currently active attendance sessions */
@@ -113,7 +115,8 @@ export const useMasterTimetable = () =>
       const { data } = await apiClient.get('/api/v1/admin/timetable/master');
       return data;
     },
-    staleTime: 300_000,
+    staleTime: 600_000, // Timetables change very rarely
+    gcTime: 900_000,
   });
 
 /** Security / audit events */
@@ -204,24 +207,28 @@ export const useServerHealth = () =>
     refetchInterval: 30_000,
   });
 
-/** List students (limited) */
+export const fetchStudents = async (limit = 100) => {
+  const { data } = await apiClient.get('/api/v1/admin/students', { params: { limit } });
+  return data;
+};
+
 export const useStudents = (limit = 100) =>
   useQuery<any[]>({
     queryKey: ['admin', 'students', limit],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/students', { params: { limit } });
-      return data;
-    },
-    staleTime: 60_000,
+    queryFn: () => fetchStudents(limit),
+    staleTime: 120_000, // 2 minutes
+    gcTime: 300_000,
   });
 
-/** List faculty (limited) */
+export const fetchFaculty = async (limit = 100) => {
+  const { data } = await apiClient.get('/api/v1/admin/faculty', { params: { limit } });
+  return data;
+};
+
 export const useFaculty = (limit = 100) =>
   useQuery<any[]>({
     queryKey: ['admin', 'faculty', limit],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/faculty', { params: { limit } });
-      return data;
-    },
-    staleTime: 60_000,
+    queryFn: () => fetchFaculty(limit),
+    staleTime: 120_000, // 2 minutes
+    gcTime: 300_000,
   });

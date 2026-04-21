@@ -14,12 +14,10 @@ import {
 } from '@mui/material';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { auth, db } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import axios from 'axios';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
+import { doc, getDoc } from 'firebase/firestore';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -40,18 +38,19 @@ const Login: React.FC = () => {
     try {
       // Step 1: Authenticate with Firebase
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
-      const idToken = await fbUser.getIdToken();
+      
+      // Step 2: Fetch actual role from Firestore (Single Point of Truth)
+      // Standardizing on Email as Document ID for institutional records
+      const userDoc = await getDoc(doc(db, 'users', fbUser.email || ''));
+      
+      if (!userDoc.exists()) {
+        await auth.signOut();
+        setError('User record not found in registry.');
+        return;
+      }
 
-      // Step 2: Exchange Firebase ID token to verify admin role via backend.
-      // The backend reads Firestore server-side (bypasses Firestore security rules)
-      // and returns the user's actual role.
-      const { data } = await axios.post(`${API_BASE}/api/v1/auth/firebase-login`, {
-        token: idToken,
-        role: 'admin',
-        device_info: null,
-      });
-
-      const backendRole = data.user?.role ?? '';
+      const userData = userDoc.data();
+      const backendRole = userData?.role || '';
 
       // Step 3: Gate on admin / super_admin role
       if (backendRole !== 'admin' && backendRole !== 'super_admin') {
@@ -60,21 +59,16 @@ const Login: React.FC = () => {
         return;
       }
 
-      // Step 4: Store the Firebase ID token as the bearer token.
-      // Backend admin endpoints use get_current_user which verifies Firebase ID tokens.
+      // Step 4: Synchronize local state
+      const idToken = await fbUser.getIdToken();
       setUser(fbUser);
-      setToken(idToken);   // ← Firebase ID token, not backend JWT
+      setToken(idToken);
       setRole(backendRole);
       navigate('/');
     } catch (err: any) {
       console.error('Login Error:', err);
       // Show the backend's human-readable message when available
-      const detail = err?.response?.data?.detail;
-      const msg =
-        typeof detail === 'string'
-          ? detail
-          : detail?.message ?? err.message ?? 'Authentication failed';
-      setError(msg);
+      setError(err?.message || 'Authentication failed');
       // Make sure we sign out of Firebase if the backend rejected us
       auth.signOut().catch(() => {});
     } finally {

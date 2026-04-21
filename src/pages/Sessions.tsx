@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Typography, Card, Chip, Stack, Alert, CircularProgress, Tooltip, LinearProgress } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Activity, ShieldOff } from 'lucide-react';
-import { useActiveSessions } from '../hooks/useApi';
+import { useRealTimeSessions } from '../hooks/useRealTimeData';
 
 const columns: GridColDef[] = [
   { field: 'session_id', headerName: 'Session ID', width: 150 },
@@ -46,8 +46,7 @@ const columns: GridColDef[] = [
 ];
 
 const Sessions: React.FC = () => {
-  const { data, isLoading, isError } = useActiveSessions();
-  const sessions = data?.sessions || [];
+  const { data: sessions, loading: isLoading, error } = useRealTimeSessions();
 
   return (
     <Box>
@@ -67,9 +66,9 @@ const Sessions: React.FC = () => {
         </Stack>
       </Box>
 
-      {isError && (
+      {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
-          Failed to connect to the live session stream.
+          Connection error: Failed to connect to the live attendance stream.
         </Alert>
       )}
 
@@ -80,8 +79,8 @@ const Sessions: React.FC = () => {
           </Box>
         )}
         <DataGrid
-          rows={sessions}
-          getRowId={(row) => row.session_id}
+          rows={sessions || []}
+          getRowId={(row) => row.id || row.session_id}
           columns={columns}
           initialState={{
             pagination: {

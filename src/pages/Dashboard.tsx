@@ -1,10 +1,10 @@
-import { Box, Typography, Card, CardContent, useTheme } from '@mui/material';
+import React from 'react';
+import { Box, Typography, Card, CardContent, useTheme, Stack, Avatar, Alert } from '@mui/material';
 import { Users, UserCheck, BookOpen, AlertCircle } from 'lucide-react';
+import { useAuthStore } from '../store/authStore';
+import { useRealTimeDashboardStats } from '../hooks/useRealTimeData';
 import { StatsCard } from '../components/StatsCard';
-import { useStats } from '../hooks/useStats';
 import { 
-  BarChart, 
-  Bar, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
@@ -14,6 +14,8 @@ import {
   Line
 } from 'recharts';
 import { ChartSkeleton } from '../components/LoadingSkeleton';
+import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db } from '../config/firebase';
 
 const attendanceHistory = [
   { name: 'Mon', attendance: 85 },
@@ -23,28 +25,59 @@ const attendanceHistory = [
   { name: 'Fri', attendance: 84 },
 ];
 
-const departmentData = [
-  { name: 'CSE', count: 450 },
-  { name: 'ECE', count: 380 },
-  { name: 'MECH', count: 320 },
-  { name: 'CIVIL', count: 280 },
-  { name: 'IT', count: 410 },
-];
 
 const Dashboard: React.FC = () => {
   const theme = useTheme();
-  const { data: stats, isLoading } = useStats();
+  const { role } = useAuthStore();
+  const { stats, loading: isLoading, error: statsError } = useRealTimeDashboardStats();
+  const [activities, setActivities] = React.useState<any[]>([]);
+  const [activityError, setActivityError] = React.useState<Error | null>(null);
+
+  React.useEffect(() => {
+    // Only mount listeners if the user has a valid admin role
+    if (role !== 'admin' && role !== 'super_admin') return;
+
+    const q = query(
+      collection(db, 'student_attendance'),
+      orderBy('marked_at', 'desc'),
+      limit(5)
+    );
+
+    const unsubscribe = onSnapshot(q, 
+      (snapshot) => {
+        const docs = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setActivities(docs);
+      },
+      (err) => {
+        console.error('Activity Feed Error:', err);
+        setActivityError(err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [role]);
 
   return (
     <Box>
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-          System Overview
+          Administrative Overview
         </Typography>
         <Typography variant="body1" color="text.secondary">
-          Real-time insights into institutional attendance and operations.
+          High-level institutional oversight and section-wise analytics.
         </Typography>
       </Box>
+      
+      {(statsError || activityError) && (
+        <Alert severity="warning" sx={{ mb: 4 }}>
+          {statsError?.message?.includes('permission') || activityError?.message?.includes('permission') 
+            ? "Access Restricted: You don't have permission to view real-time data. Please ensure your account has 'admin' privileges in Firestore." 
+            : "Connection Error: Failed to sync with real-time analytics."}
+        </Alert>
+      )}
 
       {/* Stats Grid */}
       <Box sx={{ 
@@ -82,10 +115,10 @@ const Dashboard: React.FC = () => {
         />
       </Box>
 
-      {/* Main Charts Grid */}
+      {/* Activity and Section Grid */}
       <Box sx={{ 
         display: 'grid', 
-        gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, 
+        gridTemplateColumns: { xs: '1fr', lg: '2fr 1fr' }, 
         gap: 3 
       }}>
         <Card>
@@ -118,28 +151,33 @@ const Dashboard: React.FC = () => {
         
         <Card>
           <CardContent>
-            <Typography variant="h6" sx={{ mb: 3, fontWeight: 600 }}>Students by Department</Typography>
-            {isLoading ? <ChartSkeleton /> : (
-              <Box sx={{ height: 350, width: '100%' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={departmentData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} vertical={false} />
-                    <XAxis type="number" hide />
-                    <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} />
-                    <Tooltip 
-                      cursor={{ fill: 'transparent' }}
-                      contentStyle={{ borderRadius: 8, border: 'none', boxShadow: theme.shadows[3] }}
-                    />
-                    <Bar 
-                      dataKey="count" 
-                      fill={theme.palette.secondary.main} 
-                      radius={[0, 4, 4, 0]} 
-                      barSize={20}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </Box>
-            )}
+            <Typography variant="h6" sx={{ mb: 3, fontWeight: 600 }}>Live Activity Feed</Typography>
+            <Stack spacing={2}>
+              {activities.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
+                  No recent attendance events.
+                </Typography>
+              ) : (
+                activities.map((activity) => (
+                  <Box key={activity.id} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.02)' }}>
+                    <Avatar sx={{ width: 32, height: 32, bgcolor: activity.status === 'present' ? 'success.main' : 'error.main' }}>
+                      {activity.student_id?.[0].toUpperCase() || 'S'}
+                    </Avatar>
+                    <Box sx={{ flexGrow: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {activity.student_id}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {activity.status === 'present' ? 'Marked Present' : 'Suspicious Activity'} • {activity.session_id}
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" color="text.secondary">
+                      {activity.marked_at?.toDate ? activity.marked_at.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
+                    </Typography>
+                  </Box>
+                ))
+              )}
+            </Stack>
           </CardContent>
         </Card>
       </Box>
