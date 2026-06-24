@@ -1,0 +1,250 @@
+import { useState } from 'react'
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  TextField,
+  MenuItem,
+  Button,
+  Switch,
+  FormControlLabel,
+  Stack,
+  Alert,
+  Snackbar,
+  Chip,
+} from '@mui/material'
+import { SendHorizonal, ArrowLeft } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useCreateNotification } from '../hooks/useNotifications'
+import type { NotificationPriority, NotificationType, SourceType } from '../types'
+
+const priorities: { value: NotificationPriority; label: string; color: 'error' | 'warning' | 'info' }[] = [
+  { value: 'P1', label: 'P1 - Emergency', color: 'error' },
+  { value: 'P2', label: 'P2 - Important', color: 'warning' },
+  { value: 'P3', label: 'P3 - Standard', color: 'info' },
+]
+
+const notificationTypes: { value: NotificationType; label: string }[] = [
+  { value: 'broadcast', label: 'Broadcast' },
+  { value: 'emergency', label: 'Emergency' },
+  { value: 'attendance', label: 'Attendance' },
+  { value: 'academic', label: 'Academic' },
+  { value: 'placement', label: 'Placement' },
+  { value: 'system', label: 'System' },
+]
+
+const NotificationCreate = () => {
+  const navigate = useNavigate()
+  const createMutation = useCreateNotification()
+  const [success, setSuccess] = useState(false)
+
+  const [form, setForm] = useState({
+    title: '',
+    body: '',
+    priority: 'P3' as NotificationPriority,
+    notification_type: 'broadcast' as NotificationType,
+    source_type: 'admin' as SourceType,
+    requires_acknowledgement: false,
+    target_type: 'all',
+    target_dept: '',
+    target_year: '',
+  })
+
+  const buildTargetSpec = () => {
+    const spec: Record<string, unknown> = { type: form.target_type }
+    if (form.target_dept) spec.department = form.target_dept
+    if (form.target_year) spec.year = form.target_year
+    return spec
+  }
+
+  const handleSubmit = async () => {
+    try {
+      await createMutation.mutateAsync({
+        title: form.title,
+        body: form.body,
+        priority: form.priority,
+        notification_type: form.notification_type,
+        source_type: form.source_type,
+        target_spec: buildTargetSpec(),
+        requires_acknowledgement: form.requires_acknowledgement,
+      })
+      setSuccess(true)
+      setTimeout(() => navigate('../notifications'), 1500)
+    } catch {
+      // error handled by mutation state
+    }
+  }
+
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+        <Button
+          variant="text"
+          startIcon={<ArrowLeft size={18} />}
+          onClick={() => navigate('../notifications')}
+        >
+          Back
+        </Button>
+        <Box>
+          <Typography variant="h4" sx={{ fontWeight: 700 }}>
+            Create Notification
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Compose and dispatch an alert to SmartBoards and users.
+          </Typography>
+        </Box>
+      </Box>
+
+      <Grid container spacing={3}>
+        <Grid item xs={12} md={8}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Stack spacing={3}>
+                <TextField
+                  label="Title"
+                  fullWidth
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+
+                <TextField
+                  label="Message Body"
+                  fullWidth
+                  required
+                  multiline
+                  rows={5}
+                  value={form.body}
+                  onChange={(e) => setForm({ ...form, body: e.target.value })}
+                />
+
+                <Grid container spacing={2}>
+                  <Grid item xs={6}>
+                    <TextField
+                      select
+                      label="Priority"
+                      fullWidth
+                      value={form.priority}
+                      onChange={(e) =>
+                        setForm({ ...form, priority: e.target.value as NotificationPriority })
+                      }
+                    >
+                      {priorities.map((p) => (
+                        <MenuItem key={p.value} value={p.value}>
+                          <Chip label={p.label} size="small" color={p.color} />
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Grid>
+                  <Grid item xs={6}>
+                    <TextField
+                      select
+                      label="Type"
+                      fullWidth
+                      value={form.notification_type}
+                      onChange={(e) =>
+                        setForm({ ...form, notification_type: e.target.value as NotificationType })
+                      }
+                    >
+                      {notificationTypes.map((t) => (
+                        <MenuItem key={t.value} value={t.value}>
+                          {t.label}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Grid>
+                </Grid>
+              </Stack>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                Targeting
+              </Typography>
+              <Stack spacing={2}>
+                <TextField
+                  select
+                  label="Audience"
+                  fullWidth
+                  value={form.target_type}
+                  onChange={(e) => setForm({ ...form, target_type: e.target.value })}
+                >
+                  <MenuItem value="all">All Users</MenuItem>
+                  <MenuItem value="department">By Department</MenuItem>
+                  <MenuItem value="year">By Year</MenuItem>
+                  <MenuItem value="section">By Section</MenuItem>
+                </TextField>
+
+                {form.target_type === 'department' && (
+                  <TextField
+                    label="Department"
+                    fullWidth
+                    value={form.target_dept}
+                    onChange={(e) => setForm({ ...form, target_dept: e.target.value })}
+                  />
+                )}
+
+                {form.target_type === 'year' && (
+                  <TextField
+                    label="Year"
+                    fullWidth
+                    value={form.target_year}
+                    onChange={(e) => setForm({ ...form, target_year: e.target.value })}
+                  />
+                )}
+
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={form.requires_acknowledgement}
+                      onChange={(e) =>
+                        setForm({ ...form, requires_acknowledgement: e.target.checked })
+                      }
+                    />
+                  }
+                  label="Require Acknowledgement"
+                />
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mt: 3 }}>
+            <CardContent sx={{ p: 3 }}>
+              <Button
+                variant="contained"
+                fullWidth
+                size="large"
+                startIcon={<SendHorizonal size={18} />}
+                onClick={handleSubmit}
+                disabled={!form.title || !form.body || createMutation.isPending}
+                sx={{ mb: 1 }}
+              >
+                {createMutation.isPending ? 'Dispatching...' : 'Send Notification'}
+              </Button>
+
+              {createMutation.isError && (
+                <Alert severity="error" sx={{ mt: 2 }}>
+                  {createMutation.error?.message || 'Failed to send notification.'}
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+
+      <Snackbar open={success} autoHideDuration={3000} onClose={() => setSuccess(false)}>
+        <Alert severity="success" sx={{ width: '100%' }}>
+          Notification dispatched successfully!
+        </Alert>
+      </Snackbar>
+    </Box>
+  )
+}
+
+export default NotificationCreate

@@ -23,6 +23,7 @@ import {
 import { useFirestoreHeartbeat } from '@shared/hooks/useFirestoreHeartbeat'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
+import { NotificationBell } from '@features/notifications/components/NotificationBell'
 import {
   Menu as MenuIcon,
   LayoutDashboard,
@@ -47,11 +48,10 @@ import {
   Moon,
   ChevronDown,
   UserCircle,
+  Bell,
 } from 'lucide-react'
 import React, { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-
-import logoSquare from '@/assets/logo_square.png'
 
 const drawerWidth = 260
 
@@ -121,6 +121,12 @@ const masterSidebarConfig: SidebarRoute[] = [
     allowedAxes: ['infra'],
   },
   {
+    text: 'Notifications',
+    icon: <Bell size={20} />,
+    path: '/dashboard/infrastructure/notifications',
+    allowedAxes: ['infra'],
+  },
+  {
     text: 'Timetable Master',
     icon: <Calendar size={20} />,
     path: '/dashboard/infrastructure/timetable',
@@ -180,6 +186,12 @@ const masterSidebarConfig: SidebarRoute[] = [
     text: 'Room Mapping',
     icon: <MapPin size={20} />,
     path: '/dashboard/academic/rooms',
+    allowedAxes: ['academic'],
+  },
+  {
+    text: 'Notifications',
+    icon: <Bell size={20} />,
+    path: '/dashboard/academic/notifications',
     allowedAxes: ['academic'],
   },
 
@@ -357,11 +369,22 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Toolbar sx={{ px: 3, py: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <img
-            src={logoSquare}
-            alt="IntelliAttend Logo"
-            style={{ width: 36, height: 36, objectFit: 'contain' }}
-          />
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: 1,
+              bgcolor: theme.palette.primary.main,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              fontWeight: 900,
+              fontSize: '1rem',
+            }}
+          >
+            IA
+          </Box>
           <Typography
             variant="h6"
             sx={{
@@ -617,6 +640,13 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           <Box sx={{ flexGrow: 1 }} />
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 2 }}>
+            <NotificationBell
+              onClick={() =>
+                navigate(
+                  `/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : 'executive'}/notifications`,
+                )
+              }
+            />
             <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
               <IconButton onClick={toggleTheme} color="inherit" sx={{ color: 'text.secondary' }}>
                 {mode === 'light' ? <Moon size={20} /> : <Sun size={20} />}
@@ -686,23 +716,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           overflowX: 'hidden',
         }}
       >
-        {/* Subtle Background Watermark */}
-        <Box
-          sx={{
-            position: 'fixed',
-            bottom: -50,
-            right: -50,
-            width: 600,
-            height: 600,
-            backgroundImage: `url(${logoSquare})`,
-            backgroundSize: 'contain',
-            backgroundRepeat: 'no-repeat',
-            opacity: 0.03, // Extremely low transparency as requested
-            pointerEvents: 'none',
-            zIndex: 0,
-            filter: 'grayscale(100%)',
-          }}
-        />
         <Box sx={{ position: 'relative', zIndex: 1 }}>{children}</Box>
       </Box>
     </Box>

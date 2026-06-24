@@ -23,6 +23,9 @@ const Sessions = lazy(() => import('@features/sessions/pages/Sessions'))
 const Rooms = lazy(() => import('@features/rooms/pages/Rooms'))
 const Security = lazy(() => import('@features/security/pages/Security'))
 const Settings = lazy(() => import('@features/settings/pages/Settings'))
+const NotificationsList = lazy(() => import('@features/notifications/pages/NotificationsList'))
+const NotificationCreate = lazy(() => import('@features/notifications/pages/NotificationCreate'))
+const NotificationPreferences = lazy(() => import('@features/notifications/pages/NotificationPreferences'))
 const StudentTimetable = lazy(() => import('@features/student/pages/StudentTimetable'))
 const AttendanceHistory = lazy(() => import('@features/student/pages/AttendanceHistory'))
 const StudentSessions = lazy(() => import('@features/student/pages/StudentSessions'))
@@ -332,6 +335,18 @@ function App() {
                     element={<FeatureRoute requiredAxis="academic" element={<Rooms />} />}
                   />
                   <Route
+                    path="notifications"
+                    element={<FeatureRoute requiredAxis="academic" element={<NotificationsList />} />}
+                  />
+                  <Route
+                    path="notifications/create"
+                    element={<FeatureRoute requiredAxis="academic" element={<NotificationCreate />} />}
+                  />
+                  <Route
+                    path="notifications/preferences"
+                    element={<FeatureRoute requiredAxis="academic" element={<NotificationPreferences />} />}
+                  />
+                  <Route
                     path="settings"
                     element={<FeatureRoute requiredAxis="academic" element={<Settings />} />}
                   />
@@ -387,6 +402,18 @@ function App() {
                   <Route
                     path="security"
                     element={<FeatureRoute requiredAxis="infra" element={<Security />} />}
+                  />
+                  <Route
+                    path="notifications"
+                    element={<FeatureRoute requiredAxis="infra" element={<NotificationsList />} />}
+                  />
+                  <Route
+                    path="notifications/create"
+                    element={<FeatureRoute requiredAxis="infra" element={<NotificationCreate />} />}
+                  />
+                  <Route
+                    path="notifications/preferences"
+                    element={<FeatureRoute requiredAxis="infra" element={<NotificationPreferences />} />}
                   />
                   <Route
                     path="settings"
