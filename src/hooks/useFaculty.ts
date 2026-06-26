@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import apiClient from '../config/apiClient';
 
 export interface FacultyMember {
   id: string;
@@ -13,26 +12,21 @@ export interface FacultyMember {
 }
 
 export const useFaculty = () => {
-  return useQuery({
+  return useQuery<FacultyMember[]>({
     queryKey: ['faculty'],
     queryFn: async () => {
-      const q = query(collection(db, 'users'), where('role', '==', 'faculty'));
-      const querySnapshot = await getDocs(q);
-      
-      const faculty: FacultyMember[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        faculty.push({
-          id: doc.id,
-          name: data.name,
-          email: data.email,
-          employeeId: data.employee_id || 'N/A',
-          department: data.department || 'N/A',
-          subjects: data.subjects || [],
-          status: data.status || 'Active'
-        });
+      const { data } = await apiClient.get('/api/v2/admin/faculties', {
+        params: { limit: 200 },
       });
-      return faculty;
-    }
+      return (data as any[]).map((f) => ({
+        id: f.id,
+        name: f.name || f.full_name,
+        email: f.email,
+        employeeId: f.employee_id || 'N/A',
+        department: f.department || 'N/A',
+        subjects: f.subjects || [],
+        status: f.status || 'Active',
+      }));
+    },
   });
 };

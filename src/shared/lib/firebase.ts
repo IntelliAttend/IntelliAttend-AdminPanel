@@ -1,1 +1,1 @@
-export { db, auth } from '@config/firebase'
+export { auth } from '@config/firebase'

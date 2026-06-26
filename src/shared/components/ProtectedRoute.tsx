@@ -12,7 +12,7 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const { user, loading } = useAuthStore()
   const location = useLocation()
 
-  if (loading) {
+  if (loading && !user) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
         <CircularProgress />
@@ -20,7 +20,7 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     )
   }
 
-  if (!user) {
+  if (!loading && !user) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 

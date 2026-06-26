@@ -21,7 +21,7 @@ import { useCreateNotification } from '../hooks/useNotifications'
 import type { NotificationPriority, NotificationType, SourceType } from '../types'
 
 const priorities: { value: NotificationPriority; label: string; color: 'error' | 'warning' | 'info' }[] = [
-  { value: 'P1', label: 'P1 - Emergency', color: 'error' },
+  { value: 'P1', label: 'P1 - Critical', color: 'error' },
   { value: 'P2', label: 'P2 - Important', color: 'warning' },
   { value: 'P3', label: 'P3 - Standard', color: 'info' },
 ]
@@ -92,13 +92,13 @@ const NotificationCreate = () => {
             Create Notification
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Compose and dispatch an alert to SmartBoards and users.
+            Compose and dispatch a notification to users across the institution.
           </Typography>
         </Box>
       </Box>
 
       <Grid container spacing={3}>
-        <Grid item xs={12} md={8}>
+        <Grid size={{ xs: 12, md: 8 }}>
           <Card>
             <CardContent sx={{ p: 3 }}>
               <Stack spacing={3}>
@@ -121,7 +121,7 @@ const NotificationCreate = () => {
                 />
 
                 <Grid container spacing={2}>
-                  <Grid item xs={6}>
+                  <Grid size={{ xs: 6 }}>
                     <TextField
                       select
                       label="Priority"
@@ -138,7 +138,7 @@ const NotificationCreate = () => {
                       ))}
                     </TextField>
                   </Grid>
-                  <Grid item xs={6}>
+                  <Grid size={{ xs: 6 }}>
                     <TextField
                       select
                       label="Type"
@@ -161,7 +161,7 @@ const NotificationCreate = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} md={4}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <Card>
             <CardContent sx={{ p: 3 }}>
               <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>

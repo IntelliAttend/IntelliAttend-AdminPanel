@@ -22,6 +22,7 @@ export const NotificationBell = ({ onClick }: NotificationBellProps) => {
   return (
     <Tooltip title={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}>
       <IconButton
+        aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
         onClick={onClick}
         color="inherit"
         sx={{

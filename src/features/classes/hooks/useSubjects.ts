@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
-import { collection, query, onSnapshot } from 'firebase/firestore'
-import { db } from '@config/firebase'
+import { useQuery } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
 
 export interface Subject {
   id: string
@@ -10,25 +9,13 @@ export interface Subject {
 }
 
 export const useSubjects = () => {
-  const [subjects, setSubjects] = useState<Subject[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data = [], isLoading: loading } = useQuery<Subject[]>({
+    queryKey: ['admin', 'subjects'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/subjects')
+      return data as Subject[]
+    },
+  })
 
-  useEffect(() => {
-    const q = query(collection(db, 'subjects'))
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        const result = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as Subject[]
-        setSubjects(result)
-        setLoading(false)
-      },
-      () => setLoading(false),
-    )
-    return () => unsub()
-  }, [])
-
-  return { subjects, loading }
+  return { subjects: data, loading }
 }

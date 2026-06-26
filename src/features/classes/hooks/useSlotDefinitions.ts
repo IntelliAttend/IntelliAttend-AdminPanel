@@ -1,6 +1,5 @@
-import { db } from '@shared/lib/firebase'
-import { collection, onSnapshot } from 'firebase/firestore'
-import { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
 
 export interface SlotDef {
   id: string
@@ -11,26 +10,29 @@ export interface SlotDef {
 }
 
 export const useSlotDefinitions = () => {
-  const [slots, setSlots] = useState<SlotDef[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data = [], isLoading: loading } = useQuery<SlotDef[]>({
+    queryKey: ['admin', 'slot-definitions'],
+    queryFn: async () => {
+      // Timetable slots from backend contain time info usable as slot definitions
+      const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
+      const seen = new Set<string>()
+      const slots: SlotDef[] = []
+      ;(data as any[]).forEach((item) => {
+        const key = `${item.start_time}-${item.end_time}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          slots.push({
+            id: key,
+            label: `${item.start_time} – ${item.end_time}`,
+            start: item.start_time,
+            end: item.end_time,
+            isBreak: false,
+          })
+        }
+      })
+      return slots.sort((a, b) => a.start.localeCompare(b.start))
+    },
+  })
 
-  useEffect(() => {
-    const unsub = onSnapshot(
-      collection(db, 'slot_definitions'),
-      (snapshot) => {
-        const all: SlotDef[] = []
-        snapshot.docs.forEach((doc) => {
-          const data = doc.data()
-          const list = (data.slots || []) as SlotDef[]
-          all.push(...list.filter((s) => !s.isBreak))
-        })
-        setSlots(all.sort((a, b) => a.start.localeCompare(b.start)))
-        setLoading(false)
-      },
-      () => setLoading(false),
-    )
-    return unsub
-  }, [])
-
-  return { slots, loading }
+  return { slots: data, loading }
 }

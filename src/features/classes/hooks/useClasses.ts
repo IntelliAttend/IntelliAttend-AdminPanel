@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { db } from '@shared/lib/firebase'
-import { collection, getDocs, query, orderBy, onSnapshot } from 'firebase/firestore'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
 
 export interface ClassData {
   id: string
@@ -19,109 +18,88 @@ export interface ClassData {
   slotDefId?: string
 }
 
-function docToClassData(doc: any): ClassData {
-  const item = doc.data ? doc.data() : doc
-  const rawSection = item.section || item.section_id || ''
-  let parsedDept = item.department || 'N/A'
-  let parsedSec = rawSection || 'N/A'
-
-  if (rawSection && rawSection.includes('-')) {
-    const parts = rawSection.split('-')
-    if (parts.length > 1) {
-      parsedDept = parts.slice(0, -1).join('-')
-      parsedSec = parts[parts.length - 1]
+function apiToClassData(item: any): ClassData {
+  let parsedDept = item.department || '';
+  let parsedSec = item.section || '';
+  
+  const sectionId = item.section_id || '';
+  if (sectionId) {
+    // Extract part before year (e.g., "CSE-AIML-C_2025" -> "CSE-AIML-C")
+    const deptSecPart = sectionId.split('_')[0];
+    
+    if (deptSecPart.includes('-')) {
+      const parts = deptSecPart.split('-');
+      parsedSec = parts[parts.length - 1]; // "C"
+      parsedDept = parts.slice(0, -1).join('-'); // "CSE-AIML"
+    } else if (deptSecPart.includes('_')) {
+      const parts = deptSecPart.split('_');
+      parsedSec = parts[parts.length - 1];
+      parsedDept = parts.slice(0, -1).join('-');
+    } else {
+      parsedDept = deptSecPart;
+    }
+  } else {
+    // Fallback to splitting by hyphen/underscore on section if section_id is not present
+    const sec = item.section || '';
+    if (sec.includes('-')) {
+      const parts = sec.split('-');
+      parsedSec = parts[parts.length - 1];
+      parsedDept = parts.slice(0, -1).join('-');
+    } else if (sec.includes('_')) {
+      const parts = sec.split('_');
+      parsedSec = parts[parts.length - 1];
+      parsedDept = parts.slice(0, -1).join('-');
     }
   }
 
+  // Clean default values
+  if (!parsedDept || parsedDept.trim() === '') {
+    parsedDept = 'N/A';
+  }
+  if (!parsedSec || parsedSec.trim() === '') {
+    parsedSec = 'N/A';
+  }
+
+  // Handle day of week: format "monday" to "Monday"
+  const rawDay = item.day_of_week || item.dayOfWeek || 'N/A';
+  const dayOfWeek = rawDay !== 'N/A'
+    ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
+    : 'N/A';
+
   return {
-    id: item.id || item.slot_id,
+    id: item.id || item.slot_id || String(Math.random()),
     department: parsedDept,
     section: parsedSec,
-    classTeacher: item.faculty_emails?.[0] || item.class_teacher || item.classTeacher || 'Unknown',
+    classTeacher:
+      item.faculty_emails?.[0] ||
+      item.class_teacher ||
+      item.classTeacher ||
+      'Unknown',
     room: item.room || item.room_number || 'N/A',
     studentCount: item.student_count || item.enrollment || 0,
     subjectName: item.subject_name || item.subjectName || 'N/A',
     subjectCode: item.subject_code || item.subjectCode || 'N/A',
     startTime: item.start_time || item.startTime || '--:--',
     endTime: item.end_time || item.endTime || '--:--',
-    dayOfWeek: item.day_of_week || item.dayOfWeek || 'N/A',
+    dayOfWeek: dayOfWeek,
     year: item.year,
     slotDefId: item.slot_definition_id || item.slotDefId || '',
   }
 }
 
-const CACHE_KEY = 'timetable_cache'
-
-function loadFromCache(): ClassData[] {
-  try {
-    const cached = sessionStorage.getItem(CACHE_KEY)
-    return cached ? JSON.parse(cached) : []
-  } catch {
-    return []
-  }
-}
-
-function saveToCache(data: ClassData[]) {
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(data))
-  } catch {
-    /* sessionStorage may be full or unavailable */
-  }
-}
-
 export const useClasses = () => {
-  const [classes, setClasses] = useState<ClassData[]>(loadFromCache)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
-  const mountedRef = useRef(false)
-  const unsubRef = useRef<(() => void) | null>(null)
+  const {
+    data = [],
+    isLoading: loading,
+    error,
+    refetch,
+  } = useQuery<ClassData[]>({
+    queryKey: ['admin', 'timetable-slots'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
+      return (data as any[]).map(apiToClassData)
+    },
+  })
 
-  const fetchClasses = () => {
-    const slotsRef = collection(db, 'timetable_slots')
-    const q = query(slotsRef, orderBy('day_of_week'))
-    getDocs(q)
-      .then((snapshot) => {
-        const result = snapshot.docs.map(docToClassData)
-        if (mountedRef.current) {
-          setClasses(result)
-          saveToCache(result)
-          setLoading(false)
-        }
-      })
-      .catch((err: Error) => {
-        if (mountedRef.current) {
-          setLoading(false)
-          if (classes.length === 0) setError(err)
-        }
-      })
-  }
-
-  useEffect(() => {
-    mountedRef.current = true
-    fetchClasses()
-    const slotsRef = collection(db, 'timetable_slots')
-    const q = query(slotsRef, orderBy('day_of_week'))
-    unsubRef.current = onSnapshot(
-      q,
-      (snapshot) => {
-        const result = snapshot.docs.map(docToClassData)
-        if (mountedRef.current) {
-          setClasses(result)
-          saveToCache(result)
-          setLoading(false)
-          setError(null)
-        }
-      },
-      (err) => {
-        console.error('Realtime timetable error:', err)
-        if (mountedRef.current && classes.length === 0) setError(err)
-      },
-    )
-    return () => {
-      mountedRef.current = false
-      if (unsubRef.current) unsubRef.current()
-    }
-  }, [])
-
-  return { classes, loading, error, refetch: fetchClasses }
+  return { classes: data, loading, error, refetch }
 }

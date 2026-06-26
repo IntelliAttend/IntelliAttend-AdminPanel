@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
-import { collection, query, onSnapshot } from 'firebase/firestore'
-import { db } from '@config/firebase'
+import { useQuery } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
 
 export interface FacultyMember {
   id: string
@@ -8,28 +7,19 @@ export interface FacultyMember {
   email: string
   department_id?: string
   status?: string
+  designation?: string
 }
 
 export const useFaculty = () => {
-  const [faculty, setFaculty] = useState<FacultyMember[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data = [], isLoading: loading } = useQuery<FacultyMember[]>({
+    queryKey: ['admin', 'faculty'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/faculties', {
+        params: { limit: 200 },
+      })
+      return data as FacultyMember[]
+    },
+  })
 
-  useEffect(() => {
-    const q = query(collection(db, 'faculty'))
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        const result = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as FacultyMember[]
-        setFaculty(result)
-        setLoading(false)
-      },
-      () => setLoading(false),
-    )
-    return () => unsub()
-  }, [])
-
-  return { faculty, loading }
+  return { faculty: data, loading }
 }

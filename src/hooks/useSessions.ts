@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import apiClient from '../config/apiClient';
 
 export interface Session {
   id: string;
@@ -8,37 +7,29 @@ export interface Session {
   courseName: string;
   sectionId: string;
   status: string;
-  createdAt: any;
+  createdAt: string | null;
   presentCount: number;
   totalEnrolled: number;
 }
 
 export const useSessions = (maxResults = 50) => {
-  return useQuery({
+  return useQuery<Session[]>({
     queryKey: ['sessions', maxResults],
     queryFn: async () => {
-      const q = query(
-        collection(db, 'sessions'), 
-        orderBy('created_at', 'desc'), 
-        limit(maxResults)
-      );
-      const querySnapshot = await getDocs(q);
-      
-      const sessions: Session[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        sessions.push({
-          id: doc.id,
-          facultyName: data.faculty_name,
-          courseName: data.course_name,
-          sectionId: data.section_id,
-          status: data.status,
-          createdAt: data.created_at,
-          presentCount: data.total_students_present || 0,
-          totalEnrolled: data.total_students_enrolled || 0
-        });
+      const { data } = await apiClient.get('/api/v2/admin/sessions', {
+        params: { limit: maxResults },
       });
-      return sessions;
-    }
+      return (data as any[]).map((s) => ({
+        id: s.id,
+        facultyName: s.faculty_name || 'Unknown',
+        courseName: s.subject_name || s.course_code || 'N/A',
+        sectionId: s.section_id || 'N/A',
+        status: s.status,
+        createdAt: s.created_at || s.started_at || null,
+        presentCount: s.present_count || 0,
+        totalEnrolled: s.total_enrolled || 0,
+      }));
+    },
+    refetchInterval: 30_000,
   });
 };

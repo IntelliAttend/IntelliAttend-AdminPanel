@@ -1,5 +1,6 @@
 export type NotificationPriority = 'P1' | 'P2' | 'P3'
 export type NotificationStatus = 'DRAFT' | 'SCHEDULED' | 'DISPATCHING' | 'ACTIVE' | 'EXPIRED' | 'ARCHIVED'
+export type DisplayMode = 'full_screen' | 'overlay' | 'reminder' | 'default'
 export type NotificationType = 'broadcast' | 'emergency' | 'attendance' | 'academic' | 'placement' | 'system' | 'chat'
 export type SourceType = 'admin' | 'system' | 'attendance' | 'academic' | 'placement' | 'emergency'
 
@@ -82,6 +83,8 @@ export interface NotificationCreateRequest {
   target_spec: Record<string, unknown>
   requires_acknowledgement?: boolean
   severity?: number | null
+  display_mode?: DisplayMode | null
+  duration_seconds?: number | null
   scheduled_at?: string | null
   expires_at?: string | null
 }

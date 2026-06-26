@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import apiClient from '../config/apiClient';
 
 export interface Student {
   id: string;
@@ -14,29 +13,24 @@ export interface Student {
   status: string;
 }
 
-export const useStudents = () => {
-  return useQuery({
-    queryKey: ['students'],
+export const useStudents = (limit = 500, offset = 0) => {
+  return useQuery<Student[]>({
+    queryKey: ['students', limit, offset],
     queryFn: async () => {
-      const q = collection(db, 'students');
-      const querySnapshot = await getDocs(q);
-      
-      const students: Student[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        students.push({
-          id: doc.id,
-          name: data.name,
-          email: data.email,
-          rollNumber: data.roll_number || doc.id,
-          department: data.department,
-          section: data.section_id,
-          year: data.year,
-          attendance: data.attendance_percentage || 0,
-          status: data.status || 'Active'
-        });
+      const { data } = await apiClient.get('/api/v2/admin/students', {
+        params: { limit, offset },
       });
-      return students;
-    }
+      return (data as any[]).map((s) => ({
+        id: s.id || s.student_id,
+        name: s.name || s.full_name,
+        email: s.email,
+        rollNumber: s.roll_number || s.id,
+        department: s.department || 'N/A',
+        section: s.section || s.section_id || 'N/A',
+        year: s.year || 0,
+        attendance: s.attendance_percentage || 0,
+        status: s.status || 'Active',
+      }));
+    },
   });
 };

@@ -50,14 +50,6 @@ const NotificationPreferences = () => {
     })
   }
 
-  if (isLoading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
-    )
-  }
-
   return (
     <Box>
       <Box sx={{ mb: 4 }}>
@@ -69,7 +61,12 @@ const NotificationPreferences = () => {
         </Typography>
       </Box>
 
-      <Stack spacing={3} maxWidth={600}>
+      {isLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : (
+        <Stack spacing={3} maxWidth={600}>
         {prefs?.map((pref) => (
           <Card key={pref.channel}>
             <CardContent sx={{ p: 3 }}>
@@ -121,6 +118,7 @@ const NotificationPreferences = () => {
           <Alert severity="success">Preferences updated.</Alert>
         )}
       </Stack>
+      )}
     </Box>
   )
 }

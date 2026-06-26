@@ -23,16 +23,78 @@ export const ThemeContextProvider = ({ children }: { children: React.ReactNode }
       createTheme({
         palette: {
           mode,
-          primary: { main: '#6750A4', light: '#EADDFF', dark: '#21005D', contrastText: '#FFFFFF' },
-          secondary: { main: '#625B71', light: '#E8DEF8', dark: '#1D192B', contrastText: '#FFFFFF' },
-          error: { main: '#B3261E' },
-          background: { default: mode === 'light' ? '#FFFBFE' : '#1C1B1F', paper: mode === 'light' ? '#FFFFFF' : '#2B2930' },
+          primary: { main: '#14B8A6', light: '#F0FDFA', dark: '#0F766E', contrastText: '#FFFFFF' },
+          secondary: { main: '#A3E635', light: '#F7FEE7', dark: '#4D7C0F', contrastText: '#0F172A' },
+          error: { main: '#EF4444' },
+          success: { main: '#2DD4BF' },
+          warning: { main: '#F59E0B' },
+          background: {
+            default: mode === 'light' ? '#F8FAFC' : '#050505',
+            paper: mode === 'light' ? '#FFFFFF' : '#121212',
+          },
+          text: {
+            primary: mode === 'light' ? '#0F172A' : '#F9FAFB',
+            secondary: mode === 'light' ? '#475569' : '#8E9AA6',
+          },
+          divider: mode === 'light' ? '#E2E8F0' : '#1E1E1E',
         },
-        typography: { fontFamily: '"Roboto", "Inter", "system-ui", sans-serif' },
-        shape: { borderRadius: 12 },
+        typography: {
+          fontFamily: '"Inter", "Roboto", "system-ui", sans-serif',
+          h1: { fontWeight: 800 },
+          h2: { fontWeight: 800 },
+          h3: { fontWeight: 700 },
+          h4: { fontWeight: 700 },
+          h5: { fontWeight: 600 },
+          h6: { fontWeight: 600 },
+          subtitle1: { fontWeight: 600 },
+          subtitle2: { fontWeight: 500 },
+        },
+        shape: { borderRadius: 14 },
         components: {
-          MuiButton: { styleOverrides: { root: { textTransform: 'none', borderRadius: 20, padding: '8px 24px' } } },
-          MuiCard: { styleOverrides: { root: { borderRadius: 16 } } },
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                textTransform: 'none',
+                borderRadius: 10,
+                padding: '8px 20px',
+                fontWeight: 600,
+                boxShadow: 'none',
+                '&:hover': {
+                  boxShadow: 'none',
+                },
+              },
+            },
+          },
+          MuiCard: {
+            styleOverrides: {
+              root: {
+                borderRadius: 16,
+                backgroundImage: 'none',
+                boxShadow: mode === 'light' ? '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05)' : 'none',
+                border: '1px solid',
+                borderColor: mode === 'light' ? '#E2E8F0' : '#1F2937',
+                transition: 'transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: mode === 'light' ? '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.05)' : '0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.3)',
+                  borderColor: mode === 'light' ? '#CBD5E1' : '#374151',
+                },
+              },
+            },
+          },
+          MuiPaper: {
+            styleOverrides: {
+              root: {
+                backgroundImage: 'none',
+              },
+            },
+          },
+          MuiTextField: {
+            defaultProps: {
+              variant: 'outlined',
+              size: 'small',
+            },
+          },
         },
       }),
     [mode],

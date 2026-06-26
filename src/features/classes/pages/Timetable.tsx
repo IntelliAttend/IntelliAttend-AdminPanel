@@ -52,7 +52,7 @@ import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AdminService } from '../../../shared/lib/adminService'
-import { useFaculty } from '../../faculty/hooks/useFaculty'
+import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
 import { useClasses, type ClassData } from '../hooks/useClasses'
 import { useSubjects } from '../hooks/useSubjects'
 
@@ -81,7 +81,7 @@ const Timetable: React.FC = () => {
   const theme = useTheme()
   const { classes, loading, error, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
-  const { data: facultyList = [], isLoading: facultyLoading } = useFaculty()
+  const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
   const [open, setOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<ClassData | null>(null)
@@ -1125,10 +1125,10 @@ const Timetable: React.FC = () => {
               loading={subjectsLoading}
               getOptionLabel={(option) => {
                 if (typeof option === 'string') return option
-                return `${option.name} (${option.code})`
+                return `${option.subject_name} (${option.subject_code})`
               }}
               value={
-                subjects.find((s) => s.code === formData.subjectCode) || formData.subjectName || ''
+                subjects.find((s) => s.subject_code === formData.subjectCode) || formData.subjectName || ''
               }
               onChange={(_, newValue) => {
                 if (typeof newValue === 'string') {
@@ -1136,8 +1136,8 @@ const Timetable: React.FC = () => {
                 } else if (newValue) {
                   setFormData({
                     ...formData,
-                    subjectName: newValue.name,
-                    subjectCode: newValue.code,
+                    subjectName: newValue.subject_name,
+                    subjectCode: newValue.subject_code,
                     department: newValue.department || formData.department,
                   })
                 } else {
@@ -1159,23 +1159,23 @@ const Timetable: React.FC = () => {
               options={facultyList}
               loading={facultyLoading}
               getOptionLabel={(option) =>
-                option.name ? `${option.name} (${option.email})` : option.email
+                option.full_name ? `${option.full_name} (${option.email})` : option.email
               }
-              value={facultyList.find((f) => f.email === formData.classTeacher) || null}
+              value={facultyList.find((f: FacultyMember) => f.email === formData.classTeacher) || null}
               onChange={(_, newValue) => {
                 if (newValue) {
                   setFormData({
                     ...formData,
                     classTeacher: newValue.email,
-                    department: newValue.department || formData.department,
+                    department: newValue.department_id || formData.department,
                   })
                 } else {
                   setFormData({ ...formData, classTeacher: '' })
                 }
               }}
               renderOption={(props, option) => {
-                const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement>
-                const initials = (option.name || option.email || 'F').charAt(0).toUpperCase()
+                const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }
+                const initials = (option.full_name || option.email || 'F').charAt(0).toUpperCase()
                 return (
                   <Box
                     component="li"
@@ -1200,7 +1200,7 @@ const Timetable: React.FC = () => {
                         variant="body2"
                         sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.2 }}
                       >
-                        {option.name || option.email}
+                        {option.full_name || option.email}
                       </Typography>
                       <Typography
                         variant="caption"
@@ -1224,8 +1224,8 @@ const Timetable: React.FC = () => {
 
             {formData.classTeacher &&
               (() => {
-                const selectedFaculty = facultyList.find((f) => f.email === formData.classTeacher)
-                const initials = (selectedFaculty?.name || formData.classTeacher || 'F')
+                const selectedFaculty = facultyList.find((f: FacultyMember) => f.email === formData.classTeacher)
+                const initials = (selectedFaculty?.full_name || formData.classTeacher || 'F')
                   .charAt(0)
                   .toUpperCase()
                 return (
@@ -1259,7 +1259,7 @@ const Timetable: React.FC = () => {
                         variant="subtitle2"
                         sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.95rem' }}
                       >
-                        {selectedFaculty?.name || formData.classTeacher}
+                        {selectedFaculty?.full_name || formData.classTeacher}
                       </Typography>
                       <Typography
                         variant="caption"

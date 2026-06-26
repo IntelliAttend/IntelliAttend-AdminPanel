@@ -1,154 +1,165 @@
-/**
- * React Query hooks — all read-only, zero writes.
- * Every hook hits a specific GET endpoint on the FastAPI backend.
- */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import apiClient from '../config/apiClient';
 
-// ─── Types aligned with backend schemas ───────────────────────────────────
-
-export interface Department {
-  department_id: string;
+export interface StudentRecord {
+  id: string;
+  student_id: string;
   name: string;
-  code: string;
-  institution_id: string;
-  campus_id?: string;
-  status: string;
+  full_name: string;
+  email: string;
+  roll_number?: string;
+  department_id?: string;
+  department?: string;
+  section_id?: string;
+  section?: string;
+  year?: number;
+  status?: string;
 }
 
-export interface DatabaseSnapshot {
-  campuses: Record<string, any>[];
-  departments: Record<string, any>[];
-  blocks: Record<string, any>[];
-  rooms: Record<string, any>[];
-  sections: Record<string, any>[];
-  subjects: Record<string, any>[];
-  students_count: number;
-  faculty_count: number;
-  wifi_count: number;
+export interface FacultyRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  employee_id?: string;
+  designation?: string;
+  department_id?: string;
+  department?: string;
+  status?: string;
 }
 
-export interface ActiveSession {
-  session_id: string;
-  faculty_id: string;
-  course_id?: string;
+export interface SessionRecord {
+  id: string;
+  course_code?: string;
   subject_name?: string;
+  faculty_id?: string;
+  section_id?: string;
   room_id?: string;
   status: string;
+  session_type?: string;
+  started_at?: string;
   created_at?: string;
-  student_count?: number;
   present_count?: number;
+}
+
+export interface DashboardStats {
+  total_students: number;
+  total_faculty: number;
+  active_sessions: number;
+  today_sessions: number;
+  total_departments: number;
+  total_sections: number;
+  avg_attendance: number;
+  defaulters_count: number;
+}
+
+export interface TimetableSlot {
+  id: string;
+  course_code: string;
+  subject_code: string;
+  subject_name: string;
+  section_id?: string;
+  section?: string;
+  department: string;
+  class_teacher?: string;
+  room: string;
+  room_id?: string;
+  day_of_week: string;
+  start_time: string;
+  end_time: string;
+  slot_type?: string;
+}
+
+export interface AttendanceTrend {
+  date: string;
+  avg_pct: number;
 }
 
 export interface SecurityEvent {
   event_id: string;
+  id?: string;
   actor_id: string;
   action_type: string;
   resource: string;
   resource_id?: string;
+  description?: string;
   details?: Record<string, any>;
   created_at?: string;
   resolved?: boolean;
 }
 
-export interface PulseMetrics {
-  active_sessions: number;
-  total_students_present: number;
-  avg_attendance_rate: number;
-  suspicious_flags: number;
+export interface RoomRecord {
+  id: string;
+  room_number: string;
+  building?: string;
+  floor?: string;
+  status: string;
+  latitude?: number;
+  longitude?: number;
+  geofence_radius?: number;
 }
 
-// ─── Hooks ────────────────────────────────────────────────────────────────
-
-/** Full institutional snapshot — students_count, departments, rooms, etc. */
-export const useSnapshot = () =>
-  useQuery<DatabaseSnapshot>({
-    queryKey: ['admin', 'snapshot'],
+export const useStudents = (limit = 100, offset = 0) =>
+  useQuery<StudentRecord[]>({
+    queryKey: ['admin', 'students', limit, offset],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/snapshot');
-      return data;
-    },
-    staleTime: 300_000,
-    gcTime: 600_000,
-  });
-
-/** All departments (optionally filtered by institution) */
-export const useDepartments = (institutionId?: string) =>
-  useQuery<Department[]>({
-    queryKey: ['admin', 'departments', institutionId],
-    queryFn: async () => {
-      const params = institutionId ? { institution_id: institutionId } : {};
-      const { data } = await apiClient.get('/api/v1/admin/departments', { params });
-      return data;
-    },
-    staleTime: 300_000,
-    gcTime: 600_000,
-  });
-
-/** All currently active attendance sessions */
-export const useActiveSessions = () =>
-  useQuery<{ sessions: ActiveSession[] }>({
-    queryKey: ['sessions', 'active'],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/session/active');
-      return data;
-    },
-    refetchInterval: 30_000, // Poll every 30 s for live monitoring
-  });
-
-/** Session details by ID */
-export const useSessionDetail = (sessionId: string) =>
-  useQuery({
-    queryKey: ['sessions', sessionId],
-    queryFn: async () => {
-      const { data } = await apiClient.get(`/api/v1/session/${sessionId}`);
-      return data;
-    },
-    enabled: !!sessionId,
-  });
-
-/** Master timetable */
-export const useMasterTimetable = () =>
-  useQuery({
-    queryKey: ['admin', 'timetable'],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/timetable/master');
-      return data;
-    },
-    staleTime: 600_000, // Timetables change very rarely
-    gcTime: 900_000,
-  });
-
-/** Security / audit events */
-export const useSecurityEvents = (limit = 50, unresolvedOnly = false) =>
-  useQuery<SecurityEvent[]>({
-    queryKey: ['admin', 'security-events', limit, unresolvedOnly],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/security/events', {
-        params: { limit, unresolved_only: unresolvedOnly },
+      const { data } = await apiClient.get('/api/v2/admin/students', {
+        params: { limit, offset },
       });
       return data;
     },
-    staleTime: 30_000,
+    staleTime: 120_000,
   });
 
-/** Analytics: operational pulse */
-export const usePulse = () =>
-  useQuery<PulseMetrics>({
-    queryKey: ['analytics', 'pulse'],
+export const useFaculty = (limit = 100, offset = 0) =>
+  useQuery<FacultyRecord[]>({
+    queryKey: ['admin', 'faculty', limit, offset],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/analytics/pulse');
+      const { data } = await apiClient.get('/api/v2/admin/faculties', {
+        params: { limit, offset },
+      });
       return data;
     },
-    refetchInterval: 60_000,
+    staleTime: 120_000,
   });
 
-/** Analytics: suspicious activity */
-export const useSuspiciousActivity = (days = 7) =>
-  useQuery({
-    queryKey: ['analytics', 'suspicious', days],
+export const useSessions = (limit = 50, offset = 0) =>
+  useQuery<SessionRecord[]>({
+    queryKey: ['admin', 'sessions', limit, offset],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/analytics/suspicious', {
+      const { data } = await apiClient.get('/api/v2/admin/sessions', {
+        params: { limit, offset },
+      });
+      return data;
+    },
+    refetchInterval: 30_000,
+  });
+
+export const useActiveSessions = () =>
+  useQuery<SessionRecord[]>({
+    queryKey: ['admin', 'sessions', 'active'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/sessions/active');
+      return data;
+    },
+    refetchInterval: 15_000,
+  });
+
+export const useDashboardStats = () =>
+  useQuery<DashboardStats>({
+    queryKey: ['admin', 'dashboard', 'stats'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/dashboard/stats');
+      return data;
+    },
+    staleTime: 60_000,
+  });
+
+export const useAttendanceTrends = (days = 30) =>
+  useQuery<AttendanceTrend[]>({
+    queryKey: ['admin', 'dashboard', 'attendance-trends', days],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/dashboard/attendance-trends', {
         params: { days },
       });
       return data;
@@ -156,79 +167,133 @@ export const useSuspiciousActivity = (days = 7) =>
     staleTime: 60_000,
   });
 
-/** Analytics: attendance heatmap */
-export const useAttendanceHeatmap = (days = 7) =>
-  useQuery({
-    queryKey: ['analytics', 'heatmap', days],
+export const useTimetableSlots = () =>
+  useQuery<TimetableSlot[]>({
+    queryKey: ['admin', 'timetable-slots'],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/analytics/heatmap', {
-        params: { days },
+      const { data } = await apiClient.get('/api/v2/admin/timetable-slots');
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+export const useSecurityEvents = (limit = 50) =>
+  useQuery<SecurityEvent[]>({
+    queryKey: ['admin', 'security-events', limit],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/admin/security/events', {
+        params: { limit },
       });
       return data;
     },
-    staleTime: 120_000,
+    staleTime: 30_000,
   });
 
-/** Analytics: intelligence report (combined all layers) */
-export const useIntelligenceReport = (days = 7) =>
-  useQuery({
-    queryKey: ['analytics', 'intelligence', days],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/analytics/intelligence/report', {
-        params: { days },
-      });
-      return data;
-    },
-    staleTime: 120_000,
-  });
-
-/** All SmartBoards for an institution */
-export const useSmartboards = (institutionId: string) =>
-  useQuery({
-    queryKey: ['admin', 'smartboards', institutionId],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/infrastructure/smartboards', {
-        params: { institution_id: institutionId },
-      });
-      return data;
-    },
-    enabled: !!institutionId,
-    staleTime: 120_000,
-  });
-
-/** Server health */
-export const useServerHealth = () =>
-  useQuery({
-    queryKey: ['health'],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/health');
-      return data;
-    },
-    refetchInterval: 30_000,
-  });
-
-export const fetchStudents = async (limit = 100) => {
-  const { data } = await apiClient.get('/api/v1/admin/students', { params: { limit } });
-  return data;
-};
-
-export const useStudents = (limit = 100) =>
+export const useSubjects = () =>
   useQuery<any[]>({
-    queryKey: ['admin', 'students', limit],
-    queryFn: () => fetchStudents(limit),
-    staleTime: 120_000, // 2 minutes
-    gcTime: 300_000,
+    queryKey: ['admin', 'subjects'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/subjects');
+      return data;
+    },
+    staleTime: 300_000,
   });
 
-export const fetchFaculty = async (limit = 100) => {
-  const { data } = await apiClient.get('/api/v1/admin/faculty', { params: { limit } });
-  return data;
+export const useSettings = () =>
+  useQuery<any>({
+    queryKey: ['admin', 'settings'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/settings');
+      return data;
+    },
+    staleTime: 60_000,
+  });
+
+export const useRooms = () =>
+  useQuery<RoomRecord[]>({
+    queryKey: ['admin', 'rooms'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/rooms');
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+/* ───── SmartBoards ───── */
+
+export interface SmartBoardRecord {
+  board_id: string;
+  name: string | null;
+  email: string | null;
+  room_id: string | null;
+  room_number: string | null;
+  building: string | null;
+  floor: string | null;
+  device_name: string | null;
+  status: string;
+  auth_status: string;
+  is_active: boolean;
+  institution_name: string | null;
+  last_heartbeat_at: string | null;
+  last_telemetry_at: string | null;
+  app_version: string | null;
+  screen_state: string | null;
+  created_at: string | null;
+  /* Hardware */
+  hardware_fingerprint: string | null;
+  os_name: string | null;
+  os_version: string | null;
+  firmware_version: string | null;
+  brand: string | null;
+  model: string | null;
+  motherboard_serial: string | null;
+  disk_serial: string | null;
+  cpu_id: string | null;
+  cpu_model: string | null;
+  cpu_cores: number | null;
+  cpu_arch: string | null;
+  ram_gb: number | null;
+  ram_total_gb: number | null;
+  storage_type: string | null;
+  storage_total_gb: number | null;
+  mac_address: string | null;
+  network_wifi_mac: string | null;
+  network_ip: string | null;
+  screen_resolution: string | null;
+  screen_size_inch: number | null;
+  touch_capable: boolean | null;
+  /* Telemetry */
+  cpu_load_percent: number | null;
+  memory_usage_mb: number | null;
+  storage_free_gb: number | null;
+  ram_free_gb: number | null;
+  network_latency_ms: number | null;
+}
+
+export interface SmartBoardNotifyRequest {
+  title: string;
+  body: string;
+  type: string;
+  target_type: 'all' | 'building' | 'board_ids';
+  target_value?: string | string[];
+  duration_seconds?: number | null;
+}
+
+export const useSmartBoards = () =>
+  useQuery<SmartBoardRecord[]>({
+    queryKey: ['admin', 'smartboards'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/smartboards');
+      return data;
+    },
+    staleTime: 60_000,
+  });
+
+export const useSendSmartBoardNotification = () => {
+  return useMutation({
+    mutationFn: async (req: SmartBoardNotifyRequest) => {
+      const { data } = await apiClient.post('/api/v2/admin/smartboards/notify', req);
+      return data;
+    },
+  });
 };
-
-export const useFaculty = (limit = 100) =>
-  useQuery<any[]>({
-    queryKey: ['admin', 'faculty', limit],
-    queryFn: () => fetchFaculty(limit),
-    staleTime: 120_000, // 2 minutes
-    gcTime: 300_000,
-  });

@@ -1,100 +1,121 @@
-import React from 'react';
-import { Box, Typography, Card, Chip, Stack, Alert, CircularProgress, Tooltip, LinearProgress } from '@mui/material';
+import React, { useMemo, useState } from 'react';
+import { Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
-import { Activity, ShieldOff } from 'lucide-react';
-import { useRealTimeSessions } from '../hooks/useRealTimeData';
-
-const columns: GridColDef[] = [
-  { field: 'session_id', headerName: 'Session ID', width: 150 },
-  { field: 'subject_name', headerName: 'Subject', width: 220, renderCell: (params) => <Typography sx={{ fontWeight: 600 }}>{params.value || 'Theory Class'}</Typography> },
-  { field: 'faculty_id', headerName: 'Faculty', width: 200 },
-  { field: 'room_id', headerName: 'Room', width: 120 },
-  { 
-    field: 'attendance_progress', 
-    headerName: 'Live Attendance', 
-    width: 250,
-    renderCell: (params) => {
-      const present = params.row.present_count || 0;
-      const total = params.row.student_count || 1;
-      const progress = (present / total) * 100;
-      return (
-        <Box sx={{ width: '100%', mr: 1, display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Box sx={{ flexGrow: 1 }}>
-            <LinearProgress variant="determinate" value={progress} sx={{ height: 6, borderRadius: 3 }} />
-          </Box>
-          <Typography variant="caption" color="text.secondary" sx={{ minWidth: 65 }}>
-            {present}/{total} ({progress.toFixed(0)}%)
-          </Typography>
-        </Box>
-      );
-    }
-  },
-  { 
-    field: 'status', 
-    headerName: 'Status', 
-    width: 120,
-    renderCell: (params) => (
-      <Chip 
-        label={params.value || 'Active'} 
-        size="small" 
-        icon={params.value === 'active' ? <Activity size={14} /> : undefined}
-        color={params.value === 'active' ? 'success' : 'default'}
-        sx={{ fontWeight: 600, animation: params.value === 'active' ? 'pulse 2s infinite' : 'none' }}
-      />
-    )
-  },
-];
+import { useSessions } from '../hooks/useApi';
 
 const Sessions: React.FC = () => {
-  const { data: sessions, loading: isLoading, error } = useRealTimeSessions();
+  const { data: sessions, isLoading, error } = useSessions(200);
+
+  const [filterStatus, setFilterStatus] = useState<string>('All');
+  const [filterType, setFilterType] = useState<string>('All');
+
+  const statuses = useMemo(() => {
+    const set = new Set<string>();
+    sessions?.forEach((s) => { if (s.status) set.add(s.status); });
+    return ['All', ...Array.from(set).sort()];
+  }, [sessions]);
+
+  const types = useMemo(() => {
+    const set = new Set<string>();
+    sessions?.forEach((s) => { if (s.session_type) set.add(s.session_type); });
+    return ['All', ...Array.from(set).sort()];
+  }, [sessions]);
+
+  const rows = useMemo(() => {
+    return (sessions || []).filter((s) => {
+      if (filterStatus !== 'All' && s.status !== filterStatus) return false;
+      if (filterType !== 'All' && s.session_type !== filterType) return false;
+      return true;
+    }).map((s) => ({ ...s, id: s.id }));
+  }, [sessions, filterStatus, filterType]);
+
+  const columns: GridColDef[] = [
+    {
+      field: 'subject_name',
+      headerName: 'Subject',
+      width: 200,
+      renderCell: (params) => (
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {params.value || params.row.course_code || '-'}
+        </Typography>
+      )
+    },
+    { field: 'section_id', headerName: 'Section', width: 110 },
+    { field: 'faculty_id', headerName: 'Faculty ID', width: 160 },
+    { field: 'room_id', headerName: 'Room', width: 100 },
+    {
+      field: 'status',
+      headerName: 'Status',
+      width: 120,
+      renderCell: (params) => (
+        <Chip
+          label={params.value || 'unknown'}
+          color={params.value === 'active' ? 'success' : params.value === 'completed' ? 'default' : params.value === 'scheduled' ? 'info' : 'warning'}
+          size="small"
+          sx={{ textTransform: 'capitalize', fontWeight: 600 }}
+        />
+      )
+    },
+    { field: 'session_type', headerName: 'Type', width: 100 },
+    { field: 'present_count', headerName: 'Present', width: 90, type: 'number' },
+    {
+      field: 'created_at',
+      headerName: 'Started',
+      width: 180,
+      renderCell: (params) => (
+        <Typography variant="body2">
+          {params.value ? new Date(params.value).toLocaleString() : '-'}
+        </Typography>
+      )
+    },
+  ];
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-            Live Sessions
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Real-time monitoring of ongoing attendance sessions across campus.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={2}>
-           <Tooltip title="Real-time data feed active">
-            <Chip label="Live Feed" variant="filled" color="success" size="small" />
-           </Tooltip>
-        </Stack>
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+          Session Management
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          {rows.length} of {sessions?.length || 0} attendance sessions
+        </Typography>
       </Box>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          Connection error: Failed to connect to the live attendance stream.
+        <Alert severity="warning" sx={{ mb: 3 }}>
+          Failed to load sessions. {error.message || 'Sign in to view data.'}
         </Alert>
       )}
 
+      <Card sx={{ mb: 3, p: 2, borderRadius: 3 }}>
+        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+          <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} sx={{ minWidth: 140 }}>
+            {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Type" value={filterType} onChange={(e) => setFilterType(e.target.value)} sx={{ minWidth: 140 }}>
+            {types.map((t) => <MenuItem key={t} value={t}>{t === 'All' ? 'All Types' : t}</MenuItem>)}
+          </TextField>
+        </Stack>
+      </Card>
+
       <Card sx={{ height: 650, width: '100%', position: 'relative' }}>
         {isLoading && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
             <CircularProgress color="primary" />
           </Box>
         )}
         <DataGrid
-          rows={sessions || []}
-          getRowId={(row) => row.id || row.session_id}
+          rows={rows}
           columns={columns}
           initialState={{
-            pagination: {
-              paginationModel: { page: 0, pageSize: 10 },
-            },
+            pagination: { paginationModel: { page: 0, pageSize: 20 } },
           }}
-          pageSizeOptions={[10, 25, 50]}
+          pageSizeOptions={[10, 20, 50, 100]}
           disableRowSelectionOnClick
           sx={{
             border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: 'rgba(0,0,0,0.02)',
-              borderBottom: '1px solid rgba(0,0,0,0.1)',
-            },
+            '& .MuiDataGrid-columnHeaders': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)', borderBottom: '1px solid', borderColor: 'divider' },
+            '& .MuiDataGrid-cell:focus': { outline: 'none' },
           }}
         />
       </Card>

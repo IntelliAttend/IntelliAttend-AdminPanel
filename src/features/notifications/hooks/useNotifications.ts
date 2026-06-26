@@ -3,7 +3,6 @@ import apiClient from '@config/apiClient'
 import { useNotificationStore } from '../store/notificationStore'
 import type {
   NotificationMaster,
-  NotificationInboxItem,
   NotificationPreference,
   NotificationMetric,
   NotificationListResponse,

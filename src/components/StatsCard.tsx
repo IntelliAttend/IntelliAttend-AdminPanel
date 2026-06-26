@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Card, CardContent, Typography, useTheme, Skeleton } from '@mui/material';
+import { Box, Card, CardContent, Typography, useTheme, Skeleton, alpha } from '@mui/material';
 
 interface StatsCardProps {
   title: string;
@@ -50,7 +50,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, trend,
               sx={{ 
                 color: trend === 'up' ? 'success.main' : 'error.main',
                 fontWeight: 600,
-                bgcolor: trend === 'up' ? 'success.light' : 'error.light',
+                bgcolor: (theme) => trend === 'up' ? alpha(theme.palette.success.main, 0.12) : alpha(theme.palette.error.main, 0.12),
                 px: 1,
                 py: 0.5,
                 borderRadius: 1

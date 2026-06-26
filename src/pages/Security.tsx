@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Card, Chip, Alert, CircularProgress, Tooltip, Avatar } from '@mui/material';
+import { Box, Typography, Card, Chip, Alert, CircularProgress } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { ShieldAlert, Info, AlertTriangle } from 'lucide-react';
 import { useSecurityEvents } from '../hooks/useApi';
@@ -77,7 +77,7 @@ const Security: React.FC = () => {
 
       <Card sx={{ height: 700, width: '100%', position: 'relative' }}>
         {isLoading && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
             <CircularProgress color="primary" />
           </Box>
         )}
@@ -98,8 +98,9 @@ const Security: React.FC = () => {
           sx={{
             border: 'none',
             '& .MuiDataGrid-columnHeaders': {
-              bgcolor: 'rgba(0,0,0,0.02)',
-              borderBottom: '1px solid rgba(0,0,0,0.1)',
+              bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)',
+              borderBottom: '1px solid',
+              borderColor: 'divider',
             },
           }}
         />
