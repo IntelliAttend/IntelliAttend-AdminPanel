@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '../config/apiClient';
 
 export interface StudentRecord {
@@ -294,6 +294,47 @@ export const useSendSmartBoardNotification = () => {
     mutationFn: async (req: SmartBoardNotifyRequest) => {
       const { data } = await apiClient.post('/api/v2/admin/smartboards/notify', req);
       return data;
+    },
+  });
+};
+
+/* ───── Faculty Mutations ───── */
+
+export const useCreateFaculty = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Partial<FacultyRecord> & { name: string; email: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/faculties', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'faculty'] });
+    },
+  });
+};
+
+export const useUpdateFaculty = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: Partial<FacultyRecord> & { id: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/faculties/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'faculty'] });
+    },
+  });
+};
+
+export const useDeleteFaculty = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/faculties/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'faculty'] });
     },
   });
 };

@@ -1,21 +1,43 @@
 import React, { useMemo, useState } from 'react';
-import { Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
+import {
+  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
+  Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
+  IconButton, Tooltip,
+} from '@mui/material';
+import { Plus, Trash2 } from 'lucide-react';
 import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useFaculty } from '../hooks/useApi';
+import {
+  useFaculty, useCreateFaculty, useDeleteFaculty,
+} from '../hooks/useApi';
 
 const Faculty: React.FC = () => {
-  const { data: faculty, isLoading, error } = useFaculty(200);
+  const { data: faculty, isLoading, error, refetch } = useFaculty(200);
+  const createMutation = useCreateFaculty();
+  const deleteMutation = useDeleteFaculty();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [filterDept, setFilterDept] = useState<string>('All');
   const [filterStatus, setFilterStatus] = useState<string>('All');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<Record<string, string>>({
+    name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '',
+  });
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
 
   const departments = useMemo(() => {
     const set = new Set<string>();
     faculty?.forEach((f) => { if (f.department) set.add(f.department); });
     return ['All', ...Array.from(set).sort()];
+  }, [faculty]);
+
+  const departmentsMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    faculty?.forEach((f: any) => {
+      if (f.department_id && f.department) map[f.department_id] = f.department;
+    });
+    return map;
   }, [faculty]);
 
   const statuses = useMemo(() => {
@@ -32,6 +54,41 @@ const Faculty: React.FC = () => {
     }).map((f) => ({ ...f, id: f.id }));
   }, [faculty, filterDept, filterStatus]);
 
+  const handleCreate = async () => {
+    try {
+      await createMutation.mutateAsync({
+        name: createForm.name,
+        email: createForm.email,
+        phone: createForm.phone || undefined,
+        employee_id: createForm.employee_id || undefined,
+        designation: createForm.designation || undefined,
+        department_id: createForm.department_id || undefined,
+      });
+      setSnackbar({ message: 'Faculty created successfully', severity: 'success' });
+      setCreateOpen(false);
+      setCreateForm({ name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '' });
+      refetch();
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.message || 'Failed to create faculty';
+      setSnackbar({ message: msg, severity: 'error' });
+    }
+  };
+
+  const handleDelete = (e: React.MouseEvent, id: string, name: string) => {
+    e.stopPropagation();
+    if (window.confirm(`Delete ${name}? This will deactivate their account.`)) {
+      deleteMutation.mutate(id, {
+        onSuccess: () => {
+          setSnackbar({ message: 'Faculty deleted', severity: 'success' });
+          refetch();
+        },
+        onError: () => {
+          setSnackbar({ message: 'Failed to delete faculty', severity: 'error' });
+        },
+      });
+    }
+  };
+
   const columns: GridColDef[] = [
     {
       field: 'employee_id',
@@ -41,7 +98,7 @@ const Faculty: React.FC = () => {
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {params.value || '-'}
         </Typography>
-      )
+      ),
     },
     { field: 'name', headerName: 'Full Name', width: 200 },
     { field: 'email', headerName: 'Email', width: 240 },
@@ -60,17 +117,40 @@ const Faculty: React.FC = () => {
           color={params.value === 'active' ? 'primary' : 'default'}
           sx={{ textTransform: 'capitalize' }}
         />
-      )
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: 'Actions',
+      width: 80,
+      sortable: false,
+      renderCell: (params) => (
+        <Tooltip title="Delete faculty">
+          <IconButton size="small" color="error" onClick={(e) => handleDelete(e, params.row.id, params.row.name)}>
+            <Trash2 size={18} />
+          </IconButton>
+        </Tooltip>
+      ),
     },
   ];
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Faculty Directory</Typography>
-        <Typography variant="body1" color="text.secondary">
-          {rows.length} of {faculty?.length || 0} faculty members
-        </Typography>
+      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Faculty Directory</Typography>
+          <Typography variant="body1" color="text.secondary">
+            {rows.length} of {faculty?.length || 0} faculty members
+          </Typography>
+        </Box>
+        <Button
+          variant="contained"
+          startIcon={<Plus size={18} />}
+          onClick={() => setCreateOpen(true)}
+          sx={{ borderRadius: 3, px: 3 }}
+        >
+          Add Faculty
+        </Button>
       </Box>
 
       {error && <Alert severity="warning" sx={{ mb: 3 }}>Failed to load faculty. {error?.message || 'Sign in to view data.'}</Alert>}
@@ -107,6 +187,42 @@ const Faculty: React.FC = () => {
           }}
         />
       </Card>
+
+      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Add New Faculty</DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField label="Full Name *" value={createForm.name} onChange={(e) => setCreateForm(f => ({ ...f, name: e.target.value }))} fullWidth required />
+            <TextField label="Email *" value={createForm.email} onChange={(e) => setCreateForm(f => ({ ...f, email: e.target.value }))} fullWidth required type="email" />
+            <TextField label="Phone" value={createForm.phone} onChange={(e) => setCreateForm(f => ({ ...f, phone: e.target.value }))} fullWidth />
+            <TextField label="Employee ID" value={createForm.employee_id} onChange={(e) => setCreateForm(f => ({ ...f, employee_id: e.target.value }))} fullWidth helperText="Defaults to email prefix if left empty" />
+            <TextField label="Designation" value={createForm.designation} onChange={(e) => setCreateForm(f => ({ ...f, designation: e.target.value }))} fullWidth />
+            <TextField select label="Department" value={createForm.department_id} onChange={(e) => setCreateForm(f => ({ ...f, department_id: e.target.value }))} fullWidth>
+              <MenuItem value="">None</MenuItem>
+              {Object.entries(departmentsMap).map(([id, name]) => (
+                <MenuItem key={id} value={id}>{name}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setCreateOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>Cancel</Button>
+          <Button onClick={handleCreate} variant="contained" disabled={createMutation.isPending || !createForm.name || !createForm.email} sx={{ borderRadius: 3, px: 3 }}>
+            {createMutation.isPending ? 'Creating...' : 'Create Faculty'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!snackbar}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snackbar?.severity || 'info'} variant="filled" sx={{ borderRadius: 3 }}>
+          {snackbar?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

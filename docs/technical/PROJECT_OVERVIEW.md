@@ -44,7 +44,7 @@ The ecosystem consists of four main components functioning in real-time:
 -   Acts as the central brain.
 -   **Trust Engine:** Receives data points (QR token, GPS, BSSID) and calculates the validity score.
 -   **Security:** Implements Role-Based Access Control (RBAC) and JWT authentication.
--   Uses **Google Firestore** for scalable, real-time data storage.
+-   Uses **PostgreSQL** for scalable data storage with REST/WebSocket APIs.
 
 ### 3. SmartBoard Portal
 *Built with Vanilla JavaScript*
@@ -70,7 +70,7 @@ The ecosystem consists of four main components functioning in real-time:
 | Component | Technology |
 | :--- | :--- |
 | **Backend** | Python, FastAPI, Pydantic, Uvicorn |
-| **Database** | Google Cloud Firestore (NoSQL) |
+| **Database** | PostgreSQL |
 | **Mobile** | Android (Kotlin), Jetpack Compose, Hilt (DI) |
 | **Web Clients** | JavaScript (ES6+), HTML5, CSS3 |
 | **Infra/Tools** | Docker, Firebase Auth & Cloud Messaging |

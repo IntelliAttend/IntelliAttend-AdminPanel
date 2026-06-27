@@ -1,20 +1,81 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
-  Grid, Avatar, IconButton, Tooltip,
+  Grid, Avatar, IconButton, Tooltip, Dialog, DialogTitle, DialogContent,
+  DialogActions, TextField, MenuItem, Snackbar,
 } from '@mui/material';
 import {
-  ArrowLeft, User, Briefcase, RefreshCw,
+  ArrowLeft, User, Briefcase, RefreshCw, Edit3, Trash2, Loader,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useFaculty } from '../../../hooks/useApi';
+import { useFaculty, useUpdateFaculty, useDeleteFaculty } from '../../../hooks/useApi';
 
 const FacultyDetail: React.FC = () => {
   const { facultyId } = useParams<{ facultyId: string }>();
   const navigate = useNavigate();
   const { data: faculty, isLoading, error, refetch } = useFaculty(200);
 
+  const departments = React.useMemo(() => {
+    if (!faculty) return [];
+    const seen = new Set<string>();
+    const result: { id: string; name: string }[] = [];
+    faculty.forEach((f: any) => {
+      if (f.department_id && f.department && !seen.has(f.department_id)) {
+        seen.add(f.department_id);
+        result.push({ id: f.department_id, name: f.department });
+      }
+    });
+    return result;
+  }, [faculty]);
+
+  const updateMutation = useUpdateFaculty();
+  const deleteMutation = useDeleteFaculty();
+
   const member = faculty?.find((f) => f.id === facultyId || f.employee_id === facultyId);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState<Record<string, string>>({});
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+
+  const openEdit = () => {
+    if (!member) return;
+    setEditForm({
+      name: member.name || '',
+      email: member.email || '',
+      phone: member.phone || '',
+      employee_id: member.employee_id || '',
+      designation: member.designation || '',
+      department_id: member.department_id || '',
+    });
+    setEditOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!member) return;
+    try {
+      await updateMutation.mutateAsync({ id: member.id, ...editForm });
+      setSnackbar({ message: 'Faculty updated successfully', severity: 'success' });
+      setEditOpen(false);
+      refetch();
+    } catch {
+      setSnackbar({ message: 'Failed to update faculty', severity: 'error' });
+    }
+  };
+
+  const handleDelete = () => {
+    if (!member) return;
+    if (window.confirm(`Delete ${member.name}? This will deactivate their account.`)) {
+      deleteMutation.mutate(member.id, {
+        onSuccess: () => {
+          setSnackbar({ message: 'Faculty deleted', severity: 'success' });
+          setTimeout(() => navigate(-1), 1000);
+        },
+        onError: () => {
+          setSnackbar({ message: 'Failed to delete faculty', severity: 'error' });
+        },
+      });
+    }
+  };
 
   if (error || (!isLoading && !member)) {
     return (
@@ -40,7 +101,6 @@ const FacultyDetail: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      {/* Header */}
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
@@ -71,6 +131,24 @@ const FacultyDetail: React.FC = () => {
 
           {!isLoading && member && (
             <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                startIcon={<Edit3 size={16} />}
+                onClick={openEdit}
+                sx={{ borderRadius: 3 }}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<Trash2 size={16} />}
+                onClick={handleDelete}
+                disabled={deleteMutation.isPending}
+                sx={{ borderRadius: 3 }}
+              >
+                {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+              </Button>
               <Chip
                 label={member.status || 'active'}
                 color={member.status === 'active' ? 'success' : 'default'}
@@ -87,7 +165,6 @@ const FacultyDetail: React.FC = () => {
         </Box>
       </Box>
 
-      {/* Content */}
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
@@ -95,7 +172,6 @@ const FacultyDetail: React.FC = () => {
           </Box>
         ) : member ? (
           <Grid container spacing={3}>
-            {/* Faculty Info */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -113,7 +189,6 @@ const FacultyDetail: React.FC = () => {
               </Card>
             </Grid>
 
-            {/* Employment Info */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -128,11 +203,46 @@ const FacultyDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Edit Faculty</DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField label="Full Name" value={editForm.name || ''} onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))} fullWidth />
+            <TextField label="Email" value={editForm.email || ''} onChange={(e) => setEditForm(f => ({ ...f, email: e.target.value }))} fullWidth />
+            <TextField label="Phone" value={editForm.phone || ''} onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))} fullWidth />
+            <TextField label="Employee ID" value={editForm.employee_id || ''} onChange={(e) => setEditForm(f => ({ ...f, employee_id: e.target.value }))} fullWidth />
+            <TextField label="Designation" value={editForm.designation || ''} onChange={(e) => setEditForm(f => ({ ...f, designation: e.target.value }))} fullWidth />
+            <TextField select label="Department" value={editForm.department_id || ''} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value }))} fullWidth>
+              <MenuItem value="">None</MenuItem>
+              {departments.map((d: any) => (
+                <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setEditOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>Cancel</Button>
+          <Button onClick={handleSave} variant="contained" disabled={updateMutation.isPending || !editForm.name} sx={{ borderRadius: 3, px: 3 }}>
+            {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!snackbar}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snackbar?.severity || 'info'} variant="filled" sx={{ borderRadius: 3 }}>
+          {snackbar?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };
 
-// Helper Components
 const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
     {children}
@@ -141,28 +251,8 @@ const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, value }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box
-      component="td"
-      sx={{
-        py: 1.5,
-        pr: 2,
-        fontWeight: 600,
-        color: 'text.secondary',
-        width: 140,
-        verticalAlign: 'top',
-      }}
-    >
-      {label}
-    </Box>
-    <Box
-      component="td"
-      sx={{
-        py: 1.5,
-        color: 'text.primary',
-      }}
-    >
-      {value}
-    </Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 140, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
   </Box>
 );
 

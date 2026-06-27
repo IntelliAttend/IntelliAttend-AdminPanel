@@ -56,7 +56,7 @@ To ensure the system is not just "smart" but also "unbreakable," IntelliAttend l
 
 ### 1. Firebase: The Data & Storage Backbone
 - **Firebase Auth:** Handles the secure login for both faculty and students, ensuring "Student A" is verified using industry-standard protocols.
-- **Cloud Firestore (The Session Brain):** Selected for its ability to handle **highly structured objects**. It stores complex session data (active class, student list, attendance status) and powers the real-time "Seating Grid" on the dashboard through its expressive query capabilities.
+- **PostgreSQL (The Session Brain):** The relational database stores complex session data (active class, student list, attendance status) and powers the real-time "Seating Grid" on the dashboard through its expressive query capabilities.
 - **Cloud Storage for Firebase (The Visual Archive):** The repository for **user-generated content**, specifically high-resolution student profile photos displayed on the SmartBoard. It handles these large binary files efficiently, keeping the database light.
 - **Firebase Cloud Messaging (FCM):** Delivers instant "Session Starting" alerts, ensuring students are ready to scan the moment the class begins.
 

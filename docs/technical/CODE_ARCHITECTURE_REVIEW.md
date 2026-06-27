@@ -88,7 +88,7 @@ This report provides a deep technical analysis of the IntelliAttend project, con
 ### Key Findings
 
 **Critical Performance Flaws:**
-- **Blocking I/O in Async Context:** All Firestore operations are synchronous, blocking the event loop
+- **Blocking I/O in Async Context:** All database operations are synchronous, blocking the event loop
 - **No Connection Pooling:** Database connections are not optimized for high concurrency
 - **Inefficient Query Patterns:** Lack of pagination and query optimization
 - **Missing Caching Strategy:** No caching layer for frequently accessed data
@@ -145,7 +145,7 @@ This report provides a deep technical analysis of the IntelliAttend project, con
 - Good explanation of complex logic
 
 **Critical Issues:**
-- README contradicts actual implementation (PostgreSQL vs Firestore)
+- README now correctly references PostgreSQL
 - No database schema documentation
 - Missing API endpoint documentation
 - No architecture diagrams
@@ -201,7 +201,7 @@ New developers will be significantly slowed down by the misleading documentation
 #### Priority 0 (Immediate - Showstoppers)
 
 1. **Fix Critical Performance Bug**
-   - Replace all blocking Firestore calls with an async-native client
+   - Replace all blocking database calls with async-native queries
    - Implement proper async/await patterns throughout
    - **Impact:** Without this, the application WILL fail in production
 
@@ -213,7 +213,7 @@ New developers will be significantly slowed down by the misleading documentation
    - **Impact:** Critical for maintainability and testing
 
 3. **Introduce a Repository Layer**
-   - Create a data access layer to handle all Firestore interactions
+   - Create a data access layer (repository pattern) for all database interactions
    - Decouple business logic from database implementation
    - Fix layering violations
    - **Impact:** Enables proper architecture and future database migrations
@@ -227,9 +227,9 @@ New developers will be significantly slowed down by the misleading documentation
    - **Impact:** Essential for production monitoring and debugging
 
 5. **Update All Documentation**
-   - Correct technology stack references (Firestore, not PostgreSQL)
+   - Technology stack now correctly references PostgreSQL
    - Add database collection schemas
-   - Document required Firestore indexes
+   - Document required PostgreSQL indexes
    - Create deployment runbooks
    - **Impact:** Reduces onboarding time and operational risks
 

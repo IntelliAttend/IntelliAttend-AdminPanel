@@ -4,7 +4,7 @@
 The system follows a **decoupled Client-Server architecture**. 
 *   **Admin Panel (Client):** A Single Page Application (SPA) for planning and analytics.
 *   **Mobile App (Faculty Mode):** The secure "Remote Control" for starting sessions via biometric authentication.
-*   **Node.js Server (Backend):** The secure gateway that verifies JWTs and role-based permissions before performing any Firestore operations.
+*   **Node.js Server (Backend):** The secure gateway that verifies JWTs and role-based permissions before performing any database operations.
 *   **Communication:** All data exchange occurs via JSON over HTTPS, secured by Firebase Auth JWTs.
 
 ---
@@ -18,51 +18,50 @@ The system follows a **decoupled Client-Server architecture**.
 | **Styling** | Tailwind CSS |
 | **Analytics/Charts** | Recharts |
 | **Backend Runtime** | Node.js with Express.js |
-| **Database** | Firebase Cloud Firestore (NoSQL) |
+| **Database** | PostgreSQL |
 | **Authentication** | Firebase Auth (Google Workspace SSO) |
 | **Hosting** | Vercel (Frontend) & Google Cloud Run (Backend) |
 
 ---
 
-## 3. Database Schema (Firestore Collections)
-To ensure high-speed queries for HOD dashboards, the NoSQL structure is optimized for read-heavy operations:
+## 3. Database Schema (PostgreSQL Tables)
 
-### Collection: `users`
-*   `uid` (String) - Firebase Auth ID
-*   `email` (String) - Restricted to `@mrcet.ac.in`
-*   `role` (String) - `[student, professor, hod, super_admin]`
-*   `name` (String)
-*   `department` (String) - e.g., "CSE"
-*   `assigned_classes` (Array of Objects) - For Professors.
+### Table: `users`
+*   `uid` (VARCHAR) - Firebase Auth ID (PRIMARY KEY)
+*   `email` (VARCHAR) - Restricted to `@mrcet.ac.in` (UNIQUE)
+*   `role` (VARCHAR) - `[student, professor, hod, super_admin]`
+*   `name` (VARCHAR)
+*   `department` (VARCHAR) - e.g., "CSE"
+*   `assigned_classes` (JSONB) - For Professors.
     *   `year`, `section`, `subject`, `subject_code`.
 
-### Collection: `faculty_notes` (New)
-*   `note_id` (String)
-*   `professor_id` (String)
-*   `subject_code` (String)
-*   `content` (String)
-*   `last_updated` (Timestamp)
+### Table: `faculty_notes`
+*   `note_id` (UUID, PRIMARY KEY)
+*   `professor_id` (VARCHAR, FK → users.uid)
+*   `subject_code` (VARCHAR)
+*   `content` (TEXT)
+*   `last_updated` (TIMESTAMPTZ)
 
-### Collection: `students`
-*   `roll_number` (String) - Primary identifier
-*   `section` (String) - e.g., "A", "B"
-*   `batch_year` (Number) - e.g., 2024
-*   `linked_uid` (String) - Reference to `users` collection
+### Table: `students`
+*   `roll_number` (VARCHAR, PRIMARY KEY)
+*   `section` (VARCHAR) - e.g., "A", "B"
+*   `batch_year` (INTEGER) - e.g., 2024
+*   `linked_uid` (VARCHAR, FK → users.uid)
 
-### Collection: `sessions` (SmartBoard Sessions)
-*   `session_id` (String)
-*   `professor_id` (String)
-*   `subject_code` (String)
-*   `timestamp_start` (Timestamp)
-*   `status` (String) - `[active, closed]`
-*   `trigger_source` (String) - MUST be `mobile_biometric`.
+### Table: `sessions` (SmartBoard Sessions)
+*   `session_id` (UUID, PRIMARY KEY)
+*   `professor_id` (VARCHAR, FK → users.uid)
+*   `subject_code` (VARCHAR)
+*   `timestamp_start` (TIMESTAMPTZ)
+*   `status` (VARCHAR) - `[active, closed]`
+*   `trigger_source` (VARCHAR) - MUST be `mobile_biometric`.
 
-### Collection: `attendance_logs`
-*   `log_id` (String)
-*   `session_id` (String)
-*   `student_roll` (String)
-*   `timestamp` (Timestamp)
-*   `sync_method` (String) - `[live, offline_sync, manual_override]`
+### Table: `attendance_logs`
+*   `log_id` (UUID, PRIMARY KEY)
+*   `session_id` (UUID, FK → sessions.session_id)
+*   `student_roll` (VARCHAR, FK → students.roll_number)
+*   `timestamp` (TIMESTAMPTZ)
+*   `sync_method` (VARCHAR) - `[live, offline_sync, manual_override]`
 
 ---
 
@@ -101,5 +100,5 @@ All endpoints require a valid JWT in the `Authorization` header.
 ## 6. Performance Optimization
 *   **Server-Side Pagination:** `GET /api/analytics/defaulters` uses `limit` and `offset` for large datasets.
 *   **MUI Lazy Loading:** Frontend renders rows as they enter the viewport.
-*   **TanStack Caching:** `staleTime` set to 5 minutes for historical analytics to minimize redundant Firestore reads.
+*   **TanStack Caching:** `staleTime` set to 5 minutes for historical analytics to minimize redundant database reads.
 *   **Bundle Optimization:** Tree-shaking enabled via Vite to keep the initial load under 200kb.

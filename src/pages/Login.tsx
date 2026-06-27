@@ -29,18 +29,22 @@ const Login: React.FC = () => {
       const tokenResult = await fbUser.getIdTokenResult(true);
       const backendRole = (tokenResult.claims?.role as string) || '';
 
-      // Step 3: Gate on admin / super_admin role
-      if (backendRole !== 'admin' && backendRole !== 'super_admin') {
+      // Step 3: Gate on known roles
+      if (!['admin', 'super_admin', 'faculty', 'student'].includes(backendRole)) {
         await auth.signOut();
-        setError('Access denied. Administrator privileges required.');
+        setError('Access denied. Unknown role.');
         return;
       }
 
       // Step 4: Synchronize local state
       setUser(fbUser);
       setToken(tokenResult.token);
-      setRole(backendRole);
-      navigate('/');
+      setRole(backendRole as any);
+
+      // Step 5: Redirect based on role
+      if (backendRole === 'faculty') navigate('/dashboard/faculty');
+      else if (backendRole === 'student') navigate('/dashboard/student');
+      else navigate('/');
     } catch (err: unknown) {
       console.error('Login Error:', err);
       const message = err instanceof Error ? err.message : 'Authentication failed';

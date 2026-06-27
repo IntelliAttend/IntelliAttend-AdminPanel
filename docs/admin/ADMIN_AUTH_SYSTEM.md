@@ -8,7 +8,7 @@ Unlike students and faculty who use Firebase Phone Authentication, Admins and Su
 
 ### Components
 1.  **Hashed Security**: Passwords are never stored in plain text. We use `bcrypt` via the `app.core.security` module to generate secure hashes.
-2.  **Repository Integration**: Administrative data is stored in the `users` collection within Firestore, alongside student/faculty profiles for unified RBAC (Role-Based Access Control).
+2.  **Repository Integration**: Administrative data is stored in the `users` table in PostgreSQL, alongside student/faculty profiles for unified RBAC (Role-Based Access Control).
 3.  **Audit Service**: A dedicated `AuditService` captures every sensitive action and authentication event, providing an immutable trail for security compliance.
 
 ## Authentication Flow

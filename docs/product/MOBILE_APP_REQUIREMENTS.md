@@ -44,7 +44,7 @@ To build this project, you need:
 ### Firebase Integration
 *Requires `google-services.json` in `app/` folder.*
 -   **Auth:** User authentication.
--   **Firestore:** Real-time NoSQL database.
+-   **PostgreSQL:** Primary database with REST API.
 -   **Messaging (FCM):** Push notifications.
 -   **Analytics:** User usage data.
 

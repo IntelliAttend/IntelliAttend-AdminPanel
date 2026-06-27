@@ -9,7 +9,7 @@ sequenceDiagram
     participant SA as Super Admin
     participant CA as College Admin
     participant F as Faculty (Mobile/Web)
-    participant BE as Backend (FastAPI + Firestore)
+    participant BE as Backend (FastAPI + PostgreSQL)
     participant SB as SmartBoard (Classroom)
     participant S as Student (Mobile App)
 
@@ -37,8 +37,8 @@ sequenceDiagram
     BE->>BE: Run Trust Engine (Score-based)
     BE-->>S: Return Result (Accept/Reject)
 
-    Note over BE, SB: 5. Real-Time Feedback (Firestore Sync)
-    BE->>BE: Update Firestore Seating Grid
+    Note over BE, SB: 5. Real-Time Feedback (PostgreSQL + WS)
+    BE->>BE: Update PostgreSQL Seating Grid
     BE-->>SB: Live Update (Student seat turns GREEN)
     BE-->>F: Live Update Dashboard
 ```
@@ -57,10 +57,10 @@ sequenceDiagram
     *   **QR Rotation:** The backend "pushes" a new token every 5 seconds. This is more efficient than the SmartBoard "asking" for a token every 5 seconds.
     *   **Low Latency:** Ensures the QR code on the screen never stays valid for more than the rotation window.
 
-### 3. Firestore Real-Time Sync (Document Handlers)
+### 3. PostgreSQL + WebSocket Real-Time Sync
 *   **Used By:** Faculty App, SmartBoard, and Student App.
 *   **Purpose:** 
-    *   **Seating Grid:** As the Backend marks a student "Present," the Firestore document for that session updates. The SmartBoard and Faculty app are "listening" to this document and update the UI instantly (seat turning green).
+    *   **Seating Grid:** As the Backend marks a student "Present," the PostgreSQL row for that session updates. The SmartBoard and Faculty app are "listening" to this document and update the UI instantly (seat turning green).
     *   **Status Updates:** Students see their history update without refreshing.
 
 ### 4. Push Notifications (FCM)

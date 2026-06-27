@@ -159,7 +159,7 @@
 
 ### 🗄️ Primary Database
 
-**Cloud Firestore**
+**PostgreSQL**
 
 **Why**
 

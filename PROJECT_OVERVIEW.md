@@ -27,7 +27,7 @@ IntelliAttend/
 ├── mobile-faculty/            # Kotlin Android Faculty App
 ├── smartboard-portal/         # Vanilla JS Web Portal
 ├── docs/                      # Comprehensive documentation
-│   ├── DATABASE.md           # Firestore schemas & indexes
+│   ├── DATABASE.md           # PostgreSQL schemas & indexes
 │   ├── CODE_ARCHITECTURE_REVIEW.md
 │   └── SETUP.md              # Environment setup
 └── README.md
@@ -41,8 +41,8 @@ IntelliAttend/
 
 - Python 3.11+
 - Node.js 18+ (for SmartBoard)
-- Firebase Project with Fire store enabled
-- Google Cloud Service Account Key
+- PostgreSQL 16+ database
+- Firebase Project for Authentication
 
 ### 1. Backend Setup
 
@@ -58,13 +58,12 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Set up Firebase
-# 1. Download serviceAccountKey.json from Firebase Console
-# 2. Place in backend/ directory
+# Set up PostgreSQL
+# Ensure PostgreSQL is running and create the database
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your Firebase project settings
+# Edit .env with your database and Firebase Auth settings
 
 # Run server
 uvicorn main:app --reload
@@ -98,36 +97,46 @@ cd mobile-faculty
 
 ---
 
-## 🗄️ Database Setup (Firestore)
+## 🗄️ Database Setup (PostgreSQL)
 
-### Firebase Project Setup
+### PostgreSQL Setup
 
-1. **Create Firebase Project:** [Firebase Console](https://console.firebase.google.com/)
-2. **Enable Firestore:** Database → Create Database → Production Mode
-3. **Download Service Account Key:**
-   - Project Settings → Service Accounts
-   - Generate New Private Key
-   - Save as `serviceAccountKey.json` in `/backend`
+1. **Install PostgreSQL 16+** (if not already installed):
+   ```bash
+   # macOS
+   brew install postgresql@16
+   
+   # Ubuntu/Debian
+   sudo apt install postgresql-16
+   ```
+
+2. **Create Database:**
+   ```bash
+   createdb intelliattend
+   ```
+
+3. **Run Migrations:**
+   ```bash
+   cd backend
+   alembic upgrade head
+   ```
 
 ### Configure Backend
 
 ```python
 # backend/app/core/config.py
+DATABASE_URL = "postgresql+asyncpg://user:pass@localhost:5432/intelliattend"
 FIREBASE_PROJECT_ID = "your-project-id"
-GOOGLE_APPLICATION_CREDENTIALS = "serviceAccountKey.json"
 ```
 
-### Create Composite Indexes
+### Run Seed Data (Optional)
 
 ```bash
-# Required for performance
 cd backend
-python scripts/create_firestore_indexes.py
+python scripts/seed_database.py
 ```
 
-**Manual Alternative:** Firebase Console → Firestore → Indexes → Add Index
-
-See [DATABASE.md](docs/DATABASE.md) for complete schema documentation and index definitions.
+See [DATABASE.md](docs/DATABASE.md) for complete schema documentation.
 
 ---
 
@@ -137,8 +146,8 @@ See [DATABASE.md](docs/DATABASE.md) for complete schema documentation and index 
 
 **Backend:**
 - FastAPI (Python 3.11)
-- Google Cloud Firestore (Async Client)
-- Firebase Admin SDK
+- PostgreSQL 16+ (via SQLAlchemy + asyncpg)
+- Firebase Admin SDK (Auth only)
 - JWT Authentication
 - WebSockets (real-time)
 
@@ -158,11 +167,6 @@ See [DATABASE.md](docs/DATABASE.md) for complete schema documentation and index 
 All database access uses the Repository Pattern for maintainability and testability:
 
 ```python
-# ❌ OLD: Direct Firestore access
-db = firestore.client()
-doc = db.collection('users').document(id).get()
-
-# ✅ NEW: Repository pattern
 user_repo = UserRepository()
 user = await user_repo.get_by_id(id)
 ```
@@ -194,7 +198,7 @@ See `/backend/app/repositories/` for implementations.
 
 | Document | Purpose |
 |----------|---------|
-| [DATABASE.md](docs/DATABASE.md) | Firestore schemas, indexes, best practices |
+| [DATABASE.md](docs/DATABASE.md) | PostgreSQL schemas, indexes, best practices |
 | [SETUP.md](docs/SETUP.md) | Detailed environment setup guide |
 | [CODE_ARCHITECTURE_REVIEW.md](docs/CODE_ARCHITECTURE_REVIEW.md) | Architecture analysis & improvements |
 | [API Documentation](http://localhost:8000/docs) | Interactive Swagger UI (when server running) |
@@ -227,7 +231,7 @@ pytest --cov=app tests/
 |-------|--------|------------|
 | **Phase 1:** Stabilize Foundation | ✅ Complete | 100% |
 | - Structured Logging | ✅ | 100+ print() → logger |
-| - Async Firestore Migration | ✅ | 24+ await keywords |
+| - Async PostgreSQL Migration | ✅ | Complete |
 | **Phase 2:** Refactor for Maintainability | ✅ Complete | 100% |
 | - Repository Layer | ✅ | 5 repositories |
 | - Service Decomposition | ✅ | 419 lines → 18+ methods |
@@ -322,4 +326,4 @@ DEBUG=false
 For questions, issues, or contributions:
 - See [CONTRIBUTING.md](docs/CONTRIBUTING.md)
 - Open an issue on GitHub
-- Check [DATABASE.md](docs/DATABASE.md) for Firestore questions
+- Check [DATABASE.md](docs/DATABASE.md) for database questions

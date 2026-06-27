@@ -21,11 +21,12 @@ import {
   MenuItem,
   CircularProgress,
 } from '@mui/material'
-import { useFirestoreHeartbeat } from '@shared/hooks/useFirestoreHeartbeat'
+import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
 import {
+  BarChart3,
   Menu as MenuIcon,
   LayoutDashboard,
   Users,
@@ -44,6 +45,7 @@ import {
   Bell,
   Monitor,
   AlertOctagon,
+  FileUp,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -66,6 +68,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Notifications', icon: <Bell size={20} />,            path: '/dashboard/infrastructure/notifications',    allowedAxes: ['infra'] },
   { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/infrastructure/timetable',        allowedAxes: ['infra'] },
   { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/infrastructure/slot-definitions', allowedAxes: ['infra'] },
+  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/infrastructure/resources',   allowedAxes: ['infra'] },
   { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/infrastructure/smartboards/emergency', allowedAxes: ['infra'] },
 
   // --- Academic (Admins) ---
@@ -78,7 +81,21 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Faculty',       icon: <UserSquare2 size={20} />,     path: '/dashboard/academic/faculty',                allowedAxes: ['academic'] },
   { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/academic/timetable',              allowedAxes: ['academic'] },
   { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/academic/slot-definitions',       allowedAxes: ['academic'] },
+  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/academic/resources',   allowedAxes: ['academic'] },
+  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/academic/resources',   allowedAxes: ['academic'] },
   { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/academic/smartboards/emergency', allowedAxes: ['academic'] },
+
+  // --- Faculty Self-Service ---
+  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/faculty',                        allowedAxes: ['faculty'] },
+  { text: 'My Resources',  icon: <FileUp size={20} />,          path: '/dashboard/faculty/resources',              allowedAxes: ['faculty'] },
+  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/faculty/timetable',              allowedAxes: ['faculty'] },
+  { text: 'Sessions',      icon: <History size={20} />,         path: '/dashboard/faculty/sessions',               allowedAxes: ['faculty'] },
+
+  // --- Student Self-Service ---
+  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/student',                         allowedAxes: ['student'] },
+  { text: 'Resources',     icon: <FileUp size={20} />,          path: '/dashboard/student/resources',              allowedAxes: ['student'] },
+  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/student/timetable',              allowedAxes: ['student'] },
+  { text: 'Attendance',    icon: <BarChart3 size={20} />,        path: '/dashboard/student/attendance',            allowedAxes: ['student'] },
 ]
 
 interface LayoutProps {
@@ -120,7 +137,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, role, claims } = useAuthStore()
-  const isConnected = useFirestoreHeartbeat()
+  const isConnected = useApiHeartbeat()
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const accessibleRoutes = masterSidebarConfig.filter((r) => r.allowedAxes.includes(currentAxis))

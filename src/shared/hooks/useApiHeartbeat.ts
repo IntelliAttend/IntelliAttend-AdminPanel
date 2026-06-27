@@ -3,9 +3,8 @@ import apiClient from '@config/apiClient'
 
 /**
  * Monitors API server connectivity.
- * Replaces the old Firestore heartbeat — no Firestore used.
  */
-export const useFirestoreHeartbeat = () => {
+export const useApiHeartbeat = () => {
   const [connected, setConnected] = useState(true)
 
   useEffect(() => {

@@ -43,6 +43,15 @@ import SmartBoards from '@features/smartboards/pages/SmartBoards'
 import SmartBoardDetail from '@features/smartboards/pages/SmartBoardDetail'
 import SmartBoardNotify from '@features/smartboards/pages/SmartBoardNotify'
 import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
+import Resources from '@features/resources/pages/FacultyResources'
+import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
+import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
+import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
+import FacultySessions from '@features/faculty-self/pages/FacultySessions'
+import StudentDashboard from '@features/student-self/pages/StudentDashboard'
+import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
+import StudentTimetable from '@features/student-self/pages/StudentTimetable'
+import StudentAttendance from '@features/student-self/pages/StudentAttendance'
 
 // ─── Full-screen loader — used ONLY for login page ────────────────────────────
 const GlobalLoader = () => {
@@ -81,6 +90,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             const axis = (claims.clearance_axis as string) || mapRoleToAxis(claims.role as string)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
+            else if (axis === 'faculty') navigate('/dashboard/faculty')
+            else if (axis === 'student') navigate('/dashboard/student')
             else navigate('/')
           }
         } catch (error) {
@@ -104,6 +115,8 @@ function mapRoleToAxis(role: string): string {
   switch (role) {
     case 'admin':       return 'academic'
     case 'super_admin': return 'infra'
+    case 'faculty':     return 'faculty'
+    case 'student':     return 'student'
     default:            return 'unknown'
   }
 }
@@ -115,6 +128,8 @@ const RootRedirector = () => {
     const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
     if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic', { replace: true })
     else if (axis === 'infra') navigate('/dashboard/infrastructure', { replace: true })
+    else if (axis === 'faculty') navigate('/dashboard/faculty', { replace: true })
+    else if (axis === 'student') navigate('/dashboard/student', { replace: true })
     else navigate('/login', { replace: true })
   }, [claims, role, navigate])
   return <GlobalLoader />
@@ -175,6 +190,23 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="resources"             element={<Resources />} />
+              </Route>
+
+              {/* ── Faculty Self-Service ──────────────────────────────────── */}
+              <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
+                <Route index                     element={<FacultyDashboard />} />
+                <Route path="resources"          element={<FacultyResourcesSelf />} />
+                <Route path="timetable"          element={<FacultyTimetable />} />
+                <Route path="sessions"           element={<FacultySessions />} />
+              </Route>
+
+              {/* ── Student Self-Service ──────────────────────────────────── */}
+              <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
+                <Route index                     element={<StudentDashboard />} />
+                <Route path="resources"          element={<StudentResourcesSelf />} />
+                <Route path="timetable"          element={<StudentTimetable />} />
+                <Route path="attendance"         element={<StudentAttendance />} />
               </Route>
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
@@ -198,6 +230,7 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="resources"             element={<Resources />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/404" replace />} />

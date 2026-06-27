@@ -12,7 +12,7 @@ This guide walks you through setting up the IntelliAttend development environmen
 - **Node.js:** 18.x or higher (for SmartBoard portal)
 - **Git:** Latest version
 - **Android Studio:** Latest (for mobile apps)
-- **Firebase Account:** Google Cloud project with Firestore enabled
+- **PostgreSQL 16+:** Relational database
 
 ### Operating Systems
 
@@ -30,8 +30,8 @@ This guide walks you through setting up the IntelliAttend development environmen
 |------------|---------|---------|
 | **FastAPI** | 0.104+ | Web framework |
 | **Python** | 3.11+ | Programming language |
-| **Firestore** | Latest | NoSQL database (Google Cloud) |
-| **Firebase Admin SDK** | Latest | Firebase integration |
+| **PostgreSQL** | 16+ | Relational database |
+| **Firebase Admin SDK** | Latest | Firebase Auth integration |
 | **Uvicorn** | Latest | ASGI server |
 | **Pydantic** | 2.x | Data validation |
 | **JWT** | Latest | Authentication tokens |
@@ -64,47 +64,49 @@ This guide walks you through setting up the IntelliAttend development environmen
 
 ---
 
-## Part 1: Firebase & Firestore Setup
+## Part 1: PostgreSQL Setup
 
-### 1.1 Create Firebase Project
+### 1.1 Install PostgreSQL 16+
 
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Click "Add Project"
-3. Enter project name: `intelliattend-dev` (or your choice)
-4. Disable Google Analytics (optional for development)
-5. Click "Create Project"
+```bash
+# macOS
+brew install postgresql@16
 
-### 1.2 Enable Firestore
+# Ubuntu/Debian
+sudo apt install postgresql-16
 
-1. In Firebase Console → Build → Firestore Database
-2. Click "Create Database"
-3. Start in **Production Mode**
-4. Choose region closest to you (e.g., `us-central1`)
-5. Click "Enable"
+# Windows
+# Download from https://www.postgresql.org/download/windows/
+```
 
-### 1.3 Download Service Account Key
+### 1.2 Start PostgreSQL
 
-1. Project Settings (gear icon) → Service Accounts
-2. Click "Generate New Private Key"
-3. Save file as `serviceAccountKey.json`
-4. **IMPORTANT:** Keep this file secure, never commit to Git
+```bash
+# macOS (if using brew services)
+brew services start postgresql@16
 
-### 1.4 Create Firestore Indexes
+# Linux
+sudo systemctl start postgresql
+```
 
-Run this script after backend setup:
+### 1.3 Create Database
+
+```bash
+createdb intelliattend
+```
+
+### 1.4 Configure Environment Variables
+
+```bash
+DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/intelliattend
+```
+
+### 1.5 Run Migrations
 
 ```bash
 cd backend
-python scripts/create_firestore_indexes.py
+alembic upgrade head
 ```
-
-**Or create manually in Firebase Console → Firestore → Indexes:**
-
-Required composite indexes:
-- `users`: `email` (ASC) + `role` (ASC)
-- `student_attendance`: `student_id` (ASC) + `session_id` (ASC)
-- `student_attendance`: `session_id` (ASC) + `marked_at` (DESC)
-- `sessions`: `faculty_id` (ASC) + `status` (ASC)
 
 ---
 
@@ -140,7 +142,10 @@ cp .env.example .env
 Edit `.env` file:
 
 ```bash
-# Firebase Configuration
+# Database Configuration
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/intelliattend
+
+# Firebase Auth Configuration
 FIREBASE_PROJECT_ID=intelliattend-dev
 GOOGLE_APPLICATION_CREDENTIALS=serviceAccountKey.json
 
@@ -170,14 +175,14 @@ WIFI_RSSI_MIN_DBM=-75
 BLE_RSSI_THRESHOLD=-70
 ```
 
-### 2.5 Place Service Account Key
+### 2.5 Place Service Account Key (Firebase Auth)
 
 Copy `serviceAccountKey.json` to `/backend` directory:
 
 ```bash
 # Structure should be:
 backend/
-├── serviceAccountKey.json  ← HERE
+├── serviceAccountKey.json  ← HERE (Firebase Auth only)
 ├── main.py
 ├── requirements.txt
 └── .env
@@ -280,7 +285,7 @@ Same configuration process as student app.
 
 ```bash
 cd backend
-python scripts/seed_firestore.py
+python scripts/seed_database.py
 ```
 
 This creates:
@@ -324,11 +329,11 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 
 Should return JWT token.
 
-### 6.3 Check Firestore Connection
+### 6.3 Check Database Connection
 
 ```bash
 cd backend
-python -c "from app.core.firebase import db; print('✅ Firestore Connected' if db else '❌ Failed')"
+python -c "from app.core.database import check_connection; print('✅ PostgreSQL Connected' if check_connection() else '❌ Failed')"
 ```
 
 ---
@@ -354,16 +359,14 @@ source venv/bin/activate
 **Solution:**
 1. Check `serviceAccountKey.json` exists in `/backend`
 2. Verify `FIREBASE_PROJECT_ID` matches your Firebase project
-3. Ensure service account has Firestore permissions
 
 ---
 
-**Problem:** "Missing index" error in logs
+**Problem:** `Missing index` error
 
 **Solution:**
 ```bash
-python scripts/create_firestore_indexes.py
-# OR create manually via Firebase Console
+alembic upgrade head
 ```
 
 ---
@@ -460,7 +463,7 @@ Key considerations:
 
 ## Getting Help
 
-1. Check [DATABASE.md](DATABASE.md) for Firestore questions
+1. Check [DATABASE.md](DATABASE.md) for database questions
 2. Review [CODE_ARCHITECTURE_REVIEW.md](CODE_ARCHITECTURE_REVIEW.md) for architecture
 3. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines
 4. Open GitHub issue for bugs

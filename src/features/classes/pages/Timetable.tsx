@@ -77,6 +77,42 @@ interface SlotDef {
   isBreak: boolean
 }
 
+const getSubjectShortName = (name: string, code: string) => {
+  if (!name || name === 'N/A') return code;
+  
+  const customMap: Record<string, string> = {
+    'Knowledge Representation and Reasoning': 'KRR',
+    'Full Stack Development': 'FSD',
+    'Big Data Analytics': 'BDA',
+    'Scripting Languages': 'SL',
+    'Software Engineering': 'SE',
+    'Professional Skill Development-II': 'PSD-II',
+    'Professional Skill Development': 'PSD',
+    'Application Development-II': 'AD-II',
+    'Application Development': 'AD',
+    'IoT and Its Applications': 'IoT',
+    'Big Data Analytics Lab': 'BDA Lab',
+    'Full Stack Development Lab': 'FSD Lab',
+  }
+  
+  const matched = Object.keys(customMap).find(k => k.toLowerCase() === name.toLowerCase().trim());
+  if (matched) return customMap[matched];
+
+  const ignoreWords = ['and', 'its', 'of', 'to', 'in', 'for', 'with', 'the', 'a', 'an'];
+  const words = name.split(/[\s_-]+/);
+  const acronym = words
+    .filter(word => word && !ignoreWords.includes(word.toLowerCase()))
+    .map(word => {
+      if (/^[IVXLCDM]+$/i.test(word) || /^\d+$/.test(word)) {
+        return word;
+      }
+      return word[0].toUpperCase();
+    })
+    .join('');
+    
+  return acronym || code;
+}
+
 const Timetable: React.FC = () => {
   const theme = useTheme()
   const { classes, loading, error, refetch } = useClasses()
@@ -323,6 +359,25 @@ const Timetable: React.FC = () => {
     }
   }
 
+  const handleSaveOverride = async () => {
+    if (!editingSlot) return
+    try {
+      const todayStr = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD local timezone
+      await AdminService.overrideTimetableSlot(
+        editingSlot.id,
+        todayStr,
+        formData.classTeacher,
+        formData.room
+      )
+      setSnackbar({ message: 'Ad-hoc override saved successfully for today', severity: 'success' })
+      handleClose()
+      refetch()
+    } catch (err) {
+      console.error('Failed to save ad-hoc override:', err)
+      setSnackbar({ message: 'Failed to save ad-hoc override', severity: 'error' })
+    }
+  }
+
   const handleDelete = async (id: string) => {
     if (
       window.confirm(
@@ -369,16 +424,30 @@ const Timetable: React.FC = () => {
       field: 'subjectName',
       headerName: 'Subject',
       width: 220,
-      renderCell: (params: GridRenderCellParams) => (
-        <Box sx={{ py: 1 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {params.value}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {params.row.subjectCode}
-          </Typography>
-        </Box>
-      ),
+      renderCell: (params: GridRenderCellParams) => {
+        const isLab = params.value?.toLowerCase().includes('lab')
+        return (
+          <Box sx={{ py: 1 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {params.value}
+              </Typography>
+              {isLab && (
+                <Chip
+                  size="small"
+                  label="Lab"
+                  color="secondary"
+                  variant="outlined"
+                  sx={{ height: 16, fontSize: '0.6rem', fontWeight: 700, px: 0.5 }}
+                />
+              )}
+            </Stack>
+            <Typography variant="caption" color="text.secondary">
+              {params.row.subjectCode}
+            </Typography>
+          </Box>
+        )
+      },
     },
     {
       field: 'room',
@@ -767,38 +836,58 @@ const Timetable: React.FC = () => {
                               },
                             }}
                           >
-                            {slot ? (
-                              <Box>
-                                <Typography
-                                  className="cell-subject"
-                                  variant="subtitle2"
-                                  sx={{
-                                    fontWeight: 800,
-                                    color: 'primary.main',
-                                    fontSize: '0.9rem',
-                                    letterSpacing: '0.03em',
-                                    transition: 'transform 0.2s ease-in-out',
-                                  }}
-                                >
-                                  {slot.subjectCode ||
-                                    slot.subjectName.substring(0, 4).toUpperCase()}
-                                </Typography>
-                                {slot.room && slot.room !== 'N/A' && (
-                                  <Chip
-                                    size="small"
-                                    label={`R: ${slot.room}`}
+                            {slot ? (() => {
+                              const isLab = slot.subjectName.toLowerCase().includes('lab')
+                              return (
+                                <Box>
+                                  <Typography
+                                    className="cell-subject"
+                                    variant="subtitle2"
                                     sx={{
-                                      mt: 1,
-                                      height: 18,
-                                      fontSize: '0.65rem',
-                                      fontWeight: 600,
-                                      bgcolor: alpha(theme.palette.text.secondary, 0.05),
-                                      color: 'text.secondary',
+                                      fontWeight: 800,
+                                      color: isLab ? 'secondary.main' : 'primary.main',
+                                      fontSize: '0.9rem',
+                                      letterSpacing: '0.03em',
+                                      transition: 'transform 0.2s ease-in-out',
                                     }}
-                                  />
-                                )}
-                              </Box>
-                            ) : (
+                                  >
+                                    {getSubjectShortName(slot.subjectName, slot.subjectCode)}
+                                  </Typography>
+                                  {slot.overrideFacultyId ? (
+                                    <Chip
+                                      size="small"
+                                      label={`R: ${slot.overrideRoom || slot.room} (Sub)`}
+                                      color="warning"
+                                      sx={{
+                                        mt: 1,
+                                        height: 18,
+                                        fontSize: '0.65rem',
+                                        fontWeight: 700,
+                                      }}
+                                    />
+                                  ) : (
+                                    slot.room && slot.room !== 'N/A' && (
+                                      <Chip
+                                        size="small"
+                                        label={`R: ${slot.room}`}
+                                        color={isLab ? 'secondary' : 'default'}
+                                        variant={isLab ? 'outlined' : 'filled'}
+                                        sx={{
+                                          mt: 1,
+                                          height: 18,
+                                          fontSize: '0.65rem',
+                                          fontWeight: 600,
+                                          ...(!isLab && {
+                                            bgcolor: alpha(theme.palette.text.secondary, 0.05),
+                                            color: 'text.secondary',
+                                          })
+                                        }}
+                                      />
+                                    )
+                                  )}
+                                </Box>
+                              )
+                            })() : (
                               <Typography
                                 variant="caption"
                                 sx={{ color: 'text.disabled', fontWeight: 600, opacity: 0.5 }}
@@ -947,9 +1036,26 @@ const Timetable: React.FC = () => {
                   <Typography variant="body1" sx={{ fontWeight: 800 }}>
                     {selectedSlot.subjectName}
                   </Typography>
-                  <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700 }}>
+                  <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700, mb: 1 }}>
                     {selectedSlot.subjectCode}
                   </Typography>
+                  {selectedSlot.subjectName.toLowerCase().includes('lab') ? (
+                    <Chip
+                      size="small"
+                      label="Practical / Lab Class"
+                      color="secondary"
+                      variant="outlined"
+                      sx={{ fontWeight: 700, fontSize: '0.7rem', height: 20 }}
+                    />
+                  ) : (
+                    <Chip
+                      size="small"
+                      label="Theory / Lecture Class"
+                      color="primary"
+                      variant="outlined"
+                      sx={{ fontWeight: 700, fontSize: '0.7rem', height: 20 }}
+                    />
+                  )}
                 </Box>
 
                 <Grid container spacing={2}>
@@ -986,8 +1092,8 @@ const Timetable: React.FC = () => {
                     </Typography>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <MapPin size={16} color={theme.palette.text.secondary} />
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                        {selectedSlot.room || 'N/A'}
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: selectedSlot.overrideRoom ? 'warning.main' : 'inherit' }}>
+                        {selectedSlot.overrideRoom || selectedSlot.room || 'N/A'}
                       </Typography>
                     </Stack>
                   </Grid>
@@ -1001,32 +1107,66 @@ const Timetable: React.FC = () => {
                   >
                     ASSIGNED FACULTY
                   </Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <Avatar
-                      sx={{
-                        width: 36,
-                        height: 36,
-                        fontSize: '0.95rem',
-                        fontWeight: 700,
-                        bgcolor: theme.palette.secondary?.main || theme.palette.primary.main,
-                        color: theme.palette.primary.contrastText,
-                      }}
-                    >
-                      {selectedSlot.classTeacher.charAt(0).toUpperCase()}
-                    </Avatar>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
-                        {selectedSlot.classTeacher}
+                  {selectedSlot.overrideFacultyId ? (
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1.5} alignItems="center">
+                        <Avatar
+                          sx={{
+                            width: 36,
+                            height: 36,
+                            fontSize: '0.95rem',
+                            fontWeight: 700,
+                            bgcolor: theme.palette.warning.main,
+                            color: theme.palette.warning.contrastText,
+                          }}
+                        >
+                          {(selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId).charAt(0).toUpperCase()}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: 'warning.main' }}>
+                            {selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="warning.main"
+                            sx={{ display: 'block', fontSize: '0.75rem', fontWeight: 600 }}
+                          >
+                            Substitute Today
+                          </Typography>
+                        </Box>
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        Original: {selectedSlot.classTeacher}
                       </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: 'block', fontSize: '0.75rem' }}
+                    </Stack>
+                  ) : (
+                    <Stack direction="row" spacing={1.5} alignItems="center">
+                      <Avatar
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          fontSize: '0.95rem',
+                          fontWeight: 700,
+                          bgcolor: theme.palette.secondary?.main || theme.palette.primary.main,
+                          color: theme.palette.primary.contrastText,
+                        }}
                       >
-                        Primary Instructor
-                      </Typography>
-                    </Box>
-                  </Stack>
+                        {selectedSlot.classTeacher.charAt(0).toUpperCase()}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
+                          {selectedSlot.classTeacher}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: 'block', fontSize: '0.75rem' }}
+                        >
+                          Primary Instructor
+                        </Typography>
+                      </Box>
+                    </Stack>
+                  )}
                 </Box>
               </Stack>
             </DialogContent>
@@ -1346,18 +1486,31 @@ const Timetable: React.FC = () => {
             </Stack>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 3 }}>
+        <DialogActions sx={{ p: 3, display: 'flex', justifyContent: 'space-between', width: '100%' }}>
           <Button onClick={handleClose} color="inherit" sx={{ borderRadius: 3 }}>
             Cancel
           </Button>
-          <Button
-            onClick={handleSave}
-            variant="contained"
-            disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
-            sx={{ borderRadius: 3, px: 3 }}
-          >
-            {editingSlot ? 'Update Slot' : 'Create Slot'}
-          </Button>
+          <Stack direction="row" spacing={1.5}>
+            {editingSlot && (
+              <Button
+                onClick={handleSaveOverride}
+                variant="outlined"
+                color="secondary"
+                disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
+                sx={{ borderRadius: 3, px: 2, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
+              >
+                Update for Today Only
+              </Button>
+            )}
+            <Button
+              onClick={handleSave}
+              variant="contained"
+              disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
+              sx={{ borderRadius: 3, px: 3 }}
+            >
+              {editingSlot ? 'Update Permanently' : 'Create Slot'}
+            </Button>
+          </Stack>
         </DialogActions>
       </Dialog>
 

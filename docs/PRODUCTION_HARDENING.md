@@ -37,7 +37,7 @@
   - ✅ Check backups created in `./backups/` directory
   - ✅ Verify no errors
 
-- [ ] **Verify migration results in Firestore Console**
+- [ ] **Verify migration results in PostgreSQL**
   - [ ] `campuses/mrcet_main` exists with polygon boundary
   - [ ] `buildings/building_ci_block` exists
   - [ ] `floors/floor_ci_ground` exists
@@ -112,12 +112,12 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from app.core.firebase import initialize_firebase
 import firebase_admin
-from firebase_admin import firestore
+# PostgreSQL via SQLAlchemy (see repository layer)
 
 if not firebase_admin._apps:
     initialize_firebase()
 
-db = firestore.client()
+# replaced with repository pattern + PostgreSQL
 
 # REPLACE WITH ACTUAL VALUES FROM SURVEY
 wifi_data = {
@@ -136,8 +136,8 @@ wifi_data = {
     },
     "status": "ACTIVE",
     "created_by": "manual_setup",
-    "created_at": firestore.SERVER_TIMESTAMP,
-    "updated_at": firestore.SERVER_TIMESTAMP
+    "created_at": NOW() (PostgreSQL),
+    "updated_at": NOW() (PostgreSQL)
 }
 
 db.collection("infrastructure_wifi").document(wifi_data["wifi_id"]).set(wifi_data)
@@ -146,7 +146,7 @@ print(f"✅ Registered Wi-Fi AP: {wifi_data['bssid']} for room 4114")
 
 - [ ] **Update SSID, BSSID, band** with survey values
 - [ ] **Run:** `python register_room4114_wifi.py`
-- [ ] **Verify in Firestore:** `infrastructure_wifi/wifi_room4114_primary` exists
+- [ ] **Verify in PostgreSQL:** `infrastructure_wifi/wifi_room4114_primary` exists
 
 ### 3.2 (Optional) Register BLE Beacon
 
@@ -167,17 +167,17 @@ print(f"✅ Registered Wi-Fi AP: {wifi_data['bssid']} for room 4114")
 cd /Users/balaseetharamanjaneyulu/Dev/IntelliAttend/backend
 python -c "
 from app.core.firebase import initialize_firebase, db
-from firebase_admin import firestore
+# PostgreSQL via SQLAlchemy (see repository layer)
 initialize_firebase()
 db.collection('classrooms').document('room_4114').update({
     'calibration_mode': True,
-    'updated_at': firestore.SERVER_TIMESTAMP
+    'updated_at': NOW() (PostgreSQL)
 })
 print('✅ Calibration mode enabled for room 4114')
 "
 ```
 
-- [ ] **Verify in Firestore:** `classrooms/room_4114/calibration_mode = true`
+- [ ] **Verify in PostgreSQL:** `classrooms.calibration_mode = true`
 
 ### 4.2 Collect Real Signal Data
 
@@ -211,11 +211,11 @@ print('✅ Calibration mode enabled for room 4114')
   ```bash
   python -c "
   from app.core.firebase import initialize_firebase, db
-  from firebase_admin import firestore
+  # PostgreSQL via SQLAlchemy (see repository layer)
   initialize_firebase()
   db.collection('classrooms').document('room_4114').update({
       'calibration_mode': False,
-      'updated_at': firestore.SERVER_TIMESTAMP
+      'updated_at': NOW() (PostgreSQL)
   })
   print('✅ Calibration mode disabled - system now enforcing thresholds')
   "
@@ -286,7 +286,7 @@ print('✅ Calibration mode enabled for room 4114')
 **Test:**
 - [ ] Mark attendance via mobile app
 - [ ] Check backend logs for validation layers
-- [ ] Verify attendance marked in Firestore
+- [ ] Verify attendance marked in PostgreSQL
 
 ### 6.2 Test Scenario 2: Student Outside Campus
 

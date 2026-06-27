@@ -46,7 +46,7 @@ IntelliAttend is a **smart, automated attendance management system** that uses m
 │                            │                            │
 │                     ┌──────▼───────┐                    │
 │                     │   Firebase   │                    │
-│                     │  Firestore   │                    │
+│                     │  PostgreSQL  │                    │
 │                     └──────────────┘                    │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -58,7 +58,7 @@ IntelliAttend is a **smart, automated attendance management system** that uses m
 ### Backend
 - **Language**: Python 3.11+
 - **Framework**: FastAPI
-- **Database**: Firebase Firestore (NoSQL)
+- **Database**: PostgreSQL
 - **Authentication**: Firebase Auth + JWT
 - **Real-time**: WebSockets
 - **QR Generation**: qrcode + Pillow
@@ -99,7 +99,7 @@ cd IntelliAttend
 Follow [FIREBASE_SETUP.md](FIREBASE_SETUP.md) to:
 - Create Firebase project
 - Download service account key
-- Configure Firestore
+- Configure PostgreSQL
 
 #### 3. Backend
 ```bash
@@ -228,7 +228,7 @@ Overall Progress        ████████░░  90%
 
 ✅ **Database Migration Complete**
 - Removed 5 SQL packages
-- 100% Firebase Firestore
+- PostgreSQL (Firebase Auth only)
 - Documentation updated
 
 ✅ **QR Debugger Enhanced**
@@ -294,7 +294,7 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 3. Faculty starts session
 4. QR displays on SmartBoard
 5. Student scans with mobile app
-6. Attendance marked in Firestore
+6. Attendance marked in PostgreSQL
 7. SmartBoard updates live
 ```
 
@@ -310,10 +310,10 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 - **APK Size**: 25MB (debug)
 
 ### Optimization
-- Lazy loading for Firestore queries
+- Lazy loading for database queries
 - Image caching on mobile
 - WebSocket for push (not polling)
-- Indexed Firestore queries
+- Indexed PostgreSQL queries
 
 ---
 
@@ -364,7 +364,7 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ## 📝 Version History
 
 ### v2.0 (Jan 14, 2026) - Firebase Migration
-- ✅ Complete migration to Firebase Firestore
+- ✅ Complete migration to PostgreSQL
 - ✅ Removed all SQL dependencies
 - ✅ QR Debugger enhancements
 - ✅ Comprehensive documentation

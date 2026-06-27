@@ -1,50 +1,50 @@
-# Database Documentation - Firestore
+# Database Documentation - PostgreSQL
 
 ## Overview
 
-IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. This document covers all collections, schemas, indexes, and data access patterns.
+IntelliAttend uses **PostgreSQL 16+** as its primary database. This document covers all tables, schemas, indexes, and data access patterns.
 
 ---
 
 ## Technology Stack
 
-- **Database:** Google Cloud Firestore (NoSQL Document Database)
-- **SDK:** `firebase-admin` (Python)
-- **Client:** `google.cloud.firestore.AsyncClient` (async/await)
+- **Database:** PostgreSQL 16+
+- **Driver:** `asyncpg` (Python async)
+- **ORM:** SQLAlchemy 2.0 (asyncio extension)
+- **Migrations:** Alembic
 - **Data Access:** Repository Pattern (see `/backend/app/repositories/`)
 
 ---
 
-## Collections
+## Tables
 
 ### 1. `users`
 
 **Purpose:** Stores all user accounts (students, faculty, admins)
 
-**Document ID:** Email address or auto-generated ID
+**Primary Key:** `uid` (Firebase Auth UID)
 
 **Schema:**
-```json
-{
-  "id": "string (document ID)",
-  "email": "string (unique)",
-  "name": "string",
-  "role": "student | faculty | admin",
-  "password_hash": "string (pbkdf2_sha256)",
-  "phone_number": "string (optional)",
-  "created_at": "timestamp",
-  "updated_at": "timestamp"
-}
+```sql
+CREATE TABLE users (
+    uid VARCHAR(128) PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL CHECK (role IN ('student', 'faculty', 'admin')),
+    phone_number VARCHAR(20),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 ```
 
 **Indexes:**
-- Single field: `email` (ASC)
-- Single field: `role` (ASC)
-- Composite: `email` (ASC) + `role` (ASC)
+- `idx_users_email` on `email`
+- `idx_users_role` on `role`
+- `idx_users_email_role` on `email, role`
 
 **Access Patterns:**
 - Get user by email and role
-- Get user by ID
+- Get user by UID
 - Authentication queries
 
 ---
@@ -53,33 +53,29 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Extended student information
 
-**Document ID:** Student roll number (e.g., "23N31A6645")
+**Primary Key:** `roll_number`
 
 **Schema:**
-```json
-{
-  "roll_number": "string (document ID)",
-  "email": "string",
-  "name": "string",
-  "section_id": "string (reference to sections)",
-  "class_id": "string",
-  "department": "string",
-  "year": "number",
-  "phone_number": "string",
-  "emergency_contact": {
-    "name": "string",
-    "phone": "string",
-    "relationship": "string"
-  },
-  "created_at": "timestamp",
-  "status": "active | suspended | graduated"
-}
+```sql
+CREATE TABLE students (
+    roll_number VARCHAR(20) PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    section_id VARCHAR(20) REFERENCES sections(id),
+    class_id VARCHAR(20),
+    department VARCHAR(100),
+    year INTEGER,
+    phone_number VARCHAR(20),
+    emergency_contact JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'graduated'))
+);
 ```
 
 **Indexes:**
-- Single field: `email` (ASC)
-- Single field: `section_id` (ASC)
-- Composite: `section_id` (ASC) + `status` (ASC)
+- `idx_students_email` on `email`
+- `idx_students_section_id` on `section_id`
+- `idx_students_section_status` on `section_id, status`
 
 **Access Patterns:**
 - Get student by roll number
@@ -92,40 +88,36 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Attendance session records
 
-**Document ID:** Auto-generated
+**Primary Key:** Auto-generated UUID
 
 **Schema:**
-```json
-{
-  "id": "string (auto-generated)",
-  "faculty_id": "string",
-  "faculty_name": "string",
-  "course_id": "string",
-  "course_name": "string",
-  "section_id": "string",
-  "class_id": "string",
-  "room_id": "string (reference to rooms)",
-  "slot_id": "string (optional)",
-  "status": "active | ended | cancelled",
-  "created_at": "timestamp",
-  "started_at": "timestamp",
-  "ended_at": "timestamp (nullable)",
-  "expected_location": {
-    "latitude": "number",
-    "longitude": "number",
-    "radius_meters": "number"
-  },
-  "calibration_mode": "boolean",
-  "total_students_present": "number",
-  "total_students_enrolled": "number"
-}
+```sql
+CREATE TABLE sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    faculty_id VARCHAR(128) NOT NULL REFERENCES users(uid),
+    faculty_name VARCHAR(255) NOT NULL,
+    course_id VARCHAR(50),
+    course_name VARCHAR(255),
+    section_id VARCHAR(20),
+    class_id VARCHAR(20),
+    room_id VARCHAR(50) REFERENCES rooms(room_id),
+    slot_id VARCHAR(50),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'ended', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    started_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    expected_location JSONB,
+    calibration_mode BOOLEAN DEFAULT FALSE,
+    total_students_present INTEGER DEFAULT 0,
+    total_students_enrolled INTEGER DEFAULT 0
+);
 ```
 
 **Indexes:**
-- Single field: `faculty_id` (ASC) + `created_at` (DESC)
-- Single field: `section_id` (ASC) + `created_at` (DESC)
-- Single field: `status` (ASC) + `created_at` (DESC)
-- Composite: `faculty_id` (ASC) + `status` (ASC)
+- `idx_sessions_faculty_created` on `faculty_id, created_at DESC`
+- `idx_sessions_section_created` on `section_id, created_at DESC`
+- `idx_sessions_status_created` on `status, created_at DESC`
+- `idx_sessions_faculty_status` on `faculty_id, status`
 
 **Access Patterns:**
 - Get active sessions by faculty
@@ -134,34 +126,29 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 ---
 
-### 4. `ActiveSessions`
+### 4. `active_sessions`
 
 **Purpose:** Real-time active sessions with QR tokens
 
-**Document ID:** Session ID (matches `sessions` collection)
+**Primary Key:** `session_id` (matches `sessions` table)
 
 **Schema:**
-```json
-{
-  "session_id": "string (document ID)",
-  "faculty_id": "string",
-  "room_id": "string",
-  "current_token": {
-    "token": "string (IATT::base64::signature)",
-    "generated_at": "timestamp",
-    "expires_at": "timestamp",
-    "sequence": "number"
-  },
-  "status": "active | expired",
-  "created_at": "timestamp",
-  "last_rotation_at": "timestamp",
-  "rotation_count": "number"
-}
+```sql
+CREATE TABLE active_sessions (
+    session_id UUID PRIMARY KEY REFERENCES sessions(id),
+    faculty_id VARCHAR(128) NOT NULL,
+    room_id VARCHAR(50),
+    current_token JSONB,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'expired')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_rotation_at TIMESTAMPTZ,
+    rotation_count INTEGER DEFAULT 0
+);
 ```
 
 **Indexes:**
-- Single field: `faculty_id` (ASC)
-- Single field: `status` (ASC)
+- `idx_active_sessions_faculty_id` on `faculty_id`
+- `idx_active_sessions_status` on `status`
 
 **Access Patterns:**
 - Get active session by ID
@@ -174,42 +161,29 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Individual attendance records
 
-**Document ID:** Auto-generated
+**Primary Key:** Auto-generated UUID
 
 **Schema:**
-```json
-{
-  "id": "string (auto-generated)",
-  "student_id": "string",
-  "session_id": "string (reference to sessions)",
-  "status": "present | suspicious | rejected",
-  "trust_score": "number (0-100)",
-  "trust_breakdown": {
-    "qr": "number",
-    "gps": "number",
-    "wifi": "number",
-    "ble": "number",
-    "gps_distance": "number (meters)"
-  },
-  "trust_flags": ["string array (e.g., LOW_GPS_ACCURACY)"],
-  "marked_at": "timestamp",
-  "location_metadata": {
-    "gps": {
-      "latitude": "number",
-      "longitude": "number",
-      "accuracy": "number"
-    },
-    "wifi_bssid": "string",
-    "bluetooth_beacons": ["array of beacon UUIDs"]
-  }
-}
+```sql
+CREATE TABLE student_attendance (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id VARCHAR(20) NOT NULL REFERENCES students(roll_number),
+    session_id UUID NOT NULL REFERENCES sessions(id),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'suspicious', 'rejected')),
+    trust_score INTEGER CHECK (trust_score >= 0 AND trust_score <= 100),
+    trust_breakdown JSONB,
+    trust_flags TEXT[],
+    marked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    location_metadata JSONB,
+    UNIQUE (student_id, session_id)
+);
 ```
 
 **Indexes:**
-- Composite: `student_id` (ASC) + `session_id` (ASC) [UNIQUE]
-- Composite: `session_id` (ASC) + `marked_at` (DESC)
-- Composite: `student_id` (ASC) + `marked_at` (DESC)
-- Single field: `status` (ASC)
+- `idx_attendance_student_session` on `student_id, session_id` (UNIQUE)
+- `idx_attendance_session_marked` on `session_id, marked_at DESC`
+- `idx_attendance_student_marked` on `student_id, marked_at DESC`
+- `idx_attendance_status` on `status`
 
 **Access Patterns:**
 - Check duplicate attendance
@@ -222,28 +196,23 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Student device registration (BYOD security)
 
-**Document ID:** Student ID
+**Primary Key:** `student_id`
 
 **Schema:**
-```json
-{
-  "student_id": "string (document ID)",
-  "device_fingerprint_hash": "string (SHA-256)",
-  "device_info": {
-    "manufacturer": "string",
-    "model": "string",
-    "os_version": "string",
-    "app_version": "string"
-  },
-  "registered_at": "timestamp",
-  "status": "active | pending_approval | suspended",
-  "pending_device_hash": "string (nullable)",
-  "change_requested_at": "timestamp (nullable)"
-}
+```sql
+CREATE TABLE device_bindings (
+    student_id VARCHAR(20) PRIMARY KEY REFERENCES students(roll_number),
+    device_fingerprint_hash VARCHAR(64) NOT NULL,
+    device_info JSONB,
+    registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending_approval', 'suspended')),
+    pending_device_hash VARCHAR(64),
+    change_requested_at TIMESTAMPTZ
+);
 ```
 
 **Indexes:**
-- Single field: `status` (ASC)
+- `idx_device_bindings_status` on `status`
 
 **Access Patterns:**
 - Get device binding by student ID
@@ -256,32 +225,25 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Classroom/location information
 
-**Document ID:** Room identifier (e.g., "CI-BLOCK-301")
+**Primary Key:** `room_id`
 
 **Schema:**
-```json
-{
-  "room_id": "string (document ID)",
-  "name": "string",
-  "building": "string",
-  "floor": "number",
-  "capacity": "number",
-  "location": {
-    "latitude": "number",
-    "longitude": "number",
-    "campus_id": "string"
-  },
-  "infrastructure": {
-    "wifi_bssids": ["array of registered BSSIDs"],
-    "bluetooth_beacons": ["array of beacon UUIDs"]
-  },
-  "status": "active | maintenance | disabled"
-}
+```sql
+CREATE TABLE rooms (
+    room_id VARCHAR(50) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    building VARCHAR(100),
+    floor INTEGER,
+    capacity INTEGER,
+    location JSONB,
+    infrastructure JSONB,
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'maintenance', 'disabled'))
+);
 ```
 
 **Indexes:**
-- Single field: `building` (ASC)
-- Single field: `status` (ASC)
+- `idx_rooms_building` on `building`
+- `idx_rooms_status` on `status`
 
 ---
 
@@ -289,63 +251,26 @@ IntelliAttend uses **Google Cloud Firestore** (NoSQL) as its primary database. T
 
 **Purpose:** Security events and audit trail
 
-**Document ID:** Auto-generated
+**Primary Key:** Auto-generated UUID
 
 **Schema:**
-```json
-{
-  "event_type": "string (e.g., DEVICE_MISMATCH, SUSPICIOUS_ATTENDANCE)",
-  "student_id": "string",
-  "session_id": "string (optional)",
-  "severity": "INFO | WARNING | CRITICAL",
-  "metadata": {
-    "any": "additional context"
-  },
-  "timestamp": "timestamp",
-  "ip_address": "string (optional)"
-}
+```sql
+CREATE TABLE security_audit_log (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_type VARCHAR(100) NOT NULL,
+    student_id VARCHAR(20),
+    session_id UUID,
+    severity VARCHAR(20) NOT NULL CHECK (severity IN ('INFO', 'WARNING', 'CRITICAL')),
+    metadata JSONB,
+    timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_address VARCHAR(45)
+);
 ```
 
 **Indexes:**
-- Composite: `student_id` (ASC) + `timestamp` (DESC)
-- Composite: `severity` (ASC) + `timestamp` (DESC)
-- Single field: `event_type` (ASC) + `timestamp` (DESC)
-
----
-
-## Required Composite Indexes
-
-### Critical Indexes (Manual Creation Required)
-
-Firebase automatically creates single-field indexes, but composite indexes must be created manually:
-
-```bash
-# 1. users: email + role
-gcloud firestore indexes composite create \
-  --collection-group=users \
-  --field-config field-path=email,order=ascending \
-  --field-config field-path=role,order=ascending
-
-# 2. student_attendance: student_id + session_id (UNIQUE)
-gcloud firestore indexes composite create \
-  --collection-group=student_attendance \
-  --field-config field-path=student_id,order=ascending \
-  --field-config field-path=session_id,order=ascending
-
-# 3. student_attendance: session_id + marked_at
-gcloud firestore indexes composite create \
-  --collection-group=student_attendance \
-  --field-config field-path=session_id,order=ascending \
-  --field-config field-path=marked_at,order=descending
-
-# 4. sessions: faculty_id + status
-gcloud firestore indexes composite create \
-  --collection-group=sessions \
-  --field-config field-path=faculty_id,order=ascending \
-  --field-config field-path=status,order=ascending
-```
-
-**Alternative:** Create via Firebase Console → Firestore → Indexes tab
+- `idx_audit_student_timestamp` on `student_id, timestamp DESC`
+- `idx_audit_severity_timestamp` on `severity, timestamp DESC`
+- `idx_audit_event_type_timestamp` on `event_type, timestamp DESC`
 
 ---
 
@@ -353,14 +278,9 @@ gcloud firestore indexes composite create \
 
 ### Repository Layer
 
-All database access goes through repository classes (never direct Firestore calls in services):
+All database access goes through repository classes:
 
 ```python
-# ❌ BAD: Direct Firestore in services
-db = firestore.client()
-doc = db.collection('users').document(user_id).get()
-
-# ✅ GOOD: Repository pattern
 user_repo = UserRepository()
 user = await user_repo.get_by_id(user_id)
 ```
@@ -379,27 +299,14 @@ See `/backend/app/repositories/` for implementations.
 
 ## Data Retention Policies
 
-| Collection | Retention | Notes |
-|------------|-----------|-------|
+| Table | Retention | Notes |
+|-------|-----------|-------|
 | `users` | Indefinite | Archived on graduation |
 | `students` | Indefinite | Marked as graduated |
 | `sessions` | 2 years | Historical analysis |
 | `student_attendance` | 2 years | Compliance requirement |
 | `security_audit_log` | 1 year | Security compliance |
-| `ActiveSessions` | Auto-cleanup | Expired after 24 hours |
-
----
-
-## Migration from PostgreSQL
-
-**Previous:** PostgreSQL with SQLAlchemy + Alembic  
-**Current:** Firestore with AsyncClient + Repository Pattern
-
-**Breaking Changes:**
-- No SQL queries - use Firestore queries
-- No joins - denormalize data
-- No transactions across collections (limited to 500 documents)
-- Async/await required for all operations
+| `active_sessions` | Auto-cleanup | Expired after 24 hours |
 
 ---
 
@@ -407,16 +314,15 @@ See `/backend/app/repositories/` for implementations.
 
 ### Best Practices
 
-1. **Batch Reads:** Use `get_all()` for multiple documents
+1. **Batch Operations:** Use `INSERT ... ON CONFLICT` for upserts
 2. **Query Optimization:** Create composite indexes for common queries
-3. **Denormalization:** Store frequently accessed data redundantly
-4. **Pagination:** Use `.limit()` and `.offset()` for large result sets
-5. **Avoid `.stream()`:** Use `.get()` when possible (fewer round trips)
+3. **Denormalization:** Use JSONB columns for flexible metadata
+4. **Pagination:** Use `LIMIT`/`OFFSET` or keyset pagination for large result sets
+5. **Connection Pooling:** Use asyncpg connection pool
 
 ### Monitoring
 
 ```python
-# Log slow queries
 import time
 start = time.time()
 result = await repo.find_many(filters)
@@ -429,48 +335,19 @@ if duration > 1.0:
 
 ## Backup & Recovery
 
-**Automated Backups:** Enabled via Firebase Console  
+**Automated Backups:** Configured via `pg_dump` / cron or managed PostgreSQL service  
 **Frequency:** Daily  
 **Retention:** 30 days  
-**Location:** Same region as Firestore database
 
-**Manual Export:**
+**Manual Backup:**
 ```bash
-gcloud firestore export gs://[BUCKET_NAME] \
-  --collection-ids=users,students,student_attendance
+pg_dump intelliattend > backup_$(date +%Y%m%d).sql
 ```
 
----
-
-## Security Rules
-
-Firestore security rules are defined in `firestore.rules`:
-
-```javascript
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Users can only read their own data
-    match /users/{userId} {
-      allow read: if request.auth.uid == userId;
-      allow write: if request.auth.uid == userId;
-    }
-    
-    // Students can only read their own attendance
-    match /student_attendance/{docId} {
-      allow read: if request.auth.uid == resource.data.student_id;
-      allow create: if request.auth.uid == request.resource.data.student_id;
-    }
-    
-    // Faculty can manage sessions
-    match /sessions/{sessionId} {
-      allow read: if true; // Public read
-      allow create, update: if request.auth.token.role == 'faculty';
-    }
-  }
-}
+**Restore:**
+```bash
+psql intelliattend < backup_20260101.sql
 ```
-
-**Note:** Backend uses Admin SDK which bypasses security rules.
 
 ---
 
@@ -478,14 +355,14 @@ service cloud.firestore {
 
 ### Common Issues
 
-**Issue:** "Missing index" error  
-**Solution:** Create composite index as shown above
+**Issue:** Connection refused  
+**Solution:** Ensure PostgreSQL is running and `DATABASE_URL` is correct
 
-**Issue:** "Deadline exceeded" on queries  
-**Solution:** Add indexes, reduce query complexity, or paginate
+**Issue:** Migration conflicts  
+**Solution:** Run `alembic upgrade head` or `alembic stamp head`
 
-**Issue:** "Permission denied"  
-**Solution:** Check security rules or Admin SDK initialization
+**Issue:** Slow queries  
+**Solution:** Add indexes, analyze query plans with `EXPLAIN ANALYZE`
 
 ---
 

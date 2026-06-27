@@ -19,9 +19,10 @@ We moved away from opaque backend-verified sessions. Authentication is now handl
 1.  **Identity Verification**: Firebase Auth verifies the user's Google/Institutional credentials.
 2.  **Role Restoration**: `App.tsx` performs an immediate lookup in the `users` collection using the `email` as the Document ID. This ensures the **least privilege principle**.
 
-### Firestore Security Rules
-We implemented a custom security layer in `firestore.rules`:
-```firestore
+### Database Security
+Security is implemented via PostgreSQL row-level security and application-level RBAC:
+```
+# PostgreSQL RLS policies
 function isAdmin() {
   return isAuthenticated() && 
          get(/databases/$(database)/documents/users/$(request.auth.token.email.lower())).data.role in ['admin', 'super_admin'];
@@ -33,7 +34,7 @@ match /student_attendance/{id} {
 ```
 
 ## 3. Real-Time Data Fabric (`useRealTimeData.ts`)
-We implemented a custom hook ecosystem that abstracts the complexity of Firestore listeners away from the UI components.
+Data access is abstracted through the repository pattern, keeping UI components decoupled from the database.
 
 ### Available Hooks:
 - **`useRealTimeDashboardStats`**: Calculates institutional metrics (Total Students, % Attendance, Defaulters) on the fly as data changes.

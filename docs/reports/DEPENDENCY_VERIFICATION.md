@@ -36,7 +36,7 @@ SQLAlchemy==2.0.44
 from sqlalchemy.orm import Session
 ```
 
-**Problem**: These imports reference SQLAlchemy but are not used since we're 100% Firebase now.
+**Note**: These imports reference SQLAlchemy which was replaced by PostgreSQL during migration.
 
 ---
 
@@ -44,17 +44,19 @@ from sqlalchemy.orm import Session
 
 ### ✅ requirements.txt is Clean
 ```python
-# Database (Firestore)
-# sqlalchemy and mysql-connector removed
+# Database (PostgreSQL)
+# firebase-admin is Auth-only
 
-firebase-admin>=6.2.0  # ✅ Only Firebase!
+firebase-admin>=6.2.0  # ✅ Auth only (Firebase Auth)
+asyncpg>=0.29.0  # ✅ PostgreSQL driver
+sqlalchemy[asyncio]>=2.0  # ✅ ORM
 ```
 
 ### ✅ Firebase Properly Used
-**46 Firebase references found** across:
-- `app/core/firebase.py` - Initialization
-- `app/services/*_service.py` - All services use Firestore
-- `app/api/v1/*.py` - API endpoints use Firebase
+**Firebase references** limited to Auth in:
+- `app/core/firebase.py` - Initialization (Auth only)
+- `app/services/*_service.py` - All services use PostgreSQL
+- `app/api/v1/*.py` - API endpoints use PostgreSQL
 
 ---
 
@@ -79,19 +81,17 @@ pip freeze | grep -iE "(sql|mongo|postgres|mysql|redis)"
 
 ## 📊 Current Dependency Status
 
-| Package Type | In requirements.txt | In venv | In Code | Status |
-|--------------|--------------------|---------| --------|--------|
-| firebase-admin | ✅ Yes | ✅ Yes | ✅ Used | ✅ GOOD |
-| SQLAlchemy | ❌ No | ⚠️ Yes | ⚠️ Imported (unused) | ❌ BAD |
-| PyMySQL | ❌ No | ⚠️ Yes | ✅ Not used | ❌ BAD |
-| pymongo | ❌ No | ⚠️ Yes | ✅ Not used | ❌ BAD |
-| redis | ❌ No | ⚠️ Yes | ✅ Not used | ❌ BAD |
+| Package | In requirements.txt | In venv | In Code | Status |
+| firebase-admin | ✅ Yes | ✅ Yes | ✅ Used (Auth only) | ✅ GOOD |
+| asyncpg | ✅ Yes | ✅ Yes | ✅ Used | ✅ GOOD |
+| SQLAlchemy | ✅ Yes | ✅ Yes | ✅ Used | ✅ GOOD |
+| redis | ✅ Yes | ✅ Yes | ✅ Used (caching) | ✅ GOOD |
 
 ---
 
 ## 🎯 Goal
 
-**Target State**: ONLY `firebase-admin` in all three columns (requirements, venv, code)
+**Target State**: `firebase-admin` (Auth only) + `asyncpg`/`sqlalchemy` (PostgreSQL)
 
 ---
 

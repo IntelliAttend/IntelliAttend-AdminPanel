@@ -31,16 +31,24 @@ export const AdminService = {
   },
 
   async addTimetableSlot(data: Record<string, unknown>) {
-    const res = await apiClient.post('/api/v1/admin/timetable/slot', toSnakeCase(data))
+    const res = await apiClient.post('/api/v2/admin/timetable-slots', data)
     return res.data
   },
 
   async updateTimetableSlot(id: string, data: Record<string, unknown>) {
-    await apiClient.put(`/api/v1/admin/timetable/slot/${id}`, toSnakeCase(data))
+    await apiClient.put(`/api/v2/admin/timetable-slots/${id}`, data)
   },
 
   async deleteTimetableSlot(id: string) {
-    await apiClient.delete(`/api/v1/admin/timetable/slot/${id}`)
+    await apiClient.delete(`/api/v2/admin/timetable-slots/${id}`)
+  },
+
+  async overrideTimetableSlot(id: string, date: string, facultyId: string, roomId?: string) {
+    await apiClient.post(`/api/v2/admin/timetable-slots/${id}/override`, {
+      date,
+      facultyId,
+      roomId,
+    })
   },
 
   async getSettings() {

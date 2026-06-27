@@ -697,7 +697,7 @@ Super Admin:
 
 ### Storage
 
-* Firestore (structured state)
+* PostgreSQL (structured state)
 * Cloud Storage (media)
 * Immutable logs (append-only)
 
