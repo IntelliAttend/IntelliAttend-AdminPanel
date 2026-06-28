@@ -1,4 +1,5 @@
 name = "intelliattend-admin"
 compatibility_date = "2026-06-28"
+account_id = "fc8a21dba62ac64063637a1bb41ad974"
 
 pages_build_output_dir = "dist"
