@@ -1,8 +1,6 @@
-import { Box, Typography, Card, Stack, Grid, Chip, CircularProgress } from '@mui/material'
+import { Box, Typography, Card, Stack, Grid, Chip } from '@mui/material'
 import { BookOpen, CalendarCheck, BarChart3 } from 'lucide-react'
 import { useStudentProfile, useStudentAttendance, useStudentTimetable } from '../hooks/useStudent'
-
-const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const StudentDashboard = () => {
   const { data: profile } = useStudentProfile()

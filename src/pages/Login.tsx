@@ -39,7 +39,7 @@ const Login: React.FC = () => {
       // Step 4: Synchronize local state
       setUser(fbUser);
       setToken(tokenResult.token);
-      setRole(backendRole as any);
+      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student');
 
       // Step 5: Redirect based on role
       if (backendRole === 'faculty') navigate('/dashboard/faculty');

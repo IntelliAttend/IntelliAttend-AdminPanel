@@ -20,16 +20,16 @@ export const useStudents = (limit = 500, offset = 0) => {
       const { data } = await apiClient.get('/api/v2/admin/students', {
         params: { limit, offset },
       });
-      return (data as any[]).map((s) => ({
-        id: s.id || s.student_id,
-        name: s.name || s.full_name,
-        email: s.email,
-        rollNumber: s.roll_number || s.id,
-        department: s.department || 'N/A',
-        section: s.section || s.section_id || 'N/A',
-        year: s.year || 0,
-        attendance: s.attendance_percentage || 0,
-        status: s.status || 'Active',
+      return (data as Record<string, unknown>[]).map((s) => ({
+        id: (s.id as string) || (s.student_id as string),
+        name: (s.name as string) || (s.full_name as string),
+        email: s.email as string,
+        rollNumber: (s.roll_number as string) || (s.id as string),
+        department: (s.department as string) || 'N/A',
+        section: (s.section as string) || (s.section_id as string) || 'N/A',
+        year: (s.year as number) || 0,
+        attendance: (s.attendance_percentage as number) || 0,
+        status: (s.status as string) || 'Active',
       }));
     },
   });

@@ -83,7 +83,7 @@ export interface SecurityEvent {
   resource: string;
   resource_id?: string;
   description?: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
   created_at?: string;
   resolved?: boolean;
 }
@@ -190,7 +190,7 @@ export const useSecurityEvents = (limit = 50) =>
   });
 
 export const useSubjects = () =>
-  useQuery<any[]>({
+  useQuery<Record<string, unknown>[]>({
     queryKey: ['admin', 'subjects'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/subjects');
@@ -200,7 +200,7 @@ export const useSubjects = () =>
   });
 
 export const useSettings = () =>
-  useQuery<any>({
+  useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/settings');

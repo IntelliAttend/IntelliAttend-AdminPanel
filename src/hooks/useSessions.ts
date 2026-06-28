@@ -19,15 +19,15 @@ export const useSessions = (maxResults = 50) => {
       const { data } = await apiClient.get('/api/v2/admin/sessions', {
         params: { limit: maxResults },
       });
-      return (data as any[]).map((s) => ({
-        id: s.id,
-        facultyName: s.faculty_name || 'Unknown',
-        courseName: s.subject_name || s.course_code || 'N/A',
-        sectionId: s.section_id || 'N/A',
-        status: s.status,
-        createdAt: s.created_at || s.started_at || null,
-        presentCount: s.present_count || 0,
-        totalEnrolled: s.total_enrolled || 0,
+      return (data as Record<string, unknown>[]).map((s) => ({
+        id: s.id as string,
+        facultyName: (s.faculty_name as string) || 'Unknown',
+        courseName: (s.subject_name as string) || (s.course_code as string) || 'N/A',
+        sectionId: (s.section_id as string) || 'N/A',
+        status: s.status as string,
+        createdAt: (s.created_at as string) || (s.started_at as string) || null,
+        presentCount: (s.present_count as number) || 0,
+        totalEnrolled: (s.total_enrolled as number) || 0,
       }));
     },
     refetchInterval: 30_000,

@@ -18,14 +18,14 @@ export const useFaculty = () => {
       const { data } = await apiClient.get('/api/v2/admin/faculties', {
         params: { limit: 200 },
       });
-      return (data as any[]).map((f) => ({
-        id: f.id,
-        name: f.name || f.full_name,
-        email: f.email,
-        employeeId: f.employee_id || 'N/A',
-        department: f.department || 'N/A',
-        subjects: f.subjects || [],
-        status: f.status || 'Active',
+      return (data as Record<string, unknown>[]).map((f) => ({
+        id: f.id as string,
+        name: (f.name as string) || (f.full_name as string),
+        email: f.email as string,
+        employeeId: (f.employee_id as string) || 'N/A',
+        department: (f.department as string) || 'N/A',
+        subjects: (f.subjects as string[]) || [],
+        status: (f.status as string) || 'Active',
       }));
     },
   });

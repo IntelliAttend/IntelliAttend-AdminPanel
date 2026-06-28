@@ -39,7 +39,7 @@ const EMERGENCY_PRESETS = [
 const SmartBoardNotify: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const preselectedBoardId = (location.state as any)?.board_id;
+  const preselectedBoardId = (location.state as Record<string, unknown>)?.board_id as string | undefined;
 
   const { data: boards } = useSmartBoards();
   const sendMutation = useSendSmartBoardNotification();

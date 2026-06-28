@@ -34,7 +34,7 @@ const Faculty: React.FC = () => {
 
   const departmentsMap = useMemo(() => {
     const map: Record<string, string> = {};
-    faculty?.forEach((f: any) => {
+    faculty?.forEach((f) => {
       if (f.department_id && f.department) map[f.department_id] = f.department;
     });
     return map;
@@ -68,8 +68,9 @@ const Faculty: React.FC = () => {
       setCreateOpen(false);
       setCreateForm({ name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '' });
       refetch();
-    } catch (err: any) {
-      const msg = err?.response?.data?.detail || err?.message || 'Failed to create faculty';
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = axiosErr?.response?.data?.detail || axiosErr?.message || 'Failed to create faculty';
       setSnackbar({ message: msg, severity: 'error' });
     }
   };

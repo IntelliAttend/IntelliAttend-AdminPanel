@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Box, Typography, Button, Stack, Alert, Snackbar, Chip, Grid,
   TextField, MenuItem, Paper, Checkbox, List, ListItem,
@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import {
   SendHorizonal, ArrowLeft, Monitor, Search, Skull, AlertTriangle,
-  Info, Bell, Flame, ShieldAlert, CloudLightning, Activity,
+  Bell, Flame, ShieldAlert, CloudLightning, Activity,
   CheckCircle2, AlertOctagon, Check
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -88,16 +88,17 @@ const EmergencyDispatch: React.FC = () => {
   const location = useLocation();
   const theme = useTheme();
   
-  const preselectedScenario = (location.state as any)?.scenarioId || 'fire';
+  const preselectedScenario = (location.state as Record<string, unknown>)?.scenarioId as string || 'fire';
 
   const { data: boards } = useSmartBoards();
   const sendMutation = useSendSmartBoardNotification();
 
   // ── State ─────────────────────────────────────────────────────────────
+  const initialScenario = SCENARIOS.find((s) => s.id === preselectedScenario) || SCENARIOS[0];
   const [scenarioId, setScenarioId] = useState<string>(preselectedScenario);
-  const [customTitle, setCustomTitle] = useState('');
-  const [customBody, setCustomBody] = useState('');
-  const [durationSeconds, setDurationSeconds] = useState(300);
+  const [customTitle, setCustomTitle] = useState(initialScenario.title);
+  const [customBody, setCustomBody] = useState(initialScenario.body);
+  const [durationSeconds, setDurationSeconds] = useState(initialScenario.duration_seconds);
   const [targetType, setTargetType] = useState<'all' | 'building' | 'board_ids'>('all');
   const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([]);
   const [selectedBuilding, setSelectedBuilding] = useState('All');
@@ -109,12 +110,13 @@ const EmergencyDispatch: React.FC = () => {
     return SCENARIOS.find((s) => s.id === scenarioId) || SCENARIOS[0];
   }, [scenarioId]);
 
-  // Sync state with selected scenario
-  useEffect(() => {
-    setCustomTitle(scenario.title);
-    setCustomBody(scenario.body);
-    setDurationSeconds(scenario.duration_seconds);
-  }, [scenarioId, scenario]);
+  const handleScenarioChange = (newScenarioId: string) => {
+    setScenarioId(newScenarioId);
+    const s = SCENARIOS.find((sc) => sc.id === newScenarioId) || SCENARIOS[0];
+    setCustomTitle(s.title);
+    setCustomBody(s.body);
+    setDurationSeconds(s.duration_seconds);
+  };
 
   // ── Derived ───────────────────────────────────────────────────────────
   const buildings = useMemo(() => {
@@ -213,7 +215,7 @@ const EmergencyDispatch: React.FC = () => {
           return (
             <Grid key={s.id} size={{ xs: 12, sm: 4, md: 2.4 }}>
               <Card
-                onClick={() => setScenarioId(s.id)}
+                onClick={() => handleScenarioChange(s.id)}
                 sx={{
                   cursor: 'pointer',
                   border: '2px solid',

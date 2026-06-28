@@ -8,6 +8,8 @@ import type {
   NotificationListResponse,
   NotificationInboxResponse,
   NotificationCreateRequest,
+  TargetedNotificationRequest,
+  TargetedNotificationResponse,
 } from '../types'
 
 // ── Admin Notification APIs (admin / super_admin) ──────────────────────
@@ -179,3 +181,27 @@ export const useNotificationMetrics = (id: string) =>
     },
     enabled: !!id,
   })
+
+// ── Targeted Single-User Notification (V2 Admin) ──────────────────────
+
+export const useSendUserNotification = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      payload,
+    }: {
+      userId: string
+      payload: TargetedNotificationRequest
+    }) => {
+      const { data } = await apiClient.post<TargetedNotificationResponse>(
+        `/api/v2/admin/notifications/user/${userId}`,
+        payload,
+      )
+      return data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+  })
+}

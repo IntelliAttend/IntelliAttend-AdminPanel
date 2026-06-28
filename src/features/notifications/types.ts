@@ -74,6 +74,21 @@ export interface NotificationInboxResponse {
   unread_count: number
 }
 
+export interface TargetedNotificationRequest {
+  title: string
+  body: string
+  priority: NotificationPriority
+  notification_type: NotificationType
+  requires_acknowledgement?: boolean
+  severity?: number | null
+}
+
+export interface TargetedNotificationResponse {
+  success: boolean
+  notification_id: string
+  message: string
+}
+
 export interface NotificationCreateRequest {
   title: string
   body: string

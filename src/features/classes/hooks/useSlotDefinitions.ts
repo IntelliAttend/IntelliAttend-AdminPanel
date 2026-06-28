@@ -17,15 +17,15 @@ export const useSlotDefinitions = () => {
       const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
       const seen = new Set<string>()
       const slots: SlotDef[] = []
-      ;(data as any[]).forEach((item) => {
+      ;(data as Record<string, unknown>[]).forEach((item) => {
         const key = `${item.start_time}-${item.end_time}`
         if (!seen.has(key)) {
           seen.add(key)
           slots.push({
             id: key,
             label: `${item.start_time} – ${item.end_time}`,
-            start: item.start_time,
-            end: item.end_time,
+            start: item.start_time as string,
+            end: item.end_time as string,
             isBreak: false,
           })
         }

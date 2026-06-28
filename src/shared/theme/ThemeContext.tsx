@@ -11,6 +11,7 @@ interface ThemeContextValue {
 
 const ThemeCtx = createContext<ThemeContextValue>({ mode: 'light', toggleTheme: () => {} })
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useThemeMode = () => useContext(ThemeCtx)
 
 export const ThemeContextProvider = ({ children }: { children: React.ReactNode }) => {

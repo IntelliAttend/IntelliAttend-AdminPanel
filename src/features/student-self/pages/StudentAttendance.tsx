@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Typography, Card, Chip, Stack, Grid, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, TablePagination } from '@mui/material'
+import { Box, Typography, Card, Chip, Grid, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material'
 import { useStudentAttendance, useStudentAttendanceDetail } from '../hooks/useStudent'
 
 const StudentAttendance = () => {

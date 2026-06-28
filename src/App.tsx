@@ -3,6 +3,7 @@ import { CssBaseline, Box, LinearProgress, alpha, useTheme } from '@mui/material
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404 } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
+import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
@@ -121,6 +122,27 @@ function mapRoleToAxis(role: string): string {
   }
 }
 
+// ─── WebSocket Initializer ───────────────────────────────────────────────────
+const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
+  const { token } = useAuthStore()
+
+  useEffect(() => {
+    if (!token) return
+
+    const wsService = WebSocketService.getInstance()
+    wsService.connect()
+
+    // Request notification permission
+    WebSocketService.requestNotificationPermission()
+
+    return () => {
+      wsService.disconnect()
+    }
+  }, [token])
+
+  return <>{children}</>
+}
+
 const RootRedirector = () => {
   const { claims, role } = useAuthStore()
   const navigate = useNavigate()
@@ -158,6 +180,7 @@ function App() {
         <CssBaseline />
         <Box sx={{ width: '100vw', height: '100vh', overflow: 'auto' }}>
           <AuthBootloader>
+            <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/403"   element={<Forbidden403 />} />
@@ -235,6 +258,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
+            </WebSocketInitializer>
           </AuthBootloader>
         </Box>
       </ThemeContextProvider>

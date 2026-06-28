@@ -7,7 +7,7 @@ import { Save } from 'lucide-react';
 import apiClient from '../config/apiClient';
 
 const Settings: React.FC = () => {
-  const [settings, setSettings] = useState<any>(null);
+  const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,18 +16,14 @@ const Settings: React.FC = () => {
   useEffect(() => {
     apiClient.get('/api/v2/admin/settings')
       .then((res) => setSettings(res.data))
-      .catch((err) => {
-        if (err.response?.status === 401) {
-          setError('Sign in to view settings.');
-        } else {
+      .catch(() => {
           setError('Failed to load settings.');
-        }
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const handleChange = (field: string, value: any) => {
-    setSettings((prev: any) => ({ ...prev, [field]: value }));
+  const handleChange = (field: string, value: unknown) => {
+    setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSave = async () => {
@@ -38,8 +34,9 @@ const Settings: React.FC = () => {
       await apiClient.put('/api/v2/admin/settings', settings);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err: any) {
-      if (err.response?.status === 401) {
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number } };
+      if (axiosErr.response?.status === 401) {
         setError('Authentication required.');
       } else {
         setError('Failed to save settings.');

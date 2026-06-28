@@ -128,7 +128,6 @@ const UploadForm = ({ onClose, onSnack, uploadMutation }: { onClose: () => void;
   const [file, setFile] = useState<File | null>(null)
   const [scope, setScope] = useState('college_shared')
   const [allowedSections, setAllowedSections] = useState('')
-  const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
@@ -137,14 +136,12 @@ const UploadForm = ({ onClose, onSnack, uploadMutation }: { onClose: () => void;
     if (!file) return
     setProgress(0)
     setStatus('uploading')
-    setUploading(true)
     const r = await uploadMutation.mutateAsync({
       file,
       scope,
       allowedSections: scope === 'college_shared' ? allowedSections : undefined,
       onProgress: setProgress,
     })
-    setUploading(false)
     if (r.success) {
       setStatus('success')
       onSnack({ msg: `Uploaded${r.dedup ? ' (dedup)' : ''}`, severity: 'success' })

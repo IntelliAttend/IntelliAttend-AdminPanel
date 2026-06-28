@@ -47,15 +47,19 @@ const NotificationCreate = () => {
     notification_type: 'broadcast' as NotificationType,
     source_type: 'admin' as SourceType,
     requires_acknowledgement: false,
-    target_type: 'all',
+    target_scope: 'institution',
     target_dept: '',
-    target_year: '',
+    target_section: '',
   })
 
   const buildTargetSpec = () => {
-    const spec: Record<string, unknown> = { type: form.target_type }
-    if (form.target_dept) spec.department = form.target_dept
-    if (form.target_year) spec.year = form.target_year
+    const spec: Record<string, unknown> = { scope: form.target_scope }
+    if (form.target_scope === 'department' && form.target_dept) {
+      spec.refs = [form.target_dept]
+    }
+    if (form.target_scope === 'section' && form.target_section) {
+      spec.refs = [form.target_section]
+    }
     return spec
   }
 
@@ -172,30 +176,33 @@ const NotificationCreate = () => {
                   select
                   label="Audience"
                   fullWidth
-                  value={form.target_type}
-                  onChange={(e) => setForm({ ...form, target_type: e.target.value })}
+                  value={form.target_scope}
+                  onChange={(e) => setForm({ ...form, target_scope: e.target.value })}
                 >
-                  <MenuItem value="all">All Users</MenuItem>
+                  <MenuItem value="institution">All Users (Institution-wide)</MenuItem>
+                  <MenuItem value="faculty">All Faculty</MenuItem>
+                  <MenuItem value="students">All Students</MenuItem>
                   <MenuItem value="department">By Department</MenuItem>
-                  <MenuItem value="year">By Year</MenuItem>
                   <MenuItem value="section">By Section</MenuItem>
                 </TextField>
 
-                {form.target_type === 'department' && (
+                {form.target_scope === 'department' && (
                   <TextField
-                    label="Department"
+                    label="Department ID"
                     fullWidth
+                    placeholder="e.g. dept-cs"
                     value={form.target_dept}
                     onChange={(e) => setForm({ ...form, target_dept: e.target.value })}
                   />
                 )}
 
-                {form.target_type === 'year' && (
+                {form.target_scope === 'section' && (
                   <TextField
-                    label="Year"
+                    label="Section ID"
                     fullWidth
-                    value={form.target_year}
-                    onChange={(e) => setForm({ ...form, target_year: e.target.value })}
+                    placeholder="e.g. SEC-A1"
+                    value={form.target_section}
+                    onChange={(e) => setForm({ ...form, target_section: e.target.value })}
                   />
                 )}
 
@@ -230,7 +237,16 @@ const NotificationCreate = () => {
 
               {createMutation.isError && (
                 <Alert severity="error" sx={{ mt: 2 }}>
-                  {createMutation.error?.message || 'Failed to send notification.'}
+                  <Typography variant="body2" fontWeight={600}>
+                    {createMutation.error?.message?.includes('404')
+                      ? 'Endpoint not found — check server is running'
+                      : createMutation.error?.message?.includes('401')
+                      ? 'Not authenticated — please log in again'
+                      : createMutation.error?.message || 'Failed to send notification.'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+                    {String(createMutation.error?.cause || '')}
+                  </Typography>
                 </Alert>
               )}
             </CardContent>

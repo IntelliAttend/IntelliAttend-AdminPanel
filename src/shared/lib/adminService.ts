@@ -1,24 +1,5 @@
 import apiClient from './apiClient'
 
-function toSnakeCase(obj: Record<string, unknown>): Record<string, unknown> {
-  const fieldMap: Record<string, string> = {
-    subjectName: 'subject_name',
-    subjectCode: 'subject_code',
-    classTeacher: 'class_teacher',
-    startTime: 'start_time',
-    endTime: 'end_time',
-    dayOfWeek: 'day_of_week',
-    studentCount: 'student_count',
-    roomNumber: 'room_number',
-    slotDefId: 'slot_definition_id',
-  }
-  const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(obj)) {
-    result[fieldMap[key] || key] = value
-  }
-  return result
-}
-
 export const AdminService = {
   async resetStudentDevice(studentId: string) {
     await apiClient.post(`/api/v2/admin/students/${studentId}/reset-device`)

@@ -220,7 +220,7 @@ const Dashboard: React.FC = () => {
           ) : (
             <Stack spacing={1.5}>
               {events.slice(0, 5).map((event) => (
-                <Box key={event.event_id || event.id || Math.random()} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2, bgcolor: theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)' }}>
+                <Box key={event.event_id || event.id} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2, bgcolor: theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)' }}>
                   <Avatar sx={{ width: 32, height: 32, bgcolor: event.resolved ? 'success.main' : 'warning.main', fontSize: 14 }}>
                     {event.action_type?.[0] || 'E'}
                   </Avatar>

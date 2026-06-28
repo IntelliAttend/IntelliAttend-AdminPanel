@@ -366,7 +366,7 @@ const Timetable: React.FC = () => {
       await AdminService.overrideTimetableSlot(
         editingSlot.id,
         todayStr,
-        formData.classTeacher,
+        formData.classTeacher ?? '',
         formData.room
       )
       setSnackbar({ message: 'Ad-hoc override saved successfully for today', severity: 'success' })

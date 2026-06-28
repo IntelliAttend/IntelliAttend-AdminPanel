@@ -7,6 +7,7 @@ export interface FacultyCohort {
 export interface TimetableSlot {
   id: number
   course_code: string
+  subject_name: string
   section_id: string
   room_id: string | null
   day_of_week: number

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Tooltip, Grid, IconButton, LinearProgress, Avatar, Paper,
@@ -28,6 +28,12 @@ const SmartBoards: React.FC = () => {
   const [filterOnline, setFilterOnline] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
 
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   const buildings = useMemo(() => {
     const set = new Set<string>();
     boards?.forEach((b) => { if (b.building) set.add(b.building); });
@@ -42,7 +48,6 @@ const SmartBoards: React.FC = () => {
 
   const metrics = useMemo(() => {
     if (!boards) return { total: 0, online: 0, offline: 0, active: 0 };
-    const now = Date.now();
     const online = boards.filter((b) => {
       const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
       return hb > 0 && now - hb < 20 * 60 * 1000;
@@ -53,12 +58,11 @@ const SmartBoards: React.FC = () => {
       offline: boards.length - online,
       active: boards.filter((b) => b.status === 'active').length,
     };
-  }, [boards]);
+  }, [boards, now]);
 
   const buildingStats = useMemo(() => {
     if (!boards) return [];
     const stats: Record<string, { total: number; online: number }> = {};
-    const now = Date.now();
     boards.forEach((b) => {
       const building = b.building || 'Unknown';
       if (!stats[building]) stats[building] = { total: 0, online: 0 };
@@ -71,7 +75,7 @@ const SmartBoards: React.FC = () => {
     return Object.entries(stats)
       .map(([name, data]) => ({ name, ...data }))
       .sort((a, b) => b.total - a.total);
-  }, [boards]);
+  }, [boards, now]);
 
   const rows = useMemo(() => {
     return (boards || []).filter((b) => {
@@ -79,19 +83,19 @@ const SmartBoards: React.FC = () => {
       if (filterStatus !== 'All' && b.status !== filterStatus) return false;
       if (filterOnline === 'Online') {
         const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-        if (Date.now() - hb > 20 * 60 * 1000) return false;
+        if (now - hb > 20 * 60 * 1000) return false;
       }
       if (filterOnline === 'Offline') {
         const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-        if (hb === 0 || Date.now() - hb <= 20 * 60 * 1000) return false;
+        if (hb === 0 || now - hb <= 20 * 60 * 1000) return false;
       }
       return true;
     }).map((b) => ({ id: b.board_id, ...b }));
-  }, [boards, filterBuilding, filterStatus, filterOnline]);
+  }, [boards, filterBuilding, filterStatus, filterOnline, now]);
 
   const isOnline = (b: SmartBoardRecord) => {
     const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-    return hb > 0 && Date.now() - hb < 20 * 60 * 1000;
+    return hb > 0 && now - hb < 20 * 60 * 1000;
   };
 
   const getHealthScore = (b: SmartBoardRecord) => {
@@ -113,7 +117,7 @@ const SmartBoards: React.FC = () => {
 
   const getRelativeTime = (timestamp: string | null) => {
     if (!timestamp) return 'Never';
-    const diff = Date.now() - new Date(timestamp).getTime();
+    const diff = now - new Date(timestamp).getTime();
     const minutes = Math.floor(diff / 60000);
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m ago`;
@@ -446,7 +450,7 @@ const SmartBoards: React.FC = () => {
 
       {error && !boards && (
         <Alert severity="warning" sx={{ mb: 3 }}>
-          Failed to load SmartBoards. {(error as any)?.message || 'Check your connection.'}
+          Failed to load SmartBoards. {(error as Error)?.message || 'Check your connection.'}
         </Alert>
       )}
 

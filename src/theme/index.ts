@@ -23,11 +23,7 @@ export const theme = createTheme({
       default: '#FFFBFE',
       paper: '#FFFFFF',
     },
-    surfaceVariant: {
-      main: '#E7E0EB',
-      contrastText: '#49454F',
-    },
-  } as any,
+  },
   typography: {
     fontFamily: '"Roboto", "Inter", "system-ui", sans-serif',
     h1: { fontWeight: 500 },

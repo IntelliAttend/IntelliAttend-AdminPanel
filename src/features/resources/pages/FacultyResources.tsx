@@ -4,7 +4,7 @@ import {
   TableContainer, TableHead, TableRow, TextField, MenuItem, Dialog, DialogTitle,
   DialogContent, DialogActions, IconButton, Tooltip, LinearProgress, Alert, Snackbar,
 } from '@mui/material'
-import { Upload, Trash2, FileText, Copy, Smartphone } from 'lucide-react'
+import { Upload, Trash2, FileText, Copy, Smartphone, Users } from 'lucide-react'
 import {
   useMyResources, useCollegeResources, useUploadResource, usePresignedUrl,
   useDeleteResource, usePushToSession, usePushToSection,

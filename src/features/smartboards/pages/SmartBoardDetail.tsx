@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Paper, LinearProgress, Avatar, IconButton, Tooltip,
@@ -16,11 +16,17 @@ const SmartBoardDetail: React.FC = () => {
   const navigate = useNavigate();
   const { data: boards, isLoading, error, refetch } = useSmartBoards();
 
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   const board = boards?.find((b) => b.board_id === boardId);
 
   const isOnline = (b: SmartBoardRecord) => {
     const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-    return hb > 0 && Date.now() - hb < 20 * 60 * 1000;
+    return hb > 0 && now - hb < 20 * 60 * 1000;
   };
 
   const getHealthScore = (b: SmartBoardRecord) => {
@@ -42,7 +48,7 @@ const SmartBoardDetail: React.FC = () => {
 
   const getRelativeTime = (timestamp: string | null) => {
     if (!timestamp) return 'Never';
-    const diff = Date.now() - new Date(timestamp).getTime();
+    const diff = now - new Date(timestamp).getTime();
     const minutes = Math.floor(diff / 60000);
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m ago`;

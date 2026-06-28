@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Avatar, IconButton, Tooltip,
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  TextField, MenuItem, Snackbar,
 } from '@mui/material';
 import {
-  ArrowLeft, User, GraduationCap, RefreshCw,
+  ArrowLeft, User, GraduationCap, RefreshCw, Send,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStudents } from '../../../hooks/useApi';
+import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
+import type { TargetedNotificationRequest } from '../../notifications/types';
 
 const StudentDetail: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
@@ -15,6 +19,32 @@ const StudentDetail: React.FC = () => {
   const { data: students, isLoading, error, refetch } = useStudents(500);
 
   const student = students?.find((s) => s.id === studentId || s.student_id === studentId || s.roll_number === studentId);
+
+  const sendNotif = useSendUserNotification();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifForm, setNotifForm] = useState<TargetedNotificationRequest>({
+    title: '',
+    body: '',
+    priority: 'P2',
+    notification_type: 'system',
+    requires_acknowledgement: false,
+  });
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+
+  const handleSendNotification = async () => {
+    if (!student) return;
+    try {
+      await sendNotif.mutateAsync({
+        userId: student.student_id || student.id,
+        payload: notifForm,
+      });
+      setSnackbar({ message: 'Notification sent successfully', severity: 'success' });
+      setNotifOpen(false);
+      setNotifForm({ title: '', body: '', priority: 'P2', notification_type: 'system', requires_acknowledgement: false });
+    } catch {
+      setSnackbar({ message: 'Failed to send notification', severity: 'error' });
+    }
+  };
 
   if (error || (!isLoading && !student)) {
     return (
@@ -71,6 +101,14 @@ const StudentDetail: React.FC = () => {
 
           {!isLoading && student && (
             <Stack direction="row" spacing={1}>
+              <Button
+                variant="contained"
+                startIcon={<Send size={16} />}
+                onClick={() => setNotifOpen(true)}
+                sx={{ borderRadius: 3 }}
+              >
+                Send Notification
+              </Button>
               <Chip
                 label={student.status || 'active'}
                 color={student.status === 'active' ? 'success' : 'default'}
@@ -130,6 +168,82 @@ const StudentDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+
+      <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+          Send Notification — {student?.name || student?.full_name}
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Title"
+              value={notifForm.title}
+              onChange={(e) => setNotifForm(f => ({ ...f, title: e.target.value }))}
+              fullWidth
+              required
+            />
+            <TextField
+              label="Message Body"
+              value={notifForm.body}
+              onChange={(e) => setNotifForm(f => ({ ...f, body: e.target.value }))}
+              fullWidth
+              required
+              multiline
+              rows={4}
+            />
+            <TextField
+              select
+              label="Priority"
+              value={notifForm.priority}
+              onChange={(e) => setNotifForm(f => ({ ...f, priority: e.target.value as 'P1' | 'P2' | 'P3' }))}
+              fullWidth
+            >
+              <MenuItem value="P1">P1 — Emergency</MenuItem>
+              <MenuItem value="P2">P2 — Important</MenuItem>
+              <MenuItem value="P3">P3 — Informational</MenuItem>
+            </TextField>
+            <TextField
+              select
+              label="Type"
+              value={notifForm.notification_type}
+              onChange={(e) => setNotifForm(f => ({ ...f, notification_type: e.target.value as TargetedNotificationRequest['notification_type'] }))}
+              fullWidth
+            >
+              <MenuItem value="system">System</MenuItem>
+              <MenuItem value="broadcast">Broadcast</MenuItem>
+              <MenuItem value="academic">Academic</MenuItem>
+              <MenuItem value="attendance">Attendance</MenuItem>
+              <MenuItem value="emergency">Emergency</MenuItem>
+              <MenuItem value="placement">Placement</MenuItem>
+              <MenuItem value="chat">Chat</MenuItem>
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setNotifOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSendNotification}
+            variant="contained"
+            disabled={sendNotif.isPending || !notifForm.title || !notifForm.body}
+            sx={{ borderRadius: 3, px: 3 }}
+          >
+            {sendNotif.isPending ? 'Sending...' : 'Send'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!snackbar}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snackbar?.severity || 'info'} variant="filled" sx={{ borderRadius: 3 }}>
+          {snackbar?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

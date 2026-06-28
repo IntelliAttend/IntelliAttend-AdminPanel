@@ -5,21 +5,33 @@ import {
   DialogActions, TextField, MenuItem, Snackbar,
 } from '@mui/material';
 import {
-  ArrowLeft, User, Briefcase, RefreshCw, Edit3, Trash2, Loader,
+  ArrowLeft, User, Briefcase, RefreshCw, Edit3, Trash2, Send,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useFaculty, useUpdateFaculty, useDeleteFaculty } from '../../../hooks/useApi';
+import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
+import type { TargetedNotificationRequest } from '../../notifications/types';
 
 const FacultyDetail: React.FC = () => {
   const { facultyId } = useParams<{ facultyId: string }>();
   const navigate = useNavigate();
   const { data: faculty, isLoading, error, refetch } = useFaculty(200);
 
+  const sendNotif = useSendUserNotification();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifForm, setNotifForm] = useState<TargetedNotificationRequest>({
+    title: '',
+    body: '',
+    priority: 'P2',
+    notification_type: 'system',
+    requires_acknowledgement: false,
+  });
+
   const departments = React.useMemo(() => {
     if (!faculty) return [];
     const seen = new Set<string>();
     const result: { id: string; name: string }[] = [];
-    faculty.forEach((f: any) => {
+    faculty.forEach((f) => {
       if (f.department_id && f.department && !seen.has(f.department_id)) {
         seen.add(f.department_id);
         result.push({ id: f.department_id, name: f.department });
@@ -132,6 +144,14 @@ const FacultyDetail: React.FC = () => {
           {!isLoading && member && (
             <Stack direction="row" spacing={1}>
               <Button
+                variant="contained"
+                startIcon={<Send size={16} />}
+                onClick={() => setNotifOpen(true)}
+                sx={{ borderRadius: 3 }}
+              >
+                Send Notification
+              </Button>
+              <Button
                 variant="outlined"
                 startIcon={<Edit3 size={16} />}
                 onClick={openEdit}
@@ -204,6 +224,84 @@ const FacultyDetail: React.FC = () => {
         ) : null}
       </Box>
 
+      <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+          Send Notification — {member?.name}
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Title"
+              value={notifForm.title}
+              onChange={(e) => setNotifForm(f => ({ ...f, title: e.target.value }))}
+              fullWidth
+              required
+            />
+            <TextField
+              label="Message Body"
+              value={notifForm.body}
+              onChange={(e) => setNotifForm(f => ({ ...f, body: e.target.value }))}
+              fullWidth
+              required
+              multiline
+              rows={4}
+            />
+            <TextField
+              select
+              label="Priority"
+              value={notifForm.priority}
+              onChange={(e) => setNotifForm(f => ({ ...f, priority: e.target.value as 'P1' | 'P2' | 'P3' }))}
+              fullWidth
+            >
+              <MenuItem value="P1">P1 — Emergency</MenuItem>
+              <MenuItem value="P2">P2 — Important</MenuItem>
+              <MenuItem value="P3">P3 — Informational</MenuItem>
+            </TextField>
+            <TextField
+              select
+              label="Type"
+              value={notifForm.notification_type}
+              onChange={(e) => setNotifForm(f => ({ ...f, notification_type: e.target.value as TargetedNotificationRequest['notification_type'] }))}
+              fullWidth
+            >
+              <MenuItem value="system">System</MenuItem>
+              <MenuItem value="broadcast">Broadcast</MenuItem>
+              <MenuItem value="academic">Academic</MenuItem>
+              <MenuItem value="attendance">Attendance</MenuItem>
+              <MenuItem value="emergency">Emergency</MenuItem>
+              <MenuItem value="placement">Placement</MenuItem>
+              <MenuItem value="chat">Chat</MenuItem>
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setNotifOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={async () => {
+              if (!member) return;
+              try {
+                await sendNotif.mutateAsync({
+                  userId: member.id,
+                  payload: notifForm,
+                });
+                setSnackbar({ message: 'Notification sent successfully', severity: 'success' });
+                setNotifOpen(false);
+                setNotifForm({ title: '', body: '', priority: 'P2', notification_type: 'system', requires_acknowledgement: false });
+              } catch {
+                setSnackbar({ message: 'Failed to send notification', severity: 'error' });
+              }
+            }}
+            variant="contained"
+            disabled={sendNotif.isPending || !notifForm.title || !notifForm.body}
+            sx={{ borderRadius: 3, px: 3 }}
+          >
+            {sendNotif.isPending ? 'Sending...' : 'Send'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
         <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Edit Faculty</DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
@@ -215,7 +313,7 @@ const FacultyDetail: React.FC = () => {
             <TextField label="Designation" value={editForm.designation || ''} onChange={(e) => setEditForm(f => ({ ...f, designation: e.target.value }))} fullWidth />
             <TextField select label="Department" value={editForm.department_id || ''} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value }))} fullWidth>
               <MenuItem value="">None</MenuItem>
-              {departments.map((d: any) => (
+              {departments.map((d) => (
                 <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>
               ))}
             </TextField>
