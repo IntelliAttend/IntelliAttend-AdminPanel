@@ -42,4 +42,5 @@ jobs:
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: fc8a21dba62ac64063637a1bb41ad974
         run: npx --yes wrangler@latest pages deploy dist/ --project-name=intelliattend-admin --branch=school-main
