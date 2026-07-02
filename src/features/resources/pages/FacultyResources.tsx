@@ -6,7 +6,7 @@ import {
 } from '@mui/material'
 import { Upload, Trash2, FileText, Copy, Smartphone, Users } from 'lucide-react'
 import {
-  useMyResources, useCollegeResources, useUploadResource, useBulkUploadResource, usePresignedUrl,
+  useMyResources, useCollegeResources, useBulkUploadResource, usePresignedUrl,
   useDeleteResource, usePushToSession, usePushToSection, useCourses,
 } from '../hooks/useResources'
 import type { ResourceItem } from '../types'
@@ -37,7 +37,6 @@ const FacultyResources = () => {
 
   const { data: myResources, isLoading: myLoading } = useMyResources()
   const { data: collegeResources, isLoading: collegeLoading } = useCollegeResources()
-  const uploadMutation = useUploadResource()
   const presignedMutation = usePresignedUrl()
   const deleteMutation = useDeleteResource()
   const pushSessionMutation = usePushToSession()
