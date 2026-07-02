@@ -6,8 +6,8 @@ import {
 } from '@mui/material'
 import { Upload, Trash2, FileText, Copy, Smartphone, Users } from 'lucide-react'
 import {
-  useMyResources, useCollegeResources, useUploadResource, usePresignedUrl,
-  useDeleteResource, usePushToSession, usePushToSection,
+  useMyResources, useCollegeResources, useUploadResource, useBulkUploadResource, usePresignedUrl,
+  useDeleteResource, usePushToSession, usePushToSection, useCourses,
 } from '../hooks/useResources'
 import type { ResourceItem } from '../types'
 
@@ -77,72 +77,93 @@ const FacultyResources = () => {
   }
 
   const UploadDialog = () => {
-    const [file, setFile] = useState<File | null>(null)
-    const [scope, setScope] = useState('faculty_private')
-    const [allowedSections, setAllowedSections] = useState('')
+    const [files, setFiles] = useState<File[]>([])
+    const [subjectCode, setSubjectCode] = useState('')
     const [uploading, setUploading] = useState(false)
+    const [uploadProgress, setUploadProgress] = useState(0)
+    const { data: courses } = useCourses()
+    const bulkUploadMutation = useBulkUploadResource()
 
     const handleUpload = async () => {
-      if (!file) return
+      if (!files.length || !subjectCode) return
       setUploading(true)
-      const result = await uploadMutation.mutateAsync({
-        file,
-        scope,
-        allowedSections: scope === 'college_shared' ? allowedSections : undefined,
+      setUploadProgress(0)
+      const results = await bulkUploadMutation.mutateAsync({
+        files,
+        scope: 'college_shared',
+        subjectCode,
       })
+      const successCount = results.filter((r) => r.success).length
+      const failCount = results.length - successCount
       setUploading(false)
-      if (result.success) {
+      if (successCount > 0) {
         setSnack({
-          msg: `Uploaded${result.dedup ? ' (deduplicated)' : ''}`,
+          msg: `Uploaded ${successCount} file(s) to ${subjectCode}${failCount > 0 ? ` (${failCount} failed)` : ''}`,
           severity: 'success',
         })
-        setUploadOpen(false)
-        setFile(null)
-        setScope('faculty_private')
-        setAllowedSections('')
       } else {
-        setSnack({ msg: result.error || 'Upload failed', severity: 'error' })
+        setSnack({ msg: 'All uploads failed', severity: 'error' })
       }
+      setUploadOpen(false)
+      setFiles([])
+      setSubjectCode('')
     }
 
     return (
       <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Upload Resource</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Upload College Resources</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            <Alert severity="info" sx={{ borderRadius: 2 }}>
+              Select a subject, then choose files. All files will be tagged as that subject's college resources.
+            </Alert>
+            <TextField
+              select label="Subject *" size="small" value={subjectCode}
+              onChange={(e) => setSubjectCode(e.target.value)}
+              helperText="All uploaded files will be tagged with this subject"
+            >
+              <MenuItem value="">Select a subject...</MenuItem>
+              {courses?.map((c) => (
+                <MenuItem key={c.code} value={c.code}>
+                  {c.short_name || c.code} — {c.name}
+                </MenuItem>
+              ))}
+            </TextField>
             <Button variant="outlined" component="label" sx={{ py: 3, borderStyle: 'dashed' }}>
               <Stack alignItems="center" spacing={1}>
                 <Upload size={32} />
-                <Typography variant="body2">{file ? file.name : 'Click to select a file'}</Typography>
+                <Typography variant="body2">
+                  {files.length > 0 ? `${files.length} file(s) selected` : 'Click to select files (bulk upload)'}
+                </Typography>
+                {files.length > 0 && (
+                  <Stack direction="row" spacing={1} flexWrap="wrap">
+                    {files.slice(0, 5).map((f, i) => (
+                      <Chip key={i} label={f.name} size="small" onDelete={() => setFiles(files.filter((_, j) => j !== i))} />
+                    ))}
+                    {files.length > 5 && <Chip label={`+${files.length - 5} more`} size="small" />}
+                  </Stack>
+                )}
               </Stack>
               <input
                 type="file"
                 hidden
+                multiple
                 accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.csv"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => setFiles(Array.from(e.target.files || []))}
               />
             </Button>
-            <TextField
-              select label="Scope" size="small" value={scope}
-              onChange={(e) => setScope(e.target.value)}
-            >
-              <MenuItem value="faculty_private">Faculty Private</MenuItem>
-              <MenuItem value="college_shared">College Shared</MenuItem>
-            </TextField>
-            {scope === 'college_shared' && (
-              <TextField
-                label="Allowed Sections (comma-separated IDs)" size="small"
-                value={allowedSections}
-                onChange={(e) => setAllowedSections(e.target.value)}
-                helperText="Leave empty for all sections"
-              />
+            {uploading && (
+              <Box>
+                <LinearProgress variant="determinate" value={uploadProgress} sx={{ borderRadius: 1 }} />
+                <Typography variant="caption" color="text.secondary">Uploading {files.length} files...</Typography>
+              </Box>
             )}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setUploadOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleUpload} disabled={!file || uploading}>
-            {uploading ? 'Uploading...' : 'Upload'}
+          <Button onClick={() => { setUploadOpen(false); setFiles([]); setSubjectCode('') }}>Cancel</Button>
+          <Button variant="contained" onClick={handleUpload} disabled={!files.length || !subjectCode || uploading}>
+            {uploading ? 'Uploading...' : `Upload ${files.length} File(s)`}
           </Button>
         </DialogActions>
       </Dialog>

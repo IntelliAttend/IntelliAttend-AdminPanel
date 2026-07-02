@@ -46,6 +46,7 @@ import {
   Monitor,
   AlertOctagon,
   FileUp,
+  Database,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -69,6 +70,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/infrastructure/timetable',        allowedAxes: ['infra'] },
   { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/infrastructure/slot-definitions', allowedAxes: ['infra'] },
   { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/infrastructure/resources',   allowedAxes: ['infra'] },
+  { text: 'Storage',     icon: <Database size={20} />,  path: '/dashboard/infrastructure/storage',     allowedAxes: ['infra'] },
   { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/infrastructure/smartboards/emergency', allowedAxes: ['infra'] },
 
   // --- Academic (Admins) ---
@@ -82,7 +84,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/academic/timetable',              allowedAxes: ['academic'] },
   { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/academic/slot-definitions',       allowedAxes: ['academic'] },
   { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/academic/resources',   allowedAxes: ['academic'] },
-  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/academic/resources',   allowedAxes: ['academic'] },
+  { text: 'Storage',     icon: <Database size={20} />,  path: '/dashboard/academic/storage',     allowedAxes: ['academic'] },
   { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/academic/smartboards/emergency', allowedAxes: ['academic'] },
 
   // --- Faculty Self-Service ---

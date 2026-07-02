@@ -23,11 +23,12 @@ export const useCollegeResources = () =>
 export const useUploadResource = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ file, scope, allowedSections }: { file: File; scope: string; allowedSections?: string }) => {
+    mutationFn: async ({ file, scope, allowedSections, subjectCode }: { file: File; scope: string; allowedSections?: string; subjectCode?: string }) => {
       const form = new FormData()
       form.append('file', file)
       form.append('scope', scope)
       if (allowedSections) form.append('allowed_sections', allowedSections)
+      if (subjectCode) form.append('subject_code', subjectCode)
       const { data } = await apiClient.post<ResourceUploadResponse>('/api/v1/resources/upload', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
@@ -36,6 +37,32 @@ export const useUploadResource = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-resources'] })
       queryClient.invalidateQueries({ queryKey: ['college-resources'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-resources'] })
+    },
+  })
+}
+
+export const useBulkUploadResource = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ files, scope, subjectCode }: { files: File[]; scope: string; subjectCode?: string }) => {
+      const results: ResourceUploadResponse[] = []
+      for (const file of files) {
+        const form = new FormData()
+        form.append('file', file)
+        form.append('scope', scope)
+        if (subjectCode) form.append('subject_code', subjectCode)
+        const { data } = await apiClient.post<ResourceUploadResponse>('/api/v1/resources/upload', form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        results.push(data)
+      }
+      return results
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-resources'] })
+      queryClient.invalidateQueries({ queryKey: ['college-resources'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-resources'] })
     },
   })
 }
@@ -102,4 +129,13 @@ export const useSections = () =>
       return data.sections || data || []
     },
     enabled: false,
+  })
+
+export const useCourses = () =>
+  useQuery<{ code: string; name: string; short_name: string | null }[]>({
+    queryKey: ['courses-list'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/subjects')
+      return data.subjects || data || []
+    },
   })
