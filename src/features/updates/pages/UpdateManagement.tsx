@@ -15,7 +15,12 @@ import {
   TableRow,
   Paper,
 } from '@mui/material';
-import { CloudUpload, CheckCircle, Error } from '@mui/icons-material';
+
+const CloudUploadIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+  </svg>
+);
 
 interface UpdateVersion {
   filename: string;
@@ -94,7 +99,7 @@ export default function UpdateManagement() {
           <Button
             variant="contained"
             component="label"
-            startIcon={<CloudUpload />}
+            startIcon={<CloudUploadIcon />}
             disabled={uploading}
           >
             Select MSI File
@@ -106,7 +111,6 @@ export default function UpdateManagement() {
             <Alert 
               severity={message.type} 
               sx={{ mt: 2 }}
-              icon={message.type === 'success' ? <CheckCircle /> : <Error />}
             >
               {message.text}
             </Alert>
