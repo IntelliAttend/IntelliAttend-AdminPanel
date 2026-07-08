@@ -46,6 +46,8 @@ import {
   Monitor,
   AlertOctagon,
   FileUp,
+  Database,
+  Upload,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -65,6 +67,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/infrastructure',                  allowedAxes: ['infra'] },
   { text: 'Security',      icon: <Fingerprint size={20} />,     path: '/dashboard/infrastructure/security',         allowedAxes: ['infra'] },
   { text: 'SmartBoards',   icon: <Monitor size={20} />,         path: '/dashboard/infrastructure/smartboards',      allowedAxes: ['infra'] },
+  { text: 'Updates',       icon: <Upload size={20} />,          path: '/dashboard/infrastructure/updates',          allowedAxes: ['infra'] },
   { text: 'Notifications', icon: <Bell size={20} />,            path: '/dashboard/infrastructure/notifications',    allowedAxes: ['infra'] },
   { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/infrastructure/timetable',        allowedAxes: ['infra'] },
   { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/infrastructure/slot-definitions', allowedAxes: ['infra'] },
@@ -74,6 +77,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   // --- Academic (Admins) ---
   { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/academic',                        allowedAxes: ['academic'] },
   { text: 'SmartBoards',   icon: <Monitor size={20} />,         path: '/dashboard/academic/smartboards',            allowedAxes: ['academic'] },
+  { text: 'Updates',       icon: <Upload size={20} />,          path: '/dashboard/academic/updates',                allowedAxes: ['academic'] },
   { text: 'Notifications', icon: <Bell size={20} />,            path: '/dashboard/academic/notifications',          allowedAxes: ['academic'] },
   { text: 'Classes',       icon: <BookOpen size={20} />,        path: '/dashboard/academic/classes',                allowedAxes: ['academic'] },
   { text: 'Sessions',      icon: <History size={20} />,         path: '/dashboard/academic/sessions',               allowedAxes: ['academic'] },

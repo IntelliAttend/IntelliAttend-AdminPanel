@@ -26,6 +26,7 @@ export interface FacultyRecord {
   department_id?: string;
   department?: string;
   status?: string;
+  temporary_password?: string;
 }
 
 export interface SessionRecord {
@@ -274,9 +275,16 @@ export interface SmartBoardNotifyRequest {
   title: string;
   body: string;
   type: string;
+  priority: string;
+  display_mode: string;
   target_type: 'all' | 'building' | 'board_ids';
   target_value?: string | string[];
   duration_seconds?: number | null;
+  requires_acknowledgement?: boolean;
+  location?: string | null;
+  safe_exit?: string | null;
+  assembly_point?: string | null;
+  precautionary_steps?: string[] | null;
 }
 
 export const useSmartBoards = () =>
@@ -294,6 +302,33 @@ export const useSendSmartBoardNotification = () => {
     mutationFn: async (req: SmartBoardNotifyRequest) => {
       const { data } = await apiClient.post('/api/v2/admin/smartboards/notify', req);
       return data;
+    },
+  });
+};
+
+export const useTriggerBoardUpdate = () => {
+  return useMutation({
+    mutationFn: async (boardId: string) => {
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/trigger-update`);
+      return data as { status: string; board_id: string; version: string; triggered: boolean };
+    },
+  });
+};
+
+export interface PushUpdateAllResponse {
+  status: string;
+  version: string;
+  targeted_count: number;
+  ws_delivered_count: number;
+  rest_fallback_count: number;
+  errors: number;
+}
+
+export const usePushUpdateAll = () => {
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post('/api/v2/admin/smartboards/push-update-all');
+      return data as PushUpdateAllResponse;
     },
   });
 };

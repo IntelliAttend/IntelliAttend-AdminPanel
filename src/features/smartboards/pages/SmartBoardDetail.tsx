@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
-  Grid, Paper, LinearProgress, Avatar, IconButton, Tooltip,
+  Grid, Paper, LinearProgress, Avatar, IconButton, Tooltip, Snackbar,
 } from '@mui/material';
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
-  XCircle, Clock,
+  XCircle, Clock, Upload,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useSmartBoards, type SmartBoardRecord } from '../../../hooks/useApi';
+import { useSmartBoards, useTriggerBoardUpdate, type SmartBoardRecord } from '../../../hooks/useApi';
 
 const SmartBoardDetail: React.FC = () => {
   const { boardId } = useParams<{ boardId: string }>();
@@ -79,6 +79,21 @@ const SmartBoardDetail: React.FC = () => {
   const online = board ? isOnline(board) : false;
   const health = board ? getHealthScore(board) : 0;
 
+  const triggerUpdateMutation = useTriggerBoardUpdate();
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+
+  const handlePushUpdate = () => {
+    if (!board) return;
+    triggerUpdateMutation.mutate(board.board_id, {
+      onSuccess: (data) => {
+        setSnackbar({ message: `Update v${data.version} pushed to board`, severity: 'success' });
+      },
+      onError: (err: any) => {
+        setSnackbar({ message: err?.response?.data?.detail || 'Failed to push update', severity: 'error' });
+      },
+    });
+  };
+
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
@@ -131,6 +146,15 @@ const SmartBoardDetail: React.FC = () => {
                 onClick={() => navigate('../smartboards/notify', { state: { board_id: board.board_id } })}
               >
                 Send Alert
+              </Button>
+              <Button
+                variant="outlined"
+                color="warning"
+                startIcon={<Upload size={18} />}
+                onClick={handlePushUpdate}
+                disabled={triggerUpdateMutation.isPending}
+              >
+                {triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}
               </Button>
             </Stack>
           )}
@@ -309,6 +333,19 @@ const SmartBoardDetail: React.FC = () => {
           </>
         ) : null}
       </Box>
+      {/* Snackbar feedback for push update */}
+      <Snackbar
+        open={!!snackbar}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        {snackbar ? (
+          <Alert severity={snackbar.severity} onClose={() => setSnackbar(null)}>
+            {snackbar.message}
+          </Alert>
+        ) : undefined}
+      </Snackbar>
     </Box>
   );
 };

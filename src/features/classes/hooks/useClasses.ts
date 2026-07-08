@@ -15,6 +15,7 @@ export interface ClassData {
   startTime: string
   endTime: string
   dayOfWeek: string
+  slotType: string
   slotDefId?: string
   overrideFacultyId?: string
   overrideFacultyName?: string
@@ -87,6 +88,7 @@ function apiToClassData(item: any): ClassData {
     endTime: item.end_time || item.endTime || '--:--',
     dayOfWeek: dayOfWeek,
     year: item.year,
+    slotType: item.slot_type || item.slotType || 'regular',
     slotDefId: item.slot_definition_id || item.slotDefId || '',
     overrideFacultyId: item.override_faculty_id || null,
     overrideFacultyName: item.override_faculty_name || null,

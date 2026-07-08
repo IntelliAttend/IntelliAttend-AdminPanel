@@ -19,10 +19,17 @@ interface Scenario {
   icon: React.ReactNode;
   title: string;
   body: string;
-  type: 'emergency' | 'alert' | 'warning' | 'info' | 'system' | 'attendance' | 'message';
+  type: string;
+  priority: string;
+  display_mode: string;
+  requires_acknowledgement: boolean;
   duration_seconds: number;
   color: string;
   lightBg: string;
+  location?: string;
+  safe_exit?: string;
+  assembly_point?: string;
+  precautionary_steps?: string[];
 }
 
 const SCENARIOS: Scenario[] = [
@@ -33,9 +40,21 @@ const SCENARIOS: Scenario[] = [
     title: '🔥 FIRE EMERGENCY — EVACUATE IMMEDIATELY',
     body: 'A fire or smoke condition has been reported. Evacuate the building immediately via the nearest exit. Do not use elevators. Proceed to your designated assembly point.',
     type: 'emergency',
+    priority: 'P0',
+    display_mode: 'full_screen',
+    requires_acknowledgement: true,
     duration_seconds: 300,
     color: '#EF4444',
     lightBg: '#FEF2F2',
+    location: 'Main Campus — All Buildings',
+    safe_exit: 'Proceed to nearest marked exit. Do NOT use elevators.',
+    assembly_point: 'Main Parking Lot — Section A (Front) / Section B (Rear)',
+    precautionary_steps: [
+      'Stay calm and proceed to nearest exit',
+      'Do not use elevators',
+      'Do not re-enter the building until cleared by authorities',
+      'Assist those who need help evacuating',
+    ],
   },
   {
     id: 'lockdown',
@@ -44,9 +63,21 @@ const SCENARIOS: Scenario[] = [
     title: '🚨 CAMPUS LOCKDOWN — SEEK SHELTER NOW',
     body: 'An active threat has been reported. Immediately lock and barricade doors, turn off lights, silence phones, hide and remain quiet until further notice.',
     type: 'emergency',
+    priority: 'P0',
+    display_mode: 'full_screen',
+    requires_acknowledgement: true,
     duration_seconds: 600,
     color: '#DC2626',
     lightBg: '#FDF2F8',
+    location: 'Entire Campus',
+    safe_exit: 'Do NOT evacuate. Shelter in place in nearest secure room.',
+    assembly_point: 'N/A — Shelter in place until all-clear',
+    precautionary_steps: [
+      'Lock and barricade all doors',
+      'Turn off all lights and silence phones',
+      'Move away from windows and doors',
+      'Remain quiet and wait for law enforcement',
+    ],
   },
   {
     id: 'weather',
@@ -54,10 +85,21 @@ const SCENARIOS: Scenario[] = [
     icon: <CloudLightning size={20} />,
     title: '🌪️ SEVERE WEATHER — SHELTER IN PLACE',
     body: 'A severe weather warning is in effect. Move away from all windows and exterior doors. Seek shelter in interior rooms or lower levels immediately.',
-    type: 'alert',
+    type: 'emergency',
+    priority: 'P0',
+    display_mode: 'full_screen',
+    requires_acknowledgement: true,
     duration_seconds: 300,
     color: '#F59E0B',
     lightBg: '#FFFBEB',
+    location: 'Affected Campus Areas',
+    safe_exit: 'Move to interior rooms away from windows',
+    assembly_point: 'Basement / Ground floor interior corridors',
+    precautionary_steps: [
+      'Move away from windows and exterior walls',
+      'Seek shelter in interior rooms on lowest floor',
+      'Do not leave building until warning expires',
+    ],
   },
   {
     id: 'medical',
@@ -66,6 +108,9 @@ const SCENARIOS: Scenario[] = [
     title: '🚑 MEDICAL EMERGENCY — CLEAR HALLWAYS',
     body: 'A medical emergency is in progress. First responders are en route. Please immediately clear all hallways and entrance areas to allow rapid access.',
     type: 'alert',
+    priority: 'P1',
+    display_mode: 'overlay',
+    requires_acknowledgement: true,
     duration_seconds: 180,
     color: '#3B82F6',
     lightBg: '#EFF6FF',
@@ -77,6 +122,9 @@ const SCENARIOS: Scenario[] = [
     title: '📢 SCHEDULED EVACUATION DRILL',
     body: 'This is a scheduled campus-wide evacuation drill. Please proceed calmly to your nearest exit and walk to the designated assembly point. This is only a test.',
     type: 'alert',
+    priority: 'P1',
+    display_mode: 'overlay',
+    requires_acknowledgement: false,
     duration_seconds: 120,
     color: '#10B981',
     lightBg: '#ECFDF5',
@@ -99,6 +147,12 @@ const EmergencyDispatch: React.FC = () => {
   const [customTitle, setCustomTitle] = useState(initialScenario.title);
   const [customBody, setCustomBody] = useState(initialScenario.body);
   const [durationSeconds, setDurationSeconds] = useState(initialScenario.duration_seconds);
+  const [emergencyLocation, setEmergencyLocation] = useState(initialScenario.location || '');
+  const [safeExit, setSafeExit] = useState(initialScenario.safe_exit || '');
+  const [assemblyPoint, setAssemblyPoint] = useState(initialScenario.assembly_point || '');
+  const [precautionarySteps, setPrecautionarySteps] = useState(
+    initialScenario.precautionary_steps?.join('\n') || ''
+  );
   const [targetType, setTargetType] = useState<'all' | 'building' | 'board_ids'>('all');
   const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([]);
   const [selectedBuilding, setSelectedBuilding] = useState('All');
@@ -116,6 +170,10 @@ const EmergencyDispatch: React.FC = () => {
     setCustomTitle(s.title);
     setCustomBody(s.body);
     setDurationSeconds(s.duration_seconds);
+    setEmergencyLocation(s.location || '');
+    setSafeExit(s.safe_exit || '');
+    setAssemblyPoint(s.assembly_point || '');
+    setPrecautionarySteps(s.precautionary_steps?.join('\n') || '');
   };
 
   // ── Derived ───────────────────────────────────────────────────────────
@@ -164,13 +222,24 @@ const EmergencyDispatch: React.FC = () => {
         ? selectedBuilding === 'All' ? undefined : selectedBuilding
         : targetType === 'board_ids' ? selectedBoardIds : undefined;
 
+      const steps = precautionarySteps
+        ? precautionarySteps.split('\n').map(s => s.trim()).filter(Boolean)
+        : undefined;
+
       await sendMutation.mutateAsync({
         title: customTitle,
         body: customBody,
         type: scenario.type,
+        priority: scenario.priority,
+        display_mode: scenario.display_mode,
         target_type: targetType,
         target_value: targetValue,
         duration_seconds: durationSeconds,
+        requires_acknowledgement: scenario.requires_acknowledgement,
+        location: emergencyLocation || undefined,
+        safe_exit: safeExit || undefined,
+        assembly_point: assemblyPoint || undefined,
+        precautionary_steps: steps,
       });
       setSuccess(true);
       setTimeout(() => navigate('../smartboards'), 2000);
@@ -308,6 +377,51 @@ const EmergencyDispatch: React.FC = () => {
                       </TextField>
                     </Grid>
                   </Grid>
+
+                  {/* P0 Emergency Details */}
+                  {scenario.priority === 'P0' && (
+                    <Paper variant="outlined" sx={{ p: 2, bgcolor: '#FFFBEB', borderColor: '#F59E0B66', borderRadius: 2 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: '#92400E', display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <AlertOctagon size={16} /> Emergency Details
+                      </Typography>
+                      <Stack spacing={2}>
+                        <TextField
+                          label="Location"
+                          fullWidth
+                          size="small"
+                          value={emergencyLocation}
+                          onChange={(e) => setEmergencyLocation(e.target.value)}
+                          placeholder="e.g. Main Building, 3rd Floor"
+                        />
+                        <TextField
+                          label="Safe Exit Route"
+                          fullWidth
+                          size="small"
+                          value={safeExit}
+                          onChange={(e) => setSafeExit(e.target.value)}
+                          placeholder="e.g. Use north stairwell, avoid elevator"
+                        />
+                        <TextField
+                          label="Assembly Point"
+                          fullWidth
+                          size="small"
+                          value={assemblyPoint}
+                          onChange={(e) => setAssemblyPoint(e.target.value)}
+                          placeholder="e.g. Main parking lot, Section A"
+                        />
+                        <TextField
+                          label="Precautionary Steps (one per line)"
+                          fullWidth
+                          size="small"
+                          multiline
+                          rows={3}
+                          value={precautionarySteps}
+                          onChange={(e) => setPrecautionarySteps(e.target.value)}
+                          placeholder="Stay calm and proceed to nearest exit&#10;Do not use elevators&#10;Follow instructions of emergency personnel"
+                        />
+                      </Stack>
+                    </Paper>
+                  )}
                 </Stack>
               </CardContent>
             </Card>

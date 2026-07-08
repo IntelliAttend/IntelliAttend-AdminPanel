@@ -425,7 +425,7 @@ const Timetable: React.FC = () => {
       headerName: 'Subject',
       width: 220,
       renderCell: (params: GridRenderCellParams) => {
-        const isLab = params.value?.toLowerCase().includes('lab')
+        const isLab = params.row?.slotType === 'lab'
         return (
           <Box sx={{ py: 1 }}>
             <Stack direction="row" spacing={1} alignItems="center">
@@ -837,7 +837,7 @@ const Timetable: React.FC = () => {
                             }}
                           >
                             {slot ? (() => {
-                              const isLab = slot.subjectName.toLowerCase().includes('lab')
+                              const isLab = slot.slotType === 'lab'
                               return (
                                 <Box>
                                   <Typography
@@ -1039,7 +1039,7 @@ const Timetable: React.FC = () => {
                   <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700, mb: 1 }}>
                     {selectedSlot.subjectCode}
                   </Typography>
-                  {selectedSlot.subjectName.toLowerCase().includes('lab') ? (
+                  {selectedSlot.slotType === 'lab' ? (
                     <Chip
                       size="small"
                       label="Practical / Lab Class"

@@ -4,7 +4,7 @@ import {
   Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
   IconButton, Tooltip,
 } from '@mui/material';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Copy, Check } from 'lucide-react';
 import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -25,6 +25,8 @@ const Faculty: React.FC = () => {
     name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '',
   });
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+  const [credentials, setCredentials] = useState<{ id: string; name: string; email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const departments = useMemo(() => {
     const set = new Set<string>();
@@ -56,7 +58,7 @@ const Faculty: React.FC = () => {
 
   const handleCreate = async () => {
     try {
-      await createMutation.mutateAsync({
+      const result = await createMutation.mutateAsync({
         name: createForm.name,
         email: createForm.email,
         phone: createForm.phone || undefined,
@@ -64,9 +66,13 @@ const Faculty: React.FC = () => {
         designation: createForm.designation || undefined,
         department_id: createForm.department_id || undefined,
       });
-      setSnackbar({ message: 'Faculty created successfully', severity: 'success' });
       setCreateOpen(false);
       setCreateForm({ name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '' });
+      if (result?.temporary_password) {
+        setCredentials({ id: result.id, name: result.name, email: result.email, password: result.temporary_password });
+      } else {
+        setSnackbar({ message: 'Faculty created successfully', severity: 'success' });
+      }
       refetch();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { detail?: string } }; message?: string };
@@ -224,6 +230,45 @@ const Faculty: React.FC = () => {
           {snackbar?.message}
         </Alert>
       </Snackbar>
+
+      <Dialog open={!!credentials} onClose={() => { setCredentials(null); setCopied(false); }} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+          Faculty Created — Account Credentials
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 3 }}>
+          <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>
+            Save these credentials — this is the <strong>only time</strong> the password is shown.
+          </Alert>
+          <Stack spacing={2}>
+            <Box sx={{ p: 2, bgcolor: (t) => t.palette.mode === 'light' ? 'grey.50' : 'grey.900', borderRadius: 2 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mb: 0.5, display: 'block' }}>Email (Login ID)</Typography>
+              <Typography variant="body1" sx={{ fontWeight: 600, fontFamily: 'monospace' }}>{credentials?.email}</Typography>
+            </Box>
+            <Box sx={{ p: 2, bgcolor: (t) => t.palette.mode === 'light' ? 'grey.50' : 'grey.900', borderRadius: 2 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mb: 0.5, display: 'block' }}>Temporary Password</Typography>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Typography variant="body1" sx={{ fontWeight: 600, fontFamily: 'monospace', flex: 1 }}>{credentials?.password}</Typography>
+                <Tooltip title={copied ? 'Copied!' : 'Copy password'}>
+                  <IconButton size="small" onClick={() => { navigator.clipboard.writeText(credentials?.password || ''); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+                    {copied ? <Check size={16} /> : <Copy size={16} />}
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </Box>
+          </Stack>
+          <Box sx={{ mt: 3, p: 2, bgcolor: 'info.light', borderRadius: 2 }}>
+            <Typography variant="caption" color="info.dark" sx={{ display: 'block', lineHeight: 1.6 }}>
+              The faculty will use this email and temporary password to sign in via the mobile app.
+              They will be prompted to set a new password on first login.
+            </Typography>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => { setCredentials(null); setCopied(false); }} variant="contained" sx={{ borderRadius: 3, px: 3 }}>
+            Got it
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };
