@@ -16,7 +16,6 @@ import {
   Paper,
   Snackbar,
   Chip,
-  Divider,
   Stack,
 } from '@mui/material';
 import { Upload, Rocket, RefreshCw } from 'lucide-react';
@@ -106,12 +105,15 @@ export default function UpdateManagement() {
       if (!groupMap.has(v)) {
         groupMap.set(v, { version: v, boards: [] });
       }
+      const isOnline = b.last_heartbeat_at
+        ? (Date.now() - new Date(b.last_heartbeat_at).getTime()) < 20 * 60 * 1000
+        : false;
       groupMap.get(v)!.boards.push({
         board_id: b.board_id,
         device_name: b.device_name,
         room_number: b.room_number,
         building: b.building,
-        live: b.live ?? false,
+        live: isOnline,
       });
     }
     versionGroups.push(...Array.from(groupMap.values()).sort((a, b) => b.boards.length - a.boards.length));
