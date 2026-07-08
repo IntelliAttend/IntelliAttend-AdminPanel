@@ -8,6 +8,7 @@ export interface ResourceItem {
   sha256_hash: string
   scope: string
   allowed_sections: string[]
+  subject_code: string | null
   security_status: string
   is_active: boolean
   created_at: string | null
