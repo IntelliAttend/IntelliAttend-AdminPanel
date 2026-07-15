@@ -9,9 +9,10 @@ interface StatsCardProps {
   trendValue?: string;
   color?: string;
   loading?: boolean;
+  onClick?: () => void;
 }
 
-export const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, trend, trendValue, color, loading }) => {
+export const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, trend, trendValue, color, loading, onClick }) => {
   const theme = useTheme();
   
   if (loading) {
@@ -30,7 +31,25 @@ export const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, trend,
   }
 
   return (
-    <Card sx={{ height: '100%', minWidth: 200 }}>
+    <Card 
+      onClick={onClick}
+      sx={{ 
+        height: '100%', 
+        minWidth: 200,
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        ...(onClick && {
+          cursor: 'pointer',
+          '&:hover': {
+            transform: 'translateY(-4px)',
+            boxShadow: theme.palette.mode === 'light' 
+              ? '0 10px 20px rgba(20, 184, 166, 0.08)' 
+              : '0 10px 20px rgba(0, 0, 0, 0.4)',
+            borderColor: color || theme.palette.primary.main,
+            bgcolor: theme.palette.mode === 'light' ? 'rgba(20, 184, 166, 0.01)' : 'rgba(255, 255, 255, 0.01)'
+          }
+        })
+      }}
+    >
       <CardContent>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
           <Box sx={{ 

@@ -1,14 +1,16 @@
 import { create } from 'zustand'
 import { type User } from 'firebase/auth'
 
+export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal'
+
 export interface AuthState {
   user: User | null
-  role: 'admin' | 'super_admin' | 'faculty' | 'student' | null
+  role: UserRoleValue | null
   token: string | null
   loading: boolean
   claims?: Record<string, unknown>
   setUser: (user: User | null) => void
-  setRole: (role: 'admin' | 'super_admin' | 'faculty' | 'student' | null) => void
+  setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
   setLoading: (loading: boolean) => void
   setClaims: (claims: Record<string, unknown>) => void

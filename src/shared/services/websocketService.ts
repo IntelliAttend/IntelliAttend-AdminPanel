@@ -2,6 +2,7 @@ class WebSocketService {
   private static instance: WebSocketService
   private ws: WebSocket | null = null
   private url: string
+  private listeners = new Set<(data: Record<string, unknown>) => void>()
 
   private constructor() {
     this.url = import.meta.env.VITE_WS_URL ?? `ws://${window.location.hostname}:8000/ws`
@@ -20,14 +21,15 @@ class WebSocketService {
     }
   }
 
-  connect() {
+  connect(tokenOverride?: string) {
     if (this.ws?.readyState === WebSocket.OPEN) return
     try {
-      const token = localStorage.getItem('ia_admin_token')
+      const token = tokenOverride ?? localStorage.getItem('ia_admin_token')
       this.ws = new WebSocket(`${this.url}${token ? `?token=${token}` : ''}`)
       this.ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data)
+          this.listeners.forEach((listener) => listener(data))
           if (data.type === 'notification' && 'Notification' in window && Notification.permission === 'granted') {
             new Notification(data.title ?? 'IntelliAttend', { body: data.body })
           }
@@ -47,6 +49,11 @@ class WebSocketService {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(data))
     }
+  }
+
+  subscribe(listener: (data: Record<string, unknown>) => void) {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
   }
 }
 

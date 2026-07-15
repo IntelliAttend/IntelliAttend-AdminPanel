@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Box, Typography, Card, CardContent, Stack, Avatar, Alert, useTheme, Button } from '@mui/material';
-import { Users, BookOpen, AlertCircle, School, Building2, TrendingUp, CalendarDays, AlertOctagon } from 'lucide-react';
+import { Box, Typography, Card, CardContent, Stack, Avatar, Alert, useTheme } from '@mui/material';
+import { Users, BookOpen, AlertCircle, School, Building2, TrendingUp, CalendarDays } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboardStats, useActiveSessions, useSecurityEvents, useAttendanceTrends } from '../hooks/useApi';
 import { StatsCard } from '../components/StatsCard';
@@ -38,16 +38,6 @@ const Dashboard: React.FC = () => {
             High-level institutional oversight and section-wise analytics.
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          color="error"
-          size="medium"
-          startIcon={<AlertOctagon size={18} />}
-          onClick={() => navigate('smartboards/emergency')}
-          sx={{ fontWeight: 800 }}
-        >
-          Emergency Dispatch
-        </Button>
       </Box>
 
       {statsError && (
@@ -67,6 +57,7 @@ const Dashboard: React.FC = () => {
           value={stats?.total_students ?? 0}
           icon={<Users size={24} />}
           loading={isLoading}
+          onClick={() => navigate('students')}
         />
         <StatsCard
           title="Total Faculty"
@@ -74,6 +65,7 @@ const Dashboard: React.FC = () => {
           icon={<School size={24} />}
           color="#7C3AED"
           loading={isLoading}
+          onClick={() => navigate('faculty')}
         />
         <StatsCard
           title="Avg Attendance"
@@ -88,6 +80,7 @@ const Dashboard: React.FC = () => {
           icon={<BookOpen size={24} />}
           color="#FF9F43"
           loading={isLoading}
+          onClick={() => navigate('sessions')}
         />
         <StatsCard
           title="Defaulters (<75%)"
@@ -102,6 +95,7 @@ const Dashboard: React.FC = () => {
           icon={<CalendarDays size={24} />}
           color="#0EA5E9"
           loading={isLoading}
+          onClick={() => navigate('sessions')}
         />
         <StatsCard
           title="Departments"
@@ -109,6 +103,7 @@ const Dashboard: React.FC = () => {
           icon={<Building2 size={24} />}
           color="#F59E0B"
           loading={isLoading}
+          onClick={() => navigate('rooms?tab=departments')}
         />
         <StatsCard
           title="Sections"
@@ -116,6 +111,7 @@ const Dashboard: React.FC = () => {
           icon={<Users size={24} />}
           color="#EC4899"
           loading={isLoading}
+          onClick={() => navigate('classes')}
         />
       </Box>
 

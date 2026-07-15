@@ -70,10 +70,10 @@ const NotificationsList = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-            Notification Center
+            Mobile Notification Center
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Create and manage SmartBoard alerts across campus.
+            Draft, schedule, and dispatch push notifications to Student & Faculty mobile applications.
           </Typography>
         </Box>
         <Button

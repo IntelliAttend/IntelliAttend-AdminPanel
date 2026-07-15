@@ -4,6 +4,7 @@ import {
   Stack, Chip, List, ListItem,
   ListItemText, ListItemIcon, Checkbox, Paper, Divider,
   Dialog, DialogContent, DialogActions, IconButton, ToggleButtonGroup, ToggleButton,
+  Alert, useTheme
 } from '@mui/material';
 import {
   ArrowLeft, Monitor, Search,
@@ -18,7 +19,7 @@ const PRIORITY_TIERS = [
   { value: 'P0', label: 'Emergency', color: '#DC2626', bgColor: '#FEF2F2', borderColor: '#FCA5A5', icon: <AlertTriangle size={18} />, defaultDuration: 60 },
   { value: 'P1', label: 'Alert', color: '#F59E0B', bgColor: '#FFFBEB', borderColor: '#FCD34D', icon: <AlertTriangle size={18} />, defaultDuration: 60 },
   { value: 'P2', label: 'Reminder', color: '#0D9488', bgColor: '#F0FDFA', borderColor: '#5EEAD4', icon: <Bell size={18} />, defaultDuration: 0 },
-  { value: 'P3', label: 'Info', color: '#6366F1', bgColor: '#EEF2FF', borderColor: '#A5B4FC', icon: <Bell size={18} />, defaultDuration: 5 },
+  { value: 'P3', label: 'Info', color: '#0891B2', bgColor: '#ECFEFF', borderColor: '#22D3EE', icon: <Bell size={18} />, defaultDuration: 5 },
 ];
 
 interface P0Scenario {
@@ -29,14 +30,12 @@ interface P0Scenario {
 
 const P0_SCENARIOS: P0Scenario[] = [
   {
-    id: 'fire', name: 'Fire Evacuation', icon: <Flame size={18} />,
-    title: 'FIRE EMERGENCY — EVACUATE IMMEDIATELY',
-    body: 'A fire or smoke condition has been reported. Evacuate the building immediately via the nearest exit. Do not use elevators.',
-    accent: '#EF4444', lightBg: '#FEF2F2',
-    location: 'Main Campus — All Buildings',
-    safe_exit: 'Proceed to nearest marked exit. Do NOT use elevators.',
-    assembly_point: 'Main Parking Lot — Section A (Front) / Section B (Rear)',
-    precautionary_steps: ['Stay calm and proceed to nearest exit', 'Do not use elevators', 'Do not re-enter the building until cleared', 'Assist those who need help evacuating'],
+    id: 'fire', name: 'Fire / Smoke', icon: <Flame size={18} />,
+    title: 'FIRE ALARM — EVACUATE IMMEDIATELY',
+    body: 'Fire/smoke has been detected in the building. Please evacuate immediately using the nearest exit. Do not use elevators.',
+    accent: '#DC2626', lightBg: '#FEF2F2',
+    location: '', safe_exit: 'Primary stairwells and ground floor exits', assembly_point: 'Main Campus Assembly Point (Football Ground)',
+    precautionary_steps: ['Evacuate immediately', 'Do not use elevators', 'Stay low to the ground if smoke is present', 'Assist others if safe to do so'],
   },
   {
     id: 'lockdown', name: 'Active Lockdown', icon: <ShieldAlert size={18} />,
@@ -50,12 +49,10 @@ const P0_SCENARIOS: P0Scenario[] = [
   },
   {
     id: 'weather', name: 'Severe Weather', icon: <CloudLightning size={18} />,
-    title: 'SEVERE WEATHER — SHELTER IN PLACE',
-    body: 'A severe weather warning is in effect. Move away from all windows and exterior doors. Seek shelter in interior rooms.',
+    title: 'SEVERE WEATHER WARNING — SEEK SHELTER',
+    body: 'A severe weather warning has been issued for the area. Please remain indoors and seek shelter in interior rooms or corridors.',
     accent: '#F59E0B', lightBg: '#FFFBEB',
-    location: 'Affected Campus Areas',
-    safe_exit: 'Move to interior rooms away from windows',
-    assembly_point: 'Basement / Ground floor interior corridors',
+    location: '', safe_exit: '', assembly_point: '',
     precautionary_steps: ['Move away from windows and exterior walls', 'Seek shelter in interior rooms on lowest floor', 'Do not leave building until warning expires'],
   },
   {
@@ -75,6 +72,7 @@ const P0_SCENARIOS: P0Scenario[] = [
 ];
 
 const SmartBoardNotify: React.FC = () => {
+  const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const preselectedBoardId = (location.state as Record<string, unknown>)?.board_id as string | undefined;
@@ -191,9 +189,6 @@ const SmartBoardNotify: React.FC = () => {
     }));
   };
 
-  const activeP0Scenario = selectedP0Scenario
-    ? P0_SCENARIOS.find(s => s.id === selectedP0Scenario) || null
-    : null;
 
   const handleSubmit = async () => {
     try {
@@ -512,8 +507,8 @@ const SmartBoardNotify: React.FC = () => {
               disabled={!form.title || !form.body || (form.target_type === 'board_ids' && form.selectedBoardIds.length === 0) || sendMutation.isPending}
               sx={{
                 py: 1.5, borderRadius: 2, fontWeight: 700, fontSize: '1rem',
-                bgcolor: form.priority === 'P0' ? '#DC2626' : form.priority === 'P1' ? '#F59E0B' : form.priority === 'P2' ? '#0D9488' : '#6366F1',
-                '&:hover': { bgcolor: form.priority === 'P0' ? '#B91C1C' : form.priority === 'P1' ? '#D97706' : form.priority === 'P2' ? '#0F766E' : '#4F46E5' },
+                bgcolor: form.priority === 'P0' ? '#DC2626' : form.priority === 'P1' ? '#F59E0B' : form.priority === 'P2' ? '#0D9488' : theme.palette.primary.main,
+                '&:hover': { bgcolor: form.priority === 'P0' ? '#B91C1C' : form.priority === 'P1' ? '#D97706' : form.priority === 'P2' ? '#0F766E' : theme.palette.primary.dark },
                 boxShadow: form.priority === 'P0' ? '0 4px 14px rgba(220,38,38,0.35)' : undefined,
               }}
             >

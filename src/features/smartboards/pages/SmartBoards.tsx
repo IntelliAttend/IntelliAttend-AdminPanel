@@ -2,27 +2,30 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Tooltip, Grid, IconButton, LinearProgress, Avatar, Paper,
-  TablePagination,
+  TablePagination, CardContent
 } from '@mui/material';
 
 import {
   Monitor, SendHorizonal, RefreshCw, Building2,
   WifiOff, Wifi as WifiIcon, Activity, Server,
-  CheckCircle, XCircle, Cpu, HardDrive, Wifi, ArrowUpRight,
+  Cpu, HardDrive, Plus,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSmartBoards, type SmartBoardRecord } from '../../../hooks/useApi';
-
-const METRIC_CARDS = [
-  { label: 'Total Boards', key: 'total', icon: <Server size={20} />, color: '#6366F1', bg: '#EEF2FF' },
-  { label: 'Online', key: 'online', icon: <WifiIcon size={20} />, color: '#16A34A', bg: '#F0FDF4' },
-  { label: 'Offline', key: 'offline', icon: <WifiOff size={20} />, color: '#78716C', bg: '#F5F5F4' },
-  { label: 'Active', key: 'active', icon: <Activity size={20} />, color: '#F59E0B', bg: '#FFFBEB' },
-];
+import AddSmartBoardDialog from './AddSmartBoardDialog';
+import { useTheme } from '@mui/material/styles';
 
 const SmartBoards: React.FC = () => {
+  const theme = useTheme();
   const { data: boards, isLoading, isFetching, error } = useSmartBoards();
+
+  const METRIC_CARDS = [
+    { label: 'Total Boards', key: 'total', icon: <Server size={20} />, color: theme.palette.primary.main, bg: theme.palette.primary.light },
+    { label: 'Online', key: 'online', icon: <WifiIcon size={20} />, color: theme.palette.success.main, bg: '#F0FDF4' },
+    { label: 'Offline', key: 'offline', icon: <WifiOff size={20} />, color: '#78716C', bg: '#F5F5F4' },
+    { label: 'Active', key: 'active', icon: <Activity size={20} />, color: '#F59E0B', bg: '#FFFBEB' },
+  ];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filterBuilding, setFilterBuilding] = useState<string>('All');
@@ -31,6 +34,7 @@ const SmartBoards: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -53,6 +57,7 @@ const SmartBoards: React.FC = () => {
   const metrics = useMemo(() => {
     if (!boards) return { total: 0, online: 0, offline: 0, active: 0 };
     const online = boards.filter((b) => {
+      if (b.live !== undefined) return b.live;
       const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
       return hb > 0 && now - hb < 20 * 60 * 1000;
     }).length;
@@ -71,8 +76,10 @@ const SmartBoards: React.FC = () => {
       const building = b.building || 'Unknown';
       if (!stats[building]) stats[building] = { total: 0, online: 0 };
       stats[building].total++;
-      const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-      if (hb > 0 && now - hb < 20 * 60 * 1000) {
+      const isOnline = b.live !== undefined ? b.live : (
+        b.last_heartbeat_at ? (now - new Date(b.last_heartbeat_at).getTime() < 20 * 60 * 1000) : false
+      );
+      if (isOnline) {
         stats[building].online++;
       }
     });
@@ -86,12 +93,16 @@ const SmartBoards: React.FC = () => {
       if (filterBuilding !== 'All' && b.building !== filterBuilding) return false;
       if (filterStatus !== 'All' && b.status !== filterStatus) return false;
       if (filterOnline === 'Online') {
-        const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-        if (now - hb > 20 * 60 * 1000) return false;
+        const isOnline = b.live !== undefined ? b.live : (
+          b.last_heartbeat_at ? (now - new Date(b.last_heartbeat_at).getTime() < 20 * 60 * 1000) : false
+        );
+        if (!isOnline) return false;
       }
       if (filterOnline === 'Offline') {
-        const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-        if (hb === 0 || now - hb <= 20 * 60 * 1000) return false;
+        const isOnline = b.live !== undefined ? b.live : (
+          b.last_heartbeat_at ? (now - new Date(b.last_heartbeat_at).getTime() < 20 * 60 * 1000) : false
+        );
+        if (isOnline) return false;
       }
       return true;
     }).map((b) => ({ id: b.board_id, ...b }));
@@ -102,6 +113,7 @@ const SmartBoards: React.FC = () => {
   }, [rows, page, rowsPerPage]);
 
   const isOnline = (b: SmartBoardRecord) => {
+    if (b.live !== undefined) return b.live;
     const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
     return hb > 0 && now - hb < 20 * 60 * 1000;
   };
@@ -174,20 +186,22 @@ const SmartBoards: React.FC = () => {
           >
             {isFetching ? 'Refreshing...' : 'Refresh'}
           </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => setAddDialogOpen(true)}
+            startIcon={<Plus size={16} />}
+            sx={{ borderRadius: 2, fontWeight: 700, boxShadow: 'none' }}
+          >
+            Add Board
+          </Button>
           <IconButton
             onClick={() => navigate('../smartboards/notify')}
-            sx={{ bgcolor: '#6366F1', color: 'white', borderRadius: 2, '&:hover': { bgcolor: '#4F46E5' } }}
+            color="primary"
+            sx={{ borderRadius: 2 }}
           >
             <SendHorizonal size={18} />
           </IconButton>
-          <Button
-            variant="contained"
-            onClick={() => navigate('../smartboards/emergency')}
-            sx={{ bgcolor: '#DC2626', '&:hover': { bgcolor: '#B91C1C' }, borderRadius: 2, fontWeight: 700, boxShadow: 'none' }}
-            endIcon={<ArrowUpRight size={16} />}
-          >
-            Emergency
-          </Button>
         </Stack>
       </Box>
 
@@ -302,12 +316,10 @@ const SmartBoards: React.FC = () => {
                 variant={viewMode === mode ? 'contained' : 'text'}
                 size="small"
                 onClick={() => setViewMode(mode)}
+                color="primary"
                 sx={{
                   minWidth: 56, px: 1.5, borderRadius: 1.5,
                   textTransform: 'capitalize', fontWeight: 600, fontSize: '0.75rem',
-                  color: viewMode === mode ? 'white' : 'text.secondary',
-                  bgcolor: viewMode === mode ? '#6366F1' : 'transparent',
-                  '&:hover': { bgcolor: viewMode === mode ? '#4F46E5' : 'action.hover' },
                 }}
               >
                 {mode}
@@ -351,7 +363,7 @@ const SmartBoards: React.FC = () => {
                     mx: 1.5, mb: idx < rows.length - 1 ? 1 : 0, p: 2, cursor: 'pointer', borderRadius: 1.5,
                     border: '1px solid', borderColor: '#E5E5E5',
                     transition: 'all 0.12s',
-                    '&:hover': { borderColor: '#6366F1', bgcolor: '#F8FAFC' },
+                    '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
                   }}
                 >
                   {/* Top row: icon + name/location + status */}
@@ -476,7 +488,7 @@ const SmartBoards: React.FC = () => {
                     borderRadius: 2, cursor: 'pointer',
                     border: '1px solid', borderColor: 'divider',
                     transition: 'all 0.15s',
-                    '&:hover': { borderColor: '#6366F1', boxShadow: '0 4px 12px rgba(99,102,241,0.1)' },
+                    '&:hover': { borderColor: 'primary.main', boxShadow: '0 4px 12px rgba(20,184,166,0.15)' },
                   }}
                   onClick={() => navigate(`../smartboards/${board.board_id}`)}
                 >
@@ -521,7 +533,7 @@ const SmartBoards: React.FC = () => {
                         <Chip icon={<HardDrive size={11} />} label={`${(board.memory_usage_mb / 1024).toFixed(1)}GB`} size="small" sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600 }} />
                       )}
                       {board.network_latency_ms != null && (
-                        <Chip icon={<Wifi size={11} />} label={`${board.network_latency_ms}ms`} size="small" sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600 }} />
+                        <Chip icon={<WifiIcon size={11} />} label={`${board.network_latency_ms}ms`} size="small" sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600 }} />
                       )}
                     </Stack>
 
@@ -535,6 +547,8 @@ const SmartBoards: React.FC = () => {
           })}
         </Grid>
       )}
+
+      <AddSmartBoardDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} />
     </Box>
   );
 };

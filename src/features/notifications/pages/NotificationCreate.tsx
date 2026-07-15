@@ -93,10 +93,10 @@ const NotificationCreate = () => {
         </Button>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            Create Notification
+            Create Mobile Push Notification
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Compose and dispatch a notification to users across the institution.
+            Compose and dispatch a push notification to Student & Faculty mobile applications.
           </Typography>
         </Box>
       </Box>

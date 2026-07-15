@@ -44,10 +44,15 @@ import {
   UserCircle,
   Bell,
   Monitor,
-  AlertOctagon,
   FileUp,
   Database,
   Upload,
+  Building2,
+  Layers,
+  Megaphone,
+  AlertTriangle,
+  ClipboardList,
+  GraduationCap,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -64,43 +69,67 @@ interface SidebarRoute {
 
 const masterSidebarConfig: SidebarRoute[] = [
   // --- Infrastructure (Super Admins) ---
-  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/infrastructure',                  allowedAxes: ['infra'] },
-  { text: 'Security',      icon: <Fingerprint size={20} />,     path: '/dashboard/infrastructure/security',         allowedAxes: ['infra'] },
-  { text: 'SmartBoards',   icon: <Monitor size={20} />,         path: '/dashboard/infrastructure/smartboards',      allowedAxes: ['infra'] },
-  { text: 'Updates',       icon: <Upload size={20} />,          path: '/dashboard/infrastructure/updates',          allowedAxes: ['infra'] },
-  { text: 'Notifications', icon: <Bell size={20} />,            path: '/dashboard/infrastructure/notifications',    allowedAxes: ['infra'] },
-  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/infrastructure/timetable',        allowedAxes: ['infra'] },
-  { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/infrastructure/slot-definitions', allowedAxes: ['infra'] },
-  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/infrastructure/resources',   allowedAxes: ['infra'] },
-  { text: 'Storage',     icon: <Database size={20} />,  path: '/dashboard/infrastructure/storage',     allowedAxes: ['infra'] },
-  { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/infrastructure/smartboards/emergency', allowedAxes: ['infra'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'] },
+  { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'] },
+  { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'] },
+  { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/infrastructure/smartboards',            allowedAxes: ['infra'] },
+  { text: 'Updates',            icon: <Upload size={20} />,             path: '/dashboard/infrastructure/updates',                allowedAxes: ['infra'] },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/infrastructure/notifications',          allowedAxes: ['infra'] },
+  { text: 'Board Broadcasts',   icon: <Megaphone size={20} />,          path: '/dashboard/infrastructure/smartboards/notify',     allowedAxes: ['infra'] },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/infrastructure/timetable',              allowedAxes: ['infra'] },
+  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'] },
+  { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/infrastructure/resources',              allowedAxes: ['infra'] },
+  { text: 'Storage',            icon: <Database size={20} />,           path: '/dashboard/infrastructure/storage',                 allowedAxes: ['infra'] },
 
   // --- Academic (Admins) ---
-  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/academic',                        allowedAxes: ['academic'] },
-  { text: 'SmartBoards',   icon: <Monitor size={20} />,         path: '/dashboard/academic/smartboards',            allowedAxes: ['academic'] },
-  { text: 'Updates',       icon: <Upload size={20} />,          path: '/dashboard/academic/updates',                allowedAxes: ['academic'] },
-  { text: 'Notifications', icon: <Bell size={20} />,            path: '/dashboard/academic/notifications',          allowedAxes: ['academic'] },
-  { text: 'Classes',       icon: <BookOpen size={20} />,        path: '/dashboard/academic/classes',                allowedAxes: ['academic'] },
-  { text: 'Sessions',      icon: <History size={20} />,         path: '/dashboard/academic/sessions',               allowedAxes: ['academic'] },
-  { text: 'Students',      icon: <Users size={20} />,           path: '/dashboard/academic/students',               allowedAxes: ['academic'] },
-  { text: 'Faculty',       icon: <UserSquare2 size={20} />,     path: '/dashboard/academic/faculty',                allowedAxes: ['academic'] },
-  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/academic/timetable',              allowedAxes: ['academic'] },
-  { text: 'Slots',         icon: <Clock size={20} />,           path: '/dashboard/academic/slot-definitions',       allowedAxes: ['academic'] },
-  { text: 'Resources',   icon: <FileUp size={20} />,   path: '/dashboard/academic/resources',   allowedAxes: ['academic'] },
-  { text: 'Storage',     icon: <Database size={20} />,  path: '/dashboard/academic/storage',     allowedAxes: ['academic'] },
-  { text: 'Emergency Alert', icon: <AlertOctagon size={20} />,   path: '/dashboard/academic/smartboards/emergency', allowedAxes: ['academic'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'] },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/academic/notifications',                allowedAxes: ['academic'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'] },
+  { text: 'Board Broadcasts',   icon: <Megaphone size={20} />,          path: '/dashboard/academic/smartboards/notify',           allowedAxes: ['academic'] },
+  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'] },
+  { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'] },
+  { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'] },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
+  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
 
   // --- Faculty Self-Service ---
-  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/faculty',                        allowedAxes: ['faculty'] },
-  { text: 'My Resources',  icon: <FileUp size={20} />,          path: '/dashboard/faculty/resources',              allowedAxes: ['faculty'] },
-  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/faculty/timetable',              allowedAxes: ['faculty'] },
-  { text: 'Sessions',      icon: <History size={20} />,         path: '/dashboard/faculty/sessions',               allowedAxes: ['faculty'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/faculty/curriculum',                    allowedAxes: ['faculty'] },
+  { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'] },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
 
   // --- Student Self-Service ---
-  { text: 'Dashboard',     icon: <LayoutDashboard size={20} />, path: '/dashboard/student',                         allowedAxes: ['student'] },
-  { text: 'Resources',     icon: <FileUp size={20} />,          path: '/dashboard/student/resources',              allowedAxes: ['student'] },
-  { text: 'Timetable',     icon: <Calendar size={20} />,        path: '/dashboard/student/timetable',              allowedAxes: ['student'] },
-  { text: 'Attendance',    icon: <BarChart3 size={20} />,        path: '/dashboard/student/attendance',            allowedAxes: ['student'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/student',                               allowedAxes: ['student'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/student/curriculum',                    allowedAxes: ['student'] },
+  { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/student/resources',                     allowedAxes: ['student'] },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/student/timetable',                     allowedAxes: ['student'] },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,           path: '/dashboard/student/attendance',                    allowedAxes: ['student'] },
+
+  // --- HOD (Head of Department) ---
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'] },
+  { text: 'Department Students',icon: <Users size={20} />,              path: '/dashboard/hod/students',                          allowedAxes: ['hod'] },
+  { text: 'Department Faculty', icon: <UserSquare2 size={20} />,        path: '/dashboard/hod/faculty',                           allowedAxes: ['hod'] },
+  { text: 'Allocation',         icon: <ClipboardList size={20} />,      path: '/dashboard/hod/allocation',                        allowedAxes: ['hod'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/hod/sessions',                          allowedAxes: ['hod'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'] },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/hod/timetable',                         allowedAxes: ['hod'] },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/hod/notifications',                     allowedAxes: ['hod'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/hod/smartboards',                       allowedAxes: ['hod'] },
+
+  // --- Principal / Oversight ---
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/oversight',                             allowedAxes: ['oversight'] },
+  { text: 'All Departments',    icon: <Building2 size={20} />,          path: '/dashboard/oversight/departments',                 allowedAxes: ['oversight'] },
+  { text: 'All Faculty',        icon: <UserSquare2 size={20} />,        path: '/dashboard/oversight/faculty',                     allowedAxes: ['oversight'] },
+  { text: 'All Students',       icon: <Users size={20} />,              path: '/dashboard/oversight/students',                    allowedAxes: ['oversight'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/oversight/sessions',                    allowedAxes: ['oversight'] },
+  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/oversight/reports',                     allowedAxes: ['oversight'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/oversight/smartboards',                 allowedAxes: ['oversight'] },
+  { text: 'Emergency',          icon: <AlertTriangle size={20} />,      path: '/dashboard/oversight/smartboards/emergency',        allowedAxes: ['oversight'] },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/oversight/notifications',               allowedAxes: ['oversight'] },
 ]
 
 interface LayoutProps {
@@ -114,6 +143,8 @@ function mapRoleToAxis(role: UserRole | null): string {
     case 'faculty':     return 'faculty'
     case 'admin':       return 'academic'
     case 'super_admin': return 'infra'
+    case 'hod':         return 'hod'
+    case 'principal':   return 'oversight'
     case 'higher_auth': return 'higher_auth'
     default:            return 'unknown'
   }
@@ -166,6 +197,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     admin:        'Administrator',
     faculty:      'Faculty Member',
     student:      'Student',
+    hod:          'Head of Department',
+    principal:    'Principal',
   }
 
   const drawer = (
@@ -237,10 +270,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <UserCircle size={18} />
               <Typography variant="body2" sx={{ fontWeight: 600 }}>My Profile</Typography>
             </MenuItem>
-            {['infra', 'academic', 'higher_auth'].includes(currentAxis) && (
+            {['infra', 'academic', 'hod', 'oversight', 'higher_auth'].includes(currentAxis) && (
               <MenuItem
                 component={Link}
-                to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : 'executive'}/settings`}
+                to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
                 onClick={handleProfileClose}
                 sx={{ py: 1.5, px: 2, gap: 1.5 }}
               >
@@ -299,11 +332,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <Box sx={{ p: 2 }}>
         <Divider sx={{ mb: 1 }} />
-        {['infra', 'academic', 'higher_auth'].includes(currentAxis) && (
+        {['infra', 'academic', 'hod', 'oversight', 'higher_auth'].includes(currentAxis) && (
           <ListItem disablePadding>
             <ListItemButton
               component={Link}
-              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : 'executive'}/settings`}
+              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
               sx={{
                 borderRadius: 2,
                 bgcolor: location.pathname.includes('/settings') ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
@@ -357,7 +390,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 2 }}>
             <Link
-              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : 'executive'}/notifications`}
+              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/notifications`}
               style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex' }}
             >
               <NotificationBell onClick={() => {}} />

@@ -1,20 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Paper, LinearProgress, Avatar, IconButton, Tooltip, Snackbar,
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  useTheme
 } from '@mui/material';
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
-  XCircle, Clock, Upload,
+  XCircle, Clock, Upload, Power, RotateCcw,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useSmartBoards, useTriggerBoardUpdate, type SmartBoardRecord } from '../../../hooks/useApi';
+import { useSmartBoards, useTriggerBoardUpdate, useSendBoardCommand, type SmartBoardRecord, useSessions, type SessionRecord } from '../../../hooks/useApi';
 
 const SmartBoardDetail: React.FC = () => {
+  const theme = useTheme();
   const { boardId } = useParams<{ boardId: string }>();
   const navigate = useNavigate();
-  const { data: boards, isLoading, error, refetch } = useSmartBoards();
+  const { data: boards, isLoading: boardLoading, error, refetch } = useSmartBoards();
+  const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -24,7 +28,16 @@ const SmartBoardDetail: React.FC = () => {
 
   const board = boards?.find((b) => b.board_id === boardId);
 
+  const boardSessions = useMemo(() => {
+    if (!board || !allSessions) return [];
+    // Filter sessions matching this board's room_id or room_number
+    return allSessions.filter((s) => s.room_id === board.room_id || s.room_id === board.room_number);
+  }, [board, allSessions]);
+
+  const isLoading = boardLoading || sessionsLoading;
+
   const isOnline = (b: SmartBoardRecord) => {
+    if (b.live !== undefined) return b.live;
     const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
     return hb > 0 && now - hb < 20 * 60 * 1000;
   };
@@ -80,7 +93,15 @@ const SmartBoardDetail: React.FC = () => {
   const health = board ? getHealthScore(board) : 0;
 
   const triggerUpdateMutation = useTriggerBoardUpdate();
+  const sendCommandMutation = useSendBoardCommand();
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+
+  const [powerDialog, setPowerDialog] = useState<{
+    open: boolean;
+    command: 'shutdown' | 'restart';
+  }>({ open: false, command: 'shutdown' });
+  const [powerReason, setPowerReason] = useState('');
+  const [powerDelay, setPowerDelay] = useState(60);
 
   const handlePushUpdate = () => {
     if (!board) return;
@@ -92,6 +113,35 @@ const SmartBoardDetail: React.FC = () => {
         setSnackbar({ message: err?.response?.data?.detail || 'Failed to push update', severity: 'error' });
       },
     });
+  };
+
+  const handlePowerCommand = () => {
+    if (!board) return;
+    sendCommandMutation.mutate(
+      {
+        boardId: board.board_id,
+        command: powerDialog.command,
+        delay_seconds: powerDelay,
+        reason: powerReason || `${powerDialog.command === 'shutdown' ? 'Shutdown' : 'Restart'} initiated from admin panel`,
+      },
+      {
+        onSuccess: (data) => {
+          const label = powerDialog.command === 'shutdown' ? 'Shutdown' : 'Restart';
+          setSnackbar({
+            message: data.ws_delivered
+              ? `${label} command sent — board will ${powerDialog.command} in ${powerDelay}s`
+              : `${label} command queued — board is offline, will execute on reconnect`,
+            severity: 'success',
+          });
+          setPowerDialog({ open: false, command: 'shutdown' });
+          setPowerReason('');
+          setPowerDelay(60);
+        },
+        onError: (err: any) => {
+          setSnackbar({ message: err?.response?.data?.detail || 'Failed to send command', severity: 'error' });
+        },
+      },
+    );
   };
 
   return (
@@ -155,6 +205,24 @@ const SmartBoardDetail: React.FC = () => {
                 disabled={triggerUpdateMutation.isPending}
               >
                 {triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}
+              </Button>
+              <Button
+                variant="outlined"
+                color="warning"
+                startIcon={<RotateCcw size={18} />}
+                onClick={() => setPowerDialog({ open: true, command: 'restart' })}
+                disabled={sendCommandMutation.isPending}
+              >
+                Restart
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<Power size={18} />}
+                onClick={() => setPowerDialog({ open: true, command: 'shutdown' })}
+                disabled={sendCommandMutation.isPending}
+              >
+                Shutdown
               </Button>
             </Stack>
           )}
@@ -330,9 +398,117 @@ const SmartBoardDetail: React.FC = () => {
                 </Grid>
               </Grid>
             </Card>
+
+            {/* Attendance Sessions */}
+            <Card sx={{ p: 3, mt: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Clock size={20} color={theme.palette.primary.main} /> Attendance Sessions
+              </Typography>
+              {boardSessions.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No active or past attendance sessions hosted on this SmartBoard.
+                </Typography>
+              ) : (
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: `2px solid ${theme.palette.divider}` }}>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Subject</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Section</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Faculty</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Type</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Status</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Present</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', color: theme.palette.text.secondary, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Started</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {boardSessions.map((s: SessionRecord) => (
+                        <tr key={s.id} style={{ borderBottom: `1px solid ${theme.palette.divider}` }}>
+                          <td style={{ padding: '12px 8px', fontWeight: 600, fontSize: '0.85rem' }}>{s.subject_name || s.course_code || '-'}</td>
+                          <td style={{ padding: '12px 8px', fontSize: '0.85rem' }}>{s.section_id || '-'}</td>
+                          <td style={{ padding: '12px 8px', fontSize: '0.85rem' }}>{s.faculty_id || '-'}</td>
+                          <td style={{ padding: '12px 8px', fontSize: '0.85rem', textTransform: 'capitalize' }}>{s.session_type || '-'}</td>
+                          <td style={{ padding: '12px 8px' }}>
+                            <Chip 
+                              label={s.status} 
+                              size="small" 
+                              color={s.status === 'active' ? 'success' : s.status === 'completed' ? 'default' : 'info'}
+                              sx={{ fontWeight: 700, textTransform: 'capitalize', fontSize: '0.7rem' }}
+                            />
+                          </td>
+                          <td style={{ padding: '12px 8px', fontSize: '0.85rem', fontWeight: 700 }}>{s.present_count ?? 0}</td>
+                          <td style={{ padding: '12px 8px', fontSize: '0.85rem', color: theme.palette.text.secondary }}>
+                            {s.created_at ? new Date(s.created_at).toLocaleString() : '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Box>
+                </Box>
+              )}
+            </Card>
           </>
         ) : null}
       </Box>
+      {/* Power Command Confirmation Dialog */}
+      <Dialog
+        open={powerDialog.open}
+        onClose={() => { setPowerDialog({ open: false, command: 'shutdown' }); setPowerReason(''); setPowerDelay(60); }}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: powerDialog.command === 'shutdown' ? 'error.main' : 'warning.main' }}>
+          {powerDialog.command === 'shutdown' ? 'Shut Down' : 'Restart'} SmartBoard?
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Alert severity={powerDialog.command === 'shutdown' ? 'error' : 'warning'}>
+              This will {powerDialog.command} <strong>{board?.device_name || board?.board_id}</strong>.
+              {powerDialog.command === 'shutdown' && ' The board will need to be manually powered back on.'}
+            </Alert>
+            <TextField
+              label="Delay (seconds)"
+              type="number"
+              size="small"
+              fullWidth
+              value={powerDelay}
+              onChange={(e) => setPowerDelay(Math.max(5, Math.min(600, parseInt(e.target.value) || 5)))}
+              inputProps={{ min: 5, max: 600 }}
+              helperText="5–600 seconds before execution"
+            />
+            <TextField
+              label="Reason (optional)"
+              size="small"
+              fullWidth
+              value={powerReason}
+              onChange={(e) => setPowerReason(e.target.value)}
+              placeholder="e.g. Scheduled maintenance"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={() => { setPowerDialog({ open: false, command: 'shutdown' }); setPowerReason(''); setPowerDelay(60); }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color={powerDialog.command === 'shutdown' ? 'error' : 'warning'}
+            onClick={handlePowerCommand}
+            disabled={sendCommandMutation.isPending}
+            startIcon={powerDialog.command === 'shutdown' ? <Power size={16} /> : <RotateCcw size={16} />}
+          >
+            {sendCommandMutation.isPending
+              ? 'Sending...'
+              : powerDialog.command === 'shutdown'
+                ? 'Shut Down Now'
+                : 'Restart Now'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Snackbar feedback for push update */}
       <Snackbar
         open={!!snackbar}

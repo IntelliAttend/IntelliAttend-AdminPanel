@@ -3,23 +3,72 @@ import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Avatar, IconButton, Tooltip,
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, MenuItem, Snackbar,
+  TextField, MenuItem, Snackbar, Divider
 } from '@mui/material';
 import {
-  ArrowLeft, User, GraduationCap, RefreshCw, Send,
+  ArrowLeft, User, GraduationCap, RefreshCw, Send, Pencil, ShieldAlert, KeyRound, UserMinus
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useStudents } from '../../../hooks/useApi';
+import { useTheme } from '@mui/material';
+import {
+  useStudent, useUpdateStudent, useDeleteStudent,
+  useResetStudentDevice, useToggleStudentStatus, useDepartments, useSections
+} from '../../../hooks/useApi';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
 
 const StudentDetail: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const navigate = useNavigate();
-  const { data: students, isLoading, error, refetch } = useStudents(500);
+  const theme = useTheme();
 
-  const student = students?.find((s) => s.id === studentId || s.student_id === studentId || s.roll_number === studentId);
+  const { data: student, isLoading, error, refetch } = useStudent(studentId);
+  const { data: departmentsList } = useDepartments();
+  const { data: sectionsList } = useSections();
 
+  const updateStudent = useUpdateStudent();
+  const deleteStudent = useDeleteStudent();
+  const resetDevice = useResetStudentDevice();
+  const toggleStatus = useToggleStudentStatus();
+
+
+  // Edit Form State
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editFormError, setEditFormError] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    department_id: '',
+    section_id: '',
+    year: 4,
+    enrollment_year: 2023,
+    phone: '',
+    dob: '',
+    gender: '',
+    personal_email: '',
+    father_name: '',
+    father_phone: '',
+    permanent_address: '',
+    admission_type: '',
+    entrance_rank: 0,
+    ssc_school: '',
+    ssc_score: 0.0,
+    ssc_passout_year: 2020,
+    inter_college: '',
+    inter_score: 0.0,
+    inter_passout_year: 2022,
+    diploma_college: '',
+    diploma_score: 0.0,
+    diploma_passout_year: 2022,
+    btech_cgpa: 0.0,
+    backlogs_count: 0,
+  });
+
+  // Action Dialog States
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeviceReset, setConfirmDeviceReset] = useState(false);
+  const [confirmStatusToggle, setConfirmStatusToggle] = useState(false);
+
+  // Notification Dialog States
   const sendNotif = useSendUserNotification();
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifForm, setNotifForm] = useState<TargetedNotificationRequest>({
@@ -29,7 +78,116 @@ const StudentDetail: React.FC = () => {
     notification_type: 'system',
     requires_acknowledgement: false,
   });
+
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+
+  const handleOpenEdit = () => {
+    if (!student) return;
+    setEditForm({
+      name: student.name || '',
+      department_id: student.department_id || '',
+      section_id: student.section_id || '',
+      year: student.year || 4,
+      enrollment_year: student.enrollment_year || 2023,
+      phone: student.phone || '',
+      dob: student.dob || '',
+      gender: student.gender || '',
+      personal_email: student.personal_email || '',
+      father_name: student.father_name || '',
+      father_phone: student.father_phone || '',
+      permanent_address: student.permanent_address || '',
+      admission_type: student.admission_type || '',
+      entrance_rank: student.entrance_rank || 0,
+      ssc_school: student.ssc_school || '',
+      ssc_score: student.ssc_score || 0.0,
+      ssc_passout_year: student.ssc_passout_year || 2020,
+      inter_college: student.inter_college || '',
+      inter_score: student.inter_score || 0.0,
+      inter_passout_year: student.inter_passout_year || 2022,
+      diploma_college: student.diploma_college || '',
+      diploma_score: student.diploma_score || 0.0,
+      diploma_passout_year: student.diploma_passout_year || 2022,
+      btech_cgpa: student.btech_cgpa || 0.0,
+      backlogs_count: student.backlogs_count || 0,
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdateStudent = async () => {
+    if (!student) return;
+    try {
+      setEditFormError(null);
+      await updateStudent.mutateAsync({
+        id: student.id,
+        name: editForm.name.trim() || undefined,
+        department_id: editForm.department_id || undefined,
+        section_id: editForm.section_id || undefined,
+        year: editForm.year,
+        enrollment_year: editForm.enrollment_year,
+        phone: editForm.phone.trim() || undefined,
+        dob: editForm.dob || undefined,
+        gender: editForm.gender || undefined,
+        personal_email: editForm.personal_email.trim() || undefined,
+        father_name: editForm.father_name.trim() || undefined,
+        father_phone: editForm.father_phone.trim() || undefined,
+        permanent_address: editForm.permanent_address.trim() || undefined,
+        admission_type: editForm.admission_type || undefined,
+        entrance_rank: editForm.entrance_rank || undefined,
+        ssc_school: editForm.ssc_school.trim() || undefined,
+        ssc_score: editForm.ssc_score || undefined,
+        ssc_passout_year: editForm.ssc_passout_year || undefined,
+        inter_college: editForm.inter_college.trim() || undefined,
+        inter_score: editForm.inter_score || undefined,
+        inter_passout_year: editForm.inter_passout_year || undefined,
+        diploma_college: editForm.diploma_college.trim() || undefined,
+        diploma_score: editForm.diploma_score || undefined,
+        diploma_passout_year: editForm.diploma_passout_year || undefined,
+        btech_cgpa: editForm.btech_cgpa || undefined,
+        backlogs_count: editForm.backlogs_count || undefined,
+      });
+      setSnackbar({ message: 'Student profile updated successfully', severity: 'success' });
+      setEditDialogOpen(false);
+      refetch();
+    } catch (err: any) {
+      setEditFormError(err?.response?.data?.detail || 'Failed to update student profile.');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!student) return;
+    try {
+      await deleteStudent.mutateAsync(student.id);
+      setSnackbar({ message: 'Student archived successfully', severity: 'success' });
+      setConfirmDelete(false);
+      setTimeout(() => navigate(-1), 1000);
+    } catch {
+      setSnackbar({ message: 'Failed to archive student', severity: 'error' });
+    }
+  };
+
+  const handleResetDevice = async () => {
+    if (!student) return;
+    try {
+      await resetDevice.mutateAsync(student.id);
+      setSnackbar({ message: 'Device binding cleared successfully', severity: 'success' });
+      setConfirmDeviceReset(false);
+    } catch {
+      setSnackbar({ message: 'Failed to clear device binding', severity: 'error' });
+    }
+  };
+
+  const handleToggleStatus = async () => {
+    if (!student) return;
+    try {
+      const currentStatus = student.status === 'active' ? 'ACTIVE' : 'BLOCKED';
+      await toggleStatus.mutateAsync({ userId: student.id, currentStatus });
+      setSnackbar({ message: 'Access status toggled successfully', severity: 'success' });
+      setConfirmStatusToggle(false);
+      refetch();
+    } catch {
+      setSnackbar({ message: 'Failed to toggle access status', severity: 'error' });
+    }
+  };
 
   const handleSendNotification = async () => {
     if (!student) return;
@@ -100,12 +258,22 @@ const StudentDetail: React.FC = () => {
           </Stack>
 
           {!isLoading && student && (
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Button
+                variant="outlined"
+                color="inherit"
+                startIcon={<Pencil size={16} />}
+                onClick={handleOpenEdit}
+                sx={{ borderRadius: 2.5 }}
+              >
+                Edit Profile
+              </Button>
               <Button
                 variant="contained"
+                color="primary"
                 startIcon={<Send size={16} />}
                 onClick={() => setNotifOpen(true)}
-                sx={{ borderRadius: 3 }}
+                sx={{ borderRadius: 2.5 }}
               >
                 Send Notification
               </Button>
@@ -113,7 +281,7 @@ const StudentDetail: React.FC = () => {
                 label={student.status || 'active'}
                 color={student.status === 'active' ? 'success' : 'default'}
                 size="medium"
-                sx={{ textTransform: 'capitalize' }}
+                sx={{ textTransform: 'capitalize', fontWeight: 750 }}
               />
               <Tooltip title="Refresh data">
                 <IconButton onClick={() => refetch()}>
@@ -137,17 +305,17 @@ const StudentDetail: React.FC = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <User size={20} /> Student Information
+                  <User size={20} color={theme.palette.primary.main} /> Student Information
                 </Typography>
                 <InfoTable>
                   <InfoRow label="Student ID" value={student.student_id || '-'} />
                   <InfoRow label="Roll Number" value={student.roll_number || '-'} />
                   <InfoRow label="Full Name" value={student.name || student.full_name || '-'} />
                   <InfoRow label="Email" value={student.email || '-'} />
-                  <InfoRow label="Department" value={student.department || '-'} />
-                  <InfoRow label="Section" value={student.section || '-'} />
-                  <InfoRow label="Year" value={student.year || '-'} />
-                  <InfoRow label="Status" value={student.status || '-'} />
+                  <InfoRow label="Phone" value={student.phone || '-'} />
+                  <InfoRow label="Gender" value={student.gender || '-'} />
+                  <InfoRow label="Date of Birth" value={student.dob || '-'} />
+                  <InfoRow label="Personal Email" value={student.personal_email || '-'} />
                 </InfoTable>
               </Card>
             </Grid>
@@ -156,19 +324,265 @@ const StudentDetail: React.FC = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <GraduationCap size={20} /> Academic Details
+                  <GraduationCap size={20} color={theme.palette.primary.main} /> Academic Details
                 </Typography>
                 <InfoTable>
-                  <InfoRow label="Department ID" value={student.department_id || '-'} />
-                  <InfoRow label="Section ID" value={student.section_id || '-'} />
-                  <InfoRow label="Academic Year" value={student.year ? `Year ${student.year}` : '-'} />
+                  <InfoRow label="Department" value={student.department || '-'} />
+                  <InfoRow label="Section" value={student.section || '-'} />
+                  <InfoRow label="Year of Study" value={student.year ? `Year ${student.year}` : '-'} />
+                  <InfoRow label="Enrollment Year" value={student.enrollment_year || '-'} />
+                  <InfoRow label="Admission Type" value={student.admission_type || '-'} />
+                  <InfoRow label="Entrance Rank" value={student.entrance_rank || '-'} />
+                  <InfoRow label="B.Tech CGPA" value={student.btech_cgpa != null ? `${student.btech_cgpa} / 10` : '-'} />
+                  <InfoRow label="Active Backlogs" value={student.backlogs_count != null ? student.backlogs_count : '-'} />
                 </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* Guardian & Address Info */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Parent / Guardian Details</Typography>
+                <InfoTable>
+                  <InfoRow label="Father's Name" value={student.father_name || '-'} />
+                  <InfoRow label="Father's Phone" value={student.father_phone || '-'} />
+                  <InfoRow label="Permanent Address" value={student.permanent_address || '-'} />
+                </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* School Education Details */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Prior Academic History</Typography>
+                <InfoTable>
+                  <InfoRow label="SSC School" value={student.ssc_school || '-'} />
+                  <InfoRow label="SSC Score" value={student.ssc_score || '-'} />
+                  <InfoRow label="SSC Passout Year" value={student.ssc_passout_year || '-'} />
+                  <Divider sx={{ my: 1 }} />
+                  <InfoRow label="Inter College" value={student.inter_college || '-'} />
+                  <InfoRow label="Inter Score" value={student.inter_score || '-'} />
+                  <InfoRow label="Inter Passout Year" value={student.inter_passout_year || '-'} />
+                  <Divider sx={{ my: 1 }} />
+                  <InfoRow label="Diploma College" value={student.diploma_college || '-'} />
+                  <InfoRow label="Diploma Score" value={student.diploma_score || '-'} />
+                  <InfoRow label="Diploma Passout" value={student.diploma_passout_year || '-'} />
+                </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* Danger Zone Actions */}
+            <Grid size={{ xs: 12 }}>
+              <Card sx={{ p: 3, borderRadius: 3, borderColor: 'error.light', borderStyle: 'dashed' }}>
+                <Typography variant="h6" color="error" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <ShieldAlert size={20} /> Administrative Actions (Danger Zone)
+                </Typography>
+                <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<KeyRound size={16} />}
+                    onClick={() => setConfirmDeviceReset(true)}
+                  >
+                    Clear Device Binding
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    onClick={() => setConfirmStatusToggle(true)}
+                  >
+                    {student.status === 'active' ? 'Deactivate Student Account' : 'Activate Student Account'}
+                  </Button>
+                  <Button
+                    variant="contained"
+                    color="error"
+                    startIcon={<UserMinus size={16} />}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    Archive Student Record
+                  </Button>
+                </Stack>
               </Card>
             </Grid>
           </Grid>
         ) : null}
       </Box>
 
+      {/* Edit Student Profile Dialog */}
+      <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+          Edit Profile — {student?.name || student?.full_name}
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          {editFormError && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{editFormError}</Alert>}
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Name" fullWidth required value={editForm.name} onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Phone" fullWidth value={editForm.phone} onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Department" fullWidth value={editForm.department_id} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value }))}>
+                <MenuItem value="">None</MenuItem>
+                {departmentsList?.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Section" fullWidth value={editForm.section_id} onChange={(e) => setEditForm(f => ({ ...f, section_id: e.target.value }))}>
+                <MenuItem value="">None</MenuItem>
+                {sectionsList?.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Year of Study" fullWidth value={editForm.year} onChange={(e) => setEditForm(f => ({ ...f, year: Number(e.target.value) }))}>
+                {[1, 2, 3, 4, 5].map(y => <MenuItem key={y} value={y}>{y}rd/th Year</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Enrollment Year" type="number" fullWidth value={editForm.enrollment_year} onChange={(e) => setEditForm(f => ({ ...f, enrollment_year: Number(e.target.value) }))} />
+            </Grid>
+
+            {/* Extended Profile Fields */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Date of Birth (YYYY-MM-DD)" fullWidth value={editForm.dob} onChange={(e) => setEditForm(f => ({ ...f, dob: e.target.value }))} placeholder="e.g. 2005-12-31" />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Gender" fullWidth value={editForm.gender} onChange={(e) => setEditForm(f => ({ ...f, gender: e.target.value }))}>
+                <MenuItem value="">Unspecified</MenuItem>
+                <MenuItem value="MALE">Male</MenuItem>
+                <MenuItem value="FEMALE">Female</MenuItem>
+                <MenuItem value="OTHER">Other</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField label="Personal Email" fullWidth value={editForm.personal_email} onChange={(e) => setEditForm(f => ({ ...f, personal_email: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Father's Name" fullWidth value={editForm.father_name} onChange={(e) => setEditForm(f => ({ ...f, father_name: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Father's Phone" fullWidth value={editForm.father_phone} onChange={(e) => setEditForm(f => ({ ...f, father_phone: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField label="Permanent Address" fullWidth multiline rows={2} value={editForm.permanent_address} onChange={(e) => setEditForm(f => ({ ...f, permanent_address: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Admission Type" fullWidth value={editForm.admission_type} onChange={(e) => setEditForm(f => ({ ...f, admission_type: e.target.value }))}>
+                <MenuItem value="COUNSELING">Counseling</MenuItem>
+                <MenuItem value="MANAGEMENT">Management</MenuItem>
+                <MenuItem value="LATERAL_ENTRY">Lateral Entry</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Entrance Rank" type="number" fullWidth value={editForm.entrance_rank} onChange={(e) => setEditForm(f => ({ ...f, entrance_rank: Number(e.target.value) }))} />
+            </Grid>
+
+            {/* Prior Academics */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="SSC School Name" fullWidth value={editForm.ssc_school} onChange={(e) => setEditForm(f => ({ ...f, ssc_school: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="SSC Score" type="number" fullWidth value={editForm.ssc_score} onChange={(e) => setEditForm(f => ({ ...f, ssc_score: Number(e.target.value) }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="SSC Year" type="number" fullWidth value={editForm.ssc_passout_year} onChange={(e) => setEditForm(f => ({ ...f, ssc_passout_year: Number(e.target.value) }))} />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Inter College Name" fullWidth value={editForm.inter_college} onChange={(e) => setEditForm(f => ({ ...f, inter_college: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="Inter Score" type="number" fullWidth value={editForm.inter_score} onChange={(e) => setEditForm(f => ({ ...f, inter_score: Number(e.target.value) }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="Inter Year" type="number" fullWidth value={editForm.inter_passout_year} onChange={(e) => setEditForm(f => ({ ...f, inter_passout_year: Number(e.target.value) }))} />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Diploma College Name" fullWidth value={editForm.diploma_college} onChange={(e) => setEditForm(f => ({ ...f, diploma_college: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="Diploma Score" type="number" fullWidth value={editForm.diploma_score} onChange={(e) => setEditForm(f => ({ ...f, diploma_score: Number(e.target.value) }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField label="Diploma Year" type="number" fullWidth value={editForm.diploma_passout_year} onChange={(e) => setEditForm(f => ({ ...f, diploma_passout_year: Number(e.target.value) }))} />
+            </Grid>
+
+            {/* Btech Stats */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="B.Tech CGPA" type="number" fullWidth value={editForm.btech_cgpa} onChange={(e) => setEditForm(f => ({ ...f, btech_cgpa: Number(e.target.value) }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Backlogs Count" type="number" fullWidth value={editForm.backlogs_count} onChange={(e) => setEditForm(f => ({ ...f, backlogs_count: Number(e.target.value) }))} />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setEditDialogOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleUpdateStudent}
+            variant="contained"
+            color="primary"
+            disabled={updateStudent.isPending}
+            sx={{ borderRadius: 3, px: 3 }}
+          >
+            {updateStudent.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Confirmation Dialogs */}
+      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Archive Student Record?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            Are you sure you want to archive {student?.name}? The student will be set to inactive and hidden from active rosters. This operation is fully reversible.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
+          <Button onClick={handleDelete} variant="contained" color="error" disabled={deleteStudent.isPending}>
+            {deleteStudent.isPending ? 'Archiving...' : 'Archive'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={confirmDeviceReset} onClose={() => setConfirmDeviceReset(false)}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Clear Device Binding?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            Clear registered active device for {student?.name}? The student will be prompted to re-authenticate their device upon next login.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setConfirmDeviceReset(false)}>Cancel</Button>
+          <Button onClick={handleResetDevice} variant="contained" color="warning" disabled={resetDevice.isPending}>
+            {resetDevice.isPending ? 'Clearing...' : 'Clear Device'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={confirmStatusToggle} onClose={() => setConfirmStatusToggle(false)}>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {student?.status === 'active' ? 'Deactivate Student Account?' : 'Activate Student Account?'}
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            Are you sure you want to {student?.status === 'active' ? 'deactivate' : 'reactivate'} {student?.name}'s account?
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setConfirmStatusToggle(false)}>Cancel</Button>
+          <Button onClick={handleToggleStatus} variant="contained" color="primary" disabled={toggleStatus.isPending}>
+            {toggleStatus.isPending ? 'Toggling...' : 'Confirm'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Send Notification Dialog */}
       <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
         <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           Send Notification — {student?.name || student?.full_name}
@@ -226,6 +640,7 @@ const StudentDetail: React.FC = () => {
           <Button
             onClick={handleSendNotification}
             variant="contained"
+            color="primary"
             disabled={sendNotif.isPending || !notifForm.title || !notifForm.body}
             sx={{ borderRadius: 3, px: 3 }}
           >
@@ -251,7 +666,9 @@ const StudentDetail: React.FC = () => {
 // Helper Components
 const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
-    {children}
+    <Box component="tbody">
+      {children}
+    </Box>
   </Box>
 );
 
@@ -264,7 +681,7 @@ const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, v
         pr: 2,
         fontWeight: 600,
         color: 'text.secondary',
-        width: 140,
+        width: 160,
         verticalAlign: 'top',
       }}
     >

@@ -30,7 +30,7 @@ const Login: React.FC = () => {
       const backendRole = (tokenResult.claims?.role as string) || '';
 
       // Step 3: Gate on known roles
-      if (!['admin', 'super_admin', 'faculty', 'student'].includes(backendRole)) {
+      if (!['admin', 'super_admin', 'faculty', 'student', 'hod', 'principal'].includes(backendRole)) {
         await auth.signOut();
         setError('Access denied. Unknown role.');
         return;
@@ -39,11 +39,13 @@ const Login: React.FC = () => {
       // Step 4: Synchronize local state
       setUser(fbUser);
       setToken(tokenResult.token);
-      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student');
+      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
 
       // Step 5: Redirect based on role
       if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
+      else if (backendRole === 'hod') navigate('/dashboard/hod');
+      else if (backendRole === 'principal') navigate('/dashboard/oversight');
       else navigate('/');
     } catch (err: unknown) {
       console.error('Login Error:', err);

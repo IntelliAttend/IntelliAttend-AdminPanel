@@ -47,6 +47,9 @@ import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
 import UpdateManagement from '@features/updates/pages/UpdateManagement'
 import Resources from '@features/resources/pages/FacultyResources'
 import Storage from '@features/resources/pages/Storage'
+import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
+import RoomManagement from '@features/infrastructure/pages/RoomManagement'
+import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -55,6 +58,24 @@ import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
 import StudentAttendance from '@features/student-self/pages/StudentAttendance'
+import Curriculum from '@pages/Curriculum'
+import Allocation from '@pages/Allocation'
+import type { SmartBoardRecord } from '@hooks/useApi'
+
+// ─── HOD feature imports ───────────────────────────────────────────────────
+import HodDashboard from '@features/hod/pages/HodDashboard'
+import DepartmentStudents from '@features/hod/pages/DepartmentStudents'
+import DepartmentFaculty from '@features/hod/pages/DepartmentFaculty'
+import DepartmentAllocation from '@features/hod/pages/DepartmentAllocation'
+import DepartmentSessions from '@features/hod/pages/DepartmentSessions'
+import DepartmentTimetable from '@features/hod/pages/DepartmentTimetable'
+
+// ─── Principal feature imports ─────────────────────────────────────────────
+import PrincipalDashboard from '@features/principal/pages/PrincipalDashboard'
+import AllDepartments from '@features/principal/pages/AllDepartments'
+import AllFaculty from '@features/principal/pages/AllFaculty'
+import AllStudents from '@features/principal/pages/AllStudents'
+import CollegeReports from '@features/principal/pages/CollegeReports'
 
 // ─── Full-screen loader — used ONLY for login page ────────────────────────────
 const GlobalLoader = () => {
@@ -95,6 +116,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
+            else if (axis === 'hod') navigate('/dashboard/hod')
+            else if (axis === 'oversight') navigate('/dashboard/oversight')
             else navigate('/')
           }
         } catch (error) {
@@ -120,6 +143,8 @@ function mapRoleToAxis(role: string): string {
     case 'super_admin': return 'infra'
     case 'faculty':     return 'faculty'
     case 'student':     return 'student'
+    case 'hod':         return 'hod'
+    case 'principal':   return 'oversight'
     default:            return 'unknown'
   }
 }
@@ -132,12 +157,30 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
     if (!token) return
 
     const wsService = WebSocketService.getInstance()
-    wsService.connect()
+    wsService.connect(token)
+    const unsubscribe = wsService.subscribe((data) => {
+      if (data.type === 'SMARTBOARD_UPDATE_VERIFIED') {
+        queryClient.setQueryData<SmartBoardRecord[]>(['admin', 'smartboards'], (boards) => {
+          if (!boards) return boards
+          return boards.map((board) => board.board_id === data.board_id
+            ? {
+                ...board,
+                app_version: String(data.current_version ?? board.app_version ?? ''),
+                last_update_version: String(data.current_version ?? board.last_update_version ?? ''),
+                last_update_status: 'verified',
+                last_updated_at: String(data.verified_at ?? new Date().toISOString()),
+              }
+            : board)
+        })
+        queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] })
+      }
+    })
 
     // Request notification permission
     WebSocketService.requestNotificationPermission()
 
     return () => {
+      unsubscribe()
       wsService.disconnect()
     }
   }, [token])
@@ -154,6 +197,8 @@ const RootRedirector = () => {
     else if (axis === 'infra') navigate('/dashboard/infrastructure', { replace: true })
     else if (axis === 'faculty') navigate('/dashboard/faculty', { replace: true })
     else if (axis === 'student') navigate('/dashboard/student', { replace: true })
+    else if (axis === 'hod') navigate('/dashboard/hod', { replace: true })
+    else if (axis === 'oversight') navigate('/dashboard/oversight', { replace: true })
     else navigate('/login', { replace: true })
   }, [claims, role, navigate])
   return <GlobalLoader />
@@ -218,6 +263,10 @@ function App() {
                 <Route path="updates"              element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
+                <Route path="rooms"                 element={<RoomManagement />} />
+                <Route path="boards"                element={<BoardAssignment />} />
+                <Route path="curriculum"            element={<Curriculum />} />
+                <Route path="allocation"            element={<Allocation />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
@@ -226,6 +275,7 @@ function App() {
                 <Route path="resources"          element={<FacultyResourcesSelf />} />
                 <Route path="timetable"          element={<FacultyTimetable />} />
                 <Route path="sessions"           element={<FacultySessions />} />
+                <Route path="curriculum"         element={<Curriculum />} />
               </Route>
 
               {/* ── Student Self-Service ──────────────────────────────────── */}
@@ -234,11 +284,48 @@ function App() {
                 <Route path="resources"          element={<StudentResourcesSelf />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
+                <Route path="curriculum"         element={<Curriculum />} />
+              </Route>
+
+              {/* ── HOD (Head of Department) ─────────────────────────────── */}
+              <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
+                <Route index                          element={<HodDashboard />} />
+                <Route path="students"                element={<DepartmentStudents />} />
+                <Route path="faculty"                 element={<DepartmentFaculty />} />
+                <Route path="allocation"              element={<DepartmentAllocation />} />
+                <Route path="sessions"                element={<DepartmentSessions />} />
+                <Route path="timetable"               element={<DepartmentTimetable />} />
+                <Route path="curriculum"              element={<Curriculum />} />
+                <Route path="notifications"           element={<NotificationsList />} />
+                <Route path="notifications/create"    element={<NotificationCreate />} />
+                <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
+                <Route path="settings"                element={<Settings />} />
+                <Route path="profile"                 element={<Profile />} />
+              </Route>
+
+              {/* ── Principal / Oversight ─────────────────────────────────── */}
+              <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
+                <Route index                          element={<PrincipalDashboard />} />
+                <Route path="departments"             element={<AllDepartments />} />
+                <Route path="faculty"                 element={<AllFaculty />} />
+                <Route path="students"                element={<AllStudents />} />
+                <Route path="sessions"                element={<Sessions />} />
+                <Route path="reports"                 element={<CollegeReports />} />
+                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
+                <Route path="smartboards/emergency"   element={<EmergencyDispatch />} />
+                <Route path="notifications"           element={<NotificationsList />} />
+                <Route path="notifications/create"    element={<NotificationCreate />} />
+                <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="settings"                element={<Settings />} />
+                <Route path="profile"                 element={<Profile />} />
               </Route>
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
-                <Route index                        element={<Dashboard />} />
+                <Route index                        element={<InfrastructureDashboard />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
@@ -260,6 +347,9 @@ function App() {
                 <Route path="updates"              element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
+                <Route path="rooms"                 element={<RoomManagement />} />
+                <Route path="boards"                element={<BoardAssignment />} />
+                <Route path="allocation"            element={<Allocation />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/404" replace />} />
