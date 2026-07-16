@@ -65,16 +65,16 @@ App should open at http://localhost:5173
 # Go to your project folder
 cd IntelliAttend-AdminPanel
 
-# Switch to main branch
-git checkout main
+# Switch to school-main branch (OUR WORKING BRANCH)
+git checkout school-main
 
 # Pull latest changes from original repo
-git pull upstream main
+git pull upstream school-main
 
-# Push updated main to your fork
-git push origin main
+# Push updated school-main to your fork
+git push origin school-main
 
-# Create your working branch
+# Create your working branch from school-main
 git checkout -b cosmetic/your-feature-name
 ```
 
@@ -175,17 +175,17 @@ git push origin cosmetic/your-feature-name
 
 ### Step 7: Clean Up
 ```bash
-# Switch back to main
-git checkout main
+# Switch back to school-main
+git checkout school-main
 
 # Delete your local branch
 git branch -d cosmetic/your-feature-name
 
 # Pull latest (now includes your merged work)
-git pull upstream main
+git pull upstream school-main
 
 # Push to your fork
-git push origin main
+git push origin school-main
 ```
 
 ---
@@ -525,13 +525,14 @@ cosmetic: update theme for dark mode
 - Keep your fork updated with upstream
 
 ### DON'T
-- Push directly to `main` branch
+- Push directly to `school-main` branch
 - Edit files outside your allowed zone
 - Commit `package.json` changes
 - Add new npm dependencies
 - Delete files you didn't create
 - Merge your own PRs
 - Force push (`git push --force`)
+- Touch `main`, `dev`, or `master` branches
 
 ---
 
@@ -544,8 +545,8 @@ git checkout .
 git clean -fd
 
 # Start fresh
-git checkout main
-git pull upstream main
+git checkout school-main
+git pull upstream school-main
 ```
 
 ### If You're Confused
@@ -572,7 +573,7 @@ git reset --soft HEAD~1
 git checkout .
 
 # Sync with original repo
-git pull upstream main
+git pull upstream school-main
 ```
 
 ---
@@ -582,10 +583,12 @@ git pull upstream main
 | Rule | Details |
 |------|---------|
 | **Repo** | IntelliAttend-AdminPanel ONLY |
+| **Working Branch** | `school-main` (start from here) |
 | **Branch prefix** | `cosmetic/` |
 | **Allowed files** | `src/features/*/pages/`, `src/shared/theme/`, `src/components/`, `src/assets/`, `src/index.css`, `src/App.css` |
 | **Forbidden files** | `src/config/`, `src/store/`, `src/shared/services/`, `src/shared/components/`, `src/shared/hooks/`, `src/shared/layouts/`, `src/shared/lib/`, `src/hooks/`, `src/features/*/hooks/`, `src/features/*/store/`, `src/features/*/types.ts`, `src/main.tsx`, `src/App.tsx`, all config files |
-| **Workflow** | Fork → Branch → Edit → Commit → Push → PR → Wait for review |
+| **Forbidden branches** | `main`, `dev`, `master` (DO NOT TOUCH) |
+| **Workflow** | Fork → Branch from school-main → Edit → Commit → Push → PR → Wait for review |
 | **PR requirement** | Screenshots + description + checklist |
 | **Review** | Owner reviews, may ask for changes |
 | **Merge** | Only owner merges |
