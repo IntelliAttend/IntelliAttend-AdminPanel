@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Box, Typography, Card, CardContent, Stack, Avatar, Chip, useTheme } from '@mui/material'
+import { Box, Typography, Card, CardContent, Stack, Avatar, useTheme } from '@mui/material'
 import { Users, UserSquare2, BookOpen, TrendingUp, AlertCircle, CalendarDays } from 'lucide-react'
 import { useHodProfile, useHodDashboardStats, useHodAttendanceTrends, useHodActiveSessions } from '../hooks/useHod'
 import { StatsCard } from '@/components/StatsCard'

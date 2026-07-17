@@ -5,7 +5,7 @@ import {
   Snackbar, IconButton, Tooltip,
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
-import { Plus, Trash2, Edit, RefreshCw, Link2 } from 'lucide-react';
+import { Plus, Trash2, RefreshCw, Link2 } from 'lucide-react';
 import {
   useAllocations,
   useCreateAllocation,
@@ -75,7 +75,6 @@ const Allocation: React.FC = () => {
   const { data: facultyList } = useFacultyList();
   const { data: sections } = useSections();
   const { data: subjects } = useSubjects();
-  const { data: regulations } = useRegulations();
   const createAllocation = useCreateAllocation();
   const bulkAllocate = useBulkAllocate();
   const deleteAllocation = useDeleteAllocation();
@@ -133,6 +132,7 @@ const Allocation: React.FC = () => {
         semester: formSem,
         regulation_id: formRegulation,
         is_primary: true,
+        is_active: true,
       });
       setAddDialogOpen(false);
       resetForm();

@@ -52,7 +52,6 @@ import {
   Megaphone,
   AlertTriangle,
   ClipboardList,
-  GraduationCap,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'

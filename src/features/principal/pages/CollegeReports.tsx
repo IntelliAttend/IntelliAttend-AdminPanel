@@ -1,11 +1,11 @@
-import { Box, Typography, Card, CardContent, Stack, Avatar } from '@mui/material'
+import { Box, Typography, Card, CardContent, Stack } from '@mui/material'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer } from 'recharts'
 import { useTheme } from '@mui/material'
 
 const CollegeReports = () => {
   const theme = useTheme()
-  const { data: departments, isLoading } = usePrincipalDepartments()
+  const { data: departments } = usePrincipalDepartments()
 
   const deptData = (departments || []).map((d) => ({
     name: d.code || d.name.slice(0, 6),
