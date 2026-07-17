@@ -10,8 +10,6 @@ import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 
-import apiClient from './config/apiClient'
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -122,8 +120,15 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // If no role in claims, fetch from backend
           if (!role) {
             try {
-              const { data } = await apiClient.post('/api/v1/auth/status', { token: tokenResult.token })
-              role = data.role || ''
+              const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: tokenResult.token }),
+              })
+              if (res.ok) {
+                const data = await res.json()
+                role = data.role || ''
+              }
             } catch {
               // Backend unreachable, role stays empty
             }

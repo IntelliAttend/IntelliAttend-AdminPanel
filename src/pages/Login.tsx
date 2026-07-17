@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { AuthUI } from '@/components/ui/auth-ui';
-import apiClient from '../config/apiClient';
 
 const Login: React.FC = () => {
   const [error, setError] = useState('');
@@ -29,13 +28,26 @@ const Login: React.FC = () => {
       // Step 2: Get Firebase ID token
       const idToken = await fbUser.getIdToken(true);
 
-      // Step 3: Fetch role from backend (backend looks up user in PostgreSQL)
+      // Step 3: Fetch role from backend
+      // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const { data } = await apiClient.post('/api/v1/auth/status', { token: idToken });
-        backendRole = data.role || '';
+        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: idToken }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          backendRole = data.role || '';
+        } else {
+          // Backend returned error — try Firebase custom claims as fallback
+          const tokenResult = await fbUser.getIdTokenResult(true);
+          backendRole = (tokenResult.claims?.role as string) || '';
+        }
       } catch {
-        // If backend is unreachable, try Firebase custom claims as fallback
+        // Network error — try Firebase custom claims as fallback
         const tokenResult = await fbUser.getIdTokenResult(true);
         backendRole = (tokenResult.claims?.role as string) || '';
       }
