@@ -23,6 +23,7 @@ export interface ClassData {
   overrideRoomId?: string
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function apiToClassData(item: any): ClassData {
   let parsedDept = item.department || '';
   let parsedSec = item.section || '';

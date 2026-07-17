@@ -73,7 +73,8 @@ const Classes: React.FC = () => {
   }, [sections]);
 
   const enrollmentRows = useMemo(() => {
-    return (enrollments || []).map((e: any, idx: number) => ({
+    return (enrollments || []).map(// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(e: any, idx: number) => ({
       id: e.id || idx,
       student: e.student_name || e.student_id,
       course: e.course_code || e.course_name,

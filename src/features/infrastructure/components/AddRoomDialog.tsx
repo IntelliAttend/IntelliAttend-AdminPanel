@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   Stack, Alert, CircularProgress,
@@ -19,15 +19,14 @@ const AddRoomDialog: React.FC<AddRoomDialogProps> = ({ open, onClose }) => {
   const [floor, setFloor] = useState('');
   const [geofenceRadius, setGeofenceRadius] = useState(200);
 
-  useEffect(() => {
-    if (!open) {
-      setRoomNumber('');
-      setBuilding('');
-      setFloor('');
-      setGeofenceRadius(200);
-      setError(null);
-    }
-  }, [open]);
+  const handleClose = () => {
+    setRoomNumber('');
+    setBuilding('');
+    setFloor('');
+    setGeofenceRadius(200);
+    setError(null);
+    handleClose();
+  };
 
   const handleSubmit = async () => {
     if (!roomNumber.trim() || !building.trim()) return;
@@ -39,7 +38,7 @@ const AddRoomDialog: React.FC<AddRoomDialogProps> = ({ open, onClose }) => {
         floor: floor.trim() || undefined,
         geofence_radius: geofenceRadius,
       });
-      onClose();
+      handleClose();
     } catch (err: any) {
       setError(err?.response?.data?.detail || err?.message || 'Failed to create room');
     }

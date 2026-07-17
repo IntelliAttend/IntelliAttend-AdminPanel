@@ -21,6 +21,13 @@ const SmartBoardDetail: React.FC = () => {
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
   const triggerUpdateMutation = useTriggerBoardUpdate();
   const sendCommandMutation = useSendBoardCommand();
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+  const [powerDialog, setPowerDialog] = useState<{
+    open: boolean;
+    command: 'shutdown' | 'restart';
+  }>({ open: false, command: 'shutdown' });
+  const [powerReason, setPowerReason] = useState('');
+  const [powerDelay, setPowerDelay] = useState(60);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -32,7 +39,6 @@ const SmartBoardDetail: React.FC = () => {
 
   const boardSessions = useMemo(() => {
     if (!board || !allSessions) return [];
-    // Filter sessions matching this board's room_id or room_number
     return allSessions.filter((s) => s.room_id === board.room_id || s.room_id === board.room_number);
   }, [board, allSessions]);
 
@@ -86,7 +92,7 @@ const SmartBoardDetail: React.FC = () => {
           Back to SmartBoards
         </Button>
         <Alert severity="error">
-          {error ? `Failed to load board: ${error.message}` : 'Board not found'}
+          {error ? `Failed to load board: ${(error as Error).message}` : 'Board not found'}
         </Alert>
       </Box>
     );
@@ -95,14 +101,23 @@ const SmartBoardDetail: React.FC = () => {
   const online = board ? isOnline(board) : false;
   const health = board ? getHealthScore(board) : 0;
 
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
-
-  const [powerDialog, setPowerDialog] = useState<{
-    open: boolean;
-    command: 'shutdown' | 'restart';
-  }>({ open: false, command: 'shutdown' });
-  const [powerReason, setPowerReason] = useState('');
-  const [powerDelay, setPowerDelay] = useState(60);
+  if (error || (!isLoading && !board)) {
+    return (
+      <Box sx={{ p: 4 }}>
+        <Button
+          variant="text"
+          startIcon={<ArrowLeft size={18} />}
+          onClick={() => navigate(-1)}
+          sx={{ mb: 3 }}
+        >
+          Back to SmartBoards
+        </Button>
+        <Alert severity="error">
+          {error ? `Failed to load board: ${(error as Error).message}` : 'Board not found'}
+        </Alert>
+      </Box>
+    );
+  }
 
   const handlePushUpdate = () => {
     if (!board) return;
@@ -138,8 +153,9 @@ const SmartBoardDetail: React.FC = () => {
           setPowerReason('');
           setPowerDelay(60);
         },
-        onError: (err: any) => {
-          setSnackbar({ message: err?.response?.data?.detail || 'Failed to send command', severity: 'error' });
+        onError: (err: unknown) => {
+          const message = (err as any)?.response?.data?.detail || "Failed to send command"
+          setSnackbar({ message, severity: 'error' });
         },
       },
     );

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Box, Typography, Card, Paper, Stack, Button,
 } from '@mui/material';
@@ -14,7 +14,11 @@ const InfrastructureDashboard: React.FC = () => {
   const { data: rooms } = useRooms();
   const { data: boards } = useSmartBoards();
 
-  const now = Date.now();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const METRIC_CARDS = [
     { label: 'Buildings', key: 'buildings', icon: <Building2 size={20} />, color: theme.palette.primary.main, bg: theme.palette.primary.light },

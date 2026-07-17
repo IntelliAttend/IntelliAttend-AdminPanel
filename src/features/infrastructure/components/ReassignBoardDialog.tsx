@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   Stack, Alert, CircularProgress, Typography, Box, MenuItem,
@@ -18,12 +18,11 @@ const ReassignBoardDialog: React.FC<ReassignBoardDialogProps> = ({ open, onClose
   const [newRoomId, setNewRoomId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) {
-      setNewRoomId('');
-      setError(null);
-    }
-  }, [open]);
+  const handleClose = () => {
+    setNewRoomId('');
+    setError(null);
+    handleClose();
+  };
 
   const activeRooms = rooms?.filter((r: RoomRecord) => r.status === 'active') || [];
   const currentRoom = rooms?.find((r: RoomRecord) => r.id === board?.room_id);
@@ -33,7 +32,7 @@ const ReassignBoardDialog: React.FC<ReassignBoardDialogProps> = ({ open, onClose
     setError(null);
     try {
       await reassignBoard.mutateAsync({ boardId: board.board_id, roomId: newRoomId });
-      onClose();
+      handleClose();
     } catch (err: any) {
       setError(err?.response?.data?.detail || err?.message || 'Failed to reassign board');
     }

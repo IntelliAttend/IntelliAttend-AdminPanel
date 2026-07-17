@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   MenuItem, Stack, Alert, CircularProgress, Typography, Box, IconButton,
@@ -13,7 +13,7 @@ interface AddSmartBoardDialogProps {
 
 type Step = 'form' | 'credentials';
 
-const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose }) => {
+const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
 
@@ -35,23 +35,16 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
     return `SmartBoard-${selectedRoom.room_number}`;
   }, [selectedRoom]);
 
-  useEffect(() => {
-    if (!open) {
-      setStep('form');
-      setRoomId('');
-      setDeviceName('');
-      setError(null);
-      setCredentials(null);
-      setShowPassword(false);
-      setCopied(false);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!deviceName && autoDeviceName) {
-      setDeviceName(autoDeviceName);
-    }
-  }, [autoDeviceName, deviceName, setDeviceName]);
+  const handleClose = () => {
+    setStep('form');
+    setRoomId('');
+    setDeviceName('');
+    setError(null);
+    setCredentials(null);
+    setShowPassword(false);
+    setCopied(false);
+    handleClose();
+  };
 
   const handleSubmit = async () => {
     if (!roomId) return;
@@ -83,7 +76,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
   const activeRooms = rooms?.filter((r: RoomRecord) => r.status === 'active') || [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontWeight: 700 }}>
         {step === 'form' ? 'Add SmartBoard' : 'SmartBoard Provisioned'}
       </DialogTitle>
@@ -174,7 +167,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
       <DialogActions sx={{ p: 2, pt: 0 }}>
         {step === 'form' ? (
           <>
-            <Button onClick={onClose} variant="text" color="inherit">
+            <Button onClick={handleClose} variant="text" color="inherit">
               Cancel
             </Button>
             <Button
@@ -189,7 +182,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
           </>
         ) : (
           <>
-            <Button onClick={onClose} variant="text" color="inherit">
+            <Button onClick={handleClose} variant="text" color="inherit">
               Close
             </Button>
             <Button

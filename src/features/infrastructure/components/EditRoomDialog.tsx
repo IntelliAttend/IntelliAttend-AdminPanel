@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   Stack, Alert, CircularProgress, MenuItem,
@@ -15,22 +15,21 @@ const EditRoomDialog: React.FC<EditRoomDialogProps> = ({ open, onClose, room }) 
   const updateRoom = useUpdateRoom();
 
   const [roomNumber, setRoomNumber] = useState('');
-  const [building, setBuilding] = useState('');
-  const [floor, setFloor] = useState('');
-  const [status, setStatus] = useState('active');
-  const [geofenceRadius, setGeofenceRadius] = useState(200);
+  const [building, setBuilding] = useState(room?.building || '');
+  const [floor, setFloor] = useState(room?.floor || '');
+  const [status, setStatus] = useState(room?.status || 'active');
+  const [geofenceRadius, setGeofenceRadius] = useState(room?.geofence_radius || 200);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (room && open) {
-      setRoomNumber(room.room_number || '');
-      setBuilding(room.building || '');
-      setFloor(room.floor || '');
-      setStatus(room.status || 'active');
-      setGeofenceRadius(room.geofence_radius || 200);
-      setError(null);
-    }
-  }, [room, open]);
+  const handleClose = () => {
+    setRoomNumber('');
+    setBuilding('');
+    setFloor('');
+    setStatus('active');
+    setGeofenceRadius(200);
+    setError(null);
+    handleClose();
+  };
 
   const handleSubmit = async () => {
     if (!room || !roomNumber.trim() || !building.trim()) return;
@@ -44,7 +43,7 @@ const EditRoomDialog: React.FC<EditRoomDialogProps> = ({ open, onClose, room }) 
         status,
         geofence_radius: geofenceRadius,
       });
-      onClose();
+      handleClose();
     } catch (err: any) {
       setError(err?.response?.data?.detail || err?.message || 'Failed to update room');
     }

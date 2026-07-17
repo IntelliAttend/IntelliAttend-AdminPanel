@@ -80,7 +80,8 @@ const Allocation: React.FC = () => {
 
   const allocations: AllocationRow[] = useMemo(() => {
     if (!allocationsData?.items) return [];
-    return allocationsData.items.map((a: any) => ({
+    return allocationsData.items// eslint-disable-next-line @typescript-eslint/no-explicit-any
+.map((a: any) => ({
       id: a.id,
       faculty_name: a.faculty_name || a.faculty_id,
       faculty_email: a.faculty_email || '',
@@ -170,7 +171,7 @@ const Allocation: React.FC = () => {
     try {
       await deleteAllocation.mutateAsync(id);
       setSnackbar({ open: true, message: 'Allocation deactivated.', severity: 'success' });
-    } catch (err: any) {
+    } catch {
       setSnackbar({ open: true, message: 'Failed to delete allocation.', severity: 'error' });
     }
   };
