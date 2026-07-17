@@ -1,4 +1,4 @@
-import { useAuthStore, type UserRole } from '@features/auth/store/authStore'
+import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import {
   Box,
   Drawer,
@@ -135,19 +135,6 @@ interface LayoutProps {
   children?: React.ReactNode
 }
 
-function mapRoleToAxis(role: UserRole | null): string {
-  if (!role) return 'unknown'
-  switch (role as string) {
-    case 'student':     return 'student'
-    case 'faculty':     return 'faculty'
-    case 'admin':       return 'academic'
-    case 'super_admin': return 'infra'
-    case 'hod':         return 'hod'
-    case 'principal':   return 'oversight'
-    case 'higher_auth': return 'higher_auth'
-    default:            return 'unknown'
-  }
-}
 
 /** Small in-content spinner — sidebar and appbar are completely unaffected */
 const ContentLoader = () => (

@@ -8,6 +8,7 @@
  */
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
+import { auth } from './firebase';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
@@ -32,10 +33,15 @@ apiClient.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      auth.signOut().catch(() => {}).then(() => {
+        window.location.href = '/login';
+      });
+    } else if (error.response?.status === 403) {
+      window.location.href = '/403';
     }
     return Promise.reject(error);
   }
 );
 
 export default apiClient;
+

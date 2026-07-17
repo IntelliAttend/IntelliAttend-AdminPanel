@@ -1,4 +1,4 @@
-import { useAuthStore } from '@features/auth/store/authStore'
+import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import { CssBaseline, Box, LinearProgress, alpha, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404 } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -7,8 +7,9 @@ import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+
 import apiClient from './config/apiClient'
 
 const queryClient = new QueryClient({
@@ -99,6 +100,11 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setLoading, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const locationRef = useRef(location.pathname)
+
+  useEffect(() => {
+    locationRef.current = location.pathname
+  }, [location.pathname])
 
   useEffect(() => {
     setLoading(true)
@@ -126,7 +132,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
-          if (location.pathname === '/login') {
+          const currentPath = locationRef.current
+          if (currentPath === '/login' || currentPath === '/') {
             const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
@@ -140,31 +147,20 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
         } catch (error) {
           console.error('Token resolution failed', error)
           logout()
-          if (location.pathname !== '/login') navigate('/login')
+          if (locationRef.current !== '/login') navigate('/login')
         }
       } else {
         logout()
-        if (location.pathname !== '/login') navigate('/login')
+        if (locationRef.current !== '/login') navigate('/login')
       }
       setLoading(false)
     })
     return () => unsubscribe()
-  }, [navigate, location.pathname, logout, setClaims, setLoading, setRole, setToken, setUser])
+  }, [navigate, logout, setClaims, setLoading, setRole, setToken, setUser])
 
   return <>{children}</>
 }
 
-function mapRoleToAxis(role: string): string {
-  switch (role) {
-    case 'admin':       return 'academic'
-    case 'super_admin': return 'infra'
-    case 'faculty':     return 'faculty'
-    case 'student':     return 'student'
-    case 'hod':         return 'hod'
-    case 'principal':   return 'oversight'
-    default:            return 'unknown'
-  }
-}
 
 // ─── WebSocket Initializer ───────────────────────────────────────────────────
 const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
