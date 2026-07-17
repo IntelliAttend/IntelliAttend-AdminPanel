@@ -5,7 +5,8 @@ class WebSocketService {
   private listeners = new Set<(data: Record<string, unknown>) => void>()
 
   private constructor() {
-    this.url = import.meta.env.VITE_WS_URL ?? `ws://${window.location.hostname}:8000/ws`
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    this.url = import.meta.env.VITE_WS_URL ?? `${wsProtocol}//${window.location.host}/ws`
   }
 
   static getInstance(): WebSocketService {
