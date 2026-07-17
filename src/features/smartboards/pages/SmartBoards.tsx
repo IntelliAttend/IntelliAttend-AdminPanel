@@ -113,9 +113,10 @@ const SmartBoards: React.FC = () => {
   }, [rows, page, rowsPerPage]);
 
   const isOnline = (b: SmartBoardRecord) => {
-    if (b.live !== undefined) return b.live;
     const hb = b.last_heartbeat_at ? new Date(b.last_heartbeat_at).getTime() : 0;
-    return hb > 0 && now - hb < 20 * 60 * 1000;
+    const heartbeatFresh = hb > 0 && now - hb < 30 * 60 * 1000;
+    if (b.live !== undefined) return b.live || heartbeatFresh;
+    return heartbeatFresh;
   };
 
   const getHealthScore = (b: SmartBoardRecord) => {
