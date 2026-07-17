@@ -2,10 +2,9 @@
 
 import * as React from "react";
 import { useState, useId } from "react";
-import { Slot } from "@radix-ui/react-slot";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { Typewriter } from "./typewriter-text";
@@ -22,7 +21,7 @@ const labelVariants = cva(
 const Label = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
-  VariantProps<typeof labelVariants>
+    VariantProps<typeof labelVariants>
 >(({ className, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}
@@ -32,215 +31,275 @@ const Label = React.forwardRef<
 ));
 Label.displayName = LabelPrimitive.Root.displayName;
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input dark:border-input/50 bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary-foreground/60 underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-12 rounded-md px-6",
-        icon: "h-8 w-8",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
-);
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
-}
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button";
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
-  }
-);
-Button.displayName = "Button";
-
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={cn(
-          "flex h-10 w-full rounded-lg border border-input dark:border-input/50 bg-background px-3 py-3 text-sm text-foreground shadow-sm shadow-black/5 transition-shadow placeholder:text-muted-foreground/70 focus-visible:border-teal-500 focus-visible:ring-1 focus-visible:ring-teal-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
-          className
-        )}
-        ref={ref}
-        {...props}
-      />
-    );
-  }
+  ({ className, type, ...props }, ref) => (
+    <input
+      type={type}
+      className={cn(
+        "flex h-12 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus-visible:border-[#14B8A6] focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[#14B8A6]/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        className
+      )}
+      ref={ref}
+      {...props}
+    />
+  )
 );
 Input.displayName = "Input";
 
-export interface PasswordInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string;
-}
-const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
-  ({ className, label, ...props }, ref) => {
-    const id = useId();
-    const [showPassword, setShowPassword] = useState(false);
-    const togglePasswordVisibility = () => setShowPassword((prev) => !prev);
-    return (
-      <div className="grid w-full items-center gap-2">
-        {label && <Label htmlFor={id}>{label}</Label>}
-        <div className="relative">
-          <Input id={id} type={showPassword ? "text" : "password"} className={cn("pe-10", className)} ref={ref} {...props} />
-          <button type="button" onClick={togglePasswordVisibility} className="absolute inset-y-0 end-0 flex h-full w-10 items-center justify-center text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50" aria-label={showPassword ? "Hide password" : "Show password"}>
-            {showPassword ? (<EyeOff className="size-4" aria-hidden="true" />) : (<Eye className="size-4" aria-hidden="true" />)}
-          </button>
-        </div>
+const PasswordInput = React.forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement>
+>(({ className, ...props }, ref) => {
+  const id = useId();
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        type={show ? "text" : "password"}
+        className={cn("pe-11 ps-11", className)}
+        ref={ref}
+        {...props}
+      />
+      <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
+        <Lock className="size-[18px]" />
       </div>
-    );
-  }
-);
+      <button
+        type="button"
+        onClick={() => setShow((p) => !p)}
+        className="absolute inset-y-0 end-0 flex h-full w-11 items-center justify-center text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none"
+        aria-label={show ? "Hide password" : "Show password"}
+      >
+        {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+      </button>
+    </div>
+  );
+});
 PasswordInput.displayName = "PasswordInput";
 
-interface SignInFormProps {
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-  error?: string;
-  loading?: boolean;
-}
+/* ═══════════════════ Illustration SVG ═══════════════════ */
 
-function SignInForm({ onSubmit, error, loading }: SignInFormProps) {
+function LoginIllustration({ className }: { className?: string }) {
   return (
-    <form onSubmit={onSubmit} autoComplete="on" className="flex flex-col gap-8">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Sign in to your account</h1>
-        <p className="text-balance text-sm text-muted-foreground">Enter your email below to sign in</p>
-      </div>
-
-      {error && (
-        <div className="p-3 bg-red-500/15 text-red-500 text-sm rounded-lg border border-red-500/20 text-center font-medium">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" placeholder="Enter your email" required autoComplete="email" disabled={loading} />
-        </div>
-        <PasswordInput name="password" label="Password" required autoComplete="current-password" placeholder="Password" disabled={loading} />
-        <Button type="submit" className="mt-2 bg-[#14b8a6] hover:bg-[#0f766e] text-white font-semibold transition-all shadow-md shadow-teal-500/10 active:scale-[0.98] border-none" disabled={loading}>
-          {loading ? "Authenticating..." : "Sign In"}
-        </Button>
-      </div>
-    </form>
+    <svg className={className} viewBox="0 0 500 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+      {/* Desk */}
+      <rect x="80" y="220" width="340" height="8" rx="4" fill="#14B8A6" opacity="0.15" />
+      <rect x="100" y="180" width="300" height="48" rx="8" fill="#14B8A6" opacity="0.12" />
+      
+      {/* Monitor */}
+      <rect x="180" y="100" width="140" height="90" rx="8" fill="#0F766E" opacity="0.9" />
+      <rect x="186" y="106" width="128" height="72" rx="4" fill="#F0FDFA" />
+      <rect x="236" y="190" width="28" height="12" rx="2" fill="#14B8A6" opacity="0.3" />
+      
+      {/* Screen content - attendance grid lines */}
+      <rect x="196" y="118" width="50" height="4" rx="2" fill="#14B8A6" opacity="0.6" />
+      <rect x="196" y="128" width="108" height="3" rx="1.5" fill="#14B8A6" opacity="0.2" />
+      <rect x="196" y="136" width="108" height="3" rx="1.5" fill="#14B8A6" opacity="0.2" />
+      <rect x="196" y="144" width="80" height="3" rx="1.5" fill="#14B8A6" opacity="0.2" />
+      <rect x="196" y="152" width="108" height="3" rx="1.5" fill="#14B8A6" opacity="0.2" />
+      <rect x="196" y="160" width="60" height="3" rx="1.5" fill="#14B8A6" opacity="0.15" />
+      
+      {/* Check marks on screen */}
+      <circle cx="296" cy="129" r="4" fill="#2DD4BF" opacity="0.8" />
+      <circle cx="296" cy="137" r="4" fill="#2DD4BF" opacity="0.8" />
+      <circle cx="296" cy="145" r="4" fill="#A3E635" opacity="0.7" />
+      <circle cx="296" cy="153" r="4" fill="#2DD4BF" opacity="0.8" />
+      
+      {/* Person 1 — standing, left side */}
+      <circle cx="150" cy="135" r="16" fill="#14B8A6" opacity="0.85" />
+      <rect x="140" y="155" width="20" height="35" rx="8" fill="#14B8A6" opacity="0.7" />
+      <rect x="136" y="190" width="12" height="30" rx="4" fill="#0F766E" opacity="0.6" />
+      <rect x="152" y="190" width="12" height="30" rx="4" fill="#0F766E" opacity="0.6" />
+      {/* Arm holding tablet */}
+      <rect x="160" y="160" width="24" height="6" rx="3" fill="#14B8A6" opacity="0.55" />
+      <rect x="178" y="152" width="14" height="20" rx="3" fill="#0D9488" opacity="0.5" />
+      
+      {/* Person 2 — sitting, right side */}
+      <circle cx="360" cy="140" r="14" fill="#0D9488" opacity="0.8" />
+      <rect x="350" y="158" width="20" height="28" rx="8" fill="#0D9488" opacity="0.6" />
+      <rect x="346" y="186" width="12" height="22" rx="4" fill="#0F766E" opacity="0.5" />
+      <rect x="362" y="186" width="12" height="22" rx="4" fill="#0F766E" opacity="0.5" />
+      {/* Chair */}
+      <rect x="344" y="200" width="36" height="6" rx="3" fill="#14B8A6" opacity="0.2" />
+      <rect x="340" y="206" width="4" height="16" rx="2" fill="#14B8A6" opacity="0.15" />
+      <rect x="376" y="206" width="4" height="16" rx="2" fill="#14B8A6" opacity="0.15" />
+      
+      {/* Plant */}
+      <rect x="400" y="200" width="6" height="20" rx="3" fill="#A3E635" opacity="0.4" />
+      <circle cx="403" cy="195" r="10" fill="#A3E635" opacity="0.3" />
+      <circle cx="397" cy="190" r="7" fill="#2DD4BF" opacity="0.25" />
+      <circle cx="410" cy="192" r="6" fill="#A3E635" opacity="0.2" />
+      <rect x="396" y="220" width="14" height="8" rx="4" fill="#F59E0B" opacity="0.3" />
+      
+      {/* Books on desk */}
+      <rect x="108" y="186" width="24" height="6" rx="1" fill="#14B8A6" opacity="0.25" />
+      <rect x="110" y="180" width="20" height="6" rx="1" fill="#2DD4BF" opacity="0.2" />
+      
+      {/* Floor shadow */}
+      <ellipse cx="250" cy="238" rx="180" ry="6" fill="#14B8A6" opacity="0.06" />
+      
+      {/* Floating shapes — decorative */}
+      <circle cx="90" cy="100" r="6" fill="#14B8A6" opacity="0.15" />
+      <circle cx="420" cy="90" r="4" fill="#A3E635" opacity="0.2" />
+      <rect x="440" y="130" width="8" height="8" rx="2" fill="#14B8A6" opacity="0.1" transform="rotate(45 444 134)" />
+      <circle cx="70" cy="180" r="3" fill="#2DD4BF" opacity="0.2" />
+    </svg>
   );
 }
 
-function AuthFormContainer({
-  onSubmitSignIn,
-  error,
-  loading
-}: {
-  onSubmitSignIn: (event: React.FormEvent<HTMLFormElement>) => void;
-  error?: string;
-  loading?: boolean;
-}) {
-  return (
-    <div className="mx-auto grid w-[350px] gap-2">
-      <SignInForm onSubmit={onSubmitSignIn} error={error} loading={loading} />
-    </div>
-  )
-}
+/* ═══════════════════ Main AuthUI ═══════════════════ */
 
-interface AuthContentProps {
-  image?: {
-    src: string;
-    alt: string;
-  };
-  quote?: {
-    text: string;
-    author: string;
-  }
-}
-
-interface AuthUIProps {
-  signInContent?: AuthContentProps;
+export interface AuthUIProps {
   onSubmitSignIn?: (event: React.FormEvent<HTMLFormElement>) => void;
   error?: string;
   loading?: boolean;
 }
 
-const defaultSignInContent = {
-  image: {
-    src: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=1200",
-    alt: "Modern college admin space"
-  },
-  quote: {
-    text: "Welcome back to IntelliAttend administration portal.",
-    author: "IntelliAttend System"
-  }
-};
-
-export function AuthUI({ signInContent = {}, onSubmitSignIn, error, loading }: AuthUIProps) {
-  const finalSignInContent = {
-    image: { ...defaultSignInContent.image, ...signInContent.image },
-    quote: { ...defaultSignInContent.quote, ...signInContent.quote },
-  };
-
-  const currentContent = finalSignInContent;
-  const activeSubmit = onSubmitSignIn || ((e) => { e.preventDefault(); console.log("UI: Sign In form submitted (demo mode)"); });
+export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
+  const handleSubmit =
+    onSubmitSignIn ||
+    ((e) => {
+      e.preventDefault();
+      console.log("UI: Sign In form submitted (demo mode)");
+    });
 
   return (
-    <div className="w-full min-h-screen md:grid md:grid-cols-2 bg-background">
+    <div className="w-full min-h-screen md:grid md:grid-cols-5 bg-white">
       <style>{`
         input[type="password"]::-ms-reveal,
-        input[type="password"]::-ms-clear {
-          display: none;
-        }
+        input[type="password"]::-ms-clear { display: none; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        .auth-root { font-family: 'Inter', 'Roboto', system-ui, sans-serif; }
       `}</style>
-      <div className="flex h-screen items-center justify-center p-6 md:h-auto md:p-0 md:py-12">
-        <AuthFormContainer onSubmitSignIn={activeSubmit} error={error} loading={loading} />
-      </div>
 
-      <div className="hidden md:flex relative flex-col items-center justify-between p-12 bg-[#050505] border-l border-neutral-900 overflow-hidden">
-        {/* Decorative Grid & Glow Effects */}
-        <div className="absolute inset-0 bg-[radial-gradient(#14b8a6_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.06]" />
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-[#14b8a6]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-[#a3e635]/8 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[#14b8a6]/5 rounded-full blur-3xl pointer-events-none" />
+      {/* ─── LEFT — Illustration Panel (3 cols) ──────────────────────────── */}
+      <div className="auth-root hidden md:flex md:col-span-3 relative flex-col items-center justify-center overflow-hidden bg-[#F8FAFC]">
+        {/* Decorative blob background */}
+        <div className="absolute -top-20 -left-20 w-72 h-72 rounded-full bg-[#14B8A6]/[0.08] blur-3xl" />
+        <div className="absolute -bottom-32 right-0 w-96 h-96 rounded-full bg-[#2DD4BF]/[0.06] blur-3xl" />
+        <div className="absolute top-1/4 right-1/4 w-48 h-48 rounded-full bg-[#A3E635]/[0.05] blur-2xl" />
 
-        <div className="flex-grow flex flex-col items-center justify-center relative z-10">
-          {/* Logo Container with Orbit Rings */}
-          <div className="relative flex items-center justify-center w-72 h-72">
-            <div className="absolute inset-0 border border-[#14b8a6]/10 rounded-full animate-[spin_40s_linear_infinite] opacity-60" />
-            <div className="absolute inset-4 border border-dashed border-[#a3e635]/20 rounded-full animate-[spin_30s_linear_infinite_reverse] opacity-40" />
-            <div className="absolute inset-12 border border-[#14b8a6]/25 rounded-full animate-[spin_20s_linear_infinite] opacity-80" />
-            <div className="absolute w-56 h-56 rounded-full bg-neutral-950/50 backdrop-blur-md border border-[#14b8a6]/20 shadow-[0_0_50px_rgba(20,184,166,0.1)] flex items-center justify-center">
-              <img src={logoSquare} alt="IntelliAttend Logo" className="h-36 w-36 object-contain" />
-            </div>
+        {/* Top-left branding */}
+        <div className="absolute top-8 left-10 flex items-center gap-2.5 z-10">
+          <img src={logoSquare} alt="IntelliAttend" className="h-8 w-8 object-contain" />
+          <span className="text-base font-bold text-slate-800 tracking-tight">IntelliAttend</span>
+        </div>
+
+        {/* Center illustration + text */}
+        <div className="relative z-10 flex flex-col items-center px-12 max-w-lg">
+          <LoginIllustration className="w-full max-w-md h-auto mb-6" />
+
+          <h2 className="text-xl font-bold text-slate-800 text-center mb-2">
+            Smart Attendance Management
+          </h2>
+          <p className="text-sm text-slate-500 text-center leading-relaxed max-w-sm">
+            <Typewriter
+              text="Multi-factor verification, real-time sessions, and unified analytics — all in one place."
+              speed={30}
+              cursor="|"
+            />
+          </p>
+
+          {/* Dot indicators (decorative) */}
+          <div className="flex items-center gap-2 mt-6">
+            <div className="w-6 h-1.5 rounded-full bg-[#14B8A6]" />
+            <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+            <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
           </div>
         </div>
-        
-        <div className="w-full text-center pb-8 relative z-10 max-w-md">
-            <blockquote className="space-y-3">
-              <p className="text-lg font-medium text-neutral-100 leading-relaxed tracking-wide">
-                “<Typewriter
-                    key={currentContent.quote.text}
-                    text={currentContent.quote.text}
-                    speed={60}
-                    cursor="|"
-                  />”
-              </p>
-              <cite className="block text-sm font-bold text-[#2dd4bf] not-italic uppercase tracking-widest text-[11px]">
-                  — {currentContent.quote.author}
-              </cite>
-            </blockquote>
+      </div>
+
+      {/* ─── RIGHT — Login Form (2 cols) ─────────────────────────────────── */}
+      <div className="auth-root md:col-span-2 flex min-h-screen md:min-h-0 items-center justify-center p-8 md:p-12 bg-white border-l border-slate-100">
+        <div className="w-full max-w-[380px]">
+          {/* Mobile-only logo */}
+          <div className="flex flex-col items-center mb-8 md:hidden">
+            <img src={logoSquare} alt="IntelliAttend" className="h-12 w-12 object-contain mb-2" />
+            <span className="text-lg font-bold text-slate-800">IntelliAttend</span>
+          </div>
+
+          {/* Welcome header */}
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-1">
+              Welcome Back
+            </h1>
+            <p className="text-sm text-slate-500">
+              Sign in with your email and password to continue.
+            </p>
+          </div>
+
+          {/* Error message */}
+          {error && (
+            <div className="mb-5 p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100 text-center font-medium">
+              {error}
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} autoComplete="on" className="flex flex-col gap-5">
+            {/* Email */}
+            <div className="grid gap-2">
+              <Label htmlFor="email" className="text-slate-600 text-[13px]">
+                Email Address
+              </Label>
+              <div className="relative">
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="you@institution.edu"
+                  required
+                  autoComplete="email"
+                  disabled={loading}
+                  className="ps-11"
+                />
+                <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
+                  <Mail className="size-[18px]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-slate-600 text-[13px]">Password</Label>
+                <a
+                  href="#"
+                  className="text-xs font-medium text-[#14B8A6] hover:text-[#0d9488] transition-colors"
+                >
+                  Forgot password?
+                </a>
+              </div>
+              <PasswordInput
+                name="password"
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                disabled={loading}
+              />
+            </div>
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="mt-1 h-12 w-full rounded-xl bg-[#14B8A6] hover:bg-[#0d9488] active:scale-[0.98] text-white text-sm font-semibold shadow-lg shadow-[#14B8A6]/20 hover:shadow-xl hover:shadow-[#14B8A6]/25 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <span className="size-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Authenticating…
+                </>
+              ) : (
+                "Sign In"
+              )}
+            </button>
+          </form>
+
+          {/* Footer */}
+          <p className="mt-10 text-center text-xs text-slate-400">
+            Secured with Firebase Authentication
+          </p>
         </div>
       </div>
     </div>
