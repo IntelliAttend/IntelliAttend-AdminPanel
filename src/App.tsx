@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
 import { useEffect } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import apiClient from './config/apiClient'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -108,17 +109,33 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
-          if (claims.role) setRole(claims.role as never)
-          if (typeof claims === 'object') setClaims(claims)
+
+          // Try to get role from Firebase claims first
+          let role = (claims.role as string) || ''
+
+          // If no role in claims, fetch from backend
+          if (!role) {
+            try {
+              const { data } = await apiClient.post('/api/v1/auth/status', { token: tokenResult.token })
+              role = data.role || ''
+            } catch {
+              // Backend unreachable, role stays empty
+            }
+          }
+
+          if (role) setRole(role as never)
+          setClaims({ ...claims, role })
+
           if (location.pathname === '/login') {
-            const axis = (claims.clearance_axis as string) || mapRoleToAxis(claims.role as string)
+            const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
             else if (axis === 'hod') navigate('/dashboard/hod')
             else if (axis === 'oversight') navigate('/dashboard/oversight')
-            else navigate('/')
+            else if (role) navigate('/dashboard/academic')
+            else navigate('/login')
           }
         } catch (error) {
           console.error('Token resolution failed', error)
@@ -199,6 +216,7 @@ const RootRedirector = () => {
     else if (axis === 'student') navigate('/dashboard/student', { replace: true })
     else if (axis === 'hod') navigate('/dashboard/hod', { replace: true })
     else if (axis === 'oversight') navigate('/dashboard/oversight', { replace: true })
+    else if (role) navigate('/dashboard/academic', { replace: true })
     else navigate('/login', { replace: true })
   }, [claims, role, navigate])
   return <GlobalLoader />

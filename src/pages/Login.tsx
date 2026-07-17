@@ -4,13 +4,14 @@ import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { AuthUI } from '@/components/ui/auth-ui';
+import apiClient from '../config/apiClient';
 
 const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-  const { setUser, setRole, setToken } = useAuthStore();
+  const { setUser, setRole, setToken, setClaims } = useAuthStore();
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -25,28 +26,39 @@ const Login: React.FC = () => {
       // Step 1: Authenticate with Firebase Auth
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
 
-      // Step 2: Read role from Firebase ID token custom claims (set by backend)
-      const tokenResult = await fbUser.getIdTokenResult(true);
-      const backendRole = (tokenResult.claims?.role as string) || '';
+      // Step 2: Get Firebase ID token
+      const idToken = await fbUser.getIdToken(true);
 
-      // Step 3: Gate on known roles
+      // Step 3: Fetch role from backend (backend looks up user in PostgreSQL)
+      let backendRole = '';
+      try {
+        const { data } = await apiClient.post('/api/v1/auth/status', { token: idToken });
+        backendRole = data.role || '';
+      } catch {
+        // If backend is unreachable, try Firebase custom claims as fallback
+        const tokenResult = await fbUser.getIdTokenResult(true);
+        backendRole = (tokenResult.claims?.role as string) || '';
+      }
+
+      // Step 4: Gate on known roles
       if (!['admin', 'super_admin', 'faculty', 'student', 'hod', 'principal'].includes(backendRole)) {
         await auth.signOut();
         setError('Access denied. Unknown role.');
         return;
       }
 
-      // Step 4: Synchronize local state
+      // Step 5: Synchronize local state
       setUser(fbUser);
-      setToken(tokenResult.token);
+      setToken(idToken);
       setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
+      setClaims({ role: backendRole });
 
-      // Step 5: Redirect based on role
+      // Step 6: Redirect based on role
       if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
-      else navigate('/');
+      else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);
       const message = err instanceof Error ? err.message : 'Authentication failed';
