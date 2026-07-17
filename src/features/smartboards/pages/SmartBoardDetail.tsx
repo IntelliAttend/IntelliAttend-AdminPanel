@@ -19,6 +19,8 @@ const SmartBoardDetail: React.FC = () => {
   const navigate = useNavigate();
   const { data: boards, isLoading: boardLoading, error, refetch } = useSmartBoards();
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
+  const triggerUpdateMutation = useTriggerBoardUpdate();
+  const sendCommandMutation = useSendBoardCommand();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -93,8 +95,6 @@ const SmartBoardDetail: React.FC = () => {
   const online = board ? isOnline(board) : false;
   const health = board ? getHealthScore(board) : 0;
 
-  const triggerUpdateMutation = useTriggerBoardUpdate();
-  const sendCommandMutation = useSendBoardCommand();
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
 
   const [powerDialog, setPowerDialog] = useState<{

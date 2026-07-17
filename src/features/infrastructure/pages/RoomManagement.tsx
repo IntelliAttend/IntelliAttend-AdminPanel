@@ -70,8 +70,9 @@ const RoomManagement: React.FC = () => {
     try {
       await deleteRoom.mutateAsync(roomId);
       setConfirmDeleteRoom(null);
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to archive room');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to archive room';
+      alert(message);
     }
   };
 
@@ -90,8 +91,9 @@ const RoomManagement: React.FC = () => {
       });
       setAddDeptOpen(false);
       setDeptForm({ id: '', name: '', code: '' });
-    } catch (err: any) {
-      setDeptFormError(err?.response?.data?.detail || 'Failed to create department.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to create department.';
+      setDeptFormError(message);
     }
   };
 
@@ -108,8 +110,9 @@ const RoomManagement: React.FC = () => {
         code: editDept.code.trim().toUpperCase(),
       });
       setEditDept(null);
-    } catch (err: any) {
-      setDeptFormError(err?.response?.data?.detail || 'Failed to update department.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to update department.';
+      setDeptFormError(message);
     }
   };
 
@@ -117,8 +120,9 @@ const RoomManagement: React.FC = () => {
     try {
       await deleteDept.mutateAsync(deptId);
       setConfirmDeleteDept(null);
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to delete department.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to delete department.';
+      alert(message);
     }
   };
 

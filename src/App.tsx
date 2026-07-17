@@ -149,7 +149,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       setLoading(false)
     })
     return () => unsubscribe()
-  }, [navigate])
+  }, [navigate, location.pathname, logout, setClaims, setLoading, setRole, setToken, setUser])
 
   return <>{children}</>
 }

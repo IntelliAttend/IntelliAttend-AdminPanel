@@ -51,7 +51,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
     if (!deviceName && autoDeviceName) {
       setDeviceName(autoDeviceName);
     }
-  }, [autoDeviceName]);
+  }, [autoDeviceName, deviceName, setDeviceName]);
 
   const handleSubmit = async () => {
     if (!roomId) return;
