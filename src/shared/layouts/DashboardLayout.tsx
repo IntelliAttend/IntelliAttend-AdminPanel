@@ -52,6 +52,7 @@ import {
   Megaphone,
   AlertTriangle,
   ClipboardList,
+  Download,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -86,6 +87,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'] },
   { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/academic/notifications',                allowedAxes: ['academic'] },
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'] },
+  { text: 'Download Software', icon: <Download size={20} />,        path: '/dashboard/academic/smartboards/download',  allowedAxes: ['academic'] },
   { text: 'Board Broadcasts',   icon: <Megaphone size={20} />,          path: '/dashboard/academic/smartboards/notify',           allowedAxes: ['academic'] },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'] },

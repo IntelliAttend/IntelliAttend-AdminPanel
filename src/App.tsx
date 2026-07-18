@@ -43,6 +43,7 @@ import NotificationPreferences from '@features/notifications/pages/NotificationP
 import SmartBoards from '@features/smartboards/pages/SmartBoards'
 import SmartBoardDetail from '@features/smartboards/pages/SmartBoardDetail'
 import SmartBoardNotify from '@features/smartboards/pages/SmartBoardNotify'
+import SmartBoardDownload from '@features/smartboards/pages/SmartBoardDownload'
 import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
 import UpdateManagement from '@features/updates/pages/UpdateManagement'
 import Resources from '@features/resources/pages/FacultyResources'
@@ -279,6 +280,7 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="smartboards/download"  element={<SmartBoardDownload />} />
                 <Route path="updates"              element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
