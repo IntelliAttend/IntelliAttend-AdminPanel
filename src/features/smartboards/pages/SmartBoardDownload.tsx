@@ -27,6 +27,7 @@ interface GitHubRelease {
 const GITHUB_REPO = 'IntelliAttend/IntelliAttend-SmartBoard';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.intelliattend.app';
 const BACKEND_RELEASE_URL = `${API_BASE_URL}/api/v1/board/release/latest`;
+const BACKEND_DOWNLOAD_URL = `${API_BASE_URL}/api/v1/board/download/latest`;
 
 const SmartBoardDownload: React.FC = () => {
   const theme = useTheme();
@@ -143,7 +144,7 @@ const SmartBoardDownload: React.FC = () => {
                     variant="contained"
                     size="large"
                     startIcon={<Download />}
-                    href={msiAsset.download_url}
+                    href={BACKEND_DOWNLOAD_URL}
                     sx={{
                       py: 2,
                       fontSize: '1.1rem',
