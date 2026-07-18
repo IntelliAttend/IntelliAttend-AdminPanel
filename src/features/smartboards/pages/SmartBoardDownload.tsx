@@ -12,8 +12,8 @@ import { useTheme } from '@mui/material/styles';
 interface ReleaseAsset {
   name: string;
   size: number;
-  downloadUrl: string;
-  contentType: string;
+  download_url: string;
+  content_type: string;
 }
 
 interface GitHubRelease {
@@ -25,7 +25,8 @@ interface GitHubRelease {
 }
 
 const GITHUB_REPO = 'IntelliAttend/IntelliAttend-SmartBoard';
-const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.intelliattend.app';
+const BACKEND_RELEASE_URL = `${API_BASE_URL}/api/v1/board/release/latest`;
 
 const SmartBoardDownload: React.FC = () => {
   const theme = useTheme();
@@ -37,32 +38,16 @@ const SmartBoardDownload: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(GITHUB_API);
+      const response = await fetch(BACKEND_RELEASE_URL);
       if (!response.ok) throw new Error('Failed to fetch release info');
       const data = await response.json();
-
-      const msiAsset = data.assets?.find((a: any) => a.name.endsWith('.msi'));
-      const sha256Asset = data.assets?.find((a: any) => a.name.endsWith('.sha256'));
 
       setRelease({
         tagName: data.tag_name,
         name: data.name,
         publishedAt: data.published_at,
         body: data.body || '',
-        assets: [
-          ...(msiAsset ? [{
-            name: msiAsset.name,
-            size: msiAsset.size,
-            downloadUrl: msiAsset.browser_download_url,
-            contentType: msiAsset.content_type,
-          }] : []),
-          ...(sha256Asset ? [{
-            name: sha256Asset.name,
-            size: sha256Asset.size,
-            downloadUrl: sha256Asset.browser_download_url,
-            contentType: sha256Asset.content_type,
-          }] : []),
-        ],
+        assets: data.assets || [],
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load release info');
@@ -158,7 +143,7 @@ const SmartBoardDownload: React.FC = () => {
                     variant="contained"
                     size="large"
                     startIcon={<Download />}
-                    href={msiAsset.downloadUrl}
+                    href={msiAsset.download_url}
                     sx={{
                       py: 2,
                       fontSize: '1.1rem',
@@ -237,7 +222,7 @@ const SmartBoardDownload: React.FC = () => {
                         <Button
                           size="small"
                           startIcon={<Download size={14} />}
-                          href={asset.downloadUrl}
+                          href={asset.download_url}
                         >
                           Download
                         </Button>
