@@ -124,17 +124,23 @@ const SmartBoardDownload: React.FC = () => {
             <CardContent sx={{ p: 4 }}>
               <Stack spacing={3}>
                 {/* Version Badge */}
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
                   <Chip
                     label={`Latest: ${release.tagName}`}
                     color="primary"
                     icon={<CheckCircle />}
-                    sx={{ fontWeight: 600 }}
+                    sx={{ fontWeight: 600, fontSize: '0.95rem' }}
                   />
                   <Chip
                     icon={<Calendar />}
                     label={`Released ${formatDate(release.publishedAt)}`}
                     variant="outlined"
+                  />
+                  <Chip
+                    label={`Build ${release.tagName?.replace('v', '') || '—'}`}
+                    variant="outlined"
+                    color="secondary"
+                    sx={{ fontWeight: 600, fontFamily: 'monospace' }}
                   />
                 </Stack>
 
