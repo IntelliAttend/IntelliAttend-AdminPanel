@@ -31,7 +31,10 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const url = error.config?.url || '';
+    // Don't logout on auth/status calls (they return 401 for invalid tokens)
+    const isAuthCheck = url.includes('/auth/status') || url.includes('/auth/verify');
+    if (error.response?.status === 401 && !isAuthCheck) {
       useAuthStore.getState().logout();
       auth.signOut().catch(() => {}).then(() => {
         window.location.href = '/login';
