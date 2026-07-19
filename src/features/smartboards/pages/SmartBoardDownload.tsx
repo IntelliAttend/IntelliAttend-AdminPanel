@@ -22,6 +22,7 @@ interface GitHubRelease {
   publishedAt: string;
   assets: ReleaseAsset[];
   body: string;
+  commitHash: string;
 }
 
 const GITHUB_REPO = 'IntelliAttend/IntelliAttend-SmartBoard';
@@ -49,6 +50,7 @@ const SmartBoardDownload: React.FC = () => {
         publishedAt: data.published_at,
         body: data.body || '',
         assets: data.assets || [],
+        commitHash: data.commit_hash || '',
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load release info');
@@ -142,6 +144,18 @@ const SmartBoardDownload: React.FC = () => {
                     color="secondary"
                     sx={{ fontWeight: 600, fontFamily: 'monospace' }}
                   />
+                  {release.commitHash && (
+                    <Chip
+                      label={`Commit ${release.commitHash.substring(0, 7)}`}
+                      variant="outlined"
+                      sx={{
+                        fontWeight: 500,
+                        fontFamily: 'monospace',
+                        fontSize: '0.75rem',
+                        bgcolor: 'grey.100',
+                      }}
+                    />
+                  )}
                 </Stack>
 
                 {/* Download Button */}
