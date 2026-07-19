@@ -257,31 +257,36 @@ const SmartBoardDownload: React.FC = () => {
                 <Stack direction="row" spacing={2}>
                   <Chip label="2" color="primary" size="small" />
                   <Typography variant="body2">
-                    Run the downloaded <strong>.msi</strong> installer
+                    Right-click the downloaded <strong>.msi</strong> file → <strong>Properties</strong> → check <strong>Unblock</strong> → click <strong>OK</strong>
                   </Typography>
                 </Stack>
                 <Stack direction="row" spacing={2}>
                   <Chip label="3" color="primary" size="small" />
                   <Typography variant="body2">
-                    Follow the installation wizard (click Next → Install)
+                    Run the <strong>.msi</strong> installer
                   </Typography>
                 </Stack>
                 <Stack direction="row" spacing={2}>
                   <Chip label="4" color="primary" size="small" />
                   <Typography variant="body2">
-                    The app will <strong>auto-launch</strong> after installation
+                    Follow the installation wizard (click Next → Install)
                   </Typography>
                 </Stack>
                 <Stack direction="row" spacing={2}>
                   <Chip label="5" color="primary" size="small" />
+                  <Typography variant="body2">
+                    The app will <strong>auto-launch</strong> after installation
+                  </Typography>
+                </Stack>
+                <Stack direction="row" spacing={2}>
+                  <Chip label="6" color="primary" size="small" />
                   <Typography variant="body2">
                     Enter your SmartBoard ID when prompted (e.g., IASB-4208)
                   </Typography>
                 </Stack>
                 <Alert severity="info" sx={{ mt: 1 }}>
                   <Typography variant="body2">
-                    <strong>Note:</strong> The SmartBoard will automatically connect to the server after registration. 
-                    No additional configuration is needed.
+                    <strong>Note:</strong> When installed via the auto-update system, no manual steps are needed — the app updates silently in the background. The Unblock step is only required when downloading manually from this page.
                   </Typography>
                 </Alert>
               </Stack>
