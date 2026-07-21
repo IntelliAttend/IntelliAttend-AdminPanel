@@ -154,8 +154,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           setLoading(false);
         }
       } else {
-        logout()
-        if (locationRef.current !== '/login') navigate('/login')
+        if (locationRef.current !== '/login') {
+          logout()
+          navigate('/login')
+        }
       }
       setLoading(false)
     })
