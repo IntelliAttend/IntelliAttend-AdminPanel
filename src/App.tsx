@@ -148,12 +148,11 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (axis === 'hod') navigate('/dashboard/hod')
             else if (axis === 'oversight') navigate('/dashboard/oversight')
             else if (role) navigate('/dashboard/academic')
-            else navigate('/login')
           }
         } catch (error) {
           console.error('Token resolution failed', error);
           setLoading(false);
-        }        }
+        }
       } else {
         logout()
         if (locationRef.current !== '/login') navigate('/login')
