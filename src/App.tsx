@@ -110,7 +110,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       if (user) {
         try {
-          const tokenResult = await getIdTokenResult(user, false)
+          const tokenResult = await getIdTokenResult(user)
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
@@ -151,10 +151,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else navigate('/login')
           }
         } catch (error) {
-          console.error('Token resolution failed', error)
-          logout()
-          if (locationRef.current !== '/login') navigate('/login')
-        }
+          console.error('Token resolution failed', error);
+          setLoading(false);
+        }        }
       } else {
         logout()
         if (locationRef.current !== '/login') navigate('/login')
