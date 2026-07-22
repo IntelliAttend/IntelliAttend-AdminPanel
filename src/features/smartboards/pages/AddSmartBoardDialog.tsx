@@ -26,7 +26,6 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
   const checkSlots = useCheckRoomSlots();
-  const { data: occupiedSections = [] } = useRoomSections(roomId || null);
 
   const [activeStep, setActiveStep] = useState(0);
   const [roomId, setRoomId] = useState('');
@@ -39,6 +38,8 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
   const [slotCount, setSlotCount] = useState<number | null>(null);
+
+  const { data: occupiedSections = [] } = useRoomSections(roomId || null);
 
   const selectedRoom = useMemo(() => {
     if (!roomId || !rooms) return null;
