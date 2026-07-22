@@ -75,28 +75,10 @@ const YEAR_LABELS: Record<string, string> = {
   '2026': '4th Year',
 }
 
-const BATCH_YEARS = ['2026', '2028', '2029']
 const BATCH_YEAR_DISPLAY: Record<string, string> = {
   '2026': '4th Year (2026 Batch)',
   '2028': '3rd Year (2028 Batch)',
   '2029': '2nd Year (2029 Batch)',
-}
-
-const getBatchYear = (sectionId: string): string => {
-  const match = sectionId.match(/_(\d{4})$/)
-  if (match) return YEAR_LABELS[match[1]] || `${match[1]} Batch`
-  return ''
-}
-
-const getSemesterLabel = (sectionId: string): string => {
-  const match = sectionId.match(/_(\d{4})$/)
-  if (!match) return ''
-  const year = parseInt(match[1])
-  const currentYear = new Date().getFullYear()
-  const yearsDiff = currentYear - year
-  if (yearsDiff <= 1) return 'I-Sem'
-  if (yearsDiff <= 2) return 'III-Sem'
-  return 'V-Sem'
 }
 
 interface SlotDef {
