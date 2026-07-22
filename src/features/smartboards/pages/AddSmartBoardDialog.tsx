@@ -5,7 +5,7 @@ import {
   Stepper, Step, StepLabel, Chip, Divider,
 } from '@mui/material';
 import { Copy, Check, Eye, EyeOff, MapPin, Building2 } from 'lucide-react';
-import { useRooms, useCreateSmartBoard, useCheckRoomSlots, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
+import { useRooms, useCreateSmartBoard, useCheckRoomSlots, useRoomSections, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
 
 interface AddSmartBoardDialogProps {
   open: boolean;
@@ -26,6 +26,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
   const checkSlots = useCheckRoomSlots();
+  const { data: occupiedSections = [] } = useRoomSections(roomId || null);
 
   const [activeStep, setActiveStep] = useState(0);
   const [roomId, setRoomId] = useState('');
@@ -248,12 +249,28 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               value={section}
               onChange={(e) => setSection(e.target.value)}
               fullWidth
+              helperText={
+                occupiedSections.length > 0
+                  ? `${occupiedSections.length} section(s) already assigned in this room`
+                  : undefined
+              }
             >
-              {SECTIONS.map((sec) => (
-                <MenuItem key={sec} value={sec}>
-                  Section {sec}
-                </MenuItem>
-              ))}
+              {SECTIONS.map((sec) => {
+                const sectionId = `${department}-${sec}_${year}`;
+                const occupied = occupiedSections.find((o) => o.section_id === sectionId);
+                return (
+                  <MenuItem key={sec} value={sec} disabled={!!occupied}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <Typography>Section {sec}</Typography>
+                      {occupied && (
+                        <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
+                          Assigned to {occupied.device_name}
+                        </Typography>
+                      )}
+                    </Box>
+                  </MenuItem>
+                );
+              })}
             </TextField>
 
             {sectionId && (

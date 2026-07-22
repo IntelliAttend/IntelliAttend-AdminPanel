@@ -444,6 +444,24 @@ export const useCheckRoomSlots = () => {
   });
 };
 
+export interface OccupiedSection {
+  section_id: string;
+  board_id: string;
+  device_name: string;
+}
+
+export const useRoomSections = (roomId: string | null) => {
+  return useQuery<OccupiedSection[]>({
+    queryKey: ['admin', 'room-sections', roomId],
+    queryFn: async () => {
+      if (!roomId) return [];
+      const { data } = await apiClient.get(`/api/v2/admin/smartboards/room-sections/${roomId}`);
+      return data?.occupied_sections || [];
+    },
+    enabled: !!roomId,
+  });
+};
+
 /* ───── SmartBoard Lifecycle: Delete / Reset / Toggle ───── */
 
 export const useDeleteSmartBoard = () => {
