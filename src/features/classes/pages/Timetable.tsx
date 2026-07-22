@@ -69,6 +69,29 @@ const DAYS_SHORT = {
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
 
+const YEAR_LABELS: Record<string, string> = {
+  '2029': '2nd Year',
+  '2028': '3rd Year',
+  '2026': '4th Year',
+}
+
+const getBatchYear = (sectionId: string): string => {
+  const match = sectionId.match(/_(\d{4})$/)
+  if (match) return YEAR_LABELS[match[1]] || `${match[1]} Batch`
+  return ''
+}
+
+const getSemesterLabel = (sectionId: string): string => {
+  const match = sectionId.match(/_(\d{4})$/)
+  if (!match) return ''
+  const year = parseInt(match[1])
+  const currentYear = new Date().getFullYear()
+  const yearsDiff = currentYear - year
+  if (yearsDiff <= 1) return 'I-Sem'
+  if (yearsDiff <= 2) return 'III-Sem'
+  return 'V-Sem'
+}
+
 interface SlotDef {
   id: string
   label: string
@@ -93,6 +116,63 @@ const getSubjectShortName = (name: string, code: string) => {
     'IoT and Its Applications': 'IoT',
     'Big Data Analytics Lab': 'BDA Lab',
     'Full Stack Development Lab': 'FSD Lab',
+    'Deep Learning': 'DL',
+    'Natural Language Processing': 'NLP',
+    'Natural Language Processing Lab': 'NLP Lab',
+    'Cyber Security Essentials': 'CC',
+    'Computer Vision': 'CV',
+    'Cloud Computing': 'CLD',
+    'Project Phase-I': 'Proj-I',
+    'Project Phase- I Lab': 'Proj-I Lab',
+    'Data Structures and Algorithms': 'DAA',
+    'Design and Analysis of Algorithms': 'DAA',
+    'Database Management Systems': 'DBMS',
+    'Operating Systems': 'OS',
+    'Computer Networks': 'CN',
+    'Theory of Computation': 'TOC',
+    'Compiler Design': 'CD',
+    'Digital Logic Design': 'DLD',
+    'Discrete Mathematics': 'DM',
+    'Linear Algebra': 'LA',
+    'Probability and Statistics': 'PS',
+    'Machine Learning': 'ML',
+    'Artificial Intelligence': 'AI',
+    'Data Mining': 'DM',
+    'Data Warehousing': 'DW',
+    'Web Technologies': 'WT',
+    'Object Oriented Programming': 'OOP',
+    'Tutorial': 'TUT',
+    'Library': 'LIB',
+    'Professional Communication Skills': 'PCS',
+    'Environmental Science': 'EVS',
+    'Engineering Ethics': 'EE',
+    'Mathematics – I': 'M-I',
+    'Mathematics – II': 'M-II',
+    'Applied Physics': 'AP',
+    'Engineering Chemistry': 'EC',
+    'English': 'ENG',
+    'Professional English': 'PE',
+    'Technical Writing': 'TW',
+    'Computer Organization and Architecture': 'COA',
+    'Microprocessors and Microcontrollers': 'MPMC',
+    'Digital Signal Processing': 'DSP',
+    'VLSI Design': 'VLSI',
+    'Embedded Systems': 'ES',
+    'Internet of Things': 'IoT',
+    'Cyber Security': 'CS',
+    'Information Security': 'IS',
+    'Cryptography': 'CRYPT',
+    'Network Security': 'NS',
+    'Software Testing': 'ST',
+    'Software Project Management': 'SPM',
+    'Data Science': 'DS',
+    'Big Data': 'BD',
+    'Cloud Computing Lab': 'CLD Lab',
+    'Deep Learning Lab': 'DL Lab',
+    'Machine Learning Lab': 'ML Lab',
+    'Computer Vision Lab': 'CV Lab',
+    'Data Structures Lab': 'DSA Lab',
+    'Programming Lab': 'PROG Lab',
   }
   
   const matched = Object.keys(customMap).find(k => k.toLowerCase() === name.toLowerCase().trim());
@@ -180,20 +260,32 @@ const Timetable: React.FC = () => {
 
   // Unique departments from classes
   const departments = React.useMemo(() => {
-    const depts = new Set<string>()
+    const depts = new Map<string, string>() // dept -> display label
     classes.forEach((c) => {
-      if (c.department && c.department !== 'N/A') depts.add(c.department)
+      if (c.department && c.department !== 'N/A') {
+        const sectionId = `${c.department}-${c.section}_${c.year || ''}`
+        const yearLabel = c.year ? getBatchYear(sectionId) : ''
+        if (!depts.has(c.department)) {
+          depts.set(c.department, yearLabel ? `${c.department} (${yearLabel})` : c.department)
+        }
+      }
     })
-    return ['All', ...Array.from(depts)].sort()
+    return ['All', ...Array.from(depts.keys())].sort()
   }, [classes])
 
-  // Unique sections from classes
+  // Unique sections from classes — show as "Section C • 4th Year"
   const sections = React.useMemo(() => {
-    const secs = new Set<string>()
+    const secMap = new Map<string, string>() // section letter -> display label
     classes.forEach((c) => {
-      if (c.section && c.section !== 'N/A') secs.add(c.section)
+      if (c.section && c.section !== 'N/A') {
+        const yearLabel = c.year ? getBatchYear(`${c.department}-${c.section}_${c.year}`) : ''
+        const label = yearLabel ? `Section ${c.section} • ${yearLabel}` : `Section ${c.section}`
+        if (!secMap.has(c.section)) {
+          secMap.set(c.section, label)
+        }
+      }
     })
-    return ['All', ...Array.from(secs)].sort()
+    return ['All', ...Array.from(secMap.keys())].sort()
   }, [classes])
 
   // Filtered classes
@@ -582,6 +674,54 @@ const Timetable: React.FC = () => {
         . Managing periods, breaks, and hours there automatically shapes this grid.
       </Alert>
 
+      {/* Section Info Banner */}
+      {selectedDept !== 'All' && selectedSec !== 'All' && filteredClasses.length > 0 && (
+        <Card sx={{ p: 3, mb: 3, borderRadius: 3, bgcolor: alpha(theme.palette.primary.main, 0.03), border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}` }}>
+          <Grid container spacing={2} alignItems="center">
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 0.5 }}>
+                Department & Section
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                {selectedDept} — Section {selectedSec}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 6, md: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 0.5 }}>
+                Year
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {getBatchYear(`${selectedDept}-${selectedSec}_2026`) || 'N/A'}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 6, md: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 0.5 }}>
+                Semester
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {getSemesterLabel(`${selectedDept}-${selectedSec}_2026`) || 'I-Sem'}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 6, md: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 0.5 }}>
+                Academic Year
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                2026-27
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 6, md: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 0.5 }}>
+                Total Slots
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {filteredClasses.length} periods
+              </Typography>
+            </Grid>
+          </Grid>
+        </Card>
+      )}
+
       {/* Control Bar: Tabs & Filters */}
       <Card sx={{ p: 2, mb: 4, borderRadius: 4, boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
         <Grid container spacing={2} alignItems="center" justifyContent="space-between">
@@ -644,11 +784,11 @@ const Timetable: React.FC = () => {
                 label="Section"
                 value={selectedSec}
                 onChange={(e) => setSelectedSec(e.target.value)}
-                sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+                sx={{ minWidth: 200, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
               >
                 {sections.map((sec) => (
                   <MenuItem key={sec} value={sec}>
-                    {sec === 'All' ? 'All Sections' : `Section ${sec}`}
+                    {sec === 'All' ? 'All Sections' : sec}
                   </MenuItem>
                 ))}
               </TextField>
@@ -838,6 +978,9 @@ const Timetable: React.FC = () => {
                           >
                             {slot ? (() => {
                               const isLab = slot.slotType === 'lab'
+                              const facultyShort = slot.classTeacher
+                                ? slot.classTeacher.replace(/@.*$/, '').replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).split(' ').map(w => w[0]).join('').substring(0, 3).toUpperCase()
+                                : ''
                               return (
                                 <Box>
                                   <Typography
@@ -856,34 +999,32 @@ const Timetable: React.FC = () => {
                                   {slot.overrideFacultyId ? (
                                     <Chip
                                       size="small"
-                                      label={`R: ${slot.overrideRoom || slot.room} (Sub)`}
+                                      label={`${facultyShort} • R: ${slot.overrideRoom || slot.room} (Sub)`}
                                       color="warning"
                                       sx={{
-                                        mt: 1,
+                                        mt: 0.5,
                                         height: 18,
-                                        fontSize: '0.65rem',
+                                        fontSize: '0.6rem',
                                         fontWeight: 700,
                                       }}
                                     />
                                   ) : (
-                                    slot.room && slot.room !== 'N/A' && (
-                                      <Chip
-                                        size="small"
-                                        label={`R: ${slot.room}`}
-                                        color={isLab ? 'secondary' : 'default'}
-                                        variant={isLab ? 'outlined' : 'filled'}
-                                        sx={{
-                                          mt: 1,
-                                          height: 18,
-                                          fontSize: '0.65rem',
-                                          fontWeight: 600,
-                                          ...(!isLab && {
-                                            bgcolor: alpha(theme.palette.text.secondary, 0.05),
-                                            color: 'text.secondary',
-                                          })
-                                        }}
-                                      />
-                                    )
+                                    <Chip
+                                      size="small"
+                                      label={`${facultyShort}${slot.room && slot.room !== 'N/A' ? ` • R: ${slot.room}` : ''}`}
+                                      color={isLab ? 'secondary' : 'default'}
+                                      variant={isLab ? 'outlined' : 'filled'}
+                                      sx={{
+                                        mt: 0.5,
+                                        height: 18,
+                                        fontSize: '0.6rem',
+                                        fontWeight: 600,
+                                        ...(!isLab && {
+                                          bgcolor: alpha(theme.palette.text.secondary, 0.05),
+                                          color: 'text.secondary',
+                                        })
+                                      }}
+                                    />
                                   )}
                                 </Box>
                               )
