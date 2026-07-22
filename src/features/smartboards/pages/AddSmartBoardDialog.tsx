@@ -4,7 +4,7 @@ import {
   MenuItem, Stack, Alert, CircularProgress, Typography, Box, IconButton,
   Stepper, Step, StepLabel, Chip, Divider,
 } from '@mui/material';
-import { Copy, Check, Eye, EyeOff, MapPin, Building2, AlertTriangle } from 'lucide-react';
+import { Copy, Check, Eye, EyeOff, MapPin, Building2 } from 'lucide-react';
 import { useRooms, useCreateSmartBoard, useCheckRoomSlots, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
 
 interface AddSmartBoardDialogProps {
@@ -56,9 +56,9 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
 
   const isStepValid = useMemo(() => {
     if (activeStep === 0) return !!roomId;
-    if (activeStep === 1) return !!department && !!year && !!section && slotCount !== null && slotCount > 0;
+    if (activeStep === 1) return !!department && !!year && !!section;
     return true;
-  }, [activeStep, roomId, department, year, section, slotCount]);
+  }, [activeStep, roomId, department, year, section]);
 
   // Check slot count when section changes
   useEffect(() => {
@@ -265,26 +265,18 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
                   <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
                     {sectionId}
                   </Typography>
-                  {slotCount === null ? (
+                  {slotCount !== null && (
                     <Stack direction="row" spacing={1} alignItems="center">
-                      <CircularProgress size={14} />
-                      <Typography variant="caption" color="text.secondary">Checking timetable...</Typography>
-                    </Stack>
-                  ) : slotCount !== null ? (
-                    slotCount > 0 ? (
-                      <Stack direction="row" spacing={1} alignItems="center">
+                      {slotCount > 0 ? (
                         <Chip size="small" label={`${slotCount} timetable slots`} color="success" sx={{ fontWeight: 600 }} />
-                        <Typography variant="caption" color="success.main" sx={{ fontWeight: 600 }}>Ready to provision</Typography>
-                      </Stack>
-                    ) : (
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <AlertTriangle size={14} color="#F59E0B" />
-                        <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
-                          No timetable slots for this section in this room. Import a timetable first.
-                        </Typography>
-                      </Stack>
-                    )
-                  ) : null}
+                      ) : (
+                        <Chip size="small" label="No timetable yet" color="default" sx={{ fontWeight: 600 }} />
+                      )}
+                      <Typography variant="caption" color="text.secondary">
+                        {slotCount > 0 ? 'Timetable available' : 'Can be added later from Timetable page'}
+                      </Typography>
+                    </Stack>
+                  )}
                 </Stack>
               </Box>
             )}
@@ -325,8 +317,8 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
                 </Box>
                 <Divider />
                 <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>TIMETABLE SLOTS</Typography>
-                  <Chip size="small" label={`${slotCount} slots`} color="success" sx={{ fontWeight: 600 }} />
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>TIMETABLE</Typography>
+                  <Chip size="small" label={slotCount !== null && slotCount > 0 ? `${slotCount} slots` : 'Not yet scheduled'} color={slotCount !== null && slotCount > 0 ? 'success' : 'default'} sx={{ fontWeight: 600 }} />
                 </Box>
                 <Divider />
                 <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
