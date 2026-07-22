@@ -1,29 +1,44 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   MenuItem, Stack, Alert, CircularProgress, Typography, Box, IconButton,
+  Stepper, Step, StepLabel, Chip, Divider,
 } from '@mui/material';
-import { Copy, Check, Eye, EyeOff } from 'lucide-react';
-import { useRooms, useCreateSmartBoard, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
+import { Copy, Check, Eye, EyeOff, Monitor, MapPin, Building2, BookOpen, AlertTriangle } from 'lucide-react';
+import { useRooms, useCreateSmartBoard, useCheckRoomSlots, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
 
 interface AddSmartBoardDialogProps {
   open: boolean;
   onClose: () => void;
 }
 
-type Step = 'form' | 'credentials';
+const STEPS = ['Room', 'Section', 'Review'];
+
+const YEAR_OPTIONS = [
+  { value: 2026, label: '4th Year (2026 Batch)' },
+  { value: 2028, label: '3rd Year (2028 Batch)' },
+  { value: 2029, label: '2nd Year (2029 Batch)' },
+];
+
+const SECTIONS = ['A', 'B', 'C', 'D', 'E'];
 
 const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
+  const checkSlots = useCheckRoomSlots();
 
-  const [step, setStep] = useState<Step>('form');
+  const [activeStep, setActiveStep] = useState(0);
   const [roomId, setRoomId] = useState('');
+  const [department, setDepartment] = useState('CSE-AIML');
+  const [year, setYear] = useState<number | ''>('');
+  const [section, setSection] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<SmartBoardProvisionResponse | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [slotCount, setSlotCount] = useState<number | null>(null);
+  const [slotChecking, setSlotChecking] = useState(false);
 
   const selectedRoom = useMemo(() => {
     if (!roomId || !rooms) return null;
@@ -35,27 +50,65 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
     return `SmartBoard-${selectedRoom.room_number}`;
   }, [selectedRoom]);
 
+  const sectionId = useMemo(() => {
+    if (!department || !section || !year) return '';
+    return `${department}-${section}_${year}`;
+  }, [department, section, year]);
+
+  const isStepValid = useMemo(() => {
+    if (activeStep === 0) return !!roomId;
+    if (activeStep === 1) return !!department && !!year && !!section && slotCount !== null && slotCount > 0;
+    return true;
+  }, [activeStep, roomId, department, year, section, slotCount]);
+
+  // Check slot count when section changes
+  useEffect(() => {
+    if (activeStep === 1 && roomId && sectionId) {
+      setSlotChecking(true);
+      setSlotCount(null);
+      checkSlots.mutate(
+        { roomId, sectionId },
+        {
+          onSuccess: (data) => {
+            setSlotCount(data.count);
+            setSlotChecking(false);
+          },
+          onError: () => {
+            setSlotCount(0);
+            setSlotChecking(false);
+          },
+        },
+      );
+    }
+  }, [activeStep, roomId, sectionId]);
+
   const handleClose = () => {
-    setStep('form');
+    setActiveStep(0);
     setRoomId('');
+    setDepartment('CSE-AIML');
+    setYear('');
+    setSection('');
     setDeviceName('');
     setError(null);
     setCredentials(null);
     setShowPassword(false);
     setCopied(false);
-    handleClose();
+    setSlotCount(null);
   };
 
   const handleSubmit = async () => {
-    if (!roomId) return;
+    if (!roomId || !department || !year || !section) return;
     setError(null);
     try {
       const result = await createSmartBoard.mutateAsync({
         room_id: roomId,
         device_name: deviceName || autoDeviceName,
+        department,
+        year: Number(year),
+        section,
       });
       setCredentials(result);
-      setStep('credentials');
+      setActiveStep(3);
     } catch (err: any) {
       setError(err?.response?.data?.detail || err?.message || 'Failed to provision SmartBoard');
     }
@@ -67,6 +120,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
       `Board ID: ${credentials.board_id}`,
       `Password: ${credentials.temporary_password}`,
       `Room: ${credentials.room_number || 'N/A'} (${credentials.building || 'N/A'})`,
+      `Section: ${credentials.section_id || 'N/A'}`,
     ].join('\n');
     await navigator.clipboard.writeText(text);
     setCopied(true);
@@ -77,9 +131,21 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        {step === 'form' ? 'Add SmartBoard' : 'SmartBoard Provisioned'}
+      <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
+        {activeStep === 3 ? 'SmartBoard Provisioned' : 'Add SmartBoard'}
       </DialogTitle>
+
+      {activeStep < 3 && (
+        <Box sx={{ px: 3, pb: 2 }}>
+          <Stepper activeStep={activeStep} alternativeLabel>
+            {STEPS.map((label) => (
+              <Step key={label}>
+                <StepLabel>{label}</StepLabel>
+              </Step>
+            ))}
+          </Stepper>
+        </Box>
+      )}
 
       <DialogContent>
         {error && (
@@ -88,24 +154,53 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
           </Alert>
         )}
 
-        {step === 'form' ? (
+        {/* Step 1: Room Selection */}
+        {activeStep === 0 && (
           <Stack spacing={2.5} sx={{ mt: 1 }}>
             <TextField
               select
-              label="Classroom / Room"
+              label="Classroom / Room *"
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
               required
               fullWidth
               disabled={roomsLoading}
+              helperText="Select the room where this SmartBoard will be installed"
             >
               {activeRooms.map((room: RoomRecord) => (
                 <MenuItem key={room.id} value={room.id}>
-                  {room.building ? `${room.building} - ` : ''}Room {room.room_number}
-                  {room.floor ? ` (Floor ${room.floor})` : ''}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+                    <Building2 size={14} color="#999" />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {room.building ? `${room.building} - ` : ''}Room {room.room_number}
+                    </Typography>
+                    {room.floor && (
+                      <Typography variant="caption" color="text.secondary">
+                        (Floor {room.floor})
+                      </Typography>
+                    )}
+                  </Box>
                 </MenuItem>
               ))}
             </TextField>
+
+            {selectedRoom && (
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', border: '1px solid #E5E5E5' }}>
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <MapPin size={14} color="#666" />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {selectedRoom.room_number} — {selectedRoom.building || 'N/A'}
+                    </Typography>
+                  </Stack>
+                  {selectedRoom.floor && (
+                    <Typography variant="caption" color="text.secondary">
+                      Floor: {selectedRoom.floor}
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
+            )}
 
             <TextField
               label="Device Name (optional)"
@@ -113,9 +208,142 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               onChange={(e) => setDeviceName(e.target.value)}
               fullWidth
               placeholder={autoDeviceName}
+              helperText="Auto-generated from room number if left empty"
             />
           </Stack>
-        ) : credentials ? (
+        )}
+
+        {/* Step 2: Section Assignment */}
+        {activeStep === 1 && (
+          <Stack spacing={2.5} sx={{ mt: 1 }}>
+            <Alert severity="info" sx={{ borderRadius: 1.5 }}>
+              Assign this SmartBoard to a specific section. The board will display the timetable and roster for this section.
+            </Alert>
+
+            <TextField
+              select
+              label="Department *"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              fullWidth
+            >
+              <MenuItem value="CSE-AIML">CSE-AIML</MenuItem>
+            </TextField>
+
+            <TextField
+              select
+              label="Year / Batch *"
+              value={year}
+              onChange={(e) => setYear(e.target.value ? Number(e.target.value) : '')}
+              fullWidth
+            >
+              {YEAR_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <TextField
+              select
+              label="Section *"
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+              fullWidth
+            >
+              {SECTIONS.map((sec) => (
+                <MenuItem key={sec} value={sec}>
+                  Section {sec}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            {sectionId && (
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', border: '1px solid #E5E5E5' }}>
+                <Stack spacing={1}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    Section ID
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
+                    {sectionId}
+                  </Typography>
+                  {slotChecking ? (
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CircularProgress size={14} />
+                      <Typography variant="caption" color="text.secondary">Checking timetable...</Typography>
+                    </Stack>
+                  ) : slotCount !== null ? (
+                    slotCount > 0 ? (
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Chip size="small" label={`${slotCount} timetable slots`} color="success" sx={{ fontWeight: 600 }} />
+                        <Typography variant="caption" color="success.main" sx={{ fontWeight: 600 }}>Ready to provision</Typography>
+                      </Stack>
+                    ) : (
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AlertTriangle size={14} color="#F59E0B" />
+                        <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
+                          No timetable slots for this section in this room. Import a timetable first.
+                        </Typography>
+                      </Stack>
+                    )
+                  ) : null}
+                </Stack>
+              </Box>
+            )}
+          </Stack>
+        )}
+
+        {/* Step 3: Review */}
+        {activeStep === 2 && (
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Alert severity="info" sx={{ borderRadius: 1.5 }}>
+              Review the details before creating the SmartBoard.
+            </Alert>
+
+            <Box sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', border: '1px solid #E5E5E5' }}>
+              <Stack spacing={1.5}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>ROOM</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {selectedRoom?.room_number} ({selectedRoom?.building})
+                  </Typography>
+                </Box>
+                <Divider />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>DEPARTMENT</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{department}</Typography>
+                </Box>
+                <Divider />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>YEAR</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {YEAR_OPTIONS.find((y) => y.value === year)?.label || year}
+                  </Typography>
+                </Box>
+                <Divider />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>SECTION</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>Section {section}</Typography>
+                </Box>
+                <Divider />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>TIMETABLE SLOTS</Typography>
+                  <Chip size="small" label={`${slotCount} slots`} color="success" sx={{ fontWeight: 600 }} />
+                </Box>
+                <Divider />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>DEVICE NAME</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {deviceName || autoDeviceName}
+                  </Typography>
+                </Box>
+              </Stack>
+            </Box>
+          </Stack>
+        )}
+
+        {/* Credentials Display */}
+        {activeStep === 3 && credentials && (
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Alert severity="success" sx={{ borderRadius: 1.5 }}>
               SmartBoard provisioned. Use Board ID + Password in the SmartBoard app.
@@ -154,6 +382,15 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
                     {credentials.room_number || 'N/A'}{credentials.building ? ` (${credentials.building})` : ''}
                   </Typography>
                 </Box>
+
+                <Box>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    Section
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {credentials.section_id || 'N/A'}
+                  </Typography>
+                </Box>
               </Stack>
             </Box>
 
@@ -161,23 +398,25 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               Save these — the password won't be shown again.
             </Typography>
           </Stack>
-        ) : null}
+        )}
       </DialogContent>
 
       <DialogActions sx={{ p: 2, pt: 0 }}>
-        {step === 'form' ? (
+        {activeStep < 3 ? (
           <>
-            <Button onClick={handleClose} variant="text" color="inherit">
-              Cancel
+            <Button onClick={activeStep === 0 ? handleClose : () => setActiveStep(activeStep - 1)} variant="text" color="inherit">
+              {activeStep === 0 ? 'Cancel' : 'Back'}
             </Button>
             <Button
-              onClick={handleSubmit}
+              onClick={activeStep === 2 ? handleSubmit : () => setActiveStep(activeStep + 1)}
               variant="contained"
               color="primary"
-              disabled={!roomId || createSmartBoard.isPending}
+              disabled={!isStepValid || createSmartBoard.isPending || slotChecking}
               startIcon={createSmartBoard.isPending ? <CircularProgress size={16} /> : undefined}
             >
-              {createSmartBoard.isPending ? 'Provisioning...' : 'Add SmartBoard'}
+              {activeStep === 2
+                ? (createSmartBoard.isPending ? 'Creating...' : 'Create SmartBoard')
+                : 'Next'}
             </Button>
           </>
         ) : (

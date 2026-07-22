@@ -401,6 +401,9 @@ export const usePushUpdateAll = () => {
 export interface SmartBoardProvisionRequest {
   room_id: string;
   device_name?: string;
+  department: string;
+  year: number;
+  section: string;
 }
 
 export interface SmartBoardProvisionResponse {
@@ -411,6 +414,8 @@ export interface SmartBoardProvisionResponse {
   room_id: string | null;
   room_number: string | null;
   building: string | null;
+  section_id: string | null;
+  year: number | null;
 }
 
 export const useCreateSmartBoard = () => {
@@ -422,6 +427,19 @@ export const useCreateSmartBoard = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useCheckRoomSlots = () => {
+  return useMutation({
+    mutationFn: async ({ roomId, sectionId }: { roomId: string; sectionId: string }) => {
+      const { data } = await apiClient.get('/api/v2/admin/timetable-slots');
+      const slots = (data as any[]) || [];
+      const count = slots.filter(
+        (s: any) => s.room_id === roomId && s.section_id === sectionId,
+      ).length;
+      return { count, sectionId, roomId };
     },
   });
 };
