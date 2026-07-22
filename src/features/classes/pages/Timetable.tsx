@@ -75,6 +75,13 @@ const YEAR_LABELS: Record<string, string> = {
   '2026': '4th Year',
 }
 
+const BATCH_YEARS = ['2026', '2028', '2029']
+const BATCH_YEAR_DISPLAY: Record<string, string> = {
+  '2026': '4th Year (2026 Batch)',
+  '2028': '3rd Year (2028 Batch)',
+  '2029': '2nd Year (2029 Batch)',
+}
+
 const getBatchYear = (sectionId: string): string => {
   const match = sectionId.match(/_(\d{4})$/)
   if (match) return YEAR_LABELS[match[1]] || `${match[1]} Batch`
@@ -214,6 +221,7 @@ const Timetable: React.FC = () => {
   // Views & Filters
   const [currentTab, setCurrentTab] = useState<'weekly' | 'list'>('weekly')
   const [selectedDept, setSelectedDept] = useState<string>('All')
+  const [selectedYear, setSelectedYear] = useState<string>('All')
   const [selectedSec, setSelectedSec] = useState<string>('All')
 
   const [formData, setFormData] = useState<Partial<ClassData>>({
@@ -260,42 +268,45 @@ const Timetable: React.FC = () => {
 
   // Unique departments from classes
   const departments = React.useMemo(() => {
-    const depts = new Map<string, string>() // dept -> display label
+    const depts = new Set<string>()
     classes.forEach((c) => {
-      if (c.department && c.department !== 'N/A') {
-        const sectionId = `${c.department}-${c.section}_${c.year || ''}`
-        const yearLabel = c.year ? getBatchYear(sectionId) : ''
-        if (!depts.has(c.department)) {
-          depts.set(c.department, yearLabel ? `${c.department} (${yearLabel})` : c.department)
-        }
-      }
+      if (c.department && c.department !== 'N/A') depts.add(c.department)
     })
-    return ['All', ...Array.from(depts.keys())].sort()
+    return ['All', ...Array.from(depts)].sort()
   }, [classes])
 
-  // Unique sections from classes — show as "Section C • 4th Year"
+  // Unique years from classes
+  const years = React.useMemo(() => {
+    const yearSet = new Set<string>()
+    classes.forEach((c) => {
+      if (c.year) yearSet.add(String(c.year))
+    })
+    return ['All', ...Array.from(yearSet).sort()]
+  }, [classes])
+
+  // Unique sections from classes — filtered by selected year
   const sections = React.useMemo(() => {
     const secMap = new Map<string, string>() // section letter -> display label
     classes.forEach((c) => {
       if (c.section && c.section !== 'N/A') {
-        const yearLabel = c.year ? getBatchYear(`${c.department}-${c.section}_${c.year}`) : ''
-        const label = yearLabel ? `Section ${c.section} • ${yearLabel}` : `Section ${c.section}`
-        if (!secMap.has(c.section)) {
-          secMap.set(c.section, label)
+        const yearMatch = selectedYear !== 'All' ? c.year === Number(selectedYear) : true
+        if (yearMatch && !secMap.has(c.section)) {
+          secMap.set(c.section, `Section ${c.section}`)
         }
       }
     })
     return ['All', ...Array.from(secMap.keys())].sort()
-  }, [classes])
+  }, [classes, selectedYear])
 
   // Filtered classes
   const filteredClasses = React.useMemo(() => {
     return classes.filter((c) => {
       const matchDept = selectedDept === 'All' || c.department === selectedDept
+      const matchYear = selectedYear === 'All' || c.year === Number(selectedYear)
       const matchSec = selectedSec === 'All' || c.section === selectedSec
-      return matchDept && matchSec
+      return matchDept && matchYear && matchSec
     })
-  }, [classes, selectedDept, selectedSec])
+  }, [classes, selectedDept, selectedYear, selectedSec])
 
   // Construct table columns (from Slot Definitions blueprint, with fallback to class timings)
   const gridColumns = React.useMemo(() => {
@@ -595,7 +606,7 @@ const Timetable: React.FC = () => {
     },
   ]
 
-  const hasSpecificFilter = selectedDept !== 'All' && selectedSec !== 'All'
+  const hasSpecificFilter = selectedDept !== 'All' && selectedYear !== 'All' && selectedSec !== 'All'
 
   if (loading || slotDefsLoading) {
     return (
@@ -675,7 +686,7 @@ const Timetable: React.FC = () => {
       </Alert>
 
       {/* Section Info Banner */}
-      {selectedDept !== 'All' && selectedSec !== 'All' && filteredClasses.length > 0 && (
+      {selectedDept !== 'All' && selectedYear !== 'All' && selectedSec !== 'All' && filteredClasses.length > 0 && (
         <Card sx={{ p: 3, mb: 3, borderRadius: 3, bgcolor: alpha(theme.palette.primary.main, 0.03), border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}` }}>
           <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: 4 }}>
@@ -691,7 +702,7 @@ const Timetable: React.FC = () => {
                 Year
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {getBatchYear(`${selectedDept}-${selectedSec}_2026`) || 'N/A'}
+                {YEAR_LABELS[selectedYear] || selectedYear}
               </Typography>
             </Grid>
             <Grid size={{ xs: 6, md: 2 }}>
@@ -699,7 +710,7 @@ const Timetable: React.FC = () => {
                 Semester
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {getSemesterLabel(`${selectedDept}-${selectedSec}_2026`) || 'I-Sem'}
+                I-Sem
               </Typography>
             </Grid>
             <Grid size={{ xs: 6, md: 2 }}>
@@ -781,10 +792,29 @@ const Timetable: React.FC = () => {
               <TextField
                 select
                 size="small"
+                label="Year"
+                value={selectedYear}
+                onChange={(e) => {
+                  setSelectedYear(e.target.value)
+                  setSelectedSec('All')
+                }}
+                sx={{ minWidth: 160, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+              >
+                <MenuItem value="All">All Years</MenuItem>
+                {years.filter(y => y !== 'All').map((year) => (
+                  <MenuItem key={year} value={year}>
+                    {BATCH_YEAR_DISPLAY[year] || `${year} Batch`}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                select
+                size="small"
                 label="Section"
                 value={selectedSec}
                 onChange={(e) => setSelectedSec(e.target.value)}
-                sx={{ minWidth: 200, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+                sx={{ minWidth: 130, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
               >
                 {sections.map((sec) => (
                   <MenuItem key={sec} value={sec}>
@@ -1090,10 +1120,10 @@ const Timetable: React.FC = () => {
           >
             <Info size={48} style={{ color: theme.palette.text.disabled, marginBottom: 16 }} />
             <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>
-              Select Department & Section
+              Select Department, Year & Section
             </Typography>
             <Typography variant="body2" color="text.disabled">
-              Please choose a specific Department and Section from the dropdowns above to view the
+              Please choose a specific Department, Year, and Section from the dropdowns above to view the
               dynamic Weekly Matrix.
             </Typography>
           </Box>
