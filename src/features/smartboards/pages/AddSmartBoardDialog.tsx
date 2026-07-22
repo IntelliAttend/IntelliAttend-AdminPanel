@@ -4,7 +4,7 @@ import {
   MenuItem, Stack, Alert, CircularProgress, Typography, Box, IconButton,
   Stepper, Step, StepLabel, Chip, Divider,
 } from '@mui/material';
-import { Copy, Check, Eye, EyeOff, Monitor, MapPin, Building2, BookOpen, AlertTriangle } from 'lucide-react';
+import { Copy, Check, Eye, EyeOff, MapPin, Building2, AlertTriangle } from 'lucide-react';
 import { useRooms, useCreateSmartBoard, useCheckRoomSlots, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
 
 interface AddSmartBoardDialogProps {
@@ -38,7 +38,6 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
   const [slotCount, setSlotCount] = useState<number | null>(null);
-  const [slotChecking, setSlotChecking] = useState(false);
 
   const selectedRoom = useMemo(() => {
     if (!roomId || !rooms) return null;
@@ -63,23 +62,22 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
 
   // Check slot count when section changes
   useEffect(() => {
-    if (activeStep === 1 && roomId && sectionId) {
-      setSlotChecking(true);
-      setSlotCount(null);
+    if (activeStep !== 1 || !roomId || !sectionId) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
       checkSlots.mutate(
         { roomId, sectionId },
         {
           onSuccess: (data) => {
-            setSlotCount(data.count);
-            setSlotChecking(false);
+            if (!cancelled) setSlotCount(data.count);
           },
           onError: () => {
-            setSlotCount(0);
-            setSlotChecking(false);
+            if (!cancelled) setSlotCount(0);
           },
         },
       );
-    }
+    }, 50);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [activeStep, roomId, sectionId]);
 
   const handleClose = () => {
@@ -267,7 +265,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
                   <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
                     {sectionId}
                   </Typography>
-                  {slotChecking ? (
+                  {slotCount === null ? (
                     <Stack direction="row" spacing={1} alignItems="center">
                       <CircularProgress size={14} />
                       <Typography variant="caption" color="text.secondary">Checking timetable...</Typography>
@@ -411,7 +409,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               onClick={activeStep === 2 ? handleSubmit : () => setActiveStep(activeStep + 1)}
               variant="contained"
               color="primary"
-              disabled={!isStepValid || createSmartBoard.isPending || slotChecking}
+              disabled={!isStepValid || createSmartBoard.isPending}
               startIcon={createSmartBoard.isPending ? <CircularProgress size={16} /> : undefined}
             >
               {activeStep === 2
