@@ -426,6 +426,57 @@ export const useCreateSmartBoard = () => {
   });
 };
 
+/* ───── SmartBoard Lifecycle: Delete / Reset / Toggle ───── */
+
+export const useDeleteSmartBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ boardId, hard = false }: { boardId: string; hard?: boolean }) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/smartboards/${boardId}`, {
+        params: { hard },
+      });
+      return data as { success: boolean; board_id: string; hard: boolean };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useResetSmartBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (boardId: string) => {
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset`);
+      return data as {
+        board_id: string;
+        email: string;
+        new_temporary_password: string;
+        device_name: string | null;
+        room_id: string | null;
+      };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useToggleSmartBoardStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ boardId, is_active }: { boardId: string; is_active: boolean }) => {
+      const { data } = await apiClient.patch(`/api/v2/admin/smartboards/${boardId}/status`, {
+        is_active,
+      });
+      return data as { success: boolean; board: SmartBoardRecord };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
 /* ───── Faculty Mutations ───── */
 
 export const useCreateFaculty = () => {

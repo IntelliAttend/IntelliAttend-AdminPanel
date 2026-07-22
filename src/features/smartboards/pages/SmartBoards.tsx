@@ -383,6 +383,11 @@ const SmartBoards: React.FC = () => {
                       </Box>
                     </Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0, ml: 1 }}>
+                      {!board.is_active && (
+                        <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.65rem', color: '#DC2626', bgcolor: '#FEF2F2', px: 0.75, py: 0.25, borderRadius: 0.75 }}>
+                          DISABLED
+                        </Typography>
+                      )}
                       <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: online ? '#16A34A' : '#A8A29E', flexShrink: 0,
                         boxShadow: online ? '0 0 0 3px rgba(22,163,74,0.12)' : 'none' }} />
                       <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: online ? '#15803D' : '#78716C' }}>
@@ -508,7 +513,14 @@ const SmartBoards: React.FC = () => {
                           </Typography>
                         </Box>
                       </Box>
-                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: online ? '#16A34A' : '#A8A29E', flexShrink: 0, mt: 0.5 }} />
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        {!board.is_active && (
+                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.6rem', color: '#DC2626', bgcolor: '#FEF2F2', px: 0.5, py: 0.15, borderRadius: 0.5 }}>
+                            DISABLED
+                          </Typography>
+                        )}
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: online ? '#16A34A' : '#A8A29E', flexShrink: 0, mt: 0.5 }} />
+                      </Box>
                     </Box>
 
                     <Box sx={{ mb: 1.5 }}>

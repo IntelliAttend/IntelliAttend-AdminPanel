@@ -8,10 +8,15 @@ import {
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
-  XCircle, Clock, Upload, Power, RotateCcw,
+  XCircle, Clock, Upload, Power, RotateCcw, Trash2, KeyRound,
+  Eye, EyeOff, Copy, Check, ShieldOff, ShieldCheck,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useSmartBoards, useTriggerBoardUpdate, useSendBoardCommand, type SmartBoardRecord, useSessions, type SessionRecord } from '../../../hooks/useApi';
+import {
+  useSmartBoards, useTriggerBoardUpdate, useSendBoardCommand,
+  useDeleteSmartBoard, useResetSmartBoard, useToggleSmartBoardStatus,
+  type SmartBoardRecord, useSessions, type SessionRecord,
+} from '../../../hooks/useApi';
 
 const SmartBoardDetail: React.FC = () => {
   const theme = useTheme();
@@ -21,6 +26,9 @@ const SmartBoardDetail: React.FC = () => {
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
   const triggerUpdateMutation = useTriggerBoardUpdate();
   const sendCommandMutation = useSendBoardCommand();
+  const deleteBoardMutation = useDeleteSmartBoard();
+  const resetBoardMutation = useResetSmartBoard();
+  const toggleStatusMutation = useToggleSmartBoardStatus();
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
   const [powerDialog, setPowerDialog] = useState<{
     open: boolean;
@@ -28,6 +36,14 @@ const SmartBoardDetail: React.FC = () => {
   }>({ open: false, command: 'shutdown' });
   const [powerReason, setPowerReason] = useState('');
   const [powerDelay, setPowerDelay] = useState(60);
+  const [deleteDialog, setDeleteDialog] = useState(false);
+  const [resetDialog, setResetDialog] = useState(false);
+  const [resetCredentials, setResetCredentials] = useState<{
+    board_id: string; email: string; new_temporary_password: string;
+  } | null>(null);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetCopied, setResetCopied] = useState(false);
+  const [disableDialog, setDisableDialog] = useState(false);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -161,6 +177,67 @@ const SmartBoardDetail: React.FC = () => {
     );
   };
 
+  const handleDelete = () => {
+    if (!board) return;
+    deleteBoardMutation.mutate(
+      { boardId: board.board_id, hard: false },
+      {
+        onSuccess: () => {
+          setSnackbar({ message: 'SmartBoard deleted successfully', severity: 'success' });
+          setDeleteDialog(false);
+          setTimeout(() => navigate(-1), 1200);
+        },
+        onError: (err: any) => {
+          setSnackbar({ message: err?.response?.data?.detail || 'Failed to delete SmartBoard', severity: 'error' });
+        },
+      },
+    );
+  };
+
+  const handleReset = () => {
+    if (!board) return;
+    resetBoardMutation.mutate(board.board_id, {
+      onSuccess: (data) => {
+        setResetCredentials(data);
+        setSnackbar({ message: 'SmartBoard credentials reset. New password generated.', severity: 'success' });
+      },
+      onError: (err: any) => {
+        setSnackbar({ message: err?.response?.data?.detail || 'Failed to reset SmartBoard', severity: 'error' });
+      },
+    });
+  };
+
+  const handleCopyResetCredentials = async () => {
+    if (!resetCredentials) return;
+    const text = [
+      `Board ID: ${resetCredentials.board_id}`,
+      `Password: ${resetCredentials.new_temporary_password}`,
+    ].join('\n');
+    await navigator.clipboard.writeText(text);
+    setResetCopied(true);
+    setTimeout(() => setResetCopied(false), 2000);
+  };
+
+  const handleToggleStatus = () => {
+    if (!board) return;
+    const newActive = !board.is_active;
+    toggleStatusMutation.mutate(
+      { boardId: board.board_id, is_active: newActive },
+      {
+        onSuccess: () => {
+          setSnackbar({
+            message: newActive ? 'SmartBoard enabled' : 'SmartBoard disabled — board cannot authenticate',
+            severity: 'success',
+          });
+          setDisableDialog(false);
+        },
+        onError: (err: any) => {
+          setSnackbar({ message: err?.response?.data?.detail || 'Failed to toggle status', severity: 'error' });
+        },
+      },
+    );
+  };
+
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
@@ -240,6 +317,32 @@ const SmartBoardDetail: React.FC = () => {
                 disabled={sendCommandMutation.isPending}
               >
                 Shutdown
+              </Button>
+              <Button
+                variant="outlined"
+                color={board.is_active ? 'warning' : 'success'}
+                startIcon={board.is_active ? <ShieldOff size={18} /> : <ShieldCheck size={18} />}
+                onClick={() => board.is_active ? setDisableDialog(true) : handleToggleStatus()}
+                disabled={toggleStatusMutation.isPending}
+              >
+                {board.is_active ? 'Disable' : 'Enable'}
+              </Button>
+              <Button
+                variant="outlined"
+                color="warning"
+                startIcon={<KeyRound size={18} />}
+                onClick={() => setResetDialog(true)}
+                disabled={resetBoardMutation.isPending}
+              >
+                Reset Credentials
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<Trash2 size={18} />}
+                onClick={() => setDeleteDialog(true)}
+              >
+                Delete
               </Button>
             </Stack>
           )}
@@ -523,6 +626,138 @@ const SmartBoardDetail: React.FC = () => {
                 ? 'Shut Down Now'
                 : 'Restart Now'}
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialog} onClose={() => setDeleteDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700, color: 'error.main' }}>Delete SmartBoard?</DialogTitle>
+        <DialogContent>
+          <Alert severity="error" sx={{ mt: 1, borderRadius: 1.5 }}>
+            This will deactivate <strong>{board?.device_name || board?.board_id}</strong>.
+            The board will no longer be able to authenticate or receive sessions.
+          </Alert>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDeleteDialog(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleDelete}
+            disabled={deleteBoardMutation.isPending}
+            startIcon={<Trash2 size={16} />}
+          >
+            {deleteBoardMutation.isPending ? 'Deleting...' : 'Delete Board'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Disable Confirmation Dialog */}
+      <Dialog open={disableDialog} onClose={() => setDisableDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700, color: 'warning.main' }}>Disable SmartBoard?</DialogTitle>
+        <DialogContent>
+          <Alert severity="warning" sx={{ mt: 1, borderRadius: 1.5 }}>
+            Disabling <strong>{board?.device_name || board?.board_id}</strong> will:
+            <Box component="ul" sx={{ mt: 1, mb: 0, pl: 2 }}>
+              <li>Revoke Firebase authentication</li>
+              <li>Terminate any active attendance sessions</li>
+              <li>Prevent the board from receiving new sessions</li>
+            </Box>
+            <br />You can re-enable it anytime.
+          </Alert>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDisableDialog(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            color="warning"
+            onClick={handleToggleStatus}
+            disabled={toggleStatusMutation.isPending}
+            startIcon={<ShieldOff size={16} />}
+          >
+            {toggleStatusMutation.isPending ? 'Disabling...' : 'Disable Board'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Reset Credentials Dialog */}
+      <Dialog
+        open={resetDialog}
+        onClose={() => { setResetDialog(false); setResetCredentials(null); setShowResetPassword(false); setResetCopied(false); }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {resetCredentials ? 'New Credentials Generated' : 'Reset SmartBoard Credentials?'}
+        </DialogTitle>
+        <DialogContent>
+          {resetCredentials ? (
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <Alert severity="success" sx={{ borderRadius: 1.5 }}>
+                New password generated. Use these credentials in the SmartBoard app.
+              </Alert>
+              <Box sx={{ bgcolor: '#F8FAFC', borderRadius: 2, p: 2, border: '1px solid', borderColor: '#E5E5E5' }}>
+                <Stack spacing={1.5}>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Board ID
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace', fontSize: '1rem' }}>
+                      {resetCredentials.board_id}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      New Temporary Password
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
+                        {showResetPassword ? resetCredentials.new_temporary_password : '••••••••••••'}
+                      </Typography>
+                      <IconButton size="small" onClick={() => setShowResetPassword(!showResetPassword)}>
+                        {showResetPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </IconButton>
+                    </Box>
+                  </Box>
+                </Stack>
+              </Box>
+              <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600, textAlign: 'center' }}>
+                Save these — the password won't be shown again.
+              </Typography>
+            </Stack>
+          ) : (
+            <Alert severity="warning" sx={{ mt: 1, borderRadius: 1.5 }}>
+              This will generate a new password for <strong>{board?.device_name || board?.board_id}</strong>.
+              The current password will stop working immediately. The board will need to re-authenticate.
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={() => { setResetDialog(false); setResetCredentials(null); setShowResetPassword(false); setResetCopied(false); }}
+          >
+            {resetCredentials ? 'Close' : 'Cancel'}
+          </Button>
+          {resetCredentials ? (
+            <Button
+              onClick={handleCopyResetCredentials}
+              variant="outlined"
+              startIcon={resetCopied ? <Check size={16} /> : <Copy size={16} />}
+              color={resetCopied ? 'success' : undefined}
+            >
+              {resetCopied ? 'Copied!' : 'Copy Credentials'}
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              color="warning"
+              onClick={handleReset}
+              disabled={resetBoardMutation.isPending}
+              startIcon={<KeyRound size={16} />}
+            >
+              {resetBoardMutation.isPending ? 'Resetting...' : 'Reset Password'}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
