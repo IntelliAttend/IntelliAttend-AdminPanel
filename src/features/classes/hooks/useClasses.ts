@@ -29,7 +29,15 @@ function apiToClassData(item: any): ClassData {
   let parsedSec = item.section || '';
   
   const sectionId = item.section_id || '';
+  let parsedYear: number | undefined = item.year;
+
   if (sectionId) {
+    // Extract year from section_id suffix (e.g., "CSE-AIML-C_2026" -> 2026)
+    const yearMatch = sectionId.match(/_(\d{4})$/);
+    if (yearMatch) {
+      parsedYear = parseInt(yearMatch[1]);
+    }
+
     // Extract part before year (e.g., "CSE-AIML-C_2025" -> "CSE-AIML-C")
     const deptSecPart = sectionId.split('_')[0];
     
@@ -88,7 +96,7 @@ function apiToClassData(item: any): ClassData {
     startTime: item.start_time || item.startTime || '--:--',
     endTime: item.end_time || item.endTime || '--:--',
     dayOfWeek: dayOfWeek,
-    year: item.year,
+    year: parsedYear,
     slotType: item.slot_type || item.slotType || 'regular',
     slotDefId: item.slot_definition_id || item.slotDefId || '',
     overrideFacultyId: item.override_faculty_id || null,
