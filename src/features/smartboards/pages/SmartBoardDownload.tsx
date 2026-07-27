@@ -76,7 +76,7 @@ const SmartBoardDownload: React.FC = () => {
     });
   };
 
-  const msiAsset = release?.assets.find(a => a.name.endsWith('.msi'));
+  const installerAsset = release?.assets.find(a => a.name.endsWith('.exe'));
 
   return (
     <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}>
@@ -159,7 +159,7 @@ const SmartBoardDownload: React.FC = () => {
                 </Stack>
 
                 {/* Download Button */}
-                {msiAsset && (
+                {installerAsset && (
                   <Button
                     variant="contained"
                     size="large"
@@ -173,20 +173,20 @@ const SmartBoardDownload: React.FC = () => {
                       textTransform: 'none',
                     }}
                   >
-                    Download {msiAsset.name}
+                    Download {installerAsset.name}
                   </Button>
                 )}
 
                 {/* File Info */}
-                {msiAsset && (
+                {installerAsset && (
                   <Stack direction="row" spacing={3} sx={{ color: 'text.secondary' }}>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <HardDrive size={16} />
-                      <Typography variant="body2">{formatSize(msiAsset.size)}</Typography>
+                      <Typography variant="body2">{formatSize(installerAsset.size)}</Typography>
                     </Stack>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Shield size={16} />
-                      <Typography variant="body2">Windows Installer (.msi)</Typography>
+                      <Typography variant="body2">Windows Installer (.exe)</Typography>
                     </Stack>
                   </Stack>
                 )}
@@ -215,7 +215,7 @@ const SmartBoardDownload: React.FC = () => {
           )}
 
           {/* Other Assets */}
-          {release.assets.filter(a => !a.name.endsWith('.msi')).length > 0 && (
+          {release.assets.filter(a => !a.name.endsWith('.exe')).length > 0 && (
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom fontWeight={600}>
@@ -224,7 +224,7 @@ const SmartBoardDownload: React.FC = () => {
                 <Divider sx={{ mb: 2 }} />
                 <Stack spacing={1}>
                   {release.assets
-                    .filter(a => !a.name.endsWith('.msi'))
+                    .filter(a => !a.name.endsWith('.exe'))
                     .map(asset => (
                       <Stack
                         key={asset.name}
@@ -271,13 +271,13 @@ const SmartBoardDownload: React.FC = () => {
                 <Stack direction="row" spacing={2}>
                   <Chip label="2" color="primary" size="small" />
                   <Typography variant="body2">
-                    Right-click the downloaded <strong>.msi</strong> file → <strong>Properties</strong> → check <strong>Unblock</strong> → click <strong>OK</strong>
+                    Right-click the downloaded <strong>.exe</strong> file → <strong>Properties</strong> → check <strong>Unblock</strong> → click <strong>OK</strong>
                   </Typography>
                 </Stack>
                 <Stack direction="row" spacing={2}>
                   <Chip label="3" color="primary" size="small" />
                   <Typography variant="body2">
-                    Run the <strong>.msi</strong> installer
+                    Run the <strong>.exe</strong> installer
                   </Typography>
                 </Stack>
                 <Stack direction="row" spacing={2}>

@@ -63,7 +63,7 @@ export default function UpdateManagement() {
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('version', file.name.replace('intelliattend_smartboard-', '').replace('.msi', ''));
+    formData.append('version', file.name.replace('IntelliAttendSmartBoard-', '').replace('-Setup.exe', '').replace('.exe', ''));
     formData.append('release_notes', 'Uploaded via Admin Panel');
     formData.append('force', 'true');
 
@@ -134,7 +134,7 @@ export default function UpdateManagement() {
             Upload New Update
           </Typography>
           <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-            Select an MSI file to upload. Once uploaded, use the button below to push to all boards instantly.
+            Select an installer file (.exe) to upload. Once uploaded, use the button below to push to all boards instantly.
           </Typography>
 
           <Button
@@ -143,8 +143,8 @@ export default function UpdateManagement() {
             startIcon={<Upload size={18} />}
             disabled={uploading}
           >
-            Select MSI File
-            <input type="file" hidden accept=".msi" onChange={handleUpload} />
+            Select Installer
+            <input type="file" hidden accept=".exe" onChange={handleUpload} />
           </Button>
 
           {uploading && <LinearProgress sx={{ mt: 2 }} />}
@@ -196,7 +196,7 @@ export default function UpdateManagement() {
                 Refresh
               </Button>
             </Stack>
-            <TableContainer component={Paper}>
+            <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
