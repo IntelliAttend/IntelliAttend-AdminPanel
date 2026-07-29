@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box, Typography, Card, CardContent, Button, Stack, Chip,
-  CircularProgress, Alert, Paper, Divider,
+  CircularProgress, Alert, Paper, Divider, Snackbar,
 } from '@mui/material';
 import {
   Download, Monitor, RefreshCw, CheckCircle, Info,
-  ExternalLink, Calendar, HardDrive, Shield,
+  ExternalLink, Calendar, HardDrive, Shield, Sparkles,
 } from 'lucide-react';
 import { useTheme } from '@mui/material/styles';
 
@@ -29,23 +29,31 @@ const GITHUB_REPO = 'IntelliAttend/IntelliAttend-SmartBoard';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.intelliattend.app';
 const BACKEND_RELEASE_URL = `${API_BASE_URL}/api/v1/board/release/latest`;
 const BACKEND_DOWNLOAD_URL = `${API_BASE_URL}/api/v1/board/download/latest`;
+const POLL_INTERVAL_MS = 60_000;
 
 const SmartBoardDownload: React.FC = () => {
   const theme = useTheme();
   const [release, setRelease] = useState<GitHubRelease | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [newVersionAvailable, setNewVersionAvailable] = useState(false);
+  const previousTagRef = useRef<string | null>(null);
 
-  const fetchLatestRelease = async () => {
-    setLoading(true);
+  const fetchLatestRelease = useCallback(async () => {
     setError(null);
     try {
       const response = await fetch(BACKEND_RELEASE_URL);
       if (!response.ok) throw new Error('Failed to fetch release info');
       const data = await response.json();
 
+      const newTag = data.tag_name;
+      if (previousTagRef.current && previousTagRef.current !== newTag) {
+        setNewVersionAvailable(true);
+      }
+      previousTagRef.current = newTag;
+
       setRelease({
-        tagName: data.tag_name,
+        tagName: newTag,
         name: data.name,
         publishedAt: data.published_at,
         body: data.body || '',
@@ -57,11 +65,13 @@ const SmartBoardDownload: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchLatestRelease();
-  }, []);
+    const interval = setInterval(fetchLatestRelease, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [fetchLatestRelease]);
 
   const formatSize = (bytes: number) => {
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -319,6 +329,27 @@ const SmartBoardDownload: React.FC = () => {
           </Button>
         </Stack>
       )}
+
+      {/* New Version Snackbar */}
+      <Snackbar
+        open={newVersionAvailable}
+        autoHideDuration={10000}
+        onClose={() => setNewVersionAvailable(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity="info"
+          icon={<Sparkles />}
+          onClose={() => setNewVersionAvailable(false)}
+          action={
+            <Button size="small" onClick={fetchLatestRelease}>
+              Update
+            </Button>
+          }
+        >
+          New version available! Click Refresh to see details.
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

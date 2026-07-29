@@ -61,9 +61,19 @@ export default function UpdateManagement() {
     setUploading(true);
     setSnackbar(null);
 
+    const rawVersion = file.name
+      .replace('IntelliAttendSmartBoard-', '')
+      .replace('-Setup.exe', '')
+      .replace('.exe', '');
+
+    const hasPlus = rawVersion.includes('+');
+    const version = hasPlus ? rawVersion.replace('+', '.') : rawVersion;
+    const flutterVersion = hasPlus ? rawVersion : '';
+
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('version', file.name.replace('IntelliAttendSmartBoard-', '').replace('-Setup.exe', '').replace('.exe', ''));
+    formData.append('version', version);
+    formData.append('flutter_version', flutterVersion);
     formData.append('release_notes', 'Uploaded via Admin Panel');
     formData.append('force', 'true');
 
