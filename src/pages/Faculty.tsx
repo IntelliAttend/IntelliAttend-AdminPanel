@@ -100,22 +100,24 @@ const Faculty: React.FC = () => {
     {
       field: 'employee_id',
       headerName: 'Employee ID',
-      width: 130,
+      flex: 1,
+      minWidth: 120,
       renderCell: (params) => (
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {params.value || '-'}
         </Typography>
       ),
     },
-    { field: 'name', headerName: 'Full Name', width: 200 },
-    { field: 'email', headerName: 'Email', width: 240 },
-    { field: 'phone', headerName: 'Phone', width: 140 },
-    { field: 'department', headerName: 'Department', width: 150 },
-    { field: 'designation', headerName: 'Designation', width: 160 },
+    { field: 'name', headerName: 'Full Name', flex: 1.5, minWidth: 160 },
+    { field: 'email', headerName: 'Email', flex: 2, minWidth: 200 },
+    { field: 'phone', headerName: 'Phone', flex: 1, minWidth: 130 },
+    { field: 'department', headerName: 'Department', flex: 1.2, minWidth: 140 },
+    { field: 'designation', headerName: 'Designation', flex: 1.2, minWidth: 140 },
     {
       field: 'status',
       headerName: 'Status',
-      width: 110,
+      flex: 0.8,
+      minWidth: 100,
       renderCell: (params) => (
         <Chip
           label={params.value || 'active'}
@@ -143,7 +145,7 @@ const Faculty: React.FC = () => {
 
   return (
     <Box>
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={2} sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Faculty Directory</Typography>
           <Typography variant="body1" color="text.secondary">
@@ -154,11 +156,11 @@ const Faculty: React.FC = () => {
           variant="contained"
           startIcon={<Plus size={18} />}
           onClick={() => setCreateOpen(true)}
-          sx={{ borderRadius: 3, px: 3 }}
+          sx={{ borderRadius: 3, px: 3, alignSelf: { xs: 'stretch', sm: 'center' } }}
         >
           Add Faculty
         </Button>
-      </Box>
+      </Stack>
 
       {error && <Alert severity="warning" sx={{ mb: 3 }}>Failed to load faculty. {error?.message || 'Sign in to view data.'}</Alert>}
 

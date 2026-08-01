@@ -214,7 +214,7 @@ const Allocation: React.FC = () => {
   ];
 
   return (
-    <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
       {/* Header */}
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
         <Box>
@@ -265,7 +265,7 @@ const Allocation: React.FC = () => {
       {/* DataGrid */}
       <Card sx={{ height: 650, position: 'relative', borderRadius: 3 }}>
         {isLoading && (
-          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(255,255,255,0.7)', zIndex: 10 }}>
+          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)', zIndex: 10 }}>
             <CircularProgress />
           </Box>
         )}

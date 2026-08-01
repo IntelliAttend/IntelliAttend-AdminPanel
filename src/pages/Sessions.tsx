@@ -33,20 +33,22 @@ const Sessions: React.FC = () => {
     {
       field: 'subject_name',
       headerName: 'Subject',
-      width: 200,
+      flex: 1.5,
+      minWidth: 160,
       renderCell: (params) => (
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {params.value || params.row.course_code || '-'}
         </Typography>
       )
     },
-    { field: 'section_id', headerName: 'Section', width: 110 },
-    { field: 'faculty_id', headerName: 'Faculty ID', width: 160 },
-    { field: 'room_id', headerName: 'Room', width: 100 },
+    { field: 'section_id', headerName: 'Section', flex: 0.8, minWidth: 100 },
+    { field: 'faculty_id', headerName: 'Faculty ID', flex: 1.2, minWidth: 140 },
+    { field: 'room_id', headerName: 'Room', flex: 0.8, minWidth: 90 },
     {
       field: 'status',
       headerName: 'Status',
-      width: 120,
+      flex: 0.8,
+      minWidth: 100,
       renderCell: (params) => (
         <Chip
           label={params.value || 'unknown'}
@@ -56,12 +58,13 @@ const Sessions: React.FC = () => {
         />
       )
     },
-    { field: 'session_type', headerName: 'Type', width: 100 },
-    { field: 'present_count', headerName: 'Present', width: 90, type: 'number' },
+    { field: 'session_type', headerName: 'Type', flex: 0.8, minWidth: 90 },
+    { field: 'present_count', headerName: 'Present', flex: 0.6, minWidth: 80, type: 'number' },
     {
       field: 'created_at',
       headerName: 'Started',
-      width: 180,
+      flex: 1.2,
+      minWidth: 150,
       renderCell: (params) => (
         <Typography variant="body2">
           {params.value ? new Date(params.value).toLocaleString() : '-'}

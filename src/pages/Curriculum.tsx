@@ -74,7 +74,7 @@ const Curriculum: React.FC = () => {
   }, [syllabus]);
 
   return (
-    <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 4, minHeight: '100%', bgcolor: 'background.default' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, minHeight: '100%', bgcolor: 'background.default' }}>
       {/* Header Section */}
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
         <Box>

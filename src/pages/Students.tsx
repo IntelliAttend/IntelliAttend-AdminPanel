@@ -107,22 +107,24 @@ const Students: React.FC = () => {
     {
       field: 'roll_number',
       headerName: 'Roll No',
-      width: 130,
+      flex: 1,
+      minWidth: 120,
       renderCell: (params) => (
         <Typography variant="body2" sx={{ fontWeight: 600, textTransform: 'uppercase' }}>
           {params.value || '-'}
         </Typography>
       )
     },
-    { field: 'name', headerName: 'Full Name', width: 200 },
-    { field: 'email', headerName: 'Email', width: 220 },
-    { field: 'department', headerName: 'Department', width: 140 },
-    { field: 'section', headerName: 'Section', width: 90 },
-    { field: 'year', headerName: 'Year', width: 70, type: 'number' },
+    { field: 'name', headerName: 'Full Name', flex: 1.5, minWidth: 160 },
+    { field: 'email', headerName: 'Email', flex: 2, minWidth: 200 },
+    { field: 'department', headerName: 'Department', flex: 1.2, minWidth: 130 },
+    { field: 'section', headerName: 'Section', flex: 0.8, minWidth: 90 },
+    { field: 'year', headerName: 'Year', flex: 0.6, minWidth: 70, type: 'number' },
     {
       field: 'status',
       headerName: 'Status',
-      width: 100,
+      flex: 0.8,
+      minWidth: 100,
       renderCell: (params) => (
         <Chip
           label={params.value || 'pending'}
@@ -137,7 +139,7 @@ const Students: React.FC = () => {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={2} sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Student Registry</Typography>
           <Typography variant="body1" color="text.secondary">
@@ -149,11 +151,11 @@ const Students: React.FC = () => {
           color="primary"
           startIcon={<Plus size={16} />}
           onClick={() => setAddDialogOpen(true)}
-          sx={{ borderRadius: 2.5, fontWeight: 700, px: 2 }}
+          sx={{ borderRadius: 2.5, fontWeight: 700, px: 2, alignSelf: { xs: 'stretch', sm: 'center' } }}
         >
           Add Student
         </Button>
-      </Box>
+      </Stack>
 
       {error && <Alert severity="warning" sx={{ mb: 3 }}>Failed to load students. {error?.message || 'Sign in to view data.'}</Alert>}
 

@@ -35,7 +35,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, trend,
       onClick={onClick}
       sx={{ 
         height: '100%', 
-        minWidth: 200,
+        minWidth: 0,
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         ...(onClick && {
           cursor: 'pointer',

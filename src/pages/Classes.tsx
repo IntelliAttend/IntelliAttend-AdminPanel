@@ -109,27 +109,27 @@ const Classes: React.FC = () => {
   };
 
   const slotColumns: GridColDef[] = [
-    { field: 'subject_code', headerName: 'Code', width: 80 },
-    { field: 'subject_name', headerName: 'Subject', width: 170 },
-    { field: 'department', headerName: 'Dept', width: 110 },
-    { field: 'section', headerName: 'Section', width: 90 },
-    { field: 'class_teacher', headerName: 'Teacher', width: 170 },
-    { field: 'room', headerName: 'Room', width: 90 },
+    { field: 'subject_code', headerName: 'Code', flex: 0.8, minWidth: 80 },
+    { field: 'subject_name', headerName: 'Subject', flex: 1.5, minWidth: 150 },
+    { field: 'department', headerName: 'Dept', flex: 1, minWidth: 100 },
+    { field: 'section', headerName: 'Section', flex: 0.8, minWidth: 80 },
+    { field: 'class_teacher', headerName: 'Teacher', flex: 1.5, minWidth: 150 },
+    { field: 'room', headerName: 'Room', flex: 0.8, minWidth: 80 },
     {
-      field: 'day_of_week', headerName: 'Day', width: 100,
+      field: 'day_of_week', headerName: 'Day', flex: 0.9, minWidth: 90,
       renderCell: (params) => (
         <Chip label={params.value} size="small" variant="outlined" sx={{ textTransform: 'capitalize' }} />
       ),
     },
-    { field: 'start_time', headerName: 'Start', width: 80 },
-    { field: 'end_time', headerName: 'End', width: 80 },
+    { field: 'start_time', headerName: 'Start', flex: 0.7, minWidth: 70 },
+    { field: 'end_time', headerName: 'End', flex: 0.7, minWidth: 70 },
   ];
 
   const sectionColumns: GridColDef[] = [
-    { field: 'name', headerName: 'Section', width: 150 },
-    { field: 'academic_year', headerName: 'Year', width: 120 },
-    { field: 'semester', headerName: 'Semester', width: 120 },
-    { field: 'student_count', headerName: 'Students', width: 100, type: 'number' },
+    { field: 'name', headerName: 'Section', flex: 1.2, minWidth: 120 },
+    { field: 'academic_year', headerName: 'Year', flex: 1, minWidth: 100 },
+    { field: 'semester', headerName: 'Semester', flex: 1, minWidth: 100 },
+    { field: 'student_count', headerName: 'Students', flex: 0.8, minWidth: 90, type: 'number' },
     {
       field: 'actions', headerName: '', width: 80, sortable: false, filterable: false,
       renderCell: (params) => (
@@ -143,11 +143,11 @@ const Classes: React.FC = () => {
   ];
 
   const enrollmentColumns: GridColDef[] = [
-    { field: 'student', headerName: 'Student', width: 200 },
-    { field: 'course', headerName: 'Course', width: 120 },
-    { field: 'section', headerName: 'Section', width: 120 },
+    { field: 'student', headerName: 'Student', flex: 1.5, minWidth: 160 },
+    { field: 'course', headerName: 'Course', flex: 1, minWidth: 100 },
+    { field: 'section', headerName: 'Section', flex: 1, minWidth: 100 },
     {
-      field: 'status', headerName: 'Status', width: 100,
+      field: 'status', headerName: 'Status', flex: 0.8, minWidth: 90,
       renderCell: (params) => (
         <Chip label={params.value} size="small" color={params.value === 'active' ? 'success' : 'default'} variant="outlined"
           sx={{ textTransform: 'capitalize', fontWeight: 600, fontSize: '0.7rem' }} />
@@ -178,7 +178,7 @@ const Classes: React.FC = () => {
       {/* Sections Tab */}
       {activeTab === 0 && (
         <Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={2} sx={{ mb: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               Sections ({sectionRows.length})
             </Typography>
@@ -187,14 +187,14 @@ const Classes: React.FC = () => {
               color="primary"
               startIcon={<Plus size={16} />}
               onClick={() => setAddSectionOpen(true)}
-              sx={{ borderRadius: 2, fontWeight: 700, boxShadow: 'none' }}
+              sx={{ borderRadius: 2, fontWeight: 700, boxShadow: 'none', alignSelf: { xs: 'stretch', sm: 'center' } }}
             >
               Add Section
             </Button>
-          </Box>
+          </Stack>
           <Card sx={{ height: 400, width: '100%', position: 'relative' }}>
             {sectionsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
                 <CircularProgress />
               </Box>
             )}
@@ -252,17 +252,17 @@ const Classes: React.FC = () => {
           <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>Subjects ({subjectRows.length})</Typography>
           <Card sx={{ height: 500, width: '100%', position: 'relative' }}>
             {subjectsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
                 <CircularProgress />
               </Box>
             )}
             <DataGrid
               rows={subjectRows}
               columns={[
-                { field: 'code', headerName: 'Code', width: 100 },
-                { field: 'name', headerName: 'Subject Name', width: 280 },
-                { field: 'department', headerName: 'Department', width: 160 },
-                { field: 'credits', headerName: 'Credits', width: 80, type: 'number' },
+                { field: 'code', headerName: 'Code', flex: 0.8, minWidth: 90 },
+                { field: 'name', headerName: 'Subject Name', flex: 2, minWidth: 180 },
+                { field: 'department', headerName: 'Department', flex: 1.2, minWidth: 130 },
+                { field: 'credits', headerName: 'Credits', flex: 0.6, minWidth: 70, type: 'number' },
               ]}
               disableRowSelectionOnClick
               sx={{ border: 'none', '& .MuiDataGrid-columnHeaders': { bgcolor: 'rgba(0,0,0,0.02)', borderBottom: '1px solid', borderColor: 'divider' } }}
@@ -289,7 +289,7 @@ const Classes: React.FC = () => {
           </Card>
           <Card sx={{ height: 500, width: '100%', position: 'relative' }}>
             {slotsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
                 <CircularProgress />
               </Box>
             )}
@@ -311,7 +311,7 @@ const Classes: React.FC = () => {
           <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>Enrollments ({enrollmentRows.length})</Typography>
           <Card sx={{ height: 500, width: '100%', position: 'relative' }}>
             {enrollmentsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: 'rgba(255,255,255,0.7)' }}>
+              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
                 <CircularProgress />
               </Box>
             )}
