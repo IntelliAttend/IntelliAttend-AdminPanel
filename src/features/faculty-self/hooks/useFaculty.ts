@@ -1,6 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
-import type { AttendanceSummaryData, FacultyCohort, ResourceItem, TimetableSlot } from '../types'
+import type {
+  AbsentStreak,
+  AtRiskStudent,
+  AttendanceSummaryData,
+  FacultyCohort,
+  FacultyReportOverview,
+  FacultyStudent,
+  ResourceItem,
+  TimetableSlot,
+  TopStudent,
+} from '../types'
 
 export const useFacultyProfile = () =>
   useQuery({
@@ -126,4 +136,90 @@ export const useFacultyAttendanceSummary = (sessionId: string) =>
       return data
     },
     enabled: !!sessionId,
+  })
+
+// ─── Reports Hooks ─────────────────────────────────────────────────────
+
+export const useFacultyReportOverview = (academicYear?: string, semester?: string) =>
+  useQuery<FacultyReportOverview>({
+    queryKey: ['faculty-report-overview', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/overview', { params })
+      return data
+    },
+  })
+
+export const useFacultyCourseReport = (courseCode: string) =>
+  useQuery({
+    queryKey: ['faculty-course-report', courseCode],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/v1/faculty/reports/course/${courseCode}`)
+      return data
+    },
+    enabled: !!courseCode,
+  })
+
+export const useFacultyAtRiskStudents = (academicYear?: string, semester?: string) =>
+  useQuery<AtRiskStudent[]>({
+    queryKey: ['faculty-at-risk', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/students/at-risk', { params })
+      return data.students || data || []
+    },
+  })
+
+export const useFacultyTopStudents = (academicYear?: string, semester?: string) =>
+  useQuery<TopStudent[]>({
+    queryKey: ['faculty-top-students', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/students/top', { params })
+      return data.students || data || []
+    },
+  })
+
+export const useFacultyAbsentStreak = (minStreak = 3) =>
+  useQuery<AbsentStreak[]>({
+    queryKey: ['faculty-absent-streak', minStreak],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/reports/streak', { params: { min_streak: minStreak } })
+      return data.students || data || []
+    },
+  })
+
+// ─── Students from Roster (derived from sync) ─────────────────────────
+
+export const useFacultyStudents = () =>
+  useQuery<FacultyStudent[]>({
+    queryKey: ['faculty-students'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/sync')
+      const rosters = data.rosters || {}
+      const students: FacultyStudent[] = []
+      for (const [key, roster] of Object.entries(rosters)) {
+        const [sectionId, courseCode] = key.split('_')
+        const studentList = roster as Array<Record<string, unknown>>
+        for (const s of studentList) {
+          students.push({
+            student_id: String(s.student_id || s.id || ''),
+            name: String(s.name || s.full_name || ''),
+            email: String(s.email || ''),
+            roll_number: String(s.roll_number || ''),
+            section_id: sectionId || '',
+            course_code: courseCode || '',
+            subject_name: String(s.subject_name || ''),
+            attendance_pct: typeof s.attendance_pct === 'number' ? s.attendance_pct : undefined,
+          })
+        }
+      }
+      return students
+    },
   })

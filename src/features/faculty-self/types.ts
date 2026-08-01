@@ -53,3 +53,54 @@ export interface ResourceItem {
   security_status: string
   created_at: string | null
 }
+
+export interface CourseReport {
+  course_code: string
+  section_id: string
+  total_sessions: number
+  avg_attendance_pct: number
+}
+
+export interface FacultyReportOverview {
+  total_sessions: number
+  total_students: number
+  avg_attendance_pct: number
+  courses: CourseReport[]
+}
+
+export interface AtRiskStudent {
+  student_id: string
+  name: string
+  course_code: string
+  section_id: string
+  attendance_pct: number
+  absent_streak: number
+}
+
+export interface TopStudent {
+  student_id: string
+  name: string
+  course_code: string
+  section_id: string
+  attendance_pct: number
+}
+
+export interface FacultyStudent {
+  student_id: string
+  name: string
+  email: string
+  roll_number: string
+  section_id: string
+  course_code: string
+  subject_name?: string
+  attendance_pct?: number
+}
+
+export interface AbsentStreak {
+  student_id: string
+  name: string
+  course_code: string
+  section_id: string
+  streak: number
+  last_session_date: string
+}

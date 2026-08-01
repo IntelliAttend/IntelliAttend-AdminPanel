@@ -55,6 +55,9 @@ import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
+import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
+import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
+import FacultyReports from '@features/faculty-self/pages/FacultyReports'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
@@ -245,7 +248,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeContextProvider>
         <CssBaseline />
-        <Box sx={{ width: '100vw', height: '100vh', overflow: 'auto' }}>
+        <Box sx={{ width: '100%', height: '100vh', overflow: 'auto' }}>
           <AuthBootloader>
             <WebSocketInitializer>
             <Routes>
@@ -293,10 +296,15 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
-                <Route path="resources"          element={<FacultyResourcesSelf />} />
-                <Route path="timetable"          element={<FacultyTimetable />} />
-                <Route path="sessions"           element={<FacultySessions />} />
-                <Route path="curriculum"         element={<Curriculum />} />
+                <Route path="students"          element={<FacultyStudents />} />
+                <Route path="attendance"        element={<FacultyAttendance />} />
+                <Route path="sessions"          element={<FacultySessions />} />
+                <Route path="reports"           element={<FacultyReports />} />
+                <Route path="timetable"         element={<FacultyTimetable />} />
+                <Route path="curriculum"        element={<Curriculum />} />
+                <Route path="resources"         element={<FacultyResourcesSelf />} />
+                <Route path="notifications"     element={<NotificationsList />} />
+                <Route path="profile"           element={<Profile />} />
               </Route>
 
               {/* ── Student Self-Service ──────────────────────────────────── */}
