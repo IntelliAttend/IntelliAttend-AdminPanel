@@ -8,6 +8,8 @@ import type {
   FacultyReportOverview,
   FacultyStudent,
   ResourceItem,
+  SessionStartResponse,
+  SessionStateInfo,
   TimetableSlot,
   TopStudent,
 } from '../types'
@@ -223,3 +225,54 @@ export const useFacultyStudents = () =>
       return students
     },
   })
+
+// ─── Session / OTP Hooks ──────────────────────────────────────────────
+
+export const useStartSession = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (slotId: string) => {
+      const { data } = await apiClient.post<SessionStartResponse>('/api/v1/faculty/start_session', { slot_id: slotId })
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+    },
+  })
+}
+
+export const useRefreshOtp = () =>
+  useMutation({
+    mutationFn: async (sessionId: string) => {
+      const { data } = await apiClient.post<SessionStartResponse>('/api/v1/faculty/refresh_otp', { session_id: sessionId })
+      return data
+    },
+  })
+
+export const useCurrentSessionState = () =>
+  useQuery<SessionStateInfo>({
+    queryKey: ['faculty-current-session'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<SessionStateInfo>('/api/v1/session/current-state')
+      return data
+    },
+    refetchInterval: (query) => {
+      if (query.state.data?.state === 'idle' || query.state.data?.state === 'closed') return false
+      return 3000
+    },
+    retry: false,
+    throwOnError: false,
+  })
+
+export const useTerminateSession = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const { data } = await apiClient.post('/api/v1/session/terminate', { session_id: sessionId })
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+    },
+  })
+}

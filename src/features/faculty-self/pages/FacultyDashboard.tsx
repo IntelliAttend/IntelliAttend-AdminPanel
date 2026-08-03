@@ -1,103 +1,117 @@
-import { Box, Typography, Card, Stack, Chip, Grid, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, Button, alpha, useTheme } from '@mui/material'
-import { BookOpen, Users, Calendar, AlertTriangle, ArrowRight } from 'lucide-react'
+import { useState, useCallback } from 'react'
+import { Box, Typography, Card, Stack, Chip, Grid, alpha, useTheme, Button } from '@mui/material'
+import { BookOpen, Users, Calendar, AlertTriangle, ArrowRight, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useFacultyProfile, useFacultyCohorts, useFacultyTimetable, useFacultySessionHistory, useFacultyAtRiskStudents } from '../hooks/useFaculty'
-import type { SessionRecord } from '../types'
+import SessionControlCard from '../components/SessionControlCard'
+import OtpDisplayModal from '../components/OtpDisplayModal'
+import type { SessionRecord, SessionStartResponse, TimetableSlot } from '../types'
 
 const FacultyDashboard = () => {
   const theme = useTheme()
-  const { data: profile, isLoading: profileLoading } = useFacultyProfile()
+  const { data: profile } = useFacultyProfile()
   const { data: cohorts } = useFacultyCohorts()
   const { data: timetable } = useFacultyTimetable()
   const { data: sessionHistory } = useFacultySessionHistory(5, 0)
   const { data: atRisk } = useFacultyAtRiskStudents()
 
-  if (profileLoading) return <CircularProgress />
+  const [otpModalOpen, setOtpModalOpen] = useState(false)
+  const [activeSessionData, setActiveSessionData] = useState<SessionStartResponse | null>(null)
+  const [activeSlot, setActiveSlot] = useState<TimetableSlot | null>(null)
+
+  const handleStartSession = useCallback((data: SessionStartResponse, slot: TimetableSlot) => {
+    setActiveSessionData(data)
+    setActiveSlot(slot)
+    setOtpModalOpen(true)
+  }, [])
+
+  const handleSessionActivated = useCallback(() => {
+    setOtpModalOpen(false)
+    setActiveSessionData(null)
+    setActiveSlot(null)
+  }, [])
 
   const today = new Date().getDay() || 7
   const todaySlots = timetable?.filter((s) => s.day_of_week === today) || []
-  const studentCount = profile?.rosters ? Object.values(profile.rosters).reduce((acc: number, r) => acc + (Array.isArray(r) ? r.length : 0), 0) : 0
+  const studentCount = profile?.rosters
+    ? Object.values(profile.rosters).reduce((acc: number, r) => acc + (Array.isArray(r) ? r.length : 0), 0)
+    : 0
+
+  const greeting = (() => {
+    const h = new Date().getHours()
+    if (h < 12) return 'Good Morning'
+    if (h < 17) return 'Good Afternoon'
+    return 'Good Evening'
+  })()
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Faculty Dashboard</Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-        Welcome back, {profile?.profile?.name || profile?.user?.name || 'Faculty'}
+      {/* Header */}
+      <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1, fontSize: { xs: '0.65rem', sm: '0.7rem' } }}>
+        {greeting}
+      </Typography>
+      <Typography variant={{ xs: 'h6', sm: 'h5' }} sx={{ fontWeight: 700, mb: 2.5 }}>
+        {profile?.profile?.name || profile?.user?.name || 'Faculty'}
       </Typography>
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' }}>
-                <BookOpen size={24} />
-              </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{cohorts?.length || 0}</Typography>
-                <Typography variant="body2" color="text.secondary">Assigned Subjects</Typography>
-              </Box>
-            </Stack>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.info.main, 0.1), color: 'info.main' }}>
-                <Calendar size={24} />
-              </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{todaySlots.length}</Typography>
-                <Typography variant="body2" color="text.secondary">Today's Classes</Typography>
-              </Box>
-            </Stack>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.success.main, 0.1), color: 'success.main' }}>
-                <Users size={24} />
-              </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{studentCount}</Typography>
-                <Typography variant="body2" color="text.secondary">Total Students</Typography>
-              </Box>
-            </Stack>
-          </Card>
-        </Grid>
+      {/* Session Control */}
+      <Box sx={{ mb: 3 }}>
+        <SessionControlCard schedule={timetable || []} onStartSession={handleStartSession} />
+      </Box>
+
+      {/* Stats Cards */}
+      <Grid container spacing={{ xs: 1.5, sm: 2 }} sx={{ mb: 3 }}>
+        {[
+          { icon: <BookOpen size={22} />, label: 'Assigned Subjects', value: cohorts?.length || 0, color: 'primary' as const },
+          { icon: <Calendar size={22} />, label: "Today's Classes", value: todaySlots.length, color: 'info' as const },
+          { icon: <Users size={22} />, label: 'Total Students', value: studentCount, color: 'success' as const },
+        ].map((stat) => (
+          <Grid key={stat.label} size={{ xs: 4 }}>
+            <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
+              <Stack direction="row" spacing={{ xs: 1, sm: 2 }} alignItems="center">
+                <Box sx={{ p: { xs: 1, sm: 1.5 }, borderRadius: 2, bgcolor: alpha(theme.palette[stat.color].main, 0.1), color: `${stat.color}.main`, display: 'flex' }}>
+                  {stat.icon}
+                </Box>
+                <Box>
+                  <Typography variant={{ xs: 'h6', sm: 'h5' }} sx={{ fontWeight: 700 }}>
+                    {stat.value}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.8rem' } }}>
+                    {stat.label}
+                  </Typography>
+                </Box>
+              </Stack>
+            </Card>
+          </Grid>
+        ))}
       </Grid>
 
+      {/* At-Risk Alert */}
       {atRisk && atRisk.length > 0 && (
         <Card
           sx={{
             mb: 3,
-            border: `1px solid ${alpha(theme.palette.warning.main, 0.3)}`,
+            border: `1px solid ${alpha(theme.palette.warning.main, 0.2)}`,
             bgcolor: alpha(theme.palette.warning.main, 0.03),
           }}
         >
-          <Box sx={{ p: 2.5 }}>
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1.5 }}>
-              <AlertTriangle size={20} color={theme.palette.warning.main} />
-              <Typography variant="h6" sx={{ fontWeight: 700, color: 'warning.main' }}>
+          <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+              <AlertTriangle size={16} color={theme.palette.warning.main} />
+              <Typography variant="subtitle2" sx={{ color: 'warning.main', fontWeight: 700 }}>
                 At-Risk Students ({atRisk.length})
               </Typography>
             </Stack>
-            <Stack spacing={1}>
+            <Stack spacing={0.5}>
               {atRisk.slice(0, 3).map((s) => (
-                <Stack key={`${s.student_id}-${s.course_code}`} direction="row" spacing={2} alignItems="center">
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{s.name}</Typography>
-                  <Chip label={s.course_code} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
-                  <Chip
-                    label={`${s.attendance_pct.toFixed(0)}%`}
-                    size="small"
-                    color="error"
-                    variant="outlined"
-                    sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700 }}
-                  />
+                <Stack key={`${s.student_id}-${s.course_code}`} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>{s.name}</Typography>
+                  <Chip label={s.course_code} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.6rem' }} />
+                  <Chip label={`${s.attendance_pct.toFixed(0)}%`} size="small" color="error" variant="outlined" sx={{ height: 20, fontSize: '0.6rem', fontWeight: 700 }} />
                 </Stack>
               ))}
               {atRisk.length > 3 && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
                   +{atRisk.length - 3} more
                 </Typography>
               )}
@@ -106,31 +120,53 @@ const FacultyDashboard = () => {
         </Card>
       )}
 
-      <Grid container spacing={3}>
+      {/* Schedule + Sessions */}
+      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
+        {/* Today's Schedule */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ p: 3 }}>
+          <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>Today's Schedule</Typography>
-              <Button component={Link} to="/dashboard/faculty/timetable" size="small" endIcon={<ArrowRight size={14} />}>
+              <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}>
+                Today's Schedule
+              </Typography>
+              <Button component={Link} to="/dashboard/faculty/timetable" size="small" endIcon={<ArrowRight size={14} />} sx={{ textTransform: 'none', fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
                 View Timetable
               </Button>
             </Stack>
             {todaySlots.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">No classes scheduled today</Typography>
+              <Typography variant="body2" color="text.secondary">
+                No classes scheduled today
+              </Typography>
             ) : (
-              <Stack spacing={1.5}>
+              <Stack spacing={1}>
                 {todaySlots.map((slot) => (
-                  <Box key={slot.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.03), borderRadius: 2, border: `1px solid ${alpha(theme.palette.primary.main, 0.08)}` }}>
-                    <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{slot.subject_name || slot.course_code}</Typography>
-                      <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+                  <Box
+                    key={slot.id}
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      p: { xs: 1, sm: 1.5 },
+                      borderRadius: 2,
+                      bgcolor: alpha(theme.palette.primary.main, 0.03),
+                      border: `1px solid ${alpha(theme.palette.primary.main, 0.08)}`,
+                    }}
+                  >
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: { xs: '0.8rem', sm: '0.875rem' } }}>
+                        {slot.subject_name || slot.course_code}
+                      </Typography>
+                      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }} flexWrap="wrap">
                         <Chip label={slot.section_id} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
-                        {slot.room_id && (
-                          <Chip label={slot.room_id} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
-                        )}
+                        {slot.room_id && <Chip label={slot.room_id} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />}
                       </Stack>
                     </Box>
-                    <Chip label={`${slot.start_time?.slice(0, 5) || '--'} - ${slot.end_time?.slice(0, 5) || '--'}`} size="small" variant="outlined" sx={{ fontFamily: 'monospace', fontWeight: 600 }} />
+                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1, flexShrink: 0 }}>
+                      <Clock size={11} color={theme.palette.text.secondary} />
+                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontWeight: 600, fontSize: { xs: '0.6rem', sm: '0.7rem' } }}>
+                        {slot.start_time?.slice(0, 5) || '--'} - {slot.end_time?.slice(0, 5) || '--'}
+                      </Typography>
+                    </Stack>
                   </Box>
                 ))}
               </Stack>
@@ -138,85 +174,83 @@ const FacultyDashboard = () => {
           </Card>
         </Grid>
 
+        {/* Recent Sessions */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card>
-            <Box sx={{ p: 3, pb: 0 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 700 }}>Recent Sessions</Typography>
-                <Button component={Link} to="/dashboard/faculty/sessions" size="small" endIcon={<ArrowRight size={14} />}>
-                  View All
-                </Button>
-              </Stack>
-            </Box>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Course</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Section</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Date</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sessionHistory?.sessions?.map((s: SessionRecord) => (
-                  <TableRow key={s.id} hover>
-                    <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{s.course_code}</Typography></TableCell>
-                    <TableCell><Typography variant="caption">{s.section_id}</Typography></TableCell>
-                    <TableCell><Chip label={s.status} size="small" color={s.status === 'ACTIVE' ? 'success' : 'default'} variant="outlined" /></TableCell>
-                    <TableCell><Typography variant="caption">{s.created_at ? new Date(s.created_at).toLocaleDateString() : '-'}</Typography></TableCell>
-                  </TableRow>
+          <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}>
+                Recent Sessions
+              </Typography>
+              <Button component={Link} to="/dashboard/faculty/sessions" size="small" endIcon={<ArrowRight size={14} />} sx={{ textTransform: 'none', fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
+                View All
+              </Button>
+            </Stack>
+            {sessionHistory?.sessions?.length > 0 ? (
+              <Stack spacing={1}>
+                {sessionHistory.sessions.map((s: SessionRecord) => (
+                  <Stack key={s.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5 }}>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: { xs: '0.8rem', sm: '0.875rem' } }}>
+                        {s.course_code}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.75rem' } }}>
+                        {s.section_id} · {s.created_at ? new Date(s.created_at).toLocaleDateString() : '-'}
+                      </Typography>
+                    </Box>
+                    <Chip
+                      label={s.status}
+                      size="small"
+                      color={s.status === 'ACTIVE' ? 'success' : 'default'}
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: '0.6rem', fontWeight: 600 }}
+                    />
+                  </Stack>
                 ))}
-                {!sessionHistory?.sessions?.length && (
-                  <TableRow>
-                    <TableCell colSpan={4} align="center">
-                      <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No sessions yet</Typography>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No sessions yet
+              </Typography>
+            )}
           </Card>
         </Grid>
       </Grid>
 
-      <Grid container spacing={3} sx={{ mt: 1 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Button
-            component={Link}
-            to="/dashboard/faculty/students"
-            fullWidth
-            variant="outlined"
-            startIcon={<Users size={18} />}
-            sx={{ py: 2, borderRadius: 3, fontWeight: 700, textTransform: 'none' }}
-          >
-            View My Students
-          </Button>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Button
-            component={Link}
-            to="/dashboard/faculty/attendance"
-            fullWidth
-            variant="outlined"
-            startIcon={<Calendar size={18} />}
-            sx={{ py: 2, borderRadius: 3, fontWeight: 700, textTransform: 'none' }}
-          >
-            Attendance Overview
-          </Button>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Button
-            component={Link}
-            to="/dashboard/faculty/reports"
-            fullWidth
-            variant="outlined"
-            startIcon={<BookOpen size={18} />}
-            sx={{ py: 2, borderRadius: 3, fontWeight: 700, textTransform: 'none' }}
-          >
-            View Reports
-          </Button>
-        </Grid>
+      {/* Quick Links */}
+      <Grid container spacing={{ xs: 1, sm: 1.5 }} sx={{ mt: 1 }}>
+        {[
+          { to: '/dashboard/faculty/students', icon: <Users size={18} />, label: 'View My Students' },
+          { to: '/dashboard/faculty/attendance', icon: <Calendar size={18} />, label: 'Attendance Overview' },
+          { to: '/dashboard/faculty/reports', icon: <BookOpen size={18} />, label: 'View Reports' },
+        ].map((link) => (
+          <Grid key={link.to} size={{ xs: 12, sm: 4 }}>
+            <Button
+              component={Link}
+              to={link.to}
+              fullWidth
+              variant="outlined"
+              startIcon={link.icon}
+              sx={{ py: { xs: 1.25, sm: 1.75 }, borderRadius: 2, fontWeight: 700, textTransform: 'none' }}
+            >
+              {link.label}
+            </Button>
+          </Grid>
+        ))}
       </Grid>
+
+      {/* OTP Modal */}
+      {activeSessionData && activeSlot && (
+        <OtpDisplayModal
+          open={otpModalOpen}
+          onClose={() => setOtpModalOpen(false)}
+          sessionData={activeSessionData}
+          subjectName={activeSlot.subject_name}
+          subjectCode={activeSlot.course_code}
+          roomNumber={activeSlot.room_id || 'TBD'}
+          sectionId={activeSlot.section_id}
+          onSessionActivated={handleSessionActivated}
+        />
+      )}
     </Box>
   )
 }

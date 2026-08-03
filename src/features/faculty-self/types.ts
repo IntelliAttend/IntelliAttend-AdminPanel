@@ -104,3 +104,31 @@ export interface AbsentStreak {
   streak: number
   last_session_date: string
 }
+
+// ─── Session / OTP Types ──────────────────────────────────────────────
+
+export interface SessionStartResponse {
+  session_id: string
+  state: string
+  version: number
+  server_time: string
+  otp: string
+  expires_at: string
+  seconds_remaining: number
+  websocket_url: string
+}
+
+export interface SessionStateInfo {
+  state: 'idle' | 'preparing' | 'igniting' | 'active' | 'closed'
+  session_id: string | null
+  present_count: number
+  absent_count: number
+  version: number
+  state_timestamp_ms: number
+  subject_name: string | null
+  subject_code: string | null
+  room_number: string | null
+  section_id: string | null
+}
+
+export type OtpDisplayState = 'idle' | 'loading' | 'active' | 'expired' | 'verified' | 'failed'
