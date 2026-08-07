@@ -274,7 +274,7 @@ const OtpDisplayModal = ({
           ) : otpState === 'failed' ? (
             <XCircle size={18} color="error" />
           ) : (
-            <Wifi size={18} sx={{ color: accentColor }} />
+            <Wifi size={18} style={{ color: accentColor }} />
           )}
           <Typography variant="body2" sx={{ fontWeight: 600, color: getStatusColor() }}>
             {getStatusText()}

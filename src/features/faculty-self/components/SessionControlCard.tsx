@@ -67,7 +67,7 @@ const SessionControlCard = ({ schedule, onStartSession }: SessionControlCardProp
   const handleStart = async (slot: TimetableSlot) => {
     setError(null)
     try {
-      const data = await startSessionMutation.mutateAsync(slot.id)
+      const data = await startSessionMutation.mutateAsync(String(slot.id))
       onStartSession(data, slot)
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { detail?: { message?: string } } } }

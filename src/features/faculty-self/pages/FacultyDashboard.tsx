@@ -50,7 +50,7 @@ const FacultyDashboard = () => {
       <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1, fontSize: { xs: '0.65rem', sm: '0.7rem' } }}>
         {greeting}
       </Typography>
-      <Typography variant={{ xs: 'h6', sm: 'h5' }} sx={{ fontWeight: 700, mb: 2.5 }}>
+      <Typography variant="h5" sx={{ fontWeight: 700, mb: 2.5, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
         {profile?.profile?.name || profile?.user?.name || 'Faculty'}
       </Typography>
 
@@ -73,7 +73,7 @@ const FacultyDashboard = () => {
                   {stat.icon}
                 </Box>
                 <Box>
-                  <Typography variant={{ xs: 'h6', sm: 'h5' }} sx={{ fontWeight: 700 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 700, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
                     {stat.value}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.8rem' } }}>
