@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useSessions } from '../hooks/useApi';
 
 const Sessions: React.FC = () => {
   const { data: sessions, isLoading, error } = useSessions(200);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [filterType, setFilterType] = useState<string>('All');
@@ -115,10 +118,16 @@ const Sessions: React.FC = () => {
           }}
           pageSizeOptions={[10, 20, 50, 100]}
           disableRowSelectionOnClick
+          onRowClick={(params) => {
+            const basePath = location.pathname.replace(/\/sessions\/?$/, '');
+            navigate(`${basePath}/sessions/${params.row.id}`);
+          }}
           sx={{
             border: 'none',
+            cursor: 'pointer',
             '& .MuiDataGrid-columnHeaders': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)', borderBottom: '1px solid', borderColor: 'divider' },
             '& .MuiDataGrid-cell:focus': { outline: 'none' },
+            '& .MuiDataGrid-row:hover': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.04)' },
           }}
         />
       </Card>

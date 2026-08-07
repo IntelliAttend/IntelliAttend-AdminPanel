@@ -67,6 +67,46 @@ export interface SessionRecord {
   present_count?: number;
 }
 
+export interface SessionAttendanceRecord {
+  student_id: string;
+  student_name: string;
+  roll_number: string | null;
+  status: string;
+  confidence_score: number | null;
+  scanned_at: string | null;
+}
+
+export interface SessionDetailResponse {
+  id: string;
+  course_code: string;
+  course_name: string;
+  course_credits: number | null;
+  faculty_id: string;
+  faculty_name: string;
+  faculty_email: string;
+  faculty_employee_id: string | null;
+  faculty_designation: string | null;
+  section_id: string;
+  section_name: string;
+  room_id: string;
+  room_number: string | null;
+  room_building: string | null;
+  status: string;
+  session_type: string;
+  academic_year: string | null;
+  semester: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  created_at: string | null;
+  submitted_at: string | null;
+  summary: {
+    total_students: number;
+    present: number;
+    absent: number;
+  };
+  attendance_records: SessionAttendanceRecord[];
+}
+
 export interface DashboardStats {
   total_students: number;
   total_faculty: number;
@@ -181,6 +221,18 @@ export const useActiveSessions = () =>
       return data;
     },
     refetchInterval: 15_000,
+  });
+
+export const useSessionDetail = (sessionId: string | undefined) =>
+  useQuery<SessionDetailResponse>({
+    queryKey: ['admin', 'session', sessionId],
+    queryFn: async () => {
+      if (!sessionId) throw new Error('Session ID is required');
+      const { data } = await apiClient.get(`/api/v2/admin/sessions/${sessionId}`);
+      return data;
+    },
+    enabled: !!sessionId,
+    staleTime: 30_000,
   });
 
 export const useDashboardStats = () =>

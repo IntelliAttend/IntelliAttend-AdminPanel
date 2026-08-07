@@ -1,0 +1,327 @@
+import React from 'react';
+import {
+  Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
+  Grid, IconButton, Tooltip, LinearProgress,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+} from '@mui/material';
+import {
+  ArrowLeft, BookOpen, User, MapPin, RefreshCw, Users, GraduationCap,
+} from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTheme } from '@mui/material';
+import { useSessionDetail } from '../../../hooks/useApi';
+import type { SessionAttendanceRecord } from '../../../hooks/useApi';
+
+const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
+  ACTIVE: 'success',
+  IGNITING: 'warning',
+  CLOSED: 'default',
+  SCHEDULED: 'info',
+  EXPIRED: 'default',
+};
+
+const SessionDetail: React.FC = () => {
+  const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
+  const theme = useTheme();
+
+  const { data: session, isLoading, error, refetch } = useSessionDetail(sessionId);
+
+  if (error || (!isLoading && !session)) {
+    return (
+      <Box sx={{ p: 4 }}>
+        <Button
+          variant="text"
+          startIcon={<ArrowLeft size={18} />}
+          onClick={() => navigate(-1)}
+          sx={{ mb: 3 }}
+        >
+          Back to Sessions
+        </Button>
+        <Alert severity="error">
+          {error ? `Failed to load session: ${error.message}` : 'Session not found'}
+        </Alert>
+      </Box>
+    );
+  }
+
+  const presentPct = session
+    ? session.summary.total_students > 0
+      ? Math.round((session.summary.present / session.summary.total_students) * 100)
+      : 0
+    : 0;
+
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      {/* Header */}
+      <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
+              <ArrowLeft size={24} />
+            </IconButton>
+            {isLoading ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <CircularProgress size={24} />
+                <Typography variant="body2" color="text.secondary">Loading session details...</Typography>
+              </Box>
+            ) : session ? (
+              <>
+                <Box sx={{
+                  width: 48, height: 48, borderRadius: 2,
+                  bgcolor: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <BookOpen size={24} color="#fff" />
+                </Box>
+                <Box>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    {session.course_name || session.course_code}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {session.section_name || session.section_id} &bull; {session.course_code}
+                  </Typography>
+                </Box>
+              </>
+            ) : null}
+          </Stack>
+
+          {!isLoading && session && (
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Chip
+                label={session.status}
+                color={statusColors[session.status] || 'default'}
+                size="medium"
+                sx={{ textTransform: 'capitalize', fontWeight: 750 }}
+              />
+              <Chip
+                label={session.session_type}
+                variant="outlined"
+                size="medium"
+                sx={{ fontWeight: 600, textTransform: 'capitalize' }}
+              />
+              <Tooltip title="Refresh data">
+                <IconButton onClick={() => refetch()}>
+                  <RefreshCw size={20} />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          )}
+        </Box>
+      </Box>
+
+      {/* Content */}
+      <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+        {isLoading ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
+            <CircularProgress />
+          </Box>
+        ) : session ? (
+          <Grid container spacing={3}>
+            {/* Session Info */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <BookOpen size={20} color={theme.palette.primary.main} /> Session Information
+                </Typography>
+                <InfoTable>
+                  <InfoRow label="Session ID" value={session.id} />
+                  <InfoRow label="Course" value={`${session.course_name} (${session.course_code})`} />
+                  <InfoRow label="Section" value={session.section_name || session.section_id} />
+                  <InfoRow label="Academic Year" value={session.academic_year || '-'} />
+                  <InfoRow label="Semester" value={session.semester || '-'} />
+                  <InfoRow label="Status" value={
+                    <Chip label={session.status} size="small" color={statusColors[session.status] || 'default'} sx={{ fontWeight: 600 }} />
+                  } />
+                  <InfoRow label="Session Type" value={session.session_type} />
+                </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* Faculty Info */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <User size={20} color={theme.palette.primary.main} /> Faculty Details
+                </Typography>
+                <InfoTable>
+                  <InfoRow label="Name" value={session.faculty_name || '-'} />
+                  <InfoRow label="Email" value={session.faculty_email || '-'} />
+                  <InfoRow label="Employee ID" value={session.faculty_employee_id || '-'} />
+                  <InfoRow label="Designation" value={session.faculty_designation || '-'} />
+                </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* Room & Time Info */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <MapPin size={20} color={theme.palette.primary.main} /> Room & Schedule
+                </Typography>
+                <InfoTable>
+                  <InfoRow label="Room" value={session.room_number || '-'} />
+                  <InfoRow label="Building" value={session.room_building || '-'} />
+                  <InfoRow label="Started At" value={session.started_at ? new Date(session.started_at).toLocaleString() : '-'} />
+                  <InfoRow label="Ended At" value={session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'} />
+                  <InfoRow label="Created At" value={session.created_at ? new Date(session.created_at).toLocaleString() : '-'} />
+                  <InfoRow label="Submitted At" value={session.submitted_at ? new Date(session.submitted_at).toLocaleString() : '-'} />
+                </InfoTable>
+              </Card>
+            </Grid>
+
+            {/* Attendance Summary */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ p: 3, borderRadius: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Users size={20} color={theme.palette.primary.main} /> Attendance Summary
+                </Typography>
+                <Stack spacing={2}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">Present</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>
+                      {session.summary.present}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">Absent</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>
+                      {session.summary.absent}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">Total Students</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                      {session.summary.total_students}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ mt: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                      <Typography variant="caption" color="text.secondary">Attendance Rate</Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                        {presentPct}%
+                      </Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={presentPct}
+                      color={presentPct >= 75 ? 'success' : presentPct >= 50 ? 'warning' : 'error'}
+                      sx={{ height: 10, borderRadius: 5 }}
+                    />
+                  </Box>
+                </Stack>
+              </Card>
+            </Grid>
+
+            {/* Attendance Records Table */}
+            <Grid size={{ xs: 12 }}>
+              <Card sx={{ borderRadius: 3 }}>
+                <Box sx={{ p: 3, pb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <GraduationCap size={20} color={theme.palette.primary.main} />
+                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                    Student Attendance ({session.attendance_records.length} records)
+                  </Typography>
+                </Box>
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Student Name</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Roll Number</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Student ID</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Scanned At</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {session.attendance_records.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} align="center">
+                            <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
+                              No attendance records found for this session
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        session.attendance_records.map((record: SessionAttendanceRecord, index: number) => (
+                          <TableRow key={record.student_id} hover>
+                            <TableCell>
+                              <Typography variant="body2" color="text.secondary">{index + 1}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                {record.student_name || '-'}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2">{record.roll_number || '-'}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2" color="text.secondary">{record.student_id}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                label={record.status}
+                                size="small"
+                                color={record.status === 'present' ? 'success' : 'error'}
+                                variant="outlined"
+                                sx={{ textTransform: 'capitalize', fontWeight: 600 }}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2">
+                                {record.scanned_at ? new Date(record.scanned_at).toLocaleString() : '-'}
+                              </Typography>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Card>
+            </Grid>
+          </Grid>
+        ) : null}
+      </Box>
+    </Box>
+  );
+};
+
+// Helper Components
+const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+    <Box component="tbody">
+      {children}
+    </Box>
+  </Box>
+);
+
+const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
+  <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
+    <Box
+      component="td"
+      sx={{
+        py: 1.5,
+        pr: 2,
+        fontWeight: 600,
+        color: 'text.secondary',
+        width: 160,
+        verticalAlign: 'top',
+      }}
+    >
+      {label}
+    </Box>
+    <Box
+      component="td"
+      sx={{
+        py: 1.5,
+        color: 'text.primary',
+      }}
+    >
+      {value}
+    </Box>
+  </Box>
+);
+
+export default SessionDetail;

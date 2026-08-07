@@ -34,6 +34,7 @@ import Classes from '@features/classes/pages/Classes'
 import Timetable from '@features/classes/pages/Timetable'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
+import SessionDetail from '@features/sessions/pages/SessionDetail'
 import Security from '@features/security/pages/Security'
 import Settings from '@features/settings/pages/Settings'
 import Profile from '@pages/Profile'
@@ -274,6 +275,7 @@ function App() {
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
+                <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
                 <Route path="notifications"         element={<NotificationsList />} />
@@ -341,6 +343,7 @@ function App() {
                 <Route path="faculty"                 element={<AllFaculty />} />
                 <Route path="students"                element={<AllStudents />} />
                 <Route path="sessions"                element={<Sessions />} />
+                <Route path="sessions/:sessionId"     element={<SessionDetail />} />
                 <Route path="reports"                 element={<CollegeReports />} />
                 <Route path="smartboards"             element={<SmartBoards />} />
                 <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
@@ -363,6 +366,7 @@ function App() {
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
+                <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="security"              element={<Security />} />
                 <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
