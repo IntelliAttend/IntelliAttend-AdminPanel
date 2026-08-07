@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, IconButton, Tooltip, LinearProgress,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from '@mui/material';
 import {
   ArrowLeft, BookOpen, User, MapPin, RefreshCw, Users, GraduationCap,
@@ -212,73 +211,89 @@ const SessionDetail: React.FC = () => {
               </Card>
             </Grid>
 
-            {/* Attendance Records Table */}
+            {/* Attendance Records - Student Boxes */}
             <Grid size={{ xs: 12 }}>
               <Card sx={{ borderRadius: 3 }}>
-                <Box sx={{ p: 3, pb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <GraduationCap size={20} color={theme.palette.primary.main} />
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
                     Student Attendance ({session.attendance_records.length} records)
                   </Typography>
                 </Box>
-                <TableContainer>
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Student Name</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Roll Number</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Student ID</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Scanned At</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {session.attendance_records.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={6} align="center">
-                            <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
-                              No attendance records found for this session
+                {session.attendance_records.length === 0 ? (
+                  <Box sx={{ p: 4, textAlign: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">
+                      No attendance records found for this session
+                    </Typography>
+                  </Box>
+                ) : (
+                  <Box sx={{ px: 3, pb: 3 }}>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))',
+                        gap: 1.5,
+                      }}
+                    >
+                      {session.attendance_records.map((record: SessionAttendanceRecord) => {
+                        const rollDigits = record.roll_number
+                          ? record.roll_number.slice(-2)
+                          : record.student_id.slice(-2);
+                        const isPresent = record.status === 'present';
+                        return (
+                          <Box
+                            key={record.student_id}
+                            onClick={() => navigate(`/dashboard/academic/students/${record.student_id}`)}
+                            sx={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              p: 1.5,
+                              borderRadius: 2,
+                              cursor: 'pointer',
+                              border: '1px solid',
+                              borderColor: isPresent ? 'success.light' : 'error.light',
+                              bgcolor: isPresent ? 'success.50' : 'error.50',
+                              transition: 'all 0.15s ease',
+                              '&:hover': {
+                                transform: 'translateY(-2px)',
+                                boxShadow: 2,
+                                borderColor: isPresent ? 'success.main' : 'error.main',
+                              },
+                            }}
+                          >
+                            <Typography
+                              variant="h6"
+                              sx={{
+                                fontWeight: 700,
+                                color: isPresent ? 'success.main' : 'error.main',
+                                lineHeight: 1,
+                              }}
+                            >
+                              {rollDigits}
                             </Typography>
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        session.attendance_records.map((record: SessionAttendanceRecord, index: number) => (
-                          <TableRow key={record.student_id} hover>
-                            <TableCell>
-                              <Typography variant="body2" color="text.secondary">{index + 1}</Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                {record.student_name || '-'}
-                              </Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2">{record.roll_number || '-'}</Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2" color="text.secondary">{record.student_id}</Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Chip
-                                label={record.status}
-                                size="small"
-                                color={record.status === 'present' ? 'success' : 'error'}
-                                variant="outlined"
-                                sx={{ textTransform: 'capitalize', fontWeight: 600 }}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2">
-                                {record.scanned_at ? new Date(record.scanned_at).toLocaleString() : '-'}
-                              </Typography>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                mt: 0.5,
+                                color: 'text.secondary',
+                                textAlign: 'center',
+                                lineHeight: 1.2,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                maxWidth: '100%',
+                              }}
+                            >
+                              {record.student_name || record.roll_number || record.student_id}
+                            </Typography>
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  </Box>
+                )}
               </Card>
             </Grid>
           </Grid>
