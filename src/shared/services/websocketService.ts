@@ -164,7 +164,9 @@ class WebSocketService {
 
           // Browser notification for incoming notifications
           if (data.type === 'notification' && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification(data.title ?? 'IntelliAttend', { body: data.body })
+            const title = String(data.title ?? 'IntelliAttend')
+            const body = String(data.body ?? '')
+            new Notification(title, { body })
           }
 
           // Session-scoped event routing
