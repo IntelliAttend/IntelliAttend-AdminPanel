@@ -8,6 +8,9 @@ export type SessionWsEvent =
   | { type: 'attendance_update'; session_id: string; student_id: string; status: string }
   | { type: 'unknown'; raw: Record<string, unknown> }
 
+const PING_INTERVAL_MS = 25_000
+const PONG_TIMEOUT_MS = 45_000
+
 class WebSocketService {
   private static instance: WebSocketService
   private ws: WebSocket | null = null
@@ -15,15 +18,24 @@ class WebSocketService {
   private listeners = new Set<(data: Record<string, unknown>) => void>()
   private sessionListeners = new Set<(event: SessionWsEvent) => void>()
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private pingTimer: ReturnType<typeof setInterval> | null = null
+  private pongWatchdogTimer: ReturnType<typeof setInterval> | null = null
+  private lastServerMessage: number = 0
   private reconnectDelay = 1000
-  private maxReconnectDelay = 30000
+  private maxReconnectDelay = 30_000
   private sessionId: string | null = null
   private token: string | null = null
   private shouldReconnect = false
+  private disposed = false
 
   private constructor() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.url = import.meta.env.VITE_WS_URL ?? `${wsProtocol}//${window.location.host}/ws`
+
+    // ── Lifecycle listeners ────────────────────────────────────────
+    document.addEventListener('visibilitychange', this._onVisibilityChange)
+    window.addEventListener('online', this._onOnline)
+    window.addEventListener('offline', this._onOffline)
   }
 
   static getInstance(): WebSocketService {
@@ -39,23 +51,71 @@ class WebSocketService {
     }
   }
 
-  connect(tokenOverride?: string) {
-    if (this.ws?.readyState === WebSocket.OPEN) return
-    try {
-      const token = tokenOverride ?? localStorage.getItem('ia_admin_token')
-      this.ws = new WebSocket(`${this.url}${token ? `?token=${token}` : ''}`)
-      this.ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data)
-          this.listeners.forEach((listener) => listener(data))
-          if (data.type === 'notification' && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification(data.title ?? 'IntelliAttend', { body: data.body })
-          }
-        } catch { /* ignore malformed messages */ }
+  // ── Lifecycle handlers ────────────────────────────────────────────
+
+  private _onVisibilityChange = () => {
+    if (document.visibilityState === 'visible' && this.shouldReconnect && !this.ws) {
+      console.log('[WS] Tab became visible with no socket — reconnecting')
+      this.reconnectDelay = 1000
+      this._doConnect()
+    }
+  }
+
+  private _onOnline = () => {
+    if (this.shouldReconnect && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) {
+      console.log('[WS] Network online — reconnecting')
+      this.reconnectDelay = 1000
+      this._doConnect()
+    }
+  }
+
+  private _onOffline = () => {
+    console.log('[WS] Network offline — socket will drop')
+  }
+
+  // ── Ping / pong health ──────────────────────────────────────────
+
+  private _startPing() {
+    this._stopPing()
+    this.pingTimer = setInterval(() => {
+      this.send({ type: 'ping' })
+    }, PING_INTERVAL_MS)
+  }
+
+  private _stopPing() {
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer)
+      this.pingTimer = null
+    }
+  }
+
+  private _startPongWatchdog() {
+    this._stopPongWatchdog()
+    this.lastServerMessage = Date.now()
+    this.pongWatchdogTimer = setInterval(() => {
+      if (Date.now() - this.lastServerMessage > PONG_TIMEOUT_MS) {
+        console.warn('[WS] Pong watchdog: no server message in 45s — forcing reconnect')
+        this.ws?.close()
       }
-      this.ws.onclose = () => { this.ws = null }
-      this.ws.onerror = () => { this.ws?.close() }
-    } catch { /* WebSocket not available */ }
+    }, 20_000)
+  }
+
+  private _stopPongWatchdog() {
+    if (this.pongWatchdogTimer) {
+      clearInterval(this.pongWatchdogTimer)
+      this.pongWatchdogTimer = null
+    }
+  }
+
+  // ── Connection management ────────────────────────────────────────
+
+  connect(tokenOverride?: string) {
+    this.token = tokenOverride ?? localStorage.getItem('ia_admin_token')
+    this.sessionId = null
+    this.shouldReconnect = true
+    this.disposed = false
+    this.reconnectDelay = 1000
+    this._doConnect()
   }
 
   connectForSession(sessionId: string, token?: string) {
@@ -63,49 +123,86 @@ class WebSocketService {
     this.sessionId = sessionId
     this.token = token ?? localStorage.getItem('ia_admin_token')
     this.shouldReconnect = true
+    this.disposed = false
     this.reconnectDelay = 1000
-    this._openSessionSocket()
+    this._doConnect()
   }
 
-  private _openSessionSocket() {
-    if (!this.sessionId) return
+  private _doConnect() {
+    if (this.disposed) return
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) return
+
     try {
-      const params = new URLSearchParams({ session_id: this.sessionId })
-      if (this.token) params.set('token', this.token)
-      params.set('token_type', 'firebase')
-      this.ws = new WebSocket(`${this.url}?${params.toString()}`)
+      let connectUrl: string
+      if (this.sessionId) {
+        const params = new URLSearchParams({ session_id: this.sessionId })
+        if (this.token) params.set('token', this.token)
+        params.set('token_type', 'firebase')
+        connectUrl = `${this.url}?${params.toString()}`
+      } else {
+        connectUrl = `${this.url}${this.token ? `?token=${this.token}` : ''}`
+      }
+
+      this.ws = new WebSocket(connectUrl)
 
       this.ws.onopen = () => {
+        console.log('[WS] Connected')
         this.reconnectDelay = 1000
+        this._startPing()
+        this._startPongWatchdog()
       }
 
       this.ws.onmessage = (event) => {
+        this.lastServerMessage = Date.now()
         try {
-          const raw = JSON.parse(event.data) as Record<string, unknown>
-          this.listeners.forEach((l) => l(raw))
-          const parsed = this._parseSessionEvent(raw)
-          this.sessionListeners.forEach((l) => l(parsed))
-        } catch { /* ignore */ }
+          const data = JSON.parse(event.data) as Record<string, unknown>
+
+          // Ignore pong replies from our app-level ping
+          if (data.type === 'pong') return
+
+          this.listeners.forEach((listener) => listener(data))
+
+          // Browser notification for incoming notifications
+          if (data.type === 'notification' && 'Notification' in window && Notification.permission === 'granted') {
+            new Notification(data.title ?? 'IntelliAttend', { body: data.body })
+          }
+
+          // Session-scoped event routing
+          if (this.sessionId) {
+            const parsed = this._parseSessionEvent(data)
+            this.sessionListeners.forEach((l) => l(parsed))
+          }
+        } catch { /* ignore malformed messages */ }
       }
 
       this.ws.onclose = () => {
+        console.log('[WS] Disconnected')
         this.ws = null
-        if (this.shouldReconnect) this._scheduleReconnect()
+        this._stopPing()
+        this._stopPongWatchdog()
+        if (this.shouldReconnect && !this.disposed) this._scheduleReconnect()
       }
 
       this.ws.onerror = () => {
+        // onclose will fire after this — no need to reconnect here
         this.ws?.close()
       }
-    } catch { /* ignore */ }
+    } catch { /* WebSocket not available */ }
   }
 
   private _scheduleReconnect() {
     if (this.reconnectTimer) return
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
-      this._openSessionSocket()
-    }, this.reconnectDelay)
+      this._doConnect()
+    }, this._addJitter(this.reconnectDelay))
     this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelay)
+  }
+
+  private _addJitter(delayMs: number): number {
+    const jitter = delayMs * 0.25
+    const jittered = delayMs + (Math.random() * jitter * 2 - jitter)
+    return Math.round(Math.max(500, Math.min(jittered, 120_000)))
   }
 
   private _parseSessionEvent(raw: Record<string, unknown>): SessionWsEvent {
@@ -156,11 +253,14 @@ class WebSocketService {
 
   disconnect() {
     this.shouldReconnect = false
+    this.disposed = true
     this.sessionId = null
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
     }
+    this._stopPing()
+    this._stopPongWatchdog()
     this.ws?.close()
     this.ws = null
   }
