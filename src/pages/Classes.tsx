@@ -7,7 +7,7 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import {
   Plus, Trash2, BookOpen, Users, GraduationCap, Clock, Building2,
-  Calendar, Layers, RefreshCw,
+  Calendar, Layers,
 } from 'lucide-react';
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
@@ -36,10 +36,10 @@ const getDeptColor = (name: string) => {
 
 const Classes: React.FC = () => {
   const theme = useTheme();
-  const { data: subjects, isLoading: subjectsLoading, isFetching: subjectsFetching } = useSubjects();
-  const { data: slots, isLoading: slotsLoading, isFetching: slotsFetching } = useTimetableSlots();
-  const { data: sections, isLoading: sectionsLoading, isFetching: sectionsFetching } = useSections();
-  const { data: enrollments, isLoading: enrollmentsLoading, isFetching: enrollmentsFetching } = useEnrollments();
+  const { data: subjects, isLoading: subjectsLoading } = useSubjects();
+  const { data: slots, isLoading: slotsLoading } = useTimetableSlots();
+  const { data: sections, isLoading: sectionsLoading } = useSections();
+  const { data: enrollments, isLoading: enrollmentsLoading } = useEnrollments();
   const createSection = useCreateSection();
   const deleteSection = useDeleteSection();
 
