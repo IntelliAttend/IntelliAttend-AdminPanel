@@ -1,23 +1,52 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState, lazy } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Tooltip, Grid, IconButton, LinearProgress, Avatar, Paper,
-  TablePagination, CardContent
+  TablePagination, CardContent, Tabs, Tab
 } from '@mui/material';
 
 import {
   Monitor, SendHorizonal, RefreshCw, Building2,
   WifiOff, Wifi as WifiIcon, Activity, Server,
-  Cpu, HardDrive, Plus,
+  Cpu, HardDrive, Plus, Megaphone, Image, Download, AlertTriangle,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSmartBoards, type SmartBoardRecord } from '../../../hooks/useApi';
 import AddSmartBoardDialog from './AddSmartBoardDialog';
 import { useTheme } from '@mui/material/styles';
 
+const SmartBoardNotify = lazy(() => import('./SmartBoardNotify'));
+const MediaPush = lazy(() => import('../../media-push/pages/MediaPush'));
+const SmartBoardDownload = lazy(() => import('./SmartBoardDownload'));
+const EmergencyDispatch = lazy(() => import('./EmergencyDispatch'));
+
+const TABS = [
+  { key: 'overview',   label: 'Overview',   icon: <Monitor size={16} /> },
+  { key: 'broadcasts', label: 'Broadcasts', icon: <Megaphone size={16} /> },
+  { key: 'media',      label: 'Media Push', icon: <Image size={16} /> },
+  { key: 'software',   label: 'Software',   icon: <Download size={16} /> },
+  { key: 'emergency',  label: 'Emergency',  icon: <AlertTriangle size={16} /> },
+] as const;
+
+type TabKey = typeof TABS[number]['key'];
+
+const TabFallback = () => (
+  <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+    <CircularProgress size={28} />
+  </Box>
+);
+
 const SmartBoards: React.FC = () => {
   const theme = useTheme();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as TabKey) || 'overview';
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+
+  const handleTabChange = (_: React.SyntheticEvent, newValue: TabKey) => {
+    setActiveTab(newValue);
+    setSearchParams({ tab: newValue }, { replace: true });
+  };
   const { data: boards, isLoading, isFetching, error } = useSmartBoards();
 
   const METRIC_CARDS = [
@@ -162,7 +191,7 @@ const SmartBoards: React.FC = () => {
   return (
     <Box>
       {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
             SmartBoards
@@ -206,13 +235,32 @@ const SmartBoards: React.FC = () => {
         </Stack>
       </Box>
 
-      {error && (
-        <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 2 }}>
-          Failed to load SmartBoards. {error?.message || 'Sign in to view data.'}
-        </Alert>
-      )}
+      {/* Tabs */}
+      <Tabs
+        value={activeTab}
+        onChange={handleTabChange}
+        sx={{
+          mb: 3,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.85rem', minHeight: 44 },
+          '& .MuiTabs-indicator': { height: 2.5, borderRadius: 1.5 },
+        }}
+      >
+        {TABS.map((tab) => (
+          <Tab key={tab.key} value={tab.key} label={tab.label} icon={tab.icon} iconPosition="start" />
+        ))}
+      </Tabs>
 
-      {/* Metric bar */}
+      {activeTab === 'overview' && (
+        <>
+          {error && (
+            <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 2 }}>
+              Failed to load SmartBoards. {error?.message || 'Sign in to view data.'}
+            </Alert>
+          )}
+
+          {/* Metric bar */}
       <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
         {METRIC_CARDS.map((m) => (
           <Paper
@@ -562,6 +610,32 @@ const SmartBoards: React.FC = () => {
       )}
 
       <AddSmartBoardDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} />
+        </>
+      )}
+
+      {activeTab === 'broadcasts' && (
+        <Suspense fallback={<TabFallback />}>
+          <SmartBoardNotify />
+        </Suspense>
+      )}
+
+      {activeTab === 'media' && (
+        <Suspense fallback={<TabFallback />}>
+          <MediaPush />
+        </Suspense>
+      )}
+
+      {activeTab === 'software' && (
+        <Suspense fallback={<TabFallback />}>
+          <SmartBoardDownload />
+        </Suspense>
+      )}
+
+      {activeTab === 'emergency' && (
+        <Suspense fallback={<TabFallback />}>
+          <EmergencyDispatch />
+        </Suspense>
+      )}
     </Box>
   );
 };
