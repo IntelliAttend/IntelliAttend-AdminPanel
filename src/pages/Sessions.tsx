@@ -1,16 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
-  Stack, Button, Tooltip, IconButton, LinearProgress, Avatar, Paper,
-  TablePagination, CardContent
+  Box, Typography, Chip, Alert, CircularProgress, TextField, MenuItem,
+  Stack, Button, Tooltip, Avatar, Paper, TablePagination,
 } from '@mui/material';
 import {
   BookOpen, RefreshCw, Building2, Users, Clock, Calendar,
-  CheckCircle2, XCircle, AlertTriangle, Hourglass,
+  CheckCircle2, AlertTriangle, Hourglass,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSessions, type SessionRecord } from '../hooks/useApi';
+import { useSessions } from '../hooks/useApi';
 import { useTheme } from '@mui/material/styles';
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: React.ReactNode }> = {
@@ -25,7 +24,7 @@ const getStatusConfig = (status: string) =>
 
 const Sessions: React.FC = () => {
   const theme = useTheme();
-  const { data: sessions, isLoading, isFetching, error, refetch } = useSessions(200);
+  const { data: sessions, isLoading, isFetching, error } = useSessions(200);
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
