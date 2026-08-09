@@ -53,6 +53,7 @@ import {
   AlertTriangle,
   ClipboardList,
   Download,
+  Image,
 } from 'lucide-react'
 import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -77,6 +78,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Updates',            icon: <Upload size={20} />,             path: '/dashboard/infrastructure/updates',                allowedAxes: ['infra'] },
   { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/infrastructure/notifications',          allowedAxes: ['infra'] },
   { text: 'Board Broadcasts',   icon: <Megaphone size={20} />,          path: '/dashboard/infrastructure/smartboards/notify',     allowedAxes: ['infra'] },
+  { text: 'Media Push',         icon: <Image size={20} />,              path: '/dashboard/infrastructure/smartboards/media-push', allowedAxes: ['infra'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/infrastructure/timetable',              allowedAxes: ['infra'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'] },
   { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/infrastructure/resources',              allowedAxes: ['infra'] },
@@ -89,6 +91,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'] },
   { text: 'Download Software', icon: <Download size={20} />,        path: '/dashboard/academic/smartboards/download',  allowedAxes: ['academic'] },
   { text: 'Board Broadcasts',   icon: <Megaphone size={20} />,          path: '/dashboard/academic/smartboards/notify',           allowedAxes: ['academic'] },
+  { text: 'Media Push',         icon: <Image size={20} />,              path: '/dashboard/academic/smartboards/media-push',       allowedAxes: ['academic'] },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'] },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'] },

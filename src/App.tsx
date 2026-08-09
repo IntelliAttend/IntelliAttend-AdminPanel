@@ -46,6 +46,7 @@ import SmartBoardDetail from '@features/smartboards/pages/SmartBoardDetail'
 import SmartBoardNotify from '@features/smartboards/pages/SmartBoardNotify'
 import SmartBoardDownload from '@features/smartboards/pages/SmartBoardDownload'
 import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
+import MediaPush from '@features/media-push/pages/MediaPush'
 import UpdateManagement from '@features/updates/pages/UpdateManagement'
 import Resources from '@features/resources/pages/FacultyResources'
 import Storage from '@features/resources/pages/Storage'
@@ -293,6 +294,7 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="smartboards/media-push" element={<MediaPush />} />
                 <Route path="smartboards/download"  element={<SmartBoardDownload />} />
                 <Route path="updates"              element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
@@ -385,6 +387,7 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="smartboards/media-push" element={<MediaPush />} />
                 <Route path="updates"              element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
