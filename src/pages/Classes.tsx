@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Alert, CircularProgress, Chip, TextField, MenuItem,
-  Stack, Button, IconButton, Tooltip, Dialog, DialogTitle, DialogContent,
-  DialogActions, Paper, Tabs, Tab, Avatar, LinearProgress, TablePagination,
+  Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions,
+  Avatar, Paper, Tabs, Tab, TablePagination, CardContent,
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import {
-  Plus, Trash2, BookOpen, Users, GraduationCap, Clock, Building2,
+  Plus, BookOpen, Users, GraduationCap, Clock, Building2,
   Calendar, Layers,
 } from 'lucide-react';
 import {
@@ -344,82 +344,72 @@ const Classes: React.FC = () => {
           </Paper>
 
           {/* Section cards */}
-          <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-            {sectionsLoading && (
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-                <CircularProgress size={28} />
-              </Box>
-            )}
-
-            {filteredSections.length === 0 && !sectionsLoading && (
-              <Box sx={{ py: 8, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">No sections found</Typography>
-              </Box>
-            )}
-
-            <Box sx={{ py: 1 }}>
-              {paginatedSections.map((section, idx) => {
-                const deptColor = getDeptColor(section.name);
-                const studentPct = section.student_count > 0 ? Math.min(100, (section.student_count / 100) * 100) : 0;
-                return (
-                  <Box
-                    key={section.id}
-                    sx={{
-                      mx: 1.5, mb: idx < paginatedSections.length - 1 ? 1 : 0, p: 2, borderRadius: 1.5,
-                      border: '1px solid', borderColor: '#E5E5E5',
-                      transition: 'all 0.12s',
-                      '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1.5 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden', minWidth: 0 }}>
-                        <Avatar sx={{ width: 32, height: 32, bgcolor: deptColor.bg, color: deptColor.color, flexShrink: 0, fontSize: '0.75rem', fontWeight: 700 }}>
-                          {section.name.slice(0, 2).toUpperCase()}
-                        </Avatar>
-                        <Box sx={{ overflow: 'hidden' }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.3 }}>
-                            {section.name}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', lineHeight: 1.3 }}>
-                            {section.academic_year} &bull; {section.semester}
-                          </Typography>
-                        </Box>
-                      </Box>
-                      <Tooltip title="Delete section">
-                        <IconButton size="small" onClick={() => setConfirmDeleteSection(section.id)} sx={{ color: '#DC2626', opacity: 0.4, '&:hover': { opacity: 1 } }}>
-                          <Trash2 size={14} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                      <Box sx={{ flex: 1, minWidth: 120 }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.25 }}>
-                          <Typography variant="caption" sx={{ fontSize: '0.65rem', color: '#A8A29E', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3 }}>Students</Typography>
-                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: section.student_count > 0 ? '#16A34A' : '#A8A29E' }}>
-                            {section.student_count || 0}
-                          </Typography>
-                        </Box>
-                        <LinearProgress variant="determinate" value={studentPct}
-                          sx={{ height: 4, borderRadius: 1.5, bgcolor: '#F0F0F0',
-                            '& .MuiLinearProgress-bar': { bgcolor: section.student_count > 0 ? '#16A34A' : '#D4D4D4', borderRadius: 1.5 } }} />
-                      </Box>
-                    </Box>
-                  </Box>
-                );
-              })}
+          {sectionsLoading && (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
+              <CircularProgress size={28} />
             </Box>
+          )}
 
-            <TablePagination
-              component="div"
-              count={filteredSections.length}
-              page={sectionPage}
-              onPageChange={(_, newPage) => setSectionPage(newPage)}
-              rowsPerPage={sectionRowsPerPage}
-              onRowsPerPageChange={(e) => { setSectionRowsPerPage(parseInt(e.target.value, 10)); setSectionPage(0); }}
-              sx={{ borderTop: '1px solid #E5E5E5' }}
-            />
-          </Paper>
+          {filteredSections.length === 0 && !sectionsLoading && (
+            <Box sx={{ py: 8, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">No sections found</Typography>
+            </Box>
+          )}
+
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(auto-fill, minmax(200px, 1fr))', sm: 'repeat(auto-fill, minmax(220px, 1fr))' }, gap: 1.5, mb: 2 }}>
+            {paginatedSections.map((section) => {
+              const deptColor = getDeptColor(section.name);
+              return (
+                <Card
+                  key={section.id}
+                  variant="outlined"
+                  onClick={() => navigate(`${basePath}/classes/${section.id}`)}
+                  sx={{
+                    borderRadius: 2, cursor: 'pointer',
+                    transition: 'all 0.12s',
+                    '&:hover': { borderColor: 'primary.main', boxShadow: '0 4px 12px rgba(20,184,166,0.12)' },
+                  }}
+                >
+                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                      <Avatar sx={{ width: 36, height: 36, bgcolor: deptColor.bg, color: deptColor.color, fontSize: '0.7rem', fontWeight: 700 }}>
+                        {section.name.slice(0, 3).toUpperCase()}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {section.name}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                          {section.semester}
+                        </Typography>
+                      </Box>
+                    </Box>
+
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography variant="caption" sx={{ color: '#A8A29E', fontWeight: 500, fontSize: '0.7rem' }}>
+                        {section.academic_year}
+                      </Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Users size={12} color="#A8A29E" />
+                        <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: section.student_count > 0 ? '#16A34A' : '#A8A29E' }}>
+                          {section.student_count || 0}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </Box>
+
+          <TablePagination
+            component="div"
+            count={filteredSections.length}
+            page={sectionPage}
+            onPageChange={(_, newPage) => setSectionPage(newPage)}
+            rowsPerPage={sectionRowsPerPage}
+            onRowsPerPageChange={(e) => { setSectionRowsPerPage(parseInt(e.target.value, 10)); setSectionPage(0); }}
+          />
 
           {/* Add Section Dialog */}
           <Dialog open={addSectionOpen} onClose={() => setAddSectionOpen(false)} maxWidth="sm" fullWidth>

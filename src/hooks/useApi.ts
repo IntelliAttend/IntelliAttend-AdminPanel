@@ -679,6 +679,60 @@ export const useSections = () =>
     staleTime: 300_000,
   });
 
+export interface SectionDetailStudent {
+  student_id: string;
+  name: string;
+  course_count: number;
+}
+
+export interface SectionDetailSubject {
+  course_code: string;
+  course_name: string;
+  enrolled_count: number;
+}
+
+export interface SectionDetailSlot {
+  id: number;
+  course_code: string;
+  faculty_id: string;
+  room_id: string | null;
+  day_of_week: string;
+  start_time: string | null;
+  end_time: string | null;
+  slot_type: string;
+}
+
+export interface SectionDetailFaculty {
+  faculty_id: string;
+  name: string;
+}
+
+export interface SectionDetailResponse {
+  id: string;
+  name: string;
+  program_id: string | null;
+  academic_year: string;
+  semester: string;
+  student_count: number;
+  created_at: string | null;
+  updated_at: string | null;
+  students: SectionDetailStudent[];
+  subjects: SectionDetailSubject[];
+  timetable_slots: SectionDetailSlot[];
+  faculty: SectionDetailFaculty[];
+}
+
+export const useSectionDetail = (sectionId: string | undefined) =>
+  useQuery<SectionDetailResponse>({
+    queryKey: ['admin', 'section', sectionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/v2/admin/sections/${sectionId}`);
+      return data;
+    },
+    enabled: !!sectionId,
+    staleTime: 60_000,
+  });
+
 export const useCreateSection = () => {
   const queryClient = useQueryClient();
   return useMutation({

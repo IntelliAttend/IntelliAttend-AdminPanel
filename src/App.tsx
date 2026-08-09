@@ -31,6 +31,7 @@ import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
 import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
+import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
@@ -288,6 +289,7 @@ function App() {
                 <Route path="faculty"               element={<Faculty />} />
                 <Route path="faculty/:facultyId"    element={<FacultyDetail />} />
                 <Route path="classes"               element={<Classes />} />
+                <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
@@ -380,6 +382,7 @@ function App() {
                 <Route path="faculty"               element={<Faculty />} />
                 <Route path="faculty/:facultyId"    element={<FacultyDetail />} />
                 <Route path="classes"               element={<Classes />} />
+                <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
