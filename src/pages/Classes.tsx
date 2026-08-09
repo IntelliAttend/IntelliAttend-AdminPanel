@@ -7,13 +7,14 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import {
   Plus, BookOpen, Users, GraduationCap, Clock, Building2,
-  Layers,
+  Calendar, Layers,
 } from 'lucide-react';
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
   useEnrollments,
 } from '../hooks/useApi';
 import { useTheme } from '@mui/material/styles';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -36,6 +37,9 @@ const getDeptColor = (name: string) => {
 
 const Classes: React.FC = () => {
   const theme = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = location.pathname.replace(/\/classes\/?$/, '');
   const { data: subjects, isLoading: subjectsLoading } = useSubjects();
   const { data: slots, isLoading: slotsLoading } = useTimetableSlots();
   const { data: sections, isLoading: sectionsLoading } = useSections();
