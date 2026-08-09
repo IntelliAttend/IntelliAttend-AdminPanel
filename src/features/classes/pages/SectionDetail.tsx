@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   Box, Typography, Card, CardContent, Alert, CircularProgress, Chip, Avatar,
-  Stack, Button, Tabs, Tab, Paper, Grid, Tooltip, LinearProgress,
+  Stack, Button, Tabs, Tab, Paper, Grid, LinearProgress,
 } from '@mui/material';
 import {
-  ArrowLeft, Users, BookOpen, Clock, UserSquare2, Layers, Calendar,
+  ArrowLeft, Users, BookOpen, Clock, UserSquare2, Layers,
 } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useSectionDetail, type SectionDetailResponse } from '../../../hooks/useApi';
+import { useSectionDetail } from '../../../hooks/useApi';
 import { useTheme } from '@mui/material/styles';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

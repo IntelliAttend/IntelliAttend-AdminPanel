@@ -7,7 +7,7 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import {
   Plus, BookOpen, Users, GraduationCap, Clock, Building2,
-  Calendar, Layers,
+  Layers,
 } from 'lucide-react';
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
