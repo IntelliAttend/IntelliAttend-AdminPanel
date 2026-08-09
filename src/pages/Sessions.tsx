@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Box, Typography, Chip, Alert, CircularProgress, TextField, MenuItem,
+  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Tooltip, Avatar, Paper, TablePagination,
 } from '@mui/material';
 import {
@@ -89,7 +89,7 @@ const Sessions: React.FC = () => {
     return rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   }, [rows, page, rowsPerPage]);
 
-  const getRelativeTime = (timestamp: string | null) => {
+  const getRelativeTime = (timestamp: string | null | undefined) => {
     if (!timestamp) return 'Never';
     const diff = now - new Date(timestamp).getTime();
     const minutes = Math.floor(diff / 60000);
@@ -295,7 +295,7 @@ const Sessions: React.FC = () => {
                     </Box>
                   </Box>
                   <Chip
-                    icon={statusCfg.icon as React.ReactNode}
+                    icon={statusCfg.icon as React.ReactElement}
                     label={session.status}
                     size="small"
                     sx={{
