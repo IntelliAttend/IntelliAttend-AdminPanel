@@ -6,7 +6,7 @@ import {
   IconButton, LinearProgress, Switch, FormControlLabel,
 } from '@mui/material';
 import {
-  Upload, Image as ImageIcon, Video, Trash2, X, Play, Square,
+  Upload, Image as ImageIcon, Video, Trash2, Play, Square,
   Clock, Calendar, Monitor, Search, SendHorizonal,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
