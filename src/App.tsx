@@ -175,13 +175,17 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 // ─── WebSocket Initializer ───────────────────────────────────────────────────
 const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
   const { token } = useAuthStore()
+  const wsServiceRef = useRef<WebSocketService | null>(null)
+  const unsubRef = useRef<(() => void) | null>(null)
 
+  // Connect once when token first becomes available — never reconnect on refresh
   useEffect(() => {
-    if (!token) return
+    if (!token || wsServiceRef.current) return
 
     const wsService = WebSocketService.getInstance()
     wsService.connect(token)
-    const unsubscribe = wsService.subscribe((data) => {
+    wsServiceRef.current = wsService
+    unsubRef.current = wsService.subscribe((data) => {
       if (data.type === 'SMARTBOARD_UPDATE_VERIFIED') {
         queryClient.setQueryData<SmartBoardRecord[]>(['admin', 'smartboards'], (boards) => {
           if (!boards) return boards
@@ -199,14 +203,18 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
       }
     })
 
-    // Request notification permission
     WebSocketService.requestNotificationPermission()
-
-    return () => {
-      unsubscribe()
-      wsService.disconnect()
-    }
   }, [token])
+
+  // Disconnect only on real unmount
+  useEffect(() => {
+    return () => {
+      unsubRef.current?.()
+      wsServiceRef.current?.disconnect()
+      wsServiceRef.current = null
+      unsubRef.current = null
+    }
+  }, [])
 
   return <>{children}</>
 }
