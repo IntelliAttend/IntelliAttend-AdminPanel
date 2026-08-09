@@ -128,9 +128,19 @@ class WebSocketService {
     this._doConnect()
   }
 
+  /** Update the token used for connections (e.g. after Firebase refresh). */
+  updateToken(token: string) {
+    this.token = token
+  }
+
   private _doConnect() {
     if (this.disposed) return
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return
+
+    // Always read the freshest token from localStorage — Firebase auto-refreshes
+    // it via onIdTokenChanged, so localStorage is always up-to-date.
+    const freshToken = localStorage.getItem('ia_admin_token')
+    if (freshToken) this.token = freshToken
 
     try {
       let connectUrl: string

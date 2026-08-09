@@ -179,32 +179,39 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
   const wsServiceRef = useRef<WebSocketService | null>(null)
   const unsubRef = useRef<(() => void) | null>(null)
 
-  // Connect once when token first becomes available — never reconnect on refresh
+  // Connect when token becomes available; reconnect if Firebase refreshes it
+  // while the WS was disconnected (e.g. after network blip).
   useEffect(() => {
-    if (!token || wsServiceRef.current) return
+    if (!token) return
 
     const wsService = WebSocketService.getInstance()
-    wsService.connect(token)
-    wsServiceRef.current = wsService
-    unsubRef.current = wsService.subscribe((data) => {
-      if (data.type === 'SMARTBOARD_UPDATE_VERIFIED') {
-        queryClient.setQueryData<SmartBoardRecord[]>(['admin', 'smartboards'], (boards) => {
-          if (!boards) return boards
-          return boards.map((board) => board.board_id === data.board_id
-            ? {
-                ...board,
-                app_version: String(data.current_version ?? board.app_version ?? ''),
-                last_update_version: String(data.current_version ?? board.last_update_version ?? ''),
-                last_update_status: 'verified',
-                last_updated_at: String(data.verified_at ?? new Date().toISOString()),
-              }
-            : board)
-        })
-        queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] })
-      }
-    })
 
-    WebSocketService.requestNotificationPermission()
+    // Always push the fresh token so _doConnect reads it on reconnect
+    wsService.updateToken(token)
+
+    // Connect if not already connected
+    if (!wsServiceRef.current) {
+      wsService.connect(token)
+      wsServiceRef.current = wsService
+      unsubRef.current = wsService.subscribe((data) => {
+        if (data.type === 'SMARTBOARD_UPDATE_VERIFIED') {
+          queryClient.setQueryData<SmartBoardRecord[]>(['admin', 'smartboards'], (boards) => {
+            if (!boards) return boards
+            return boards.map((board) => board.board_id === data.board_id
+              ? {
+                  ...board,
+                  app_version: String(data.current_version ?? board.app_version ?? ''),
+                  last_update_version: String(data.current_version ?? board.last_update_version ?? ''),
+                  last_update_status: 'verified',
+                  last_updated_at: String(data.verified_at ?? new Date().toISOString()),
+                }
+              : board)
+          })
+          queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] })
+        }
+      })
+      WebSocketService.requestNotificationPermission()
+    }
   }, [token])
 
   // Disconnect only on real unmount
