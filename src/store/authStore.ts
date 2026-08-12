@@ -7,12 +7,29 @@ export interface AuthState {
   user: User | null
   role: UserRoleValue | null
   token: string | null
+  /** True while the Firebase onIdTokenChanged bootstrap is in-flight. */
   loading: boolean
+  /**
+   * Set to true after the very first onIdTokenChanged callback fires.
+   * ProtectedRoute gates ALL permission checks on this flag — ensuring we
+   * never evaluate stale localStorage claims before Firebase has confirmed
+   * (or rejected) the session. This is the primary fix for the intermittent
+   * 403 race condition.
+   */
+  authReady: boolean
+  /**
+   * Set to true when a 401 response is received from the API. Replaces the
+   * hard window.location.href = '/login' redirect that used to destroy all
+   * React state. A <SessionExpiredGuard> component reacts to this flag.
+   */
+  sessionExpired: boolean
   claims?: Record<string, unknown>
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
   setLoading: (loading: boolean) => void
+  setAuthReady: (ready: boolean) => void
+  setSessionExpired: (expired: boolean) => void
   setClaims: (claims: Record<string, unknown>) => void
   logout: () => void
 }
@@ -23,7 +40,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: JSON.parse(localStorage.getItem('ia_admin_user') || 'null'),
   role: (localStorage.getItem('ia_admin_role') as AuthState['role']) || null,
   token: localStorage.getItem('ia_admin_token') || null,
-  loading: false,
+  // If there is a cached user in localStorage, start in loading=true so that
+  // ProtectedRoute shows a spinner instead of immediately evaluating stale claims
+  // before onIdTokenChanged has had a chance to confirm/refresh the session.
+  loading: !!localStorage.getItem('ia_admin_user'),
+  // Not ready until the first Firebase onIdTokenChanged callback has resolved.
+  authReady: false,
+  sessionExpired: false,
   claims: undefined,
   setUser: (user) => {
     localStorage.setItem('ia_admin_user', JSON.stringify(user))
@@ -40,12 +63,22 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ token })
   },
   setLoading: (loading) => set({ loading }),
+  setAuthReady: (ready) => set({ authReady: ready }),
+  setSessionExpired: (expired) => set({ sessionExpired: expired }),
   setClaims: (claims) => set({ claims }),
   logout: () => {
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')
-    set({ user: null, role: null, token: null, loading: false, claims: undefined })
+    set({
+      user: null,
+      role: null,
+      token: null,
+      loading: false,
+      authReady: true,  // keep true so routes don't spin forever after logout
+      sessionExpired: false,
+      claims: undefined,
+    })
   },
 }))
 
@@ -62,3 +95,4 @@ export function mapRoleToAxis(role: string | null): string {
     default:            return 'unknown'
   }
 }
+

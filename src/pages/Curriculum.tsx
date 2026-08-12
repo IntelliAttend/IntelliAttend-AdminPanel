@@ -40,17 +40,24 @@ const Curriculum: React.FC = () => {
   const { data: syllabus, isLoading: syllabusLoading } = useSubjectSyllabus(selectedSubject || undefined);
   const { data: progress } = useSyllabusProgress(selectedSubject || undefined, selectedSection);
   const { data: completions } = useTopicCompletions(selectedSubject || undefined, selectedSection);
-  const { data: sections } = useSections();
-  const toggleTopicCompletion = useMarkTopicCompletion();
+  const { data: sections } = useSections()
+  const toggleTopicCompletion = useMarkTopicCompletion()
+
+  // Dynamically resolve first available section from API if current selection is empty
+  React.useEffect(() => {
+    if (sections && sections.length > 0) {
+      setSelectedSection((prev) => (prev ? prev : sections[0].id || sections[0].name))
+    }
+  }, [sections])
 
   // Pick first subject when semester subjects load
   React.useEffect(() => {
     if (semSubjects && semSubjects.length > 0) {
-      setSelectedSubject(semSubjects[0].course_code);
+      setSelectedSubject(semSubjects[0].course_code)
     } else {
-      setSelectedSubject(null);
+      setSelectedSubject(null)
     }
-  }, [semSubjects]);
+  }, [semSubjects])
 
   const handleToggleTopic = async (unitId: string, topicIndex: number, isCompleted: boolean) => {
     if (!selectedSubject) return;

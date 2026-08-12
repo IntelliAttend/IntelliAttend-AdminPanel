@@ -9,10 +9,16 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) => {
-  const { user, loading, claims, role } = useAuthStore()
+  // authReady is the critical guard: it's false until onIdTokenChanged fires
+  // for the first time. Without it, ProtectedRoute evaluates claims while they
+  // are still undefined (because Firebase hasn't resolved yet), causing a
+  // spurious redirect to /403 — the root cause of the intermittent lock-out.
+  const { user, loading, authReady, claims, role } = useAuthStore()
   const location = useLocation()
 
-  if (loading) {
+  // Show spinner while Firebase is resolving the session or authReady hasn't
+  // fired yet. Both conditions must be true before we trust any auth state.
+  if (loading || !authReady) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
         <CircularProgress />
@@ -33,4 +39,3 @@ export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) 
 
   return <>{children}</>
 }
-

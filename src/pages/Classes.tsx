@@ -19,13 +19,13 @@ import { useNavigate, useLocation } from 'react-router-dom';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const DEPT_COLORS: Record<string, { color: string; bg: string }> = {
-  'CSE': { color: '#7C3AED', bg: '#F5F3FF' },
-  'AIML': { color: '#2563EB', bg: '#EFF6FF' },
-  'ECE': { color: '#059669', bg: '#ECFDF5' },
-  'EEE': { color: '#D97706', bg: '#FFFBEB' },
-  'MECH': { color: '#DC2626', bg: '#FEF2F2' },
-  'CIVIL': { color: '#0891B2', bg: '#ECFEFF' },
-};
+  'CSE': { color: '#7C3AED', bg: 'rgba(124, 58, 237, 0.12)' },
+  'AIML': { color: '#2563EB', bg: 'rgba(37, 99, 235, 0.12)' },
+  'ECE': { color: '#059669', bg: 'rgba(5, 150, 105, 0.12)' },
+  'EEE': { color: '#D97706', bg: 'rgba(217, 119, 6, 0.12)' },
+  'MECH': { color: '#DC2626', bg: 'rgba(220, 38, 38, 0.12)' },
+  'CIVIL': { color: '#0891B2', bg: 'rgba(8, 145, 178, 0.12)' },
+}
 
 const getDeptColor = (name: string) => {
   const upper = name.toUpperCase();

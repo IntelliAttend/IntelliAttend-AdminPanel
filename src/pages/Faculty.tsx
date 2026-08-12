@@ -2,16 +2,18 @@ import React, { useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
-  IconButton, Tooltip,
+  IconButton, Tooltip, Avatar, alpha, useTheme,
 } from '@mui/material';
-import { Plus, Trash2, Copy, Check } from 'lucide-react';
-import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid';
+import { Plus, Trash2, Copy, Check, UserSquare2, Mail, Building2 } from 'lucide-react';
+import { type GridColDef, type GridRowParams } from '@mui/x-data-grid';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   useFaculty, useCreateFaculty, useDeleteFaculty,
 } from '../hooks/useApi';
+import { ResponsiveDataContainer, MobileFilterBar } from '@shared/components';
 
 const Faculty: React.FC = () => {
+  const theme = useTheme();
   const { data: faculty, isLoading, error, refetch } = useFaculty(200);
   const createMutation = useCreateFaculty();
   const deleteMutation = useDeleteFaculty();
@@ -34,19 +36,18 @@ const Faculty: React.FC = () => {
     return ['All', ...Array.from(set).sort()];
   }, [faculty]);
 
-  const departmentsMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    faculty?.forEach((f) => {
-      if (f.department_id && f.department) map[f.department_id] = f.department;
-    });
-    return map;
-  }, [faculty]);
-
   const statuses = useMemo(() => {
     const set = new Set<string>();
     faculty?.forEach((f) => { if (f.status) set.add(f.status); });
     return ['All', ...Array.from(set).sort()];
   }, [faculty]);
+
+  const activeFilterCount = (filterDept !== 'All' ? 1 : 0) + (filterStatus !== 'All' ? 1 : 0);
+
+  const clearFilters = () => {
+    setFilterDept('All');
+    setFilterStatus('All');
+  };
 
   const rows = useMemo(() => {
     return (faculty || []).filter((f) => {
@@ -98,45 +99,44 @@ const Faculty: React.FC = () => {
 
   const columns: GridColDef[] = [
     {
-      field: 'employee_id',
-      headerName: 'Employee ID',
-      flex: 1,
-      minWidth: 120,
+      field: 'name',
+      headerName: 'Faculty Name',
+      flex: 1.5,
+      minWidth: 160,
       renderCell: (params) => (
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {params.value || '-'}
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {params.value}
         </Typography>
       ),
     },
-    { field: 'name', headerName: 'Full Name', flex: 1.5, minWidth: 160 },
-    { field: 'email', headerName: 'Email', flex: 2, minWidth: 200 },
-    { field: 'phone', headerName: 'Phone', flex: 1, minWidth: 130 },
-    { field: 'department', headerName: 'Department', flex: 1.2, minWidth: 140 },
-    { field: 'designation', headerName: 'Designation', flex: 1.2, minWidth: 140 },
+    { field: 'employee_id', headerName: 'Emp ID', flex: 0.8, minWidth: 100 },
+    { field: 'email', headerName: 'Email', flex: 2, minWidth: 180 },
+    { field: 'designation', headerName: 'Designation', flex: 1, minWidth: 130 },
+    { field: 'department', headerName: 'Department', flex: 1, minWidth: 120 },
     {
       field: 'status',
       headerName: 'Status',
       flex: 0.8,
-      minWidth: 100,
+      minWidth: 90,
       renderCell: (params) => (
         <Chip
           label={params.value || 'active'}
           variant="outlined"
           size="small"
-          color={params.value === 'active' ? 'primary' : 'default'}
-          sx={{ textTransform: 'capitalize' }}
+          color={params.value === 'active' ? 'success' : 'default'}
+          sx={{ textTransform: 'capitalize', fontWeight: 600 }}
         />
       ),
     },
     {
       field: 'actions',
-      headerName: 'Actions',
-      width: 80,
+      headerName: '',
+      width: 60,
       sortable: false,
       renderCell: (params) => (
-        <Tooltip title="Delete faculty">
+        <Tooltip title="Deactivate Faculty">
           <IconButton size="small" color="error" onClick={(e) => handleDelete(e, params.row.id, params.row.name)}>
-            <Trash2 size={18} />
+            <Trash2 size={16} />
           </IconButton>
         </Tooltip>
       ),
@@ -147,80 +147,148 @@ const Faculty: React.FC = () => {
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={2} sx={{ mb: 3 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Faculty Directory</Typography>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5, fontSize: { xs: '1.5rem', sm: '2rem' } }}>
+            Faculty Directory
+          </Typography>
           <Typography variant="body1" color="text.secondary">
             {rows.length} of {faculty?.length || 0} faculty members
           </Typography>
         </Box>
         <Button
           variant="contained"
+          color="primary"
           startIcon={<Plus size={18} />}
           onClick={() => setCreateOpen(true)}
-          sx={{ borderRadius: 3, px: 3, alignSelf: { xs: 'stretch', sm: 'center' } }}
+          sx={{ borderRadius: 2.5, fontWeight: 700, px: 2.5, py: 1, alignSelf: { xs: 'stretch', sm: 'center' } }}
         >
           Add Faculty
         </Button>
       </Stack>
 
-      {error && <Alert severity="warning" sx={{ mb: 3 }}>Failed to load faculty. {error?.message || 'Sign in to view data.'}</Alert>}
+      {error && <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>Failed to load faculty directory.</Alert>}
 
-      <Card sx={{ mb: 3, p: 2, borderRadius: 3 }}>
-        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-          <TextField select size="small" label="Department" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} sx={{ minWidth: 160 }}>
-            {departments.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Departments' : d}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} sx={{ minWidth: 120 }}>
-            {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
-          </TextField>
-        </Stack>
-      </Card>
+      <MobileFilterBar activeFilterCount={activeFilterCount} onClearFilters={clearFilters}>
+        <Card sx={{ p: 2, borderRadius: 3 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} flexWrap="wrap" useFlexGap>
+            <TextField select size="small" label="Department" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
+              {departments.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Departments' : d}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 140 } }}>
+              {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </Card>
+      </MobileFilterBar>
 
-      <Card sx={{ height: 650, width: '100%', position: 'relative' }}>
+      <Card sx={{ position: 'relative', borderRadius: 3, overflow: 'hidden' }}>
         {isLoading && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
+          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, bgcolor: alpha(theme.palette.background.paper, 0.7) }}>
             <CircularProgress color="primary" />
           </Box>
         )}
-        <DataGrid
+        <ResponsiveDataContainer
           rows={rows}
           columns={columns}
           initialState={{ pagination: { paginationModel: { page: 0, pageSize: 20 } } }}
-          pageSizeOptions={[10, 20, 50, 100]}
+          pageSizeOptions={[10, 20, 50]}
           disableRowSelectionOnClick
+          onRowClickNav={(row) => navigate(`${location.pathname}/${row.id}`)}
           onRowClick={(params: GridRowParams) => navigate(`${location.pathname}/${params.row.id}`)}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-row': { cursor: 'pointer' },
-            '& .MuiDataGrid-columnHeaders': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)', borderBottom: '1px solid', borderColor: 'divider' },
-            '& .MuiDataGrid-cell:focus': { outline: 'none' },
-          }}
+          containerHeight={650}
+          renderMobileCard={({ row, onClick }) => (
+            <Card
+              onClick={onClick}
+              sx={{
+                p: 2,
+                borderRadius: 2.5,
+                border: `1px solid ${theme.palette.divider}`,
+                '&:hover': { borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.02) },
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Avatar sx={{ bgcolor: alpha(theme.palette.secondary.main, 0.12), color: 'secondary.main', width: 36, height: 36 }}>
+                    <UserSquare2 size={18} />
+                  </Avatar>
+                  <Box>
+                    <Typography variant="body2" fontWeight={700}>
+                      {row.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {row.designation || 'Faculty Member'}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Chip
+                  label={row.status || 'active'}
+                  size="small"
+                  color={row.status === 'active' ? 'success' : 'default'}
+                  variant="outlined"
+                  sx={{ textTransform: 'capitalize', fontWeight: 600 }}
+                />
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, pt: 1, borderTop: `1px solid ${alpha(theme.palette.divider, 0.5)}` }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Mail size={12} /> {row.email}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Building2 size={12} /> {row.department || 'No Dept'} {row.employee_id ? `• ID: ${row.employee_id}` : ''}
+                </Typography>
+              </Box>
+            </Card>
+          )}
         />
       </Card>
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Add New Faculty</DialogTitle>
+      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4, p: { xs: 1, sm: 2 } } }}>
+        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Onboard New Faculty</DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField label="Full Name *" value={createForm.name} onChange={(e) => setCreateForm(f => ({ ...f, name: e.target.value }))} fullWidth required />
-            <TextField label="Email *" value={createForm.email} onChange={(e) => setCreateForm(f => ({ ...f, email: e.target.value }))} fullWidth required type="email" />
-            <TextField label="Phone" value={createForm.phone} onChange={(e) => setCreateForm(f => ({ ...f, phone: e.target.value }))} fullWidth />
-            <TextField label="Employee ID" value={createForm.employee_id} onChange={(e) => setCreateForm(f => ({ ...f, employee_id: e.target.value }))} fullWidth helperText="Defaults to email prefix if left empty" />
-            <TextField label="Designation" value={createForm.designation} onChange={(e) => setCreateForm(f => ({ ...f, designation: e.target.value }))} fullWidth />
-            <TextField select label="Department" value={createForm.department_id} onChange={(e) => setCreateForm(f => ({ ...f, department_id: e.target.value }))} fullWidth>
-              <MenuItem value="">None</MenuItem>
-              {Object.entries(departmentsMap).map(([id, name]) => (
-                <MenuItem key={id} value={id}>{name}</MenuItem>
-              ))}
-            </TextField>
+            <TextField label="Full Name" fullWidth required value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
+            <TextField label="Email" fullWidth required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
+            <TextField label="Employee ID" fullWidth value={createForm.employee_id} onChange={(e) => setCreateForm({ ...createForm, employee_id: e.target.value })} />
+            <TextField label="Designation" fullWidth value={createForm.designation} onChange={(e) => setCreateForm({ ...createForm, designation: e.target.value })} placeholder="e.g. Assistant Professor" />
+            <TextField label="Phone" fullWidth value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 3 }}>
-          <Button onClick={() => setCreateOpen(false)} color="inherit" sx={{ borderRadius: 3 }}>Cancel</Button>
-          <Button onClick={handleCreate} variant="contained" disabled={createMutation.isPending || !createForm.name || !createForm.email} sx={{ borderRadius: 3, px: 3 }}>
-            {createMutation.isPending ? 'Creating...' : 'Create Faculty'}
+          <Button onClick={() => setCreateOpen(false)} color="inherit" sx={{ borderRadius: 2 }}>Cancel</Button>
+          <Button onClick={handleCreate} variant="contained" disabled={createMutation.isPending || !createForm.name || !createForm.email} sx={{ borderRadius: 2, px: 3 }}>
+            {createMutation.isPending ? 'Creating...' : 'Onboard'}
           </Button>
         </DialogActions>
       </Dialog>
+
+      {credentials && (
+        <Dialog open={Boolean(credentials)} onClose={() => setCredentials(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4, p: 2 } }}>
+          <DialogTitle sx={{ fontWeight: 800 }}>Faculty Credentials Generated</DialogTitle>
+          <DialogContent dividers>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Share these login details with <strong>{credentials.name}</strong>.
+            </Typography>
+            <Box sx={{ p: 2, bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: 2, border: `1px solid ${theme.palette.divider}` }}>
+              <Typography variant="caption" color="text.secondary">Email</Typography>
+              <Typography variant="body2" fontWeight={700} sx={{ mb: 1 }}>{credentials.email}</Typography>
+              <Typography variant="caption" color="text.secondary">Temporary Password</Typography>
+              <Typography variant="body2" fontWeight={700} sx={{ fontFamily: 'monospace' }}>{credentials.password}</Typography>
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button
+              startIcon={copied ? <Check size={16} /> : <Copy size={16} />}
+              onClick={() => {
+                navigator.clipboard.writeText(`Email: ${credentials.email}\nPassword: ${credentials.password}`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              color={copied ? 'success' : 'primary'}
+            >
+              {copied ? 'Copied' : 'Copy Credentials'}
+            </Button>
+            <Button variant="contained" onClick={() => setCredentials(null)} sx={{ borderRadius: 2 }}>Done</Button>
+          </DialogActions>
+        </Dialog>
+      )}
 
       <Snackbar
         open={!!snackbar}

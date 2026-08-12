@@ -472,7 +472,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       >
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
-          <Box sx={{ maxWidth: 1440, mx: 'auto', width: '100%', position: 'relative', zIndex: 1 }}>
+          <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
             {children ?? <Outlet />}
           </Box>
         </Suspense>

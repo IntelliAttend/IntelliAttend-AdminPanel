@@ -1,83 +1,98 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Stack, Button,
-  Dialog, DialogTitle, DialogContent, DialogActions, Grid
-} from '@mui/material';
-import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid';
-import { Plus, UserPlus } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi';
-import { useTheme } from '@mui/material';
+  Dialog, DialogTitle, DialogContent, DialogActions, Grid, useTheme, Avatar, alpha,
+} from '@mui/material'
+import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
+import { Plus, UserPlus, User } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi'
+import { ResponsiveDataContainer, MobileFilterBar } from '@shared/components'
 
 const Students: React.FC = () => {
-  const theme = useTheme();
-  const { data: students, isLoading, error, refetch } = useStudents(2000);
-  const { data: departmentsList } = useDepartments();
-  const { data: sectionsList } = useSections();
-  const createStudent = useCreateStudent();
+  const theme = useTheme()
+  const { data: students, isLoading, error, refetch } = useStudents(2000)
+  const { data: departmentsList } = useDepartments()
+  const { data: sectionsList } = useSections()
+  const createStudent = useCreateStudent()
 
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const [filterDept, setFilterDept] = useState<string>('All');
-  const [filterSection, setFilterSection] = useState<string>('All');
-  const [filterYear, setFilterYear] = useState<string>('All');
-  const [filterStatus, setFilterStatus] = useState<string>('All');
+  const [filterDept, setFilterDept] = useState<string>('All')
+  const [filterSection, setFilterSection] = useState<string>('All')
+  const [filterYear, setFilterYear] = useState<string>('All')
+  const [filterStatus, setFilterStatus] = useState<string>('All')
+
+  // Dynamic Current Year Default
+  const currentAcademicYear = new Date().getFullYear()
 
   // Add Student Form State
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     roll_number: '',
     name: '',
     email: '',
     department_id: '',
     section_id: '',
-    year: 4,
-    enrollment_year: 2023,
-  });
+    year: 1,
+    enrollment_year: currentAcademicYear,
+  })
 
   const departments = useMemo(() => {
-    if (!departmentsList) return ['All'];
-    const names = departmentsList.map((d) => d.name);
-    return ['All', ...Array.from(new Set(names)).sort()];
-  }, [departmentsList]);
+    if (!departmentsList) return ['All']
+    const names = departmentsList.map((d) => d.name)
+    return ['All', ...Array.from(new Set(names)).sort()]
+  }, [departmentsList])
 
   const sections = useMemo(() => {
-    if (!sectionsList) return ['All'];
-    const names = sectionsList.map((s) => s.name);
-    return ['All', ...Array.from(new Set(names)).sort()];
-  }, [sectionsList]);
+    if (!sectionsList) return ['All']
+    const names = sectionsList.map((s) => s.name)
+    return ['All', ...Array.from(new Set(names)).sort()]
+  }, [sectionsList])
 
   const years = useMemo(() => {
-    const set = new Set<string>();
-    students?.forEach((s) => { if (s.year != null) set.add(String(s.year)); });
-    return ['All', ...Array.from(set).sort()];
-  }, [students]);
+    const set = new Set<string>()
+    students?.forEach((s) => { if (s.year != null) set.add(String(s.year)) })
+    return ['All', ...Array.from(set).sort()]
+  }, [students])
 
   const statuses = useMemo(() => {
-    const set = new Set<string>();
-    students?.forEach((s) => { if (s.status) set.add(s.status); });
-    return ['All', ...Array.from(set).sort()];
-  }, [students]);
+    const set = new Set<string>()
+    students?.forEach((s) => { if (s.status) set.add(s.status) })
+    return ['All', ...Array.from(set).sort()]
+  }, [students])
+
+  const activeFilterCount = (filterDept !== 'All' ? 1 : 0) +
+    (filterSection !== 'All' ? 1 : 0) +
+    (filterYear !== 'All' ? 1 : 0) +
+    (filterStatus !== 'All' ? 1 : 0)
+
+  const clearFilters = () => {
+    setFilterDept('All')
+    setFilterSection('All')
+    setFilterYear('All')
+    setFilterStatus('All')
+  }
 
   const rows = useMemo(() => {
     return (students || []).filter((s) => {
-      if (filterDept !== 'All' && s.department !== filterDept) return false;
-      if (filterSection !== 'All' && s.section !== filterSection) return false;
-      if (filterYear !== 'All' && String(s.year) !== filterYear) return false;
-      if (filterStatus !== 'All' && s.status !== filterStatus) return false;
-      return true;
-    }).map((s) => ({ ...s, id: s.roll_number || s.id }));
-  }, [students, filterDept, filterSection, filterYear, filterStatus]);
+      if (filterDept !== 'All' && s.department !== filterDept) return false
+      if (filterSection !== 'All' && s.section !== filterSection) return false
+      if (filterYear !== 'All' && String(s.year) !== filterYear) return false
+      if (filterStatus !== 'All' && s.status !== filterStatus) return false
+      return true
+    }).map((s) => ({ ...s, id: s.roll_number || s.id }))
+  }, [students, filterDept, filterSection, filterYear, filterStatus])
 
   const handleAddStudent = async () => {
     if (!formData.roll_number || !formData.name || !formData.email) {
-      setFormError('Please fill in all required fields.');
-      return;
+      setFormError('Please fill in all required fields.')
+      return
     }
     try {
-      setFormError(null);
+      setFormError(null)
       await createStudent.mutateAsync({
         roll_number: formData.roll_number.trim(),
         name: formData.name.trim(),
@@ -86,22 +101,22 @@ const Students: React.FC = () => {
         section_id: formData.section_id || undefined,
         year: formData.year,
         enrollment_year: formData.enrollment_year,
-      });
-      setAddDialogOpen(false);
+      })
+      setAddDialogOpen(false)
       setFormData({
         roll_number: '',
         name: '',
         email: '',
         department_id: '',
         section_id: '',
-        year: 4,
-        enrollment_year: 2023,
-      });
-      refetch();
+        year: 1,
+        enrollment_year: currentAcademicYear,
+      })
+      refetch()
     } catch (err: any) {
-      setFormError(err?.response?.data?.detail || 'Failed to add student. Roll number or email might already be taken.');
+      setFormError(err?.response?.data?.detail || 'Failed to add student. Roll number or email might already be taken.')
     }
-  };
+  }
 
   const columns: GridColDef[] = [
     {
@@ -113,7 +128,7 @@ const Students: React.FC = () => {
         <Typography variant="body2" sx={{ fontWeight: 600, textTransform: 'uppercase' }}>
           {params.value || '-'}
         </Typography>
-      )
+      ),
     },
     { field: 'name', headerName: 'Full Name', flex: 1.5, minWidth: 160 },
     { field: 'email', headerName: 'Email', flex: 2, minWidth: 200 },
@@ -131,17 +146,19 @@ const Students: React.FC = () => {
           variant="outlined"
           size="small"
           color={params.value === 'active' ? 'primary' : params.value === 'pending' ? 'warning' : 'default'}
-          sx={{ textTransform: 'capitalize' }}
+          sx={{ textTransform: 'capitalize', fontWeight: 600 }}
         />
-      )
+      ),
     },
-  ];
+  ]
 
   return (
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={2} sx={{ mb: 3 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Student Registry</Typography>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5, fontSize: { xs: '1.5rem', sm: '2rem' } }}>
+            Student Registry
+          </Typography>
           <Typography variant="body1" color="text.secondary">
             {rows.length} of {students?.length || 0} students
           </Typography>
@@ -149,57 +166,99 @@ const Students: React.FC = () => {
         <Button
           variant="contained"
           color="primary"
-          startIcon={<Plus size={16} />}
+          startIcon={<Plus size={18} />}
           onClick={() => setAddDialogOpen(true)}
-          sx={{ borderRadius: 2.5, fontWeight: 700, px: 2, alignSelf: { xs: 'stretch', sm: 'center' } }}
+          sx={{ borderRadius: 2.5, fontWeight: 700, px: 2.5, py: 1, alignSelf: { xs: 'stretch', sm: 'center' } }}
         >
           Add Student
         </Button>
       </Stack>
 
-      {error && <Alert severity="warning" sx={{ mb: 3 }}>Failed to load students. {error?.message || 'Sign in to view data.'}</Alert>}
+      {error && <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>Failed to load students. {error?.message || 'Sign in to view data.'}</Alert>}
 
-      <Card sx={{ mb: 3, p: 2, borderRadius: 3 }}>
-        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-          <TextField select size="small" label="Department" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} sx={{ minWidth: 160 }}>
-            {departments.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Departments' : d}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Section" value={filterSection} onChange={(e) => setFilterSection(e.target.value)} sx={{ minWidth: 120 }}>
-            {sections.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Sections' : `Section ${s}`}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Year" value={filterYear} onChange={(e) => setFilterYear(e.target.value)} sx={{ minWidth: 100 }}>
-            {years.map((y) => <MenuItem key={y} value={y}>{y === 'All' ? 'All Years' : `Year ${y}`}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} sx={{ minWidth: 120 }}>
-            {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
-          </TextField>
-        </Stack>
-      </Card>
+      {/* Filter Controls */}
+      <MobileFilterBar activeFilterCount={activeFilterCount} onClearFilters={clearFilters}>
+        <Card sx={{ p: 2, borderRadius: 3 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} flexWrap="wrap" useFlexGap>
+            <TextField select size="small" label="Department" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
+              {departments.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Departments' : d}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Section" value={filterSection} onChange={(e) => setFilterSection(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 120 } }}>
+              {sections.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Sections' : `Section ${s}`}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Year" value={filterYear} onChange={(e) => setFilterYear(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 100 } }}>
+              {years.map((y) => <MenuItem key={y} value={y}>{y === 'All' ? 'All Years' : `Year ${y}`}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 120 } }}>
+              {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </Card>
+      </MobileFilterBar>
 
-      <Card sx={{ height: 650, width: '100%', position: 'relative' }}>
+      {/* Responsive Container (DataGrid on Desktop, Touch Cards on Mobile) */}
+      <Card sx={{ position: 'relative', borderRadius: 3, overflow: 'hidden' }}>
         {isLoading && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
+          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, bgcolor: alpha(theme.palette.background.paper, 0.7) }}>
             <CircularProgress color="primary" />
           </Box>
         )}
-        <DataGrid
+        <ResponsiveDataContainer
           rows={rows}
           columns={columns}
           initialState={{ pagination: { paginationModel: { page: 0, pageSize: 20 } } }}
           pageSizeOptions={[10, 20, 50, 100]}
           disableRowSelectionOnClick
+          onRowClickNav={(row) => navigate(`${location.pathname}/${row.id}`)}
           onRowClick={(params: GridRowParams) => navigate(`${location.pathname}/${params.row.id}`)}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-row': { cursor: 'pointer' },
-            '& .MuiDataGrid-columnHeaders': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)', borderBottom: '1px solid', borderColor: 'divider' },
-            '& .MuiDataGrid-cell:focus': { outline: 'none' },
-          }}
+          containerHeight={650}
+          renderMobileCard={({ row, onClick }) => (
+            <Card
+              onClick={onClick}
+              sx={{
+                p: 2,
+                borderRadius: 2.5,
+                border: `1px solid ${theme.palette.divider}`,
+                '&:hover': { borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.02) },
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Avatar sx={{ bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', width: 36, height: 36 }}>
+                    <User size={18} />
+                  </Avatar>
+                  <Box>
+                    <Typography variant="body2" fontWeight={700}>
+                      {row.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                      {row.roll_number}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Chip
+                  label={row.status || 'pending'}
+                  size="small"
+                  color={row.status === 'active' ? 'primary' : row.status === 'pending' ? 'warning' : 'default'}
+                  variant="outlined"
+                  sx={{ textTransform: 'capitalize', fontWeight: 600 }}
+                />
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', pt: 1, borderTop: `1px solid ${alpha(theme.palette.divider, 0.5)}` }}>
+                <Typography variant="caption" color="text.secondary">
+                  {row.department || 'No Dept'} • Sec {row.section || '-'}
+                </Typography>
+                <Typography variant="caption" fontWeight={600} color="primary.main">
+                  Year {row.year || '-'}
+                </Typography>
+              </Box>
+            </Card>
+          )}
         />
       </Card>
 
       {/* Add Student Dialog */}
-      <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+      <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4, p: { xs: 1, sm: 2 } } }}>
         <DialogTitle sx={{ fontWeight: 850, px: 3, pt: 3, display: 'flex', alignItems: 'center', gap: 1 }}>
           <UserPlus size={22} color={theme.palette.primary.main} /> Onboard New Student
         </DialogTitle>
@@ -306,7 +365,7 @@ const Students: React.FC = () => {
         </DialogActions>
       </Dialog>
     </Box>
-  );
-};
+  )
+}
 
-export default Students;
+export default Students

@@ -1,6 +1,6 @@
 import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import { CssBaseline, Box, LinearProgress, alpha, useTheme } from '@mui/material'
-import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404 } from '@shared/components'
+import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
@@ -102,7 +102,7 @@ const GlobalLoader = () => {
 
 // ─── Auth bootstrapper ────────────────────────────────────────────────────────
 const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
-  const { setUser, setToken, setRole, setClaims, setLoading, logout } = useAuthStore()
+  const { setUser, setToken, setRole, setClaims, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
   const locationRef = useRef(location.pathname)
@@ -156,8 +156,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (role) navigate('/dashboard/academic')
           }
         } catch (error) {
-          console.error('Token resolution failed', error);
-          setLoading(false);
+          console.error('Token resolution failed', error)
         }
       } else {
         if (locationRef.current !== '/login') {
@@ -165,10 +164,15 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           navigate('/login')
         }
       }
+      // CRITICAL: setLoading(false) + setAuthReady(true) must both fire whether
+      // the user was found or not. ProtectedRoute blocks all route evaluation
+      // until authReady === true, preventing the race condition where claims are
+      // still undefined but loading has already flipped to false.
       setLoading(false)
+      setAuthReady(true)
     })
     return () => unsubscribe()
-  }, [navigate, logout, setClaims, setLoading, setRole, setToken, setUser])
+  }, [navigate, logout, setClaims, setLoading, setAuthReady, setRole, setToken, setUser])
 
   return <>{children}</>
 }
@@ -268,6 +272,7 @@ function App() {
         <CssBaseline />
         <Box sx={{ width: '100%', height: '100vh', overflow: 'auto' }}>
           <AuthBootloader>
+            <SessionExpiredGuard>
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
@@ -409,6 +414,7 @@ function App() {
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
             </WebSocketInitializer>
+            </SessionExpiredGuard>
           </AuthBootloader>
         </Box>
       </ThemeContextProvider>

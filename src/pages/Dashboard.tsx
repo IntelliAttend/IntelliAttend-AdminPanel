@@ -48,8 +48,8 @@ const Dashboard: React.FC = () => {
 
       <Box sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' },
-        gap: 3,
+        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)', xl: 'repeat(4, 1fr)', xxl: 'repeat(8, 1fr)' },
+        gap: { xs: 2, sm: 3 },
         mb: 4
       }}>
         <StatsCard
