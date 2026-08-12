@@ -133,7 +133,7 @@ class WebSocketService {
     this.token = token
   }
 
-  private _doConnect() {
+  private async _doConnect() {
     if (this.disposed) return
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return
 
@@ -141,6 +141,22 @@ class WebSocketService {
     // it via onIdTokenChanged, so localStorage is always up-to-date.
     const freshToken = localStorage.getItem('ia_admin_token')
     if (freshToken) this.token = freshToken
+
+    // If token looks expired, force a Firebase refresh before connecting
+    if (this.token && this._isTokenLikelyExpired(this.token)) {
+      try {
+        const { auth } = await import('../lib/firebase')
+        if (auth.currentUser) {
+          const { getIdToken } = await import('firebase/auth')
+          const refreshed = await getIdToken(auth.currentUser, true)
+          this.token = refreshed
+          localStorage.setItem('ia_admin_token', refreshed)
+          console.log('[WS] Refreshed expired Firebase token before connect')
+        }
+      } catch (e) {
+        console.warn('[WS] Token refresh failed:', e)
+      }
+    }
 
     try {
       let connectUrl: string
@@ -200,6 +216,16 @@ class WebSocketService {
         this.ws?.close()
       }
     } catch { /* WebSocket not available */ }
+  }
+
+  /** Quick check if JWT exp claim is in the past (with 60s buffer). */
+  private _isTokenLikelyExpired(token: string): boolean {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]))
+      return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now() - 60_000
+    } catch {
+      return false
+    }
   }
 
   private _scheduleReconnect() {
