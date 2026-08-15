@@ -394,7 +394,7 @@ const Timetable: React.FC = () => {
 
   const handleOpenWithPreFill = (
     day: string,
-    col: { slotDefId?: string; startTime: string; endTime: string },
+    col: { slotDefId?: string | number; startTime: string; endTime: string },
   ) => {
     setEditingSlot(null)
     setFormData({
@@ -407,7 +407,7 @@ const Timetable: React.FC = () => {
       startTime: col.startTime,
       endTime: col.endTime,
       dayOfWeek: day,
-      slotDefId: col.slotDefId || '',
+      slotDefId: col.slotDefId?.toString() || '',
     })
     setOpen(true)
   }
@@ -1390,11 +1390,11 @@ const Timetable: React.FC = () => {
                   if (val === 'custom') {
                     setFormData({ ...formData, slotDefId: '' })
                   } else {
-                    const selected = slotDefinitions.find((s) => s.id === val)
+                    const selected = slotDefinitions.find((s) => s.id.toString() === val)
                     if (selected) {
                       setFormData({
                         ...formData,
-                        slotDefId: selected.id,
+                        slotDefId: selected.id.toString(),
                         startTime: selected.start,
                         endTime: selected.end,
                       })
