@@ -82,11 +82,14 @@ const BATCH_YEAR_DISPLAY: Record<string, string> = {
 }
 
 interface SlotDef {
-  id: string
-  label: string
+  id: number
+  period_number: number
+  period_name: string
   start: string
   end: string
-  isBreak: boolean
+  is_break: boolean
+  slot_type: string
+  sort_order: number
 }
 
 const getSubjectShortName = (name: string, code: string) => {
@@ -295,8 +298,8 @@ const Timetable: React.FC = () => {
     if (slotDefinitions.length > 0) {
       return slotDefinitions
         .map((s) => ({
-          type: s.isBreak ? ('break' as const) : ('slot' as const),
-          label: s.label,
+          type: s.is_break ? ('break' as const) : ('slot' as const),
+          label: s.period_name,
           timeRange: `${s.start} - ${s.end}`,
           slotDefId: s.id,
           startTime: s.start,
@@ -1402,10 +1405,10 @@ const Timetable: React.FC = () => {
               >
                 <MenuItem value="custom">Custom Time Slot</MenuItem>
                 {slotDefinitions
-                  .filter((s) => !s.isBreak)
+                  .filter((s) => !s.is_break)
                   .map((slot) => (
                     <MenuItem key={slot.id} value={slot.id}>
-                      {slot.label} ({slot.start} - {slot.end})
+                      {slot.period_name} ({slot.start} - {slot.end})
                     </MenuItem>
                   ))}
               </TextField>

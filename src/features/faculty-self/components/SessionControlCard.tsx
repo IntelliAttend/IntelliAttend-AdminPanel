@@ -56,6 +56,8 @@ const SessionControlCard = ({ schedule, onStartSession }: SessionControlCardProp
   const upcomingSlot = todaySchedule.find((s) => currentMinutes < s.startMinutes - 15)
 
   const isBreak = useMemo(() => {
+    // Use explicit is_break flag from server if available
+    if (activeSlot?.is_break) return true
     if (!activeSlot && !upcomingSlot) return false
     const lastEnd = todaySchedule.filter((s) => s.endMinutes <= currentMinutes).sort((a, b) => b.endMinutes - a.endMinutes)[0]
     if (lastEnd && upcomingSlot && currentMinutes < upcomingSlot.startMinutes - 15) return true

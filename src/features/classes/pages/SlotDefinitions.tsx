@@ -30,11 +30,14 @@ import { Plus, Edit, Trash2, RefreshCw, Save } from 'lucide-react'
 import React, { useState, useEffect, useCallback } from 'react'
 
 interface SlotDef {
-  id: string
-  label: string
+  id: number
+  period_number: number
+  period_name: string
   start: string
   end: string
-  isBreak: boolean
+  is_break: boolean
+  slot_type: string
+  sort_order: number
 }
 
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -48,14 +51,14 @@ const DAYS_SHORT = {
 }
 
 const DEFAULT_SLOTS: SlotDef[] = [
-  { id: 'P1', label: 'Period 1', start: '09:30', end: '10:20', isBreak: false },
-  { id: 'P2', label: 'Period 2', start: '10:20', end: '11:10', isBreak: false },
-  { id: 'BREAK_1', label: 'BIO BREAK', start: '11:10', end: '11:20', isBreak: true },
-  { id: 'P3', label: 'Period 3', start: '11:20', end: '12:10', isBreak: false },
-  { id: 'BREAK_2', label: 'LUNCH BREAK', start: '12:10', end: '12:50', isBreak: true },
-  { id: 'P4', label: 'Period 4', start: '12:50', end: '13:50', isBreak: false },
-  { id: 'P5', label: 'Period 5', start: '13:50', end: '14:50', isBreak: false },
-  { id: 'P6', label: 'Period 6', start: '14:50', end: '15:50', isBreak: false },
+  { id: 1, period_number: 1, period_name: 'Period 1', start: '09:30', end: '10:20', is_break: false, slot_type: 'regular', sort_order: 1 },
+  { id: 2, period_number: 2, period_name: 'Period 2', start: '10:20', end: '11:10', is_break: false, slot_type: 'regular', sort_order: 2 },
+  { id: 3, period_number: 3, period_name: 'Short Break', start: '11:10', end: '11:20', is_break: true, slot_type: 'break', sort_order: 3 },
+  { id: 4, period_number: 4, period_name: 'Period 3', start: '11:20', end: '12:10', is_break: false, slot_type: 'regular', sort_order: 4 },
+  { id: 5, period_number: 5, period_name: 'Lunch Break', start: '12:10', end: '12:50', is_break: true, slot_type: 'break', sort_order: 5 },
+  { id: 6, period_number: 6, period_name: 'Period 4', start: '12:50', end: '13:50', is_break: false, slot_type: 'regular', sort_order: 6 },
+  { id: 7, period_number: 7, period_name: 'Period 5', start: '13:50', end: '14:50', is_break: false, slot_type: 'regular', sort_order: 7 },
+  { id: 8, period_number: 8, period_name: 'Period 6', start: '14:50', end: '15:50', is_break: false, slot_type: 'regular', sort_order: 8 },
 ]
 
 const SlotDefinitions: React.FC = () => {
@@ -66,11 +69,11 @@ const SlotDefinitions: React.FC = () => {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<SlotDef | null>(null)
   const [form, setForm] = useState({
-    id: '',
-    label: '',
+    period_number: 1,
+    period_name: '',
     start: '09:00',
     end: '10:00',
-    isBreak: false,
+    is_break: false,
   })
   const [snackbar, setSnackbar] = useState<{
     message: string
@@ -88,7 +91,7 @@ const SlotDefinitions: React.FC = () => {
       if (existing.length === 0) {
         setSlots(DEFAULT_SLOTS)
       } else {
-        existing.sort((a: SlotDef, b: SlotDef) => a.start.localeCompare(b.start))
+        existing.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
         setSlots(existing)
       }
       setHasChanges(false)
@@ -108,7 +111,17 @@ const SlotDefinitions: React.FC = () => {
   const handleSaveBlueprint = async () => {
     setSaving(true)
     try {
-      await apiClient.put('/api/v1/admin/slot-definitions', { slots })
+      // Transform slots to match backend API format
+      const slotsPayload = slots.map((slot, index) => ({
+        period_number: slot.period_number,
+        period_name: slot.period_name,
+        start: slot.start,
+        end: slot.end,
+        is_break: slot.is_break,
+        slot_type: slot.is_break ? 'break' : 'regular',
+        sort_order: index + 1,
+      }))
+      await apiClient.put('/api/v1/admin/slot-definitions', { slots: slotsPayload })
       setHasChanges(false)
       setSnackbar({
         message: 'Timetable blueprint saved to backend successfully',
@@ -125,9 +138,23 @@ const SlotDefinitions: React.FC = () => {
   const handleSave = () => {
     let updated: SlotDef[]
     if (editing) {
-      updated = slots.map((s) => (s.id === editing.id ? { ...form } : s))
+      updated = slots.map((s) =>
+        s.period_number === editing.period_number
+          ? { ...s, ...form, id: s.id, slot_type: form.is_break ? 'break' : 'regular', sort_order: s.sort_order }
+          : s
+      )
     } else {
-      updated = [...slots, { ...form }]
+      const newSlot: SlotDef = {
+        id: Date.now(), // Temporary ID for local state
+        period_number: form.period_number,
+        period_name: form.period_name,
+        start: form.start,
+        end: form.end,
+        is_break: form.is_break,
+        slot_type: form.is_break ? 'break' : 'regular',
+        sort_order: slots.length + 1,
+      }
+      updated = [...slots, newSlot]
     }
     // Re-sort before saving
     updated.sort((a, b) => a.start.localeCompare(b.start))
@@ -142,8 +169,8 @@ const SlotDefinitions: React.FC = () => {
     })
   }
 
-  const handleDelete = (id: string) => {
-    const updated = slots.filter((s) => s.id !== id)
+  const handleDelete = (periodNumber: number) => {
+    const updated = slots.filter((s) => s.period_number !== periodNumber)
     setSlots(updated)
     setHasChanges(true)
     setSnackbar({
@@ -153,29 +180,35 @@ const SlotDefinitions: React.FC = () => {
   }
 
   const handleEditClick = (slot: SlotDef) => {
-    setForm(slot)
+    setForm({
+      period_number: slot.period_number,
+      period_name: slot.period_name,
+      start: slot.start,
+      end: slot.end,
+      is_break: slot.is_break,
+    })
     setEditing(slot)
     setOpen(true)
   }
 
   const handleAddClick = (isBreak: boolean) => {
     setEditing(null)
+    const nextPeriodNumber = Math.max(...slots.map((s) => s.period_number), 0) + 1
     if (isBreak) {
       setForm({
-        id: `BREAK_${slots.filter((s) => s.isBreak).length + 1}`,
-        label: 'Bio Break',
+        period_number: nextPeriodNumber,
+        period_name: 'Break',
         start: '11:10',
         end: '11:20',
-        isBreak: true,
+        is_break: true,
       })
     } else {
-      const periodCount = slots.filter((s) => !s.isBreak).length + 1
       setForm({
-        id: `P${periodCount}`,
-        label: `Period ${periodCount}`,
+        period_number: nextPeriodNumber,
+        period_name: `Period ${slots.filter((s) => !s.is_break).length + 1}`,
         start: '09:00',
         end: '10:00',
-        isBreak: false,
+        is_break: false,
       })
     }
     setOpen(true)
@@ -320,20 +353,18 @@ const SlotDefinitions: React.FC = () => {
                         sx={{
                           fontWeight: 800,
                           display: 'block',
-                          color: col.isBreak ? 'text.secondary' : 'primary.main',
+                          color: col.is_break ? 'text.secondary' : 'primary.main',
                           mb: 0.5,
                         }}
                       >
-                        {col.isBreak
-                          ? 'BREAK'
-                          : `PERIOD ${slots.filter((s, i) => !s.isBreak && i <= idx).length}`}
+                        {col.is_break ? 'BREAK' : `PERIOD ${col.period_number}`}
                       </Typography>
 
                       <Typography
                         variant="body2"
                         sx={{ fontWeight: 800, color: 'text.primary', mb: 0.5 }}
                       >
-                        {col.label}
+                        {col.period_name}
                       </Typography>
 
                       <Typography
@@ -376,7 +407,7 @@ const SlotDefinitions: React.FC = () => {
                         <IconButton
                           size="small"
                           color="error"
-                          onClick={() => handleDelete(col.id)}
+                          onClick={() => handleDelete(col.period_number)}
                           sx={{
                             bgcolor: 'background.paper',
                             border: '1px solid',
@@ -464,7 +495,7 @@ const SlotDefinitions: React.FC = () => {
                   </TableCell>
 
                   {slots.map((col, colIdx) => {
-                    if (col.isBreak) {
+                    if (col.is_break) {
                       // Render break cell with rowSpan={6} ONLY on the first day row
                       if (dayIdx === 0) {
                         return (
@@ -487,7 +518,7 @@ const SlotDefinitions: React.FC = () => {
                               userSelect: 'none',
                             }}
                           >
-                            {col.label}
+                            {col.period_name}
                           </TableCell>
                         )
                       }
@@ -495,8 +526,7 @@ const SlotDefinitions: React.FC = () => {
                     }
 
                     // Period slot cells: Rendered as blueprint indicator blocks showing P1, P2, etc.
-                    const periodIndex = slots.filter((s, i) => !s.isBreak && i <= colIdx).length
-                    const periodCode = `P${periodIndex}`
+                    const periodCode = `P${col.period_number}`
 
                     return (
                       <TableCell
@@ -566,18 +596,19 @@ const SlotDefinitions: React.FC = () => {
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
           <Stack spacing={3} sx={{ mt: 1 }}>
             <TextField
-              label="Block ID (unique)"
-              value={form.id}
-              onChange={(e) => setForm({ ...form, id: e.target.value })}
-              placeholder="e.g. P1, P2, LUNCH, BIO"
+              label="Period Number"
+              type="number"
+              value={form.period_number}
+              onChange={(e) => setForm({ ...form, period_number: parseInt(e.target.value) || 1 })}
+              placeholder="e.g. 1, 2, 3"
               disabled={!!editing}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
             <TextField
-              label="Label / Description"
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-              placeholder="e.g. Period 1, Tea Break"
+              label="Period Name / Label"
+              value={form.period_name}
+              onChange={(e) => setForm({ ...form, period_name: e.target.value })}
+              placeholder="e.g. Period 1, Tea Break, Lunch Break"
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
             <Stack direction="row" spacing={2}>
@@ -603,8 +634,8 @@ const SlotDefinitions: React.FC = () => {
             <FormControlLabel
               control={
                 <Switch
-                  checked={form.isBreak}
-                  onChange={(e) => setForm({ ...form, isBreak: e.target.checked })}
+                  checked={form.is_break}
+                  onChange={(e) => setForm({ ...form, is_break: e.target.checked })}
                 />
               }
               label={
@@ -627,7 +658,7 @@ const SlotDefinitions: React.FC = () => {
           <Button
             onClick={handleSave}
             variant="contained"
-            disabled={!form.id || !form.label}
+            disabled={!form.period_name}
             sx={{ borderRadius: 3, px: 3 }}
           >
             Save Block

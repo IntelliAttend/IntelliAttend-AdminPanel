@@ -14,6 +14,9 @@ export interface TimetableSlot {
   start_time: string
   end_time: string
   slot_type: string
+  is_break: boolean
+  period_number: number | null
+  period_name: string | null
 }
 
 export interface SessionRecord {
