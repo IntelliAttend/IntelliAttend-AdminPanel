@@ -326,7 +326,7 @@ const SlotDefinitions: React.FC = () => {
                 >
                   DAY / HR
                 </TableCell>
-                {slots.map((col, idx) => (
+                {slots.map((col) => (
                   <TableCell
                     key={col.id}
                     align="center"
