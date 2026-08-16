@@ -8,7 +8,7 @@ import {
 } from '@mui/material';
 import {
   Download, ChevronRight, ChevronLeft, Eye, BarChart3, CheckCircle2,
-  UserX, Copy, Check,
+  UserX, Copy, Check, Calendar, CalendarRange,
 } from 'lucide-react';
 import { useSections, type SectionRecord } from '../../../hooks/useApi';
 import apiClient from '../../../config/apiClient';
@@ -73,6 +73,9 @@ const getPctColor = (pct: number) => {
   return '#DC2626';
 };
 
+const today = () => new Date().toISOString().split('T')[0];
+const yesterday = () => new Date(Date.now() - 86400000).toISOString().split('T')[0];
+
 const steps = ['Select Date', 'Select Sections', 'Preview & Download'];
 
 const Reports: React.FC = () => {
@@ -81,10 +84,11 @@ const Reports: React.FC = () => {
   const { data: sections } = useSections();
   const [activeStep, setActiveStep] = useState(0);
 
-  const [dateMode, setDateMode] = useState<'today' | 'yesterday' | 'custom'>('yesterday');
-  const [customDate, setCustomDate] = useState(new Date(Date.now() - 86400000).toISOString().split('T')[0]);
-  const [startDate, setStartDate] = useState('2026-07-08');
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+  // Unified date state
+  const [dateMode, setDateMode] = useState<'single' | 'range'>('single');
+  const [selectedDate, setSelectedDate] = useState(yesterday());
+  const [rangeStart, setRangeStart] = useState('2026-07-08');
+  const [rangeEnd, setRangeEnd] = useState(today());
 
   const [selectedSections, setSelectedSections] = useState<string[]>([]);
   const [studentFilter, setStudentFilter] = useState<'active' | 'detained' | 'all'>('active');
@@ -97,6 +101,11 @@ const Reports: React.FC = () => {
   const [error, setError] = useState('');
   const [previewSection, setPreviewSection] = useState<string>('');
   const [copied, setCopied] = useState(false);
+
+  // Derived dates for API calls
+  const summaryDate = dateMode === 'single' ? selectedDate : rangeStart;
+  const exportStart = dateMode === 'single' ? selectedDate : rangeStart;
+  const exportEnd = dateMode === 'single' ? selectedDate : rangeEnd;
 
   const yearGroups = useMemo(() => {
     const groups: Record<string, SectionRecord[]> = {};
@@ -115,12 +124,6 @@ const Reports: React.FC = () => {
     });
   }, [yearGroups]);
 
-  const targetDate = useMemo(() => {
-    if (dateMode === 'today') return new Date().toISOString().split('T')[0];
-    if (dateMode === 'yesterday') return new Date(Date.now() - 86400000).toISOString().split('T')[0];
-    return customDate;
-  }, [dateMode, customDate]);
-
   const toggleSection = (id: string) => {
     setSelectedSections((prev) => prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]);
   };
@@ -133,12 +136,19 @@ const Reports: React.FC = () => {
     );
   };
 
+  const setQuickDate = (mode: 'today' | 'yesterday' | 'semester') => {
+    setDateMode('single');
+    if (mode === 'today') setSelectedDate(today());
+    else if (mode === 'yesterday') setSelectedDate(yesterday());
+    else { setDateMode('range'); setRangeStart('2026-07-08'); setRangeEnd(today()); }
+  };
+
   const loadStudentDetailsFor = async (sectionId: string) => {
     setPreviewSection(sectionId);
     setLoadingDetails(true);
     try {
       const res = await apiClient.get('/api/v2/admin/reports/student-details', {
-        params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+        params: { section_id: sectionId, start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
       });
       setStudentDetails(res.data);
     } catch (err: any) {
@@ -154,7 +164,7 @@ const Reports: React.FC = () => {
     setError('');
     try {
       const summaryRes = await apiClient.get('/api/v2/admin/reports/daily-summary', {
-        params: { target_date: targetDate, student_filter: studentFilter },
+        params: { target_date: summaryDate, student_filter: studentFilter },
       });
       setDailySummary(summaryRes.data);
       setActiveStep(2);
@@ -164,14 +174,14 @@ const Reports: React.FC = () => {
     } finally {
       setLoadingPreview(false);
     }
-  }, [selectedSections, targetDate, studentFilter, startDate, endDate]);
+  }, [selectedSections, summaryDate, exportStart, exportEnd, studentFilter]);
 
   const handleDownload = async () => {
     setDownloading(true);
     setError('');
     try {
       const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
-        params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
+        params: { section_ids: selectedSections.join(','), start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
         responseType: 'blob',
       });
       const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -179,8 +189,8 @@ const Reports: React.FC = () => {
       const a = document.createElement('a');
       a.href = url;
       a.download = selectedSections.length === 1
-        ? `attendance_${selectedSections[0]}_${startDate}_${endDate}.xlsx`
-        : `attendance_${selectedSections.length}_sections_${startDate}_${endDate}.xlsx`;
+        ? `attendance_${selectedSections[0]}_${exportStart}_${exportEnd}.xlsx`
+        : `attendance_${selectedSections.length}_sections_${exportStart}_${exportEnd}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -224,6 +234,14 @@ const Reports: React.FC = () => {
     return { present, total, pct: total > 0 ? ((present / total) * 100).toFixed(1) : '0' };
   }, [filteredSections]);
 
+  const formatDateDisplay = (d: string) => {
+    return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const dateRangeLabel = dateMode === 'single'
+    ? formatDateDisplay(selectedDate)
+    : `${formatDateDisplay(rangeStart)} — ${formatDateDisplay(rangeEnd)}`;
+
   return (
     <Box sx={{ p: { xs: 1.5, sm: 2, md: 3 }, maxWidth: 1200, mx: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 1.5 }, mb: { xs: 2, md: 3 } }}>
@@ -240,30 +258,97 @@ const Reports: React.FC = () => {
         {steps.map((label) => (<Step key={label}><StepLabel>{label}</StepLabel></Step>))}
       </Stepper>
 
+      {/* Step 1: Select Date */}
       {activeStep === 0 && (
         <Card sx={{ borderRadius: { xs: 2, md: 3 }, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
           <CardContent sx={{ p: { xs: 2, md: 3 } }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>Select Date</Typography>
-            <FormControl component="fieldset" sx={{ mb: 2 }}>
-              <RadioGroup row={!isMobile} value={dateMode} onChange={(e) => setDateMode(e.target.value as any)}>
-                <FormControlLabel value="today" control={<Radio size="small" />} label={<Typography variant="body2">Today</Typography>} />
-                <FormControlLabel value="yesterday" control={<Radio size="small" />} label={<Typography variant="body2">Yesterday</Typography>} />
-                <FormControlLabel value="custom" control={<Radio size="small" />} label={<Typography variant="body2">Custom Date</Typography>} />
-              </RadioGroup>
-            </FormControl>
-            {dateMode === 'custom' && (
-              <TextField label="Date" type="date" value={customDate} onChange={(e) => setCustomDate(e.target.value)}
-                size="small" sx={{ mb: 2, maxWidth: 200 }} InputLabelProps={{ shrink: true }} />
-            )}
-            <Divider sx={{ my: 2 }} />
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>Excel Export Range</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5, display: 'block' }}>
-              Attendance data from start date to end date
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField label="From" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} size="small" fullWidth InputLabelProps={{ shrink: true }} />
-              <TextField label="To" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} size="small" fullWidth InputLabelProps={{ shrink: true }} />
+
+            {/* Quick options */}
+            <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap', gap: 0.5 }}>
+              <Chip label="Today" size="small" onClick={() => setQuickDate('today')}
+                color={dateMode === 'single' && selectedDate === today() ? 'primary' : 'default'}
+                variant={dateMode === 'single' && selectedDate === today() ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 600 }} />
+              <Chip label="Yesterday" size="small" onClick={() => setQuickDate('yesterday')}
+                color={dateMode === 'single' && selectedDate === yesterday() ? 'primary' : 'default'}
+                variant={dateMode === 'single' && selectedDate === yesterday() ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 600 }} />
+              <Chip label="Full Semester" size="small" onClick={() => setQuickDate('semester')}
+                color={dateMode === 'range' && rangeStart === '2026-07-08' ? 'primary' : 'default'}
+                variant={dateMode === 'range' && rangeStart === '2026-07-08' ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 600 }} />
             </Stack>
+
+            <Divider sx={{ my: 2 }} />
+
+            {/* Mode toggle */}
+            <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+              <Chip
+                icon={<Calendar size={14} />}
+                label="Single Day"
+                size="small"
+                onClick={() => setDateMode('single')}
+                color={dateMode === 'single' ? 'primary' : 'default'}
+                variant={dateMode === 'single' ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 600 }}
+              />
+              <Chip
+                icon={<CalendarRange size={14} />}
+                label="Date Range"
+                size="small"
+                onClick={() => setDateMode('range')}
+                color={dateMode === 'range' ? 'primary' : 'default'}
+                variant={dateMode === 'range' ? 'filled' : 'outlined'}
+                sx={{ fontWeight: 600 }}
+              />
+            </Stack>
+
+            {/* Date inputs */}
+            {dateMode === 'single' ? (
+              <TextField
+                label="Date"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                size="small"
+                fullWidth
+                InputLabelProps={{ shrink: true }}
+                sx={{ maxWidth: 280 }}
+              />
+            ) : (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <TextField
+                  label="From"
+                  type="date"
+                  value={rangeStart}
+                  onChange={(e) => setRangeStart(e.target.value)}
+                  size="small"
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
+                />
+                <TextField
+                  label="To"
+                  type="date"
+                  value={rangeEnd}
+                  onChange={(e) => setRangeEnd(e.target.value)}
+                  size="small"
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
+                />
+              </Stack>
+            )}
+
+            {/* Selected date display */}
+            <Paper sx={{ mt: 2, p: 1.5, bgcolor: '#F8F9FA', borderRadius: 1.5, border: '1px solid #E7E5E4' }}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                {dateMode === 'single' ? 'Preview date & Excel export:' : 'Excel export range:'}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.25 }}>
+                {dateRangeLabel}
+              </Typography>
+            </Paper>
+
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 3 }}>
               <Button variant="contained" endIcon={<ChevronRight />} onClick={() => setActiveStep(1)} fullWidth={isMobile}
                 sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none' }}>
@@ -274,6 +359,7 @@ const Reports: React.FC = () => {
         </Card>
       )}
 
+      {/* Step 2: Select Sections */}
       {activeStep === 1 && (
         <Card sx={{ borderRadius: { xs: 2, md: 3 }, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
           <CardContent sx={{ p: { xs: 2, md: 3 } }}>
@@ -349,6 +435,7 @@ const Reports: React.FC = () => {
         </Card>
       )}
 
+      {/* Step 3: Preview & Download */}
       {activeStep === 2 && dailySummary && (
         <Box>
           <Paper sx={{ p: { xs: 2, md: 3 }, mb: 2, borderRadius: 2, border: '1px solid #E7E5E4', position: 'relative' }}>
@@ -362,6 +449,11 @@ const Reports: React.FC = () => {
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               *Date: {new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+              {dateMode === 'range' && (
+                <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                  (Export: {formatDateDisplay(rangeStart)} — {formatDateDisplay(rangeEnd)})
+                </Typography>
+              )}
             </Typography>
 
             {filteredSections.length === 0 ? (
@@ -477,7 +569,7 @@ const Reports: React.FC = () => {
               startIcon={downloading ? <CircularProgress size={16} color="inherit" /> : <Download size={16} />}
               onClick={handleDownload} disabled={downloading} fullWidth={isMobile}
               sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none', px: { xs: 2, md: 4 } }}>
-              {downloading ? 'Generating...' : 'Download Excel'}
+              {downloading ? 'Generating...' : `Download Excel (${exportStart} to ${exportEnd})`}
             </Button>
           </Box>
         </Box>
