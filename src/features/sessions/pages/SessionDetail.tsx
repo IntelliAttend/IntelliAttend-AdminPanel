@@ -44,12 +44,10 @@ const SessionDetail: React.FC = () => {
 
   const copyList = (type: 'present' | 'absent' | 'all') => {
     if (!session) return;
-    const sessionTime = session.started_at
-      ? new Date(session.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    const sessionDate = session.started_at
+      ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
       : 'N/A';
-    const course = session.course_name || session.course_code;
     const section = session.section_name || session.section_id;
-    const header = `${course} | ${section} | ${sessionTime}`;
 
     let records: SessionAttendanceRecord[];
     let label: string;
@@ -64,13 +62,14 @@ const SessionDetail: React.FC = () => {
       label = 'All';
     }
 
-    const lines = records.map((r) => {
+    const rolls = records.map((r) => {
       const roll = r.roll_number || r.student_id;
-      const name = r.student_name || '';
-      return `${roll}  ${name}  ${r.status.toUpperCase()}`;
+      const isLateral = roll.toLowerCase().startsWith('24n35') || roll.toLowerCase().startsWith('24n');
+      const digits = roll.slice(-2);
+      return isLateral ? `Le-${digits}` : digits;
     });
 
-    const text = `${header}\n${label}: ${records.length}\n\n${lines.join('\n')}`;
+    const text = `${section}\n${sessionDate}\n${type === 'absent' ? 'Morning Absentees' : label} :  ${rolls.join(', ')}\nAbsent : ${absentRecords.length}\nPresent : ${presentRecords.length}\nTotal : ${presentRecords.length + absentRecords.length}`;
     navigator.clipboard.writeText(text).then(() => {
       setCopiedType(type);
       setTimeout(() => setCopiedType(null), 2000);
