@@ -65,6 +65,7 @@ export interface SessionRecord {
   started_at?: string;
   created_at?: string;
   present_count?: number;
+  absent_count?: number;
 }
 
 export interface SessionAttendanceRecord {

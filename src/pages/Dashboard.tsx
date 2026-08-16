@@ -185,7 +185,16 @@ const Dashboard: React.FC = () => {
             ) : (
               <Stack spacing={1.5}>
                 {sessions.slice(0, 8).map((session) => (
-                  <Box key={session.id} sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2, bgcolor: theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)' }}>
+                  <Box
+                    key={session.id}
+                    onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
+                    sx={{
+                      display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2,
+                      bgcolor: theme.palette.mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)',
+                      cursor: 'pointer', transition: 'all 0.12s',
+                      '&:hover': { bgcolor: 'rgba(68,114,196,0.06)', borderColor: '#4472C4' },
+                    }}
+                  >
                     <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main', fontSize: 14 }}>
                       {session.subject_name?.[0] || 'S'}
                     </Avatar>
@@ -194,9 +203,17 @@ const Dashboard: React.FC = () => {
                         {session.subject_name || `Session`}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {session.room_id ? `Room ${session.room_id}` : 'No room'} • {session.present_count ?? 0} present
+                        {session.section_id} • {session.room_id || 'No room'}
                       </Typography>
                     </Box>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#16A34A' }}>
+                        {session.present_count ?? 0}P
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#DC2626' }}>
+                        {session.absent_count ?? 0}A
+                      </Typography>
+                    </Stack>
                     <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#00A36C', flexShrink: 0 }} />
                   </Box>
                 ))}

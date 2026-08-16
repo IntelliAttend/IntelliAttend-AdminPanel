@@ -101,6 +101,15 @@ export const Sessions: React.FC = () => {
       if (filterStatus !== 'All' && s.status !== filterStatus) return false
       if (filterType !== 'All' && s.session_type !== filterType) return false
       return true
+    }).sort((a, b) => {
+      // Active/Igniting first, then by time (newest first)
+      const statusOrder: Record<string, number> = { ACTIVE: 0, IGNITING: 1, CLOSED: 2, SCHEDULED: 3 }
+      const sa = statusOrder[a.status] ?? 9
+      const sb = statusOrder[b.status] ?? 9
+      if (sa !== sb) return sa - sb
+      const ta = a.started_at || a.created_at || ''
+      const tb = b.started_at || b.created_at || ''
+      return tb.localeCompare(ta)
     })
   }, [sessions, filterStatus, filterType])
 
@@ -346,6 +355,13 @@ export const Sessions: React.FC = () => {
                     <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Present</Typography>
                     <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem', color: session.present_count && session.present_count > 0 ? theme.palette.success.main : 'text.secondary' }}>
                       {session.present_count ?? 0}
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ minWidth: 60 }}>
+                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Absent</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem', color: session.absent_count && session.absent_count > 0 ? theme.palette.error.main : 'text.secondary' }}>
+                      {session.absent_count ?? 0}
                     </Typography>
                   </Box>
 
