@@ -64,7 +64,7 @@ const SessionDetail: React.FC = () => {
 
     const rolls = records.map((r) => {
       const roll = r.roll_number || r.student_id;
-      const isLateral = roll.toLowerCase().startsWith('24n35') || roll.toLowerCase().startsWith('24n');
+      const isLateral = roll.toUpperCase().includes('N35');
       const digits = roll.slice(-2);
       return isLateral ? `Le-${digits}` : digits;
     });
