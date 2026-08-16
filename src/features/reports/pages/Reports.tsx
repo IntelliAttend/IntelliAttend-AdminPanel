@@ -2,14 +2,13 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   Box, Typography, Card, CardContent, Button, Stack, TextField,
   CircularProgress, Alert, Chip, Checkbox, FormControlLabel,
-  Avatar, Divider, Table, TableBody, TableCell, TableContainer,
+  Divider, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Radio, RadioGroup, FormControl, FormLabel,
-  Stepper, Step, StepLabel,
+  Stepper, Step, StepLabel, Paper,
 } from '@mui/material';
 import {
-  Download, Users,
-  ChevronRight, ChevronLeft, Eye, BarChart3, CheckCircle2,
-  UserCheck, UserX,
+  Download, ChevronRight, ChevronLeft, Eye, BarChart3,
+  CheckCircle2, UserX, TrendingUp, TrendingDown,
 } from 'lucide-react';
 import { useSections, type SectionRecord } from '../../../hooks/useApi';
 import apiClient from '../../../config/apiClient';
@@ -51,16 +50,21 @@ interface StudentDetailsResponse {
 }
 
 const YEAR_MAP: Record<string, string> = { '2': 'II Year', '3': 'III Year', '4': 'IV Year' };
-const YEAR_COLORS: Record<string, { color: string; bg: string }> = {
-  'II Year': { color: '#7C3AED', bg: 'rgba(124, 58, 237, 0.12)' },
-  'III Year': { color: '#2563EB', bg: 'rgba(37, 99, 235, 0.12)' },
-  'IV Year': { color: '#059669', bg: 'rgba(5, 150, 105, 0.12)' },
-  'Other': { color: '#78716C', bg: '#F5F5F4' },
-};
 
 const getYearLabel = (name: string) => {
   const m = name.match(/(\d)[A-E]$/);
   return m ? (YEAR_MAP[m[1]] || 'Other') : 'Other';
+};
+
+const getShortName = (name: string) => {
+  const m = name.match(/CSE_AIML_(\d[A-E])$/);
+  return m ? `Year${m[1]}` : name;
+};
+
+const getPctColor = (pct: number) => {
+  if (pct >= 75) return '#16A34A';
+  if (pct >= 50) return '#D97706';
+  return '#DC2626';
 };
 
 const steps = ['Select Date', 'Select Sections', 'Preview & Download'];
@@ -191,8 +195,15 @@ const Reports: React.FC = () => {
     }
   };
 
+  const formatDate = (d: string) => {
+    return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    });
+  };
+
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
+      {/* Header */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
         <BarChart3 size={28} color="#4472C4" />
         <Box>
@@ -303,20 +314,16 @@ const Reports: React.FC = () => {
 
             {sortedYears.map((yr) => {
               const secs = yearGroups[yr] || [];
-              const yc = YEAR_COLORS[yr] || YEAR_COLORS['Other'];
               const allSelected = secs.every((s) => selectedSections.includes(s.id));
               return (
                 <Box key={yr} sx={{ mb: 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                    <Avatar sx={{ width: 22, height: 22, bgcolor: yc.bg, color: yc.color, fontSize: '0.55rem', fontWeight: 700 }}>
-                      {yr.charAt(0)}
-                    </Avatar>
                     <Typography variant="caption" sx={{ fontWeight: 700, color: '#57534E', fontSize: '0.72rem' }}>{yr}</Typography>
                     <Button size="small" onClick={() => toggleYear(yr)} sx={{ minWidth: 0, fontSize: '0.6rem', textTransform: 'none', color: '#A8A29E' }}>
                       {allSelected ? 'Clear' : 'All'}
                     </Button>
                   </Box>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 0.5, ml: 3.5 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 0.5, ml: 1.5 }}>
                     {secs.map((s) => (
                       <FormControlLabel
                         key={s.id}
@@ -361,77 +368,90 @@ const Reports: React.FC = () => {
       {/* Step 3: Preview & Download */}
       {activeStep === 2 && dailySummary && (
         <Box>
-          {/* Daily Summary Cards */}
-          <Card sx={{ borderRadius: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', mb: 2 }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Box>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    Attendance Summary — {new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {studentFilter === 'active' ? 'Active Students' : studentFilter === 'detained' ? 'Detained Students' : 'All Students'}
-                  </Typography>
-                </Box>
-                <Chip
-                  label={`${dailySummary.overall_percentage}%`}
-                  color={dailySummary.overall_percentage >= 75 ? 'success' : dailySummary.overall_percentage >= 50 ? 'warning' : 'error'}
-                  sx={{ fontWeight: 700, fontSize: '1rem', height: 36 }}
-                />
+          {/* Classroom-Style Summary */}
+          <Paper sx={{ p: 3, mb: 2, borderRadius: 2, border: '1px solid #E7E5E4' }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.3 }}>
+                  {studentFilter === 'active' ? 'Active' : studentFilter === 'detained' ? 'Detained' : 'All'} Students Attendance
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                  Date: {formatDate(dailySummary.date)}
+                </Typography>
               </Box>
+              <Chip
+                icon={dailySummary.overall_percentage >= 75 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+                label={`${dailySummary.overall_percentage}%`}
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '1.1rem',
+                  height: 40,
+                  bgcolor: dailySummary.overall_percentage >= 75 ? 'rgba(22,163,74,0.1)' : dailySummary.overall_percentage >= 50 ? 'rgba(217,119,6,0.1)' : 'rgba(220,38,38,0.1)',
+                  color: getPctColor(dailySummary.overall_percentage),
+                  border: `1px solid ${getPctColor(dailySummary.overall_percentage)}30`,
+                }}
+              />
+            </Box>
 
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(auto-fill, minmax(160px, 1fr))' }, gap: 1.5 }}>
-                {dailySummary.sections.map((sec) => {
-                  const yc = YEAR_COLORS[getYearLabel(sec.section_name)] || YEAR_COLORS['Other'];
-                  return (
-                    <Card
-                      key={sec.section_id}
-                      variant="outlined"
-                      onClick={() => { setPreviewSection(sec.section_id); loadStudentDetails(sec.section_id); }}
-                      sx={{
-                        borderRadius: 2, cursor: 'pointer', borderColor: previewSection === sec.section_id ? '#4472C4' : 'divider',
-                        transition: 'all 0.12s', '&:hover': { borderColor: '#4472C4', boxShadow: '0 2px 8px rgba(68,114,196,0.12)' },
-                      }}
-                    >
-                      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                          <Avatar sx={{ width: 24, height: 24, bgcolor: yc.bg, color: yc.color, fontSize: '0.5rem', fontWeight: 700 }}>
-                            {sec.section_name.slice(0, 2)}
-                          </Avatar>
-                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>{sec.section_name}</Typography>
-                        </Box>
-                        <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2, color: sec.percentage >= 75 ? '#16A34A' : sec.percentage >= 50 ? '#D97706' : '#DC2626' }}>
-                          {sec.present}/{sec.total_students}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
-                          {sec.percentage}% present · {sec.absent} absent
-                        </Typography>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </Box>
+            {/* Section Lines */}
+            <Box sx={{ mb: 2 }}>
+              {dailySummary.sections.map((sec) => {
+                const isSelected = previewSection === sec.section_id;
+                return (
+                  <Box
+                    key={sec.section_id}
+                    onClick={() => loadStudentDetails(sec.section_id)}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      py: 0.75,
+                      px: 1.5,
+                      mx: -1.5,
+                      cursor: 'pointer',
+                      borderRadius: 1,
+                      bgcolor: isSelected ? 'rgba(68,114,196,0.06)' : 'transparent',
+                      borderLeft: isSelected ? '3px solid #4472C4' : '3px solid transparent',
+                      '&:hover': { bgcolor: 'rgba(68,114,196,0.04)' },
+                      transition: 'all 0.12s',
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#1C1917', minWidth: 100 }}>
+                        {getShortName(sec.section_name)}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: getPctColor(sec.percentage), fontSize: '0.85rem' }}>
+                        {sec.present}/{sec.total_students}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box sx={{ width: 60, height: 4, bgcolor: '#E7E5E4', borderRadius: 2, overflow: 'hidden' }}>
+                        <Box sx={{ width: `${sec.percentage}%`, height: '100%', bgcolor: getPctColor(sec.percentage), borderRadius: 2 }} />
+                      </Box>
+                      <Typography variant="caption" sx={{ fontWeight: 600, color: getPctColor(sec.percentage), minWidth: 40, textAlign: 'right' }}>
+                        {sec.percentage}%
+                      </Typography>
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Box>
 
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mt: 2, p: 1.5, bgcolor: '#F8F9FA', borderRadius: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <Users size={16} color="#A8A29E" />
-                  <Typography variant="caption" sx={{ fontWeight: 600 }}>{dailySummary.total_students} total</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <UserCheck size={16} color="#16A34A" />
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: '#16A34A' }}>{dailySummary.total_present} present</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <UserX size={16} color="#DC2626" />
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: '#DC2626' }}>{dailySummary.total_absent} absent</Typography>
-                </Box>
-              </Box>
-            </CardContent>
-          </Card>
+            {/* Overall Total */}
+            <Divider sx={{ my: 1.5 }} />
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="body2" sx={{ fontWeight: 800, color: '#1C1917' }}>
+                Total Count
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 800, color: getPctColor(dailySummary.overall_percentage) }}>
+                {dailySummary.total_present}/{dailySummary.total_students} ({dailySummary.overall_percentage}%)
+              </Typography>
+            </Box>
+          </Paper>
 
           {/* Student Details Table */}
           {studentDetails && (
-            <Card sx={{ borderRadius: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', mb: 2 }}>
+            <Card sx={{ borderRadius: 2, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', mb: 2 }}>
               <CardContent sx={{ p: 2.5 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -440,7 +460,7 @@ const Reports: React.FC = () => {
                   <Chip label={`${studentDetails.dates.length} days`} size="small" variant="outlined" />
                 </Box>
 
-                <TableContainer sx={{ maxHeight: 400, border: '1px solid #E7E5E4', borderRadius: 1 }}>
+                <TableContainer sx={{ maxHeight: 500, border: '1px solid #E7E5E4', borderRadius: 1 }}>
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
@@ -448,7 +468,7 @@ const Reports: React.FC = () => {
                         <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4' }}>Roll No</TableCell>
                         <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4' }}>Name</TableCell>
                         {studentDetails.dates.map((d) => (
-                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.6rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5, minWidth: 36 }}>
+                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.6rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5, minWidth: 32 }}>
                             {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
                           </TableCell>
                         ))}
@@ -477,7 +497,7 @@ const Reports: React.FC = () => {
                             );
                           })}
                           <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>{s.present_days}</TableCell>
-                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: s.percentage >= 75 ? '#16A34A' : '#DC2626' }}>{s.percentage}%</TableCell>
+                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage) }}>{s.percentage}%</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
