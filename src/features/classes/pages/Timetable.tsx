@@ -365,6 +365,86 @@ const Timetable: React.FC = () => {
     return cols
   }, [slotDefinitions, filteredClasses])
 
+  // Pre-compute render plan per day: identifies lab groups for colspan merge
+  // Output always has exactly gridColumns.length entries (one per column)
+  const renderPlan = React.useMemo(() => {
+    type PlanEntry = {
+      type: 'break' | 'single' | 'lab-start' | 'lab-skip'
+      colIdx: number
+      slot?: ClassData
+      col?: typeof gridColumns[0]
+      span?: number
+    }
+    const plan: Record<string, PlanEntry[]> = {}
+
+    for (const day of DAYS_LIST) {
+      const dayPlan: PlanEntry[] = []
+      const labCovered = new Set<number>() // columns already absorbed by a lab group
+
+      for (let colIdx = 0; colIdx < gridColumns.length; colIdx++) {
+        const col = gridColumns[colIdx]
+
+        // Already absorbed by a lab group — insert a skip entry so column count stays correct
+        if (labCovered.has(colIdx)) {
+          dayPlan.push({ type: 'lab-skip', colIdx })
+          continue
+        }
+
+        if (col.type === 'break') {
+          dayPlan.push({ type: 'break', colIdx, col })
+          continue
+        }
+
+        // Find classes matching this day+column (across all filtered sections)
+        const matching = filteredClasses.filter((c) => {
+          if (c.dayOfWeek !== day) return false
+          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) return true
+          return c.startTime === col.startTime && c.endTime === col.endTime
+        })
+
+        if (matching.length === 0) {
+          dayPlan.push({ type: 'single', colIdx, col })
+          continue
+        }
+
+        // Detect multi-hour lab group: consecutive slot columns with same subject
+        let labSpan = 1
+        const firstSubj = matching[0].subjectCode || matching[0].subjectName
+        if (matching[0].slotType === 'lab') {
+          for (let next = colIdx + 1; next < gridColumns.length; next++) {
+            const nextCol = gridColumns[next]
+            if (nextCol.type === 'break') break
+            const nextMatch = filteredClasses.find((c) => {
+              if (c.dayOfWeek !== day) return false
+              if (c.slotDefId && nextCol.slotDefId && c.slotDefId === nextCol.slotDefId) return true
+              return c.startTime === nextCol.startTime && c.endTime === nextCol.endTime
+            })
+            if (nextMatch && nextMatch.slotType === 'lab' &&
+                (nextMatch.subjectCode || nextMatch.subjectName) === firstSubj) {
+              labSpan++
+            } else {
+              break
+            }
+          }
+        }
+
+        if (labSpan > 1) {
+          dayPlan.push({ type: 'lab-start', colIdx, slot: matching[0], col, span: labSpan })
+          // Mark absorbed columns so they produce lab-skip entries
+          for (let s = 1; s < labSpan; s++) {
+            labCovered.add(colIdx + s)
+          }
+        } else {
+          dayPlan.push({ type: 'single', colIdx, slot: matching[0], col })
+        }
+      }
+
+      plan[day] = dayPlan
+    }
+
+    return plan
+  }, [gridColumns, filteredClasses])
+
   const handleOpen = (slot?: ClassData) => {
     if (slot) {
       setEditingSlot(slot)
@@ -921,13 +1001,12 @@ const Timetable: React.FC = () => {
                           day.substring(0, 3).toUpperCase()}
                       </TableCell>
 
-                      {gridColumns.map((col, colIdx) => {
-                        if (col.type === 'break') {
-                          // Render break cell with rowSpan={6} ONLY on the first day row
+                      {(renderPlan[day] || []).map((entry) => {
+                        if (entry.type === 'break') {
                           if (dayIdx === 0) {
                             return (
                               <TableCell
-                                key={colIdx}
+                                key={`break-${entry.colIdx}`}
                                 rowSpan={6}
                                 align="center"
                                 sx={{
@@ -945,27 +1024,26 @@ const Timetable: React.FC = () => {
                                   userSelect: 'none',
                                 }}
                               >
-                                {col.label}
+                                {entry.col?.label}
                               </TableCell>
                             )
                           }
                           return null
                         }
 
-                        // Slot cell: Match on slotDefId or timing
-                        const slot = filteredClasses.find((c) => {
-                          const dayMatch = c.dayOfWeek === day
-                          if (!dayMatch) return false
-                          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) {
-                            return true
-                          }
-                          return c.startTime === col.startTime && c.endTime === col.endTime
-                        })
+                        if (entry.type === 'lab-skip') {
+                          return null
+                        }
+
+                        const slot = entry.slot || null
+                        const col = entry.col || gridColumns[entry.colIdx]
+                        const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1
 
                         return (
                           <TableCell
-                            key={colIdx}
+                            key={`cell-${entry.colIdx}`}
                             align="center"
+                            colSpan={isLabGroup ? entry.span : 1}
                             onClick={() => {
                               if (slot) {
                                 handleDetailOpen(slot)
@@ -983,6 +1061,11 @@ const Timetable: React.FC = () => {
                               bgcolor: slot
                                 ? alpha(theme.palette.primary.main, 0.01)
                                 : 'transparent',
+                              ...(isLabGroup && {
+                                bgcolor: alpha(theme.palette.secondary.main, 0.04),
+                                border: `2px solid ${alpha(theme.palette.secondary.main, 0.3)}`,
+                                borderRadius: 1,
+                              }),
                               '&:hover': {
                                 bgcolor: slot
                                   ? alpha(theme.palette.primary.main, 0.06)
@@ -1004,13 +1087,21 @@ const Timetable: React.FC = () => {
                                     sx={{
                                       fontWeight: 800,
                                       color: isLab ? 'secondary.main' : 'primary.main',
-                                      fontSize: '0.9rem',
+                                      fontSize: isLabGroup ? '1rem' : '0.9rem',
                                       letterSpacing: '0.03em',
                                       transition: 'transform 0.2s ease-in-out',
                                     }}
                                   >
                                     {getSubjectShortName(slot.subjectName, slot.subjectCode)}
                                   </Typography>
+                                  {isLabGroup && (
+                                    <Typography
+                                      variant="caption"
+                                      sx={{ display: 'block', color: 'secondary.main', fontWeight: 700, fontSize: '0.6rem', mt: 0.3 }}
+                                    >
+                                      {entry.span}h Lab
+                                    </Typography>
+                                  )}
                                   {slot.overrideFacultyId ? (
                                     <Chip
                                       size="small"
