@@ -67,6 +67,7 @@ import StudentTimetable from '@features/student-self/pages/StudentTimetable'
 import StudentAttendance from '@features/student-self/pages/StudentAttendance'
 import Curriculum from '@pages/Curriculum'
 import Allocation from '@pages/Allocation'
+import Reports from '@features/reports/pages/Reports'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -317,6 +318,7 @@ function App() {
                 <Route path="boards"                element={<BoardAssignment />} />
                 <Route path="curriculum"            element={<Curriculum />} />
                 <Route path="allocation"            element={<Allocation />} />
+                <Route path="reports"               element={<Reports />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
