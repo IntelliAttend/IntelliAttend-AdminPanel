@@ -28,19 +28,33 @@ const SessionDetail: React.FC = () => {
 
   const { data: session, isLoading, error, refetch } = useSessionDetail(sessionId);
 
+  const sortByRoll = (a: SessionAttendanceRecord, b: SessionAttendanceRecord) => {
+    const ra = (a.roll_number || a.student_id).toUpperCase();
+    const rb = (b.roll_number || b.student_id).toUpperCase();
+    const isLa = ra.includes('N35');
+    const isLb = rb.includes('N35');
+    if (isLa !== isLb) return isLa ? 1 : -1; // regular first, lateral last
+    const da = ra.slice(-2);
+    const db = rb.slice(-2);
+    return da.localeCompare(db);
+  };
+
   const presentRecords = useMemo(() => {
     if (!session) return [];
-    return session.attendance_records
-      .filter((r) => r.status === 'present')
-      .sort((a, b) => (a.roll_number || '').localeCompare(b.roll_number || ''));
+    return session.attendance_records.filter((r) => r.status === 'present').sort(sortByRoll);
   }, [session]);
 
   const absentRecords = useMemo(() => {
     if (!session) return [];
-    return session.attendance_records
-      .filter((r) => r.status === 'absent')
-      .sort((a, b) => (a.roll_number || '').localeCompare(b.roll_number || ''));
+    return session.attendance_records.filter((r) => r.status === 'absent').sort(sortByRoll);
   }, [session]);
+
+  const getRollDisplay = (r: SessionAttendanceRecord) => {
+    const roll = r.roll_number || r.student_id;
+    const isLateral = roll.toUpperCase().includes('N35');
+    const digits = roll.slice(-2);
+    return isLateral ? `Le-${digits}` : digits;
+  };
 
   const copyList = (type: 'present' | 'absent' | 'all') => {
     if (!session) return;
@@ -49,28 +63,24 @@ const SessionDetail: React.FC = () => {
       : 'N/A';
     const section = session.section_name || session.section_id;
 
-    let records: SessionAttendanceRecord[];
-    let label: string;
-    if (type === 'present') {
-      records = presentRecords;
-      label = 'Present';
-    } else if (type === 'absent') {
-      records = absentRecords;
-      label = 'Absent';
-    } else {
-      records = [...presentRecords, ...absentRecords];
-      label = 'All';
+    const lines = [section, sessionDate, ''];
+
+    if (type === 'all' || type === 'absent') {
+      const rolls = absentRecords.map(getRollDisplay);
+      lines.push(`Absentees :  ${rolls.join(', ')}`);
+      lines.push('');
+    }
+    if (type === 'all' || type === 'present') {
+      const rolls = presentRecords.map(getRollDisplay);
+      lines.push(`Present :  ${rolls.join(', ')}`);
+      lines.push('');
     }
 
-    const rolls = records.map((r) => {
-      const roll = r.roll_number || r.student_id;
-      const isLateral = roll.toUpperCase().includes('N35');
-      const digits = roll.slice(-2);
-      return isLateral ? `Le-${digits}` : digits;
-    });
+    lines.push(`Absent : ${absentRecords.length}`);
+    lines.push(`Present : ${presentRecords.length}`);
+    lines.push(`Total : ${presentRecords.length + absentRecords.length}`);
 
-    const text = `${section}\n${sessionDate}\n${type === 'absent' ? 'Morning Absentees' : label} :  ${rolls.join(', ')}\nAbsent : ${absentRecords.length}\nPresent : ${presentRecords.length}\nTotal : ${presentRecords.length + absentRecords.length}`;
-    navigator.clipboard.writeText(text).then(() => {
+    navigator.clipboard.writeText(lines.join('\n')).then(() => {
       setCopiedType(type);
       setTimeout(() => setCopiedType(null), 2000);
     });
@@ -243,7 +253,7 @@ const SessionDetail: React.FC = () => {
                       Student Attendance ({session.attendance_records.length})
                     </Typography>
                   </Box>
-                  <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all (with details)'}>
+                  <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
                     <IconButton size="small" onClick={() => copyList('all')}>
                       {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
                     </IconButton>
@@ -312,7 +322,10 @@ const SessionDetail: React.FC = () => {
 
 // Student Box Component
 const StudentBox: React.FC<{ record: SessionAttendanceRecord; navigate: (path: string) => void }> = ({ record, navigate }) => {
-  const rollDigits = record.roll_number ? record.roll_number.slice(-2) : record.student_id.slice(-2);
+  const roll = record.roll_number || record.student_id;
+  const isLateral = roll.toUpperCase().includes('N35');
+  const digits = roll.slice(-2);
+  const display = isLateral ? `Le-${digits}` : digits;
   const isPresent = record.status === 'present';
   return (
     <Box
@@ -328,7 +341,7 @@ const StudentBox: React.FC<{ record: SessionAttendanceRecord; navigate: (path: s
       }}
     >
       <Typography variant="h6" sx={{ fontWeight: 700, color: isPresent ? 'success.main' : 'error.main', lineHeight: 1 }}>
-        {rollDigits}
+        {display}
       </Typography>
       <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
         {record.student_name || record.roll_number || record.student_id}
