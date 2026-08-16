@@ -396,10 +396,11 @@ const Timetable: React.FC = () => {
         }
 
         // Find classes matching this day+column (across all filtered sections)
+        // Match if: slotDefId matches, OR class time range covers this period
         const matching = filteredClasses.filter((c) => {
           if (c.dayOfWeek !== day) return false
           if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) return true
-          return c.startTime === col.startTime && c.endTime === col.endTime
+          return c.startTime <= col.startTime && c.endTime >= col.endTime
         })
 
         if (matching.length === 0) {
@@ -417,7 +418,7 @@ const Timetable: React.FC = () => {
             const nextMatch = filteredClasses.find((c) => {
               if (c.dayOfWeek !== day) return false
               if (c.slotDefId && nextCol.slotDefId && c.slotDefId === nextCol.slotDefId) return true
-              return c.startTime === nextCol.startTime && c.endTime === nextCol.endTime
+              return c.startTime <= nextCol.startTime && c.endTime >= nextCol.endTime
             })
             if (nextMatch && nextMatch.slotType === 'lab' &&
                 (nextMatch.subjectCode || nextMatch.subjectName) === firstSubj) {
