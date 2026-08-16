@@ -4,7 +4,7 @@ import {
   CircularProgress, Alert, Chip, Divider, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Radio, RadioGroup, FormControl,
   FormLabel, FormControlLabel, Stepper, Step, StepLabel, Paper, Avatar,
-  IconButton, Tooltip,
+  IconButton, Tooltip, useMediaQuery, useTheme,
 } from '@mui/material';
 import {
   Download, ChevronRight, ChevronLeft, Eye, BarChart3, CheckCircle2,
@@ -76,6 +76,8 @@ const getPctColor = (pct: number) => {
 const steps = ['Select Date', 'Select Sections', 'Preview & Download'];
 
 const Reports: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { data: sections } = useSections();
   const [activeStep, setActiveStep] = useState(0);
 
@@ -90,6 +92,7 @@ const Reports: React.FC = () => {
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null);
   const [studentDetails, setStudentDetails] = useState<StudentDetailsResponse | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
   const [previewSection, setPreviewSection] = useState<string>('');
@@ -130,6 +133,21 @@ const Reports: React.FC = () => {
     );
   };
 
+  const loadStudentDetailsFor = async (sectionId: string) => {
+    setPreviewSection(sectionId);
+    setLoadingDetails(true);
+    try {
+      const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+        params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+      });
+      setStudentDetails(res.data);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to load student details');
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
   const loadPreview = useCallback(async () => {
     if (selectedSections.length === 0) { setError('Select at least one section'); return; }
     setLoadingPreview(true);
@@ -139,14 +157,8 @@ const Reports: React.FC = () => {
         params: { target_date: targetDate, student_filter: studentFilter },
       });
       setDailySummary(summaryRes.data);
-
-      const firstSection = selectedSections[0];
-      setPreviewSection(firstSection);
-      const detailsRes = await apiClient.get('/api/v2/admin/reports/student-details', {
-        params: { section_id: firstSection, start_date: startDate, end_date: endDate, student_filter: studentFilter },
-      });
-      setStudentDetails(detailsRes.data);
       setActiveStep(2);
+      loadStudentDetailsFor(selectedSections[0]);
     } catch (err: any) {
       setError(err.response?.data?.detail || err.message || 'Failed to load data');
     } finally {
@@ -154,18 +166,9 @@ const Reports: React.FC = () => {
     }
   }, [selectedSections, targetDate, studentFilter, startDate, endDate]);
 
-  const loadStudentDetails = async (sectionId: string) => {
-    setPreviewSection(sectionId);
-    try {
-      const res = await apiClient.get('/api/v2/admin/reports/student-details', {
-        params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
-      });
-      setStudentDetails(res.data);
-    } catch {}
-  };
-
   const handleDownload = async () => {
     setDownloading(true);
+    setError('');
     try {
       const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
         params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
@@ -183,78 +186,69 @@ const Reports: React.FC = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
-      setError(err.message || 'Download failed');
-    } finally {
-      setDownloading(false);
-    }
+      if (err.response?.data instanceof Blob) {
+        try { const t = await err.response.data.text(); setError(JSON.parse(t).detail || 'Download failed'); }
+        catch { setError('Download failed'); }
+      } else { setError(err.response?.data?.detail || err.message || 'Download failed'); }
+    } finally { setDownloading(false); }
   };
 
-  // Build copyable text in classroom format
   const getCopyText = () => {
     if (!dailySummary) return '';
     const filtered = dailySummary.sections.filter((s) => selectedSections.includes(s.section_id));
     if (filtered.length === 0) return '';
-
-    // Determine title from selected sections
     const years = new Set(filtered.map((s) => getYearConfig(s.section_name).label));
     const title = years.size === 1 ? `${Array.from(years)[0]} Attendance` : 'Attendance Summary';
-
-    const dateStr = new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-    });
-
+    const dateStr = new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students}`);
-    const totalPresent = filtered.reduce((sum, s) => sum + s.present, 0);
-    const totalStudents = filtered.reduce((sum, s) => sum + s.total_students, 0);
-    const pct = totalStudents > 0 ? ((totalPresent / totalStudents) * 100).toFixed(1) : '0';
-
-    return `${title}\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total Count : ${totalPresent}/${totalStudents} (${pct})*`;
+    const tp = filtered.reduce((s, x) => s + x.present, 0);
+    const ts = filtered.reduce((s, x) => s + x.total_students, 0);
+    const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0';
+    return `${title}\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total Count : ${tp}/${ts} (${pct})*`;
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(getCopyText());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard.writeText(getCopyText()).then(() => {
+      setCopied(true); setTimeout(() => setCopied(false), 2000);
+    }).catch(() => setError('Failed to copy'));
   };
 
-  // Filter sections for preview
   const filteredSections = useMemo(() => {
     if (!dailySummary) return [];
     return dailySummary.sections.filter((s) => selectedSections.includes(s.section_id));
   }, [dailySummary, selectedSections]);
 
   const filteredTotal = useMemo(() => {
-    const present = filteredSections.reduce((sum, s) => sum + s.present, 0);
-    const total = filteredSections.reduce((sum, s) => sum + s.total_students, 0);
+    const present = filteredSections.reduce((s, x) => s + x.present, 0);
+    const total = filteredSections.reduce((s, x) => s + x.total_students, 0);
     return { present, total, pct: total > 0 ? ((present / total) * 100).toFixed(1) : '0' };
   }, [filteredSections]);
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-        <BarChart3 size={28} color="#4472C4" />
+    <Box sx={{ p: { xs: 1.5, sm: 2, md: 3 }, maxWidth: 1200, mx: 'auto' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 1.5 }, mb: { xs: 2, md: 3 } }}>
+        <BarChart3 size={isMobile ? 22 : 28} color="#4472C4" />
         <Box>
-          <Typography variant="h5" sx={{ fontWeight: 800 }}>Attendance Reports</Typography>
-          <Typography variant="caption" color="text.secondary">View, analyze, and export attendance data</Typography>
+          <Typography variant={isMobile ? 'h6' : 'h5'} sx={{ fontWeight: 800 }}>Attendance Reports</Typography>
+          {!isMobile && <Typography variant="caption" color="text.secondary">View, analyze, and export attendance data</Typography>}
         </Box>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
-      <Stepper activeStep={activeStep} sx={{ mb: 3 }}>
+      <Stepper activeStep={activeStep} sx={{ mb: { xs: 2, md: 3 } }} alternativeLabel={isMobile}>
         {steps.map((label) => (<Step key={label}><StepLabel>{label}</StepLabel></Step>))}
       </Stepper>
 
-      {/* Step 1: Select Date */}
       {activeStep === 0 && (
-        <Card sx={{ borderRadius: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
-          <CardContent sx={{ p: 3 }}>
+        <Card sx={{ borderRadius: { xs: 2, md: 3 }, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+          <CardContent sx={{ p: { xs: 2, md: 3 } }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>Select Date</Typography>
             <FormControl component="fieldset" sx={{ mb: 2 }}>
-              <RadioGroup row value={dateMode} onChange={(e) => setDateMode(e.target.value as any)}>
-                <FormControlLabel value="today" control={<Radio />} label="Today" />
-                <FormControlLabel value="yesterday" control={<Radio />} label="Yesterday" />
-                <FormControlLabel value="custom" control={<Radio />} label="Custom Date" />
+              <RadioGroup row={!isMobile} value={dateMode} onChange={(e) => setDateMode(e.target.value as any)}>
+                <FormControlLabel value="today" control={<Radio size="small" />} label={<Typography variant="body2">Today</Typography>} />
+                <FormControlLabel value="yesterday" control={<Radio size="small" />} label={<Typography variant="body2">Yesterday</Typography>} />
+                <FormControlLabel value="custom" control={<Radio size="small" />} label={<Typography variant="body2">Custom Date</Typography>} />
               </RadioGroup>
             </FormControl>
             {dateMode === 'custom' && (
@@ -262,16 +256,16 @@ const Reports: React.FC = () => {
                 size="small" sx={{ mb: 2, maxWidth: 200 }} InputLabelProps={{ shrink: true }} />
             )}
             <Divider sx={{ my: 2 }} />
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>Excel Export Range</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>Excel Export Range</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5, display: 'block' }}>
-              The Excel will include attendance data from start date to end date
+              Attendance data from start date to end date
             </Typography>
-            <Stack direction="row" spacing={1.5}>
-              <TextField label="From" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} size="small" InputLabelProps={{ shrink: true }} />
-              <TextField label="To" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} size="small" InputLabelProps={{ shrink: true }} />
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField label="From" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} size="small" fullWidth InputLabelProps={{ shrink: true }} />
+              <TextField label="To" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} size="small" fullWidth InputLabelProps={{ shrink: true }} />
             </Stack>
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 3 }}>
-              <Button variant="contained" endIcon={<ChevronRight />} onClick={() => setActiveStep(1)}
+              <Button variant="contained" endIcon={<ChevronRight />} onClick={() => setActiveStep(1)} fullWidth={isMobile}
                 sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none' }}>
                 Next: Select Sections
               </Button>
@@ -280,11 +274,10 @@ const Reports: React.FC = () => {
         </Card>
       )}
 
-      {/* Step 2: Select Sections */}
       {activeStep === 1 && (
-        <Card sx={{ borderRadius: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
-          <CardContent sx={{ p: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Card sx={{ borderRadius: { xs: 2, md: 3 }, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+          <CardContent sx={{ p: { xs: 2, md: 3 } }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Select Sections</Typography>
               <Stack direction="row" spacing={1}>
                 <Chip label="All" size="small" onClick={() => setSelectedSections((sections || []).map((s) => s.id))}
@@ -293,51 +286,37 @@ const Reports: React.FC = () => {
                 <Chip label="Clear" size="small" onClick={() => setSelectedSections([])} variant="outlined" sx={{ fontWeight: 600 }} />
               </Stack>
             </Box>
-
             {sortedYears.map((yr) => {
               const secs = yearGroups[yr] || [];
               const yc = secs[0] ? getYearConfig(secs[0].name) : { label: yr, short: yr, color: '#78716C', bg: '#F5F5F4' };
               const allSelected = secs.every((s) => selectedSections.includes(s.id));
               return (
-                <Box key={yr} sx={{ mb: 3 }}>
+                <Box key={yr} sx={{ mb: 2.5 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, color: yc.color }}>{yr}</Typography>
-                    <Button size="small" onClick={() => toggleYear(yr)}
-                      sx={{ minWidth: 0, fontSize: '0.65rem', textTransform: 'none', color: '#A8A29E' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, color: yc.color, fontSize: { xs: '0.8rem', md: '0.875rem' } }}>{yr}</Typography>
+                    <Button size="small" onClick={() => toggleYear(yr)} sx={{ minWidth: 0, fontSize: '0.65rem', textTransform: 'none', color: '#A8A29E' }}>
                       {allSelected ? 'Clear' : 'Select All'}
                     </Button>
                   </Box>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(auto-fill, minmax(160px, 1fr))', sm: 'repeat(auto-fill, minmax(180px, 1fr))' }, gap: 1.5 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(auto-fill, minmax(140px, 1fr))', sm: 'repeat(auto-fill, minmax(160px, 1fr))', md: 'repeat(auto-fill, minmax(180px, 1fr))' }, gap: { xs: 1, md: 1.5 } }}>
                     {secs.map((s) => {
                       const isSelected = selectedSections.includes(s.id);
                       return (
-                        <Card
-                          key={s.id}
-                          variant="outlined"
-                          onClick={() => toggleSection(s.id)}
-                          sx={{
-                            borderRadius: 2, cursor: 'pointer',
-                            borderColor: isSelected ? yc.color : 'divider',
-                            bgcolor: isSelected ? yc.bg : 'transparent',
-                            transition: 'all 0.12s',
-                            '&:hover': { borderColor: yc.color, boxShadow: `0 2px 8px ${yc.color}20` },
-                          }}
-                        >
-                          <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                        <Card key={s.id} variant="outlined" onClick={() => toggleSection(s.id)} sx={{
+                          borderRadius: 2, cursor: 'pointer',
+                          borderColor: isSelected ? yc.color : 'divider',
+                          bgcolor: isSelected ? yc.bg : 'transparent',
+                          transition: 'all 0.12s',
+                          '&:hover': { borderColor: yc.color, boxShadow: `0 2px 8px ${yc.color}20` },
+                        }}>
+                          <CardContent sx={{ p: { xs: 1, md: 1.5 }, '&:last-child': { pb: { xs: 1, md: 1.5 } } }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Avatar sx={{
-                                width: 32, height: 32,
-                                bgcolor: isSelected ? yc.color : yc.bg,
-                                color: isSelected ? '#fff' : yc.color,
-                                fontSize: '0.6rem', fontWeight: 700,
-                              }}>
+                              <Avatar sx={{ width: { xs: 28, md: 32 }, height: { xs: 28, md: 32 }, bgcolor: isSelected ? yc.color : yc.bg, color: isSelected ? '#fff' : yc.color, fontSize: '0.6rem', fontWeight: 700 }}>
                                 {s.name.slice(-2)}
                               </Avatar>
-                              <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>{s.name}</Typography>
-                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
-                                  {s.student_count} students
-                                </Typography>
+                              <Box sx={{ minWidth: 0 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 700, fontSize: { xs: '0.7rem', md: '0.8rem' }, lineHeight: 1.2 }}>{s.name}</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem' }}>{s.student_count} students</Typography>
                               </Box>
                             </Box>
                           </CardContent>
@@ -348,122 +327,141 @@ const Reports: React.FC = () => {
                 </Box>
               );
             })}
-
             <Divider sx={{ my: 2 }} />
             <FormControl component="fieldset">
               <FormLabel sx={{ fontSize: '0.8rem', fontWeight: 600 }}>Student Filter</FormLabel>
-              <RadioGroup row value={studentFilter} onChange={(e) => setStudentFilter(e.target.value as any)}>
-                <FormControlLabel value="active" control={<Radio />} label={<Typography variant="caption">Active Students</Typography>} />
-                <FormControlLabel value="detained" control={<Radio />} label={<Typography variant="caption">Detained Only</Typography>} />
-                <FormControlLabel value="all" control={<Radio />} label={<Typography variant="caption">All Students</Typography>} />
+              <RadioGroup row={!isMobile} value={studentFilter} onChange={(e) => setStudentFilter(e.target.value as any)}>
+                <FormControlLabel value="active" control={<Radio size="small" />} label={<Typography variant="caption">Active</Typography>} />
+                <FormControlLabel value="detained" control={<Radio size="small" />} label={<Typography variant="caption">Detained</Typography>} />
+                <FormControlLabel value="all" control={<Radio size="small" />} label={<Typography variant="caption">All</Typography>} />
               </RadioGroup>
             </FormControl>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 3 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 3, gap: 1 }}>
               <Button startIcon={<ChevronLeft />} onClick={() => setActiveStep(0)} sx={{ textTransform: 'none' }}>Back</Button>
-              <Button variant="contained" endIcon={<Eye />} onClick={loadPreview}
+              <Button variant="contained" endIcon={<Eye />} onClick={loadPreview} fullWidth={isMobile}
                 disabled={selectedSections.length === 0 || loadingPreview}
                 startIcon={loadingPreview ? <CircularProgress size={16} color="inherit" /> : undefined}
                 sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none' }}>
-                {loadingPreview ? 'Loading...' : 'Preview Data'}
+                {loadingPreview ? 'Loading...' : `Preview (${selectedSections.length})`}
               </Button>
             </Box>
           </CardContent>
         </Card>
       )}
 
-      {/* Step 3: Preview & Download */}
       {activeStep === 2 && dailySummary && (
         <Box>
-          {/* Classroom-Style Summary */}
-          <Paper sx={{ p: 3, mb: 2, borderRadius: 2, border: '1px solid #E7E5E4', position: 'relative' }}>
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 2, borderRadius: 2, border: '1px solid #E7E5E4', position: 'relative' }}>
             <Tooltip title={copied ? 'Copied!' : 'Copy as text'}>
-              <IconButton onClick={handleCopy} size="small" sx={{ position: 'absolute', top: 12, right: 12 }}>
+              <IconButton onClick={handleCopy} size="small" sx={{ position: 'absolute', top: { xs: 8, md: 12 }, right: { xs: 8, md: 12 } }}>
                 {copied ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
               </IconButton>
             </Tooltip>
-
-            <Typography variant="h6" sx={{ fontWeight: 800, mb: 0.5 }}>
+            <Typography variant="h6" sx={{ fontWeight: 800, mb: 0.5, pr: 4 }}>
               {[...new Set(filteredSections.map((s) => getYearConfig(s.section_name).label))].join(' & ')} Attendance
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               *Date: {new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
             </Typography>
 
-            {filteredSections.map((sec) => (
-              <Box
-                key={sec.section_id}
-                onClick={() => loadStudentDetails(sec.section_id)}
-                sx={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  py: 0.5, px: 1, mx: -1, cursor: 'pointer', borderRadius: 1,
-                  bgcolor: previewSection === sec.section_id ? 'rgba(68,114,196,0.06)' : 'transparent',
-                  '&:hover': { bgcolor: 'rgba(68,114,196,0.04)' },
-                }}
-              >
-                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                  {getShortSectionName(sec.section_name)} - {sec.present}/{sec.total_students}
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700, color: getPctColor(sec.percentage), fontSize: '0.85rem' }}>
-                  {sec.percentage}%
-                </Typography>
-              </Box>
-            ))}
-
-            <Divider sx={{ my: 1.5 }} />
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                *Total Count
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 800, color: getPctColor(parseFloat(filteredTotal.pct)) }}>
-                {filteredTotal.present}/{filteredTotal.total} ({filteredTotal.pct}%)
-              </Typography>
-            </Box>
+            {filteredSections.length === 0 ? (
+              <Alert severity="info" sx={{ mb: 1 }}>No attendance data found for this date. Sessions may not have been conducted yet.</Alert>
+            ) : (
+              <>
+                {filteredSections.map((sec) => (
+                  <Box key={sec.section_id} onClick={() => loadStudentDetailsFor(sec.section_id)}
+                    sx={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                      py: 0.5, px: 1, mx: -1, cursor: 'pointer', borderRadius: 1,
+                      bgcolor: previewSection === sec.section_id ? 'rgba(68,114,196,0.06)' : 'transparent',
+                      borderLeft: previewSection === sec.section_id ? '3px solid #4472C4' : '3px solid transparent',
+                      '&:hover': { bgcolor: 'rgba(68,114,196,0.04)' },
+                    }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: { xs: '0.8rem', md: '0.9rem' } }}>
+                      {getShortSectionName(sec.section_name)} - {sec.present}/{sec.total_students}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700, color: getPctColor(sec.percentage), fontSize: { xs: '0.75rem', md: '0.85rem' } }}>
+                      {sec.percentage}%
+                    </Typography>
+                  </Box>
+                ))}
+                <Divider sx={{ my: 1.5 }} />
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 800 }}>*Total Count</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: getPctColor(parseFloat(filteredTotal.pct)) }}>
+                    {filteredTotal.present}/{filteredTotal.total} ({filteredTotal.pct}%)
+                  </Typography>
+                </Box>
+              </>
+            )}
           </Paper>
 
-          {/* Student Details Table */}
-          {studentDetails && (
+          {filteredSections.length > 1 && (
+            <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap', gap: 0.5 }}>
+              {filteredSections.map((sec) => {
+                const yc = getYearConfig(sec.section_name);
+                const isActive = previewSection === sec.section_id;
+                return (
+                  <Chip key={sec.section_id} label={getShortSectionName(sec.section_name)} size="small"
+                    onClick={() => loadStudentDetailsFor(sec.section_id)}
+                    sx={{
+                      fontWeight: 600, fontSize: '0.7rem',
+                      bgcolor: isActive ? yc.color : 'transparent',
+                      color: isActive ? '#fff' : yc.color,
+                      border: `1px solid ${yc.color}`,
+                      '&:hover': { bgcolor: isActive ? yc.color : yc.bg },
+                    }} />
+                );
+              })}
+            </Stack>
+          )}
+
+          {loadingDetails && (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+              <CircularProgress size={28} />
+            </Box>
+          )}
+
+          {!loadingDetails && studentDetails && (
             <Card sx={{ borderRadius: 2, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', mb: 2 }}>
-              <CardContent sx={{ p: 2.5 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {studentDetails.students.length} Students — {previewSection}
+              <CardContent sx={{ p: { xs: 1.5, md: 2.5 } }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5, flexWrap: 'wrap', gap: 0.5 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: { xs: '0.75rem', md: '0.875rem' } }}>
+                    {studentDetails.students.length} Students — {getShortSectionName(previewSection)}
                   </Typography>
                   <Chip label={`${studentDetails.dates.length} days`} size="small" variant="outlined" />
                 </Box>
-                <TableContainer sx={{ maxHeight: 500, border: '1px solid #E7E5E4', borderRadius: 1 }}>
+                <TableContainer sx={{ maxHeight: { xs: 350, md: 500 }, border: '1px solid #E7E5E4', borderRadius: 1 }}>
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4', width: 40 }}>#</TableCell>
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4' }}>Roll No</TableCell>
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4' }}>Name</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', width: 32, p: 0.5 }}>#</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', p: 0.75 }}>Roll No</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', p: 0.75, display: { xs: 'none', sm: 'table-cell' } }}>Name</TableCell>
                         {studentDetails.dates.map((d) => (
-                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.6rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5, minWidth: 32 }}>
+                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.55rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.25, minWidth: 28 }}>
                             {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
                           </TableCell>
                         ))}
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4', textAlign: 'center' }}>Present</TableCell>
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: '#F5F5F4', textAlign: 'center' }}>%</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>P</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>%</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {studentDetails.students.map((s, idx) => (
                         <TableRow key={s.roll} hover>
-                          <TableCell sx={{ fontSize: '0.65rem', color: '#A8A29E' }}>{idx + 1}</TableCell>
-                          <TableCell sx={{ fontSize: '0.7rem', fontWeight: 600 }}>{s.roll}</TableCell>
-                          <TableCell sx={{ fontSize: '0.7rem' }}>{s.name}</TableCell>
-                          {studentDetails.dates.map((d) => {
-                            const status = s.daily[d];
-                            return (
-                              <TableCell key={d} sx={{ textAlign: 'center', p: 0.5 }}>
-                                {status === 'present' ? <CheckCircle2 size={14} color="#16A34A" />
-                                  : status === 'absent' ? <UserX size={14} color="#DC2626" />
-                                  : <Typography variant="caption" color="text.secondary">-</Typography>}
-                              </TableCell>
-                            );
-                          })}
-                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>{s.present_days}</TableCell>
-                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage) }}>{s.percentage}%</TableCell>
+                          <TableCell sx={{ fontSize: '0.6rem', color: '#A8A29E', p: 0.5 }}>{idx + 1}</TableCell>
+                          <TableCell sx={{ fontSize: '0.65rem', fontWeight: 600, p: 0.75 }}>{s.roll}</TableCell>
+                          <TableCell sx={{ fontSize: '0.65rem', p: 0.75, display: { xs: 'none', sm: 'table-cell' } }}>{s.name}</TableCell>
+                          {studentDetails.dates.map((d) => (
+                            <TableCell key={d} sx={{ textAlign: 'center', p: 0.25 }}>
+                              {s.daily[d] === 'present' ? <CheckCircle2 size={12} color="#16A34A" />
+                                : s.daily[d] === 'absent' ? <UserX size={12} color="#DC2626" />
+                                : <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.5rem' }}>-</Typography>}
+                            </TableCell>
+                          ))}
+                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', textAlign: 'center', p: 0.5 }}>{s.present_days}</TableCell>
+                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', textAlign: 'center', p: 0.5, color: getPctColor(s.percentage) }}>{s.percentage}%</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -473,13 +471,12 @@ const Reports: React.FC = () => {
             </Card>
           )}
 
-          {/* Actions */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
             <Button startIcon={<ChevronLeft />} onClick={() => setActiveStep(1)} sx={{ textTransform: 'none' }}>Back</Button>
             <Button variant="contained"
               startIcon={downloading ? <CircularProgress size={16} color="inherit" /> : <Download size={16} />}
-              onClick={handleDownload} disabled={downloading}
-              sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none', px: 4 }}>
+              onClick={handleDownload} disabled={downloading} fullWidth={isMobile}
+              sx={{ bgcolor: '#4472C4', '&:hover': { bgcolor: '#3461B3' }, fontWeight: 700, textTransform: 'none', px: { xs: 2, md: 4 } }}>
               {downloading ? 'Generating...' : 'Download Excel'}
             </Button>
           </Box>
