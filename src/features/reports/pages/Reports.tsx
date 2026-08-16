@@ -73,8 +73,14 @@ const getPctColor = (pct: number) => {
   return '#DC2626';
 };
 
-const today = () => new Date().toISOString().split('T')[0];
-const yesterday = () => new Date(Date.now() - 86400000).toISOString().split('T')[0];
+const toLocalDate = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+const today = () => toLocalDate(new Date());
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return toLocalDate(d); };
 
 const steps = ['Select Date', 'Select Sections', 'Preview & Download'];
 
@@ -521,7 +527,7 @@ const Reports: React.FC = () => {
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: { xs: '0.75rem', md: '0.875rem' } }}>
                     {studentDetails.students.length} Students — {getShortSectionName(previewSection)}
                   </Typography>
-                  <Chip label={`${studentDetails.dates.length} days`} size="small" variant="outlined" />
+                  <Chip label={dateMode === 'single' ? formatDateDisplay(selectedDate) : `${studentDetails.dates.length} days`} size="small" variant="outlined" />
                 </Box>
                 <TableContainer sx={{ maxHeight: { xs: 350, md: 500 }, border: '1px solid #E7E5E4', borderRadius: 1 }}>
                   <Table size="small" stickyHeader>
@@ -535,8 +541,10 @@ const Reports: React.FC = () => {
                             {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
                           </TableCell>
                         ))}
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>P</TableCell>
-                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>%</TableCell>
+                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>Present</TableCell>
+                        {dateMode === 'range' && (
+                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: '#F5F5F4', textAlign: 'center', p: 0.5 }}>%</TableCell>
+                        )}
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -553,7 +561,9 @@ const Reports: React.FC = () => {
                             </TableCell>
                           ))}
                           <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', textAlign: 'center', p: 0.5 }}>{s.present_days}</TableCell>
-                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', textAlign: 'center', p: 0.5, color: getPctColor(s.percentage) }}>{s.percentage}%</TableCell>
+                          {dateMode === 'range' && (
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', textAlign: 'center', p: 0.5, color: getPctColor(s.percentage) }}>{s.percentage}%</TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>
