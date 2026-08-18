@@ -134,7 +134,7 @@ const FacultyTimetable = () => {
                     </TableCell>
                     {timeSlots.map((ts, idx) => {
                       const slot = daySlots.find((s) => s.start_time === ts.start && s.end_time === ts.end)
-                      const isLab = slot?.course_code?.toLowerCase().includes('lab') || slot?.slot_type === 'LAB'
+                      const isLab = slot?.course_code?.toLowerCase().includes('lab') || slot?.slot_type === 'lab'
 
                       return (
                         <TableCell
@@ -211,8 +211,8 @@ const FacultyTimetable = () => {
                   <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700 }}>{detailSlot.course_code}</Typography>
                   <Chip
                     size="small"
-                    label={detailSlot.slot_type === 'L' ? 'Lecture' : detailSlot.slot_type === 'LAB' ? 'Lab' : detailSlot.slot_type || 'Regular'}
-                    color={detailSlot.slot_type === 'LAB' ? 'secondary' : 'primary'}
+                    label={detailSlot.slot_type === 'lab' ? 'Lab' : detailSlot.slot_type === 'regular' ? 'Lecture' : detailSlot.slot_type || 'Regular'}
+                    color={detailSlot.slot_type === 'lab' ? 'secondary' : 'primary'}
                     variant="outlined"
                     sx={{ fontWeight: 700, fontSize: '0.7rem', height: 20, mt: 0.5 }}
                   />
