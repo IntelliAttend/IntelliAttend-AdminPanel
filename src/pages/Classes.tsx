@@ -1,191 +1,197 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Alert, CircularProgress, Chip, TextField, MenuItem,
   Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions,
-  Avatar, Paper, Tabs, Tab, TablePagination, CardContent,
-} from '@mui/material';
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+  Avatar, Paper, Tabs, Tab, TablePagination, CardContent, alpha, useTheme, Select
+} from '@mui/material'
+import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import {
   Plus, BookOpen, Users, GraduationCap, Clock, Building2,
-  Calendar, Layers,
-} from 'lucide-react';
+  Calendar, Layers
+} from 'lucide-react'
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
   useEnrollments,
-} from '../hooks/useApi';
-import { useTheme } from '@mui/material/styles';
-import { useNavigate, useLocation } from 'react-router-dom';
+} from '../hooks/useApi'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 const DEPT_COLORS: Record<string, { color: string; bg: string }> = {
-  'CSE': { color: '#7C3AED', bg: 'rgba(124, 58, 237, 0.12)' },
-  'AIML': { color: '#2563EB', bg: 'rgba(37, 99, 235, 0.12)' },
-  'ECE': { color: '#059669', bg: 'rgba(5, 150, 105, 0.12)' },
-  'EEE': { color: '#D97706', bg: 'rgba(217, 119, 6, 0.12)' },
-  'MECH': { color: '#DC2626', bg: 'rgba(220, 38, 38, 0.12)' },
-  'CIVIL': { color: '#0891B2', bg: 'rgba(8, 145, 178, 0.12)' },
+  'CSE': { color: '#0d9488', bg: 'rgba(13, 148, 136, 0.12)' },
+  'AIML': { color: '#0284c7', bg: 'rgba(2, 132, 199, 0.12)' },
+  'ECE': { color: '#10b981', bg: 'rgba(16, 185, 129, 0.12)' },
+  'EEE': { color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)' },
+  'MECH': { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.12)' },
+  'CIVIL': { color: '#6366f1', bg: 'rgba(99, 102, 241, 0.12)' },
 }
 
 const getDeptColor = (name: string) => {
-  const upper = name.toUpperCase();
+  const upper = name.toUpperCase()
   for (const [key, val] of Object.entries(DEPT_COLORS)) {
-    if (upper.includes(key)) return val;
+    if (upper.includes(key)) return val
   }
-  return { color: '#78716C', bg: '#F5F5F4' };
-};
+  return { color: '#71717a', bg: 'rgba(113, 113, 122, 0.12)' }
+}
 
 const Classes: React.FC = () => {
-  const theme = useTheme();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const basePath = location.pathname.replace(/\/classes\/?$/, '');
-  const { data: subjects, isLoading: subjectsLoading } = useSubjects();
-  const { data: slots, isLoading: slotsLoading } = useTimetableSlots();
-  const { data: sections, isLoading: sectionsLoading } = useSections();
-  const { data: enrollments, isLoading: enrollmentsLoading } = useEnrollments();
-  const createSection = useCreateSection();
-  const deleteSection = useDeleteSection();
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const navigate = useNavigate()
+  const location = useLocation()
+  const basePath = location.pathname.replace(/\/classes\/?$/, '')
 
-  const [activeTab, setActiveTab] = useState(0);
-  const [addSectionOpen, setAddSectionOpen] = useState(false);
-  const [sectionName, setSectionName] = useState('');
-  const [sectionYear, setSectionYear] = useState('2026-27');
-  const [sectionSemester, setSectionSemester] = useState('Fall');
-  const [sectionError, setSectionError] = useState<string | null>(null);
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
+  const brandTeal = '#0d9488'
 
-  const [filterDept, setFilterDept] = useState<string>('All');
-  const [filterSection, setFilterSection] = useState<string>('All');
-  const [filterDay, setFilterDay] = useState<string>('All');
-  const [confirmDeleteSection, setConfirmDeleteSection] = useState<string | null>(null);
+  const { data: subjects, isLoading: subjectsLoading } = useSubjects()
+  const { data: slots, isLoading: slotsLoading } = useTimetableSlots()
+  const { data: sections, isLoading: sectionsLoading } = useSections()
+  const { data: enrollments, isLoading: enrollmentsLoading } = useEnrollments()
+  const createSection = useCreateSection()
+  const deleteSection = useDeleteSection()
 
-  const [sectionPage, setSectionPage] = useState(0);
-  const [sectionRowsPerPage, setSectionRowsPerPage] = useState(20);
+  const [activeTab, setActiveTab] = useState(0)
+  const [addSectionOpen, setAddSectionOpen] = useState(false)
+  const [sectionName, setSectionName] = useState('')
+  const [sectionYear, setSectionYear] = useState('2026-27')
+  const [sectionSemester, setSectionSemester] = useState('Fall')
+  const [sectionError, setSectionError] = useState<string | null>(null)
+
+  const [filterDept, setFilterDept] = useState<string>('All')
+  const [filterSection, setFilterSection] = useState<string>('All')
+  const [filterDay, setFilterDay] = useState<string>('All')
+  const [confirmDeleteSection, setConfirmDeleteSection] = useState<string | null>(null)
+
+  const [sectionPage, setSectionPage] = useState(0)
+  const [sectionRowsPerPage, setSectionRowsPerPage] = useState(20)
 
   // ── Derived data ────────────────────────────────────────────────
 
   const departments = useMemo(() => {
-    const set = new Set<string>();
-    slots?.forEach((s) => { if (s.department) set.add(s.department); });
-    return ['All', ...Array.from(set).sort()];
-  }, [slots]);
+    const set = new Set<string>()
+    slots?.forEach((s) => { if (s.department) set.add(s.department) })
+    return ['All', ...Array.from(set).sort()]
+  }, [slots])
 
   const sectionNames = useMemo(() => {
-    const set = new Set<string>();
-    slots?.forEach((s) => { if (s.section) set.add(s.section); });
-    return ['All', ...Array.from(set).sort()];
-  }, [slots]);
+    const set = new Set<string>()
+    slots?.forEach((s) => { if (s.section) set.add(s.section) })
+    return ['All', ...Array.from(set).sort()]
+  }, [slots])
 
   const days = useMemo(() => {
-    const set = new Set<string>();
-    slots?.forEach((s) => { if (s.day_of_week) set.add(s.day_of_week); });
-    return ['All', ...DAYS.filter((d) => set.has(d))];
-  }, [slots]);
+    const set = new Set<string>()
+    slots?.forEach((s) => { if (s.day_of_week) set.add(s.day_of_week) })
+    return ['All', ...DAYS.filter((d) => set.has(d))]
+  }, [slots])
 
   // ── Section metrics ─────────────────────────────────────────────
 
   const sectionMetrics = useMemo(() => {
-    if (!sections) return { total: 0, totalStudents: 0, byYear: {} as Record<string, number> };
-    const byYear: Record<string, number> = {};
-    let totalStudents = 0;
+    if (!sections) return { total: 0, totalStudents: 0, byYear: {} as Record<string, number> }
+    const byYear: Record<string, number> = {}
+    let totalStudents = 0
     sections.forEach((s) => {
-      totalStudents += s.student_count || 0;
-      byYear[s.academic_year] = (byYear[s.academic_year] || 0) + 1;
-    });
-    return { total: sections.length, totalStudents, byYear };
-  }, [sections]);
+      totalStudents += s.student_count || 0
+      byYear[s.academic_year] = (byYear[s.academic_year] || 0) + 1
+    })
+    return { total: sections.length, totalStudents, byYear }
+  }, [sections])
 
   const filteredSections = useMemo(() => {
     return (sections || []).filter((s) => {
-      if (filterSection !== 'All' && s.name !== filterSection) return false;
-      return true;
-    });
-  }, [sections, filterSection]);
+      if (filterSection !== 'All' && s.name !== filterSection) return false
+      return true
+    })
+  }, [sections, filterSection])
 
   const paginatedSections = useMemo(() => {
-    return filteredSections.slice(sectionPage * sectionRowsPerPage, sectionPage * sectionRowsPerPage + sectionRowsPerPage);
-  }, [filteredSections, sectionPage, sectionRowsPerPage]);
+    return filteredSections.slice(sectionPage * sectionRowsPerPage, sectionPage * sectionRowsPerPage + sectionRowsPerPage)
+  }, [filteredSections, sectionPage, sectionRowsPerPage])
 
   // ── Subject metrics ─────────────────────────────────────────────
 
   const subjectMetrics = useMemo(() => {
-    if (!subjects) return { total: 0, byDept: {} as Record<string, number> };
-    const byDept: Record<string, number> = {};
+    if (!subjects) return { total: 0, byDept: {} as Record<string, number> }
+    const byDept: Record<string, number> = {}
     subjects.forEach((s: any) => {
-      const dept = s.department || 'Unassigned';
-      byDept[dept] = (byDept[dept] || 0) + 1;
-    });
-    return { total: subjects.length, byDept };
-  }, [subjects]);
+      const dept = s.department || 'Unassigned'
+      byDept[dept] = (byDept[dept] || 0) + 1
+    })
+    return { total: subjects.length, byDept }
+  }, [subjects])
 
   const deptStats = useMemo(() => {
     return Object.entries(subjectMetrics.byDept)
       .map(([name, count]) => ({ name, count, ...getDeptColor(name) }))
-      .sort((a, b) => b.count - a.count);
-  }, [subjectMetrics]);
+      .sort((a, b) => b.count - a.count)
+  }, [subjectMetrics])
 
   // ── Slot metrics ────────────────────────────────────────────────
 
   const slotMetrics = useMemo(() => {
-    if (!slots) return { total: 0, byDay: {} as Record<string, number> };
-    const byDay: Record<string, number> = {};
+    if (!slots) return { total: 0, byDay: {} as Record<string, number> }
+    const byDay: Record<string, number> = {}
     slots.forEach((s) => {
-      if (s.day_of_week) byDay[s.day_of_week] = (byDay[s.day_of_week] || 0) + 1;
-    });
-    return { total: slots.length, byDay };
-  }, [slots]);
+      if (s.day_of_week) byDay[s.day_of_week] = (byDay[s.day_of_week] || 0) + 1
+    })
+    return { total: slots.length, byDay }
+  }, [slots])
 
   const slotRows = useMemo(() => {
     return (slots || []).filter((s) => {
-      if (filterDept !== 'All' && s.department !== filterDept) return false;
-      if (filterSection !== 'All' && s.section !== filterSection) return false;
-      if (filterDay !== 'All' && s.day_of_week !== filterDay) return false;
-      return true;
-    }).map((s) => ({ ...s, id: s.id }));
-  }, [slots, filterDept, filterSection, filterDay]);
+      if (filterDept !== 'All' && s.department !== filterDept) return false
+      if (filterSection !== 'All' && s.section !== filterSection) return false
+      if (filterDay !== 'All' && s.day_of_week !== filterDay) return false
+      return true
+    }).map((s) => ({ ...s, id: s.id }))
+  }, [slots, filterDept, filterSection, filterDay])
 
   // ── Enrollment metrics ──────────────────────────────────────────
 
   const enrollmentMetrics = useMemo(() => {
-    if (!enrollments) return { total: 0, active: 0, dropped: 0, byCourse: {} as Record<string, number> };
-    const byCourse: Record<string, number> = {};
-    let active = 0;
-    let dropped = 0;
+    if (!enrollments) return { total: 0, active: 0, dropped: 0, byCourse: {} as Record<string, number> }
+    const byCourse: Record<string, number> = {}
+    let active = 0
+    let dropped = 0
     enrollments.forEach((e: any) => {
-      if (e.status === 'active') active++;
-      else dropped++;
-      const course = e.course_code || e.course_name || 'Unknown';
-      byCourse[course] = (byCourse[course] || 0) + 1;
-    });
-    return { total: enrollments.length, active, dropped, byCourse };
-  }, [enrollments]);
+      if (e.status === 'active') active++
+      else dropped++
+      const course = e.course_code || e.course_name || 'Unknown'
+      byCourse[course] = (byCourse[course] || 0) + 1
+    })
+    return { total: enrollments.length, active, dropped, byCourse }
+  }, [enrollments])
 
   // ── Handlers ────────────────────────────────────────────────────
 
   const handleCreateSection = async () => {
-    if (!sectionName.trim()) return;
-    setSectionError(null);
+    if (!sectionName.trim()) return
+    setSectionError(null)
     try {
       await createSection.mutateAsync({
         name: sectionName.trim(),
         academic_year: sectionYear,
         semester: sectionSemester,
-      });
-      setAddSectionOpen(false);
-      setSectionName('');
+      })
+      setAddSectionOpen(false)
+      setSectionName('')
     } catch (err: any) {
-      setSectionError(err?.response?.data?.detail || 'Failed to create section');
+      setSectionError(err?.response?.data?.detail || 'Failed to create section')
     }
-  };
+  }
 
   const handleDeleteSection = async (id: string) => {
     try {
-      await deleteSection.mutateAsync(id);
-      setConfirmDeleteSection(null);
+      await deleteSection.mutateAsync(id)
+      setConfirmDeleteSection(null)
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to delete section');
+      alert(err?.response?.data?.detail || 'Failed to delete section')
     }
-  };
+  }
 
   // ── Column definitions for DataGrid tabs ────────────────────────
 
@@ -199,12 +205,12 @@ const Classes: React.FC = () => {
     {
       field: 'day_of_week', headerName: 'Day', flex: 0.9, minWidth: 90,
       renderCell: (params) => (
-        <Chip label={params.value} size="small" variant="outlined" sx={{ textTransform: 'capitalize' }} />
+        <Chip label={params.value} size="small" variant="outlined" sx={{ textTransform: 'capitalize', fontSize: '0.72rem' }} />
       ),
     },
     { field: 'start_time', headerName: 'Start', flex: 0.7, minWidth: 70 },
     { field: 'end_time', headerName: 'End', flex: 0.7, minWidth: 70 },
-  ];
+  ]
 
   const enrollmentColumns: GridColDef[] = [
     { field: 'student', headerName: 'Student', flex: 1.5, minWidth: 160 },
@@ -213,11 +219,21 @@ const Classes: React.FC = () => {
     {
       field: 'status', headerName: 'Status', flex: 0.8, minWidth: 90,
       renderCell: (params) => (
-        <Chip label={params.value} size="small" color={params.value === 'active' ? 'success' : 'default'} variant="outlined"
-          sx={{ textTransform: 'capitalize', fontWeight: 600, fontSize: '0.7rem' }} />
+        <Chip
+          label={params.value}
+          size="small"
+          sx={{
+            textTransform: 'capitalize',
+            fontWeight: 500,
+            fontSize: '0.68rem',
+            bgcolor: params.value === 'active' ? alpha('#10b981', 0.12) : alpha('#71717a', 0.12),
+            color: params.value === 'active' ? '#10b981' : '#71717a',
+            border: 'none'
+          }}
+        />
       ),
     },
-  ];
+  ]
 
   const enrollmentRows = useMemo(() => {
     return (enrollments || []).map((e: any, idx: number) => ({
@@ -226,128 +242,179 @@ const Classes: React.FC = () => {
       course: e.course_code || e.course_name,
       section: e.section_id,
       status: e.status,
-    }));
-  }, [enrollments]);
-
-  // ── Render helpers ──────────────────────────────────────────────
+    }))
+  }, [enrollments])
 
   const METRIC_CARDS = [
-    { label: 'Sections', key: 'total', icon: <Layers size={20} />, color: theme.palette.primary.main, bg: theme.palette.primary.light, value: sectionMetrics.total },
-    { label: 'Students', key: 'students', icon: <Users size={20} />, color: '#16A34A', bg: '#F0FDF4', value: sectionMetrics.totalStudents },
-    { label: 'Subjects', key: 'subjects', icon: <BookOpen size={20} />, color: '#7C3AED', bg: '#F5F3FF', value: subjectMetrics.total },
-    { label: 'Timetable Slots', key: 'slots', icon: <Clock size={20} />, color: '#F59E0B', bg: '#FFFBEB', value: slotMetrics.total },
-    { label: 'Enrollments', key: 'enrollments', icon: <GraduationCap size={20} />, color: '#0891B2', bg: '#ECFEFF', value: enrollmentMetrics.total },
-  ];
+    { label: 'Sections', key: 'total', icon: <Layers size={18} />, color: '#0d9488', value: sectionMetrics.total },
+    { label: 'Students', key: 'students', icon: <Users size={18} />, color: '#10b981', value: sectionMetrics.totalStudents },
+    { label: 'Subjects', key: 'subjects', icon: <BookOpen size={18} />, color: '#6366f1', value: subjectMetrics.total },
+    { label: 'Timetable Slots', key: 'slots', icon: <Clock size={18} />, color: '#f59e0b', value: slotMetrics.total },
+    { label: 'Enrollments', key: 'enrollments', icon: <GraduationCap size={18} />, color: '#0284c7', value: enrollmentMetrics.total },
+  ]
 
   return (
-    <Box>
-      {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Classes
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
+            Academic Classes & Sections
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Manage sections, subjects, timetable slots, and enrollments
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
+            Manage departmental cohorts, course offerings, lecture timetables, and student enrollments.
           </Typography>
         </Box>
       </Box>
 
-      {/* Global Metrics */}
-      <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
+      {/* ── Global Metrics Strip ─────────────────────────────────────── */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => (
-          <Paper
+          <Card
             key={m.key}
-            variant="outlined"
             sx={{
-              display: 'flex', alignItems: 'center', gap: 1.5,
-              px: 2, py: 1.5, borderRadius: 2,
-              minWidth: 140, flex: { xs: '1 1 calc(50% - 8px)', sm: '0 1 auto' },
+              p: 2,
+              borderRadius: 2.5,
+              boxShadow: 'none',
+              border: '1px solid',
+              borderColor: border,
+              bgcolor: isDark ? '#121212' : '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.75
             }}
           >
-            <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: m.bg, color: m.color, display: 'flex' }}>
+            <Box
+              sx={{
+                width: 38,
+                height: 38,
+                borderRadius: 2,
+                bgcolor: alpha(m.color, 0.12),
+                color: m.color,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
               {m.icon}
             </Box>
             <Box>
-              <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
                 {m.value}
               </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 500 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
                 {m.label}
               </Typography>
             </Box>
-          </Paper>
+          </Card>
         ))}
       </Box>
 
-      {/* Tabs */}
-      <Paper variant="outlined" sx={{ mb: 3, borderRadius: 2 }}>
+      {/* ── Tabs Navigation ──────────────────────────────────────────── */}
+      <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
         <Tabs
           value={activeTab}
           onChange={(_, v) => setActiveTab(v)}
+          variant="scrollable"
+          scrollButtons="auto"
           sx={{
-            px: 1,
-            '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.85rem', minHeight: 44 },
-            '& .MuiTabs-indicator': { height: 2.5, borderRadius: 1.5 },
+            minHeight: 38,
+            '& .MuiTab-root': {
+              textTransform: 'none',
+              fontWeight: 500,
+              fontSize: '0.82rem',
+              minHeight: 38,
+              py: 0.5,
+              px: 2,
+              color: 'text.secondary',
+              '&.Mui-selected': { color: `${brandTeal} !important`, fontWeight: 600 }
+            },
+            '& .MuiTabs-indicator': { height: 2, bgcolor: brandTeal },
           }}
         >
-          <Tab label="Sections" icon={<Layers size={16} />} iconPosition="start" />
-          <Tab label="Subjects" icon={<BookOpen size={16} />} iconPosition="start" />
-          <Tab label="Timetable" icon={<Clock size={16} />} iconPosition="start" />
-          <Tab label="Enrollments" icon={<GraduationCap size={16} />} iconPosition="start" />
+          <Tab label="Sections" icon={<Layers size={15} />} iconPosition="start" />
+          <Tab label="Subjects" icon={<BookOpen size={15} />} iconPosition="start" />
+          <Tab label="Timetable" icon={<Clock size={15} />} iconPosition="start" />
+          <Tab label="Enrollments" icon={<GraduationCap size={15} />} iconPosition="start" />
         </Tabs>
-      </Paper>
+      </Box>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
       {/* SECTIONS TAB                                                  */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 0 && (
-        <Box>
-          {/* Section overview cards */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {/* Section Overview by Academic Year */}
           {Object.keys(sectionMetrics.byYear).length > 0 && (
-            <Card sx={{ mb: 2.5, borderRadius: 2 }} variant="outlined">
-              <Box sx={{ px: 2.5, py: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                  <Calendar size={15} color="#78716C" />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    By Academic Year
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-                  {Object.entries(sectionMetrics.byYear).sort().map(([year, count]) => (
-                    <Paper key={year} variant="outlined" sx={{ px: 2, py: 1.5, borderRadius: 1.5, minWidth: 120 }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 500 }}>{year}</Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 800 }}>{count}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>sections</Typography>
-                    </Paper>
-                  ))}
-                </Box>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Distribution by Academic Year
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                {Object.entries(sectionMetrics.byYear).sort().map(([year, count]) => (
+                  <Box key={year} sx={{ px: 2, py: 1.25, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}`, minWidth: 120 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', fontWeight: 500 }}>{year}</Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 0.25, color: brandTeal }}>
+                      {count} <Typography component="span" variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>sections</Typography>
+                    </Typography>
+                  </Box>
+                ))}
               </Box>
             </Card>
           )}
 
-          {/* Filter + Add */}
-          <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2 }}>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-              <TextField select size="small" label="Filter by name" value={filterSection}
-                onChange={(e) => { setFilterSection(e.target.value); setSectionPage(0); }} sx={{ minWidth: 180 }}>
-                <MenuItem value="All">All Sections</MenuItem>
-                {sections?.map((s) => <MenuItem key={s.id} value={s.name}>{s.name}</MenuItem>)}
-              </TextField>
-              <Box sx={{ flexGrow: 1 }} />
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<Plus size={16} />}
-                onClick={() => setAddSectionOpen(true)}
-                sx={{ borderRadius: 2, fontWeight: 700, boxShadow: 'none' }}
-              >
-                Add Section
-              </Button>
-            </Stack>
-          </Paper>
+          {/* Filter + Add Toolbar */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+            <Select
+              size="small"
+              value={filterSection}
+              onChange={(e) => { setFilterSection(e.target.value); setSectionPage(0); }}
+              displayEmpty
+              sx={{
+                minWidth: 180,
+                height: 36,
+                borderRadius: 2,
+                fontSize: '0.8rem',
+                bgcolor: isDark ? '#121212' : '#ffffff',
+                border: '1px solid',
+                borderColor: border,
+                '& fieldset': { border: 'none' },
+                '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+              }}
+            >
+              <MenuItem value="All" sx={{ fontSize: '0.8rem' }}>All Sections</MenuItem>
+              {sections?.map((s) => (
+                <MenuItem key={s.id} value={s.name} sx={{ fontSize: '0.8rem' }}>
+                  Section: {s.name}
+                </MenuItem>
+              ))}
+            </Select>
 
-          {/* Section cards */}
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Plus size={15} />}
+              onClick={() => setAddSectionOpen(true)}
+              sx={{
+                borderRadius: 2,
+                fontWeight: 500,
+                fontSize: '0.78rem',
+                bgcolor: brandTeal,
+                '&:hover': { bgcolor: '#0f766e' }
+              }}
+            >
+              Add Section
+            </Button>
+          </Box>
+
+          {/* Section Cards */}
           {sectionsLoading && (
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
               <CircularProgress size={28} />
@@ -356,53 +423,63 @@ const Classes: React.FC = () => {
 
           {filteredSections.length === 0 && !sectionsLoading && (
             <Box sx={{ py: 8, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">No sections found</Typography>
+              <Typography variant="body2" color="text.secondary">No sections found matching criteria.</Typography>
             </Box>
           )}
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(auto-fill, minmax(200px, 1fr))', sm: 'repeat(auto-fill, minmax(220px, 1fr))' }, gap: 1.5, mb: 2 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(260px, 1fr))' }, gap: 2 }}>
             {paginatedSections.map((section) => {
-              const deptColor = getDeptColor(section.name);
+              const deptColor = getDeptColor(section.name)
               return (
                 <Card
                   key={section.id}
-                  variant="outlined"
                   onClick={() => navigate(`${basePath}/classes/${section.id}`)}
                   sx={{
-                    borderRadius: 2, cursor: 'pointer',
-                    transition: 'all 0.12s',
-                    '&:hover': { borderColor: 'primary.main', boxShadow: '0 4px 12px rgba(20,184,166,0.12)' },
+                    p: 2,
+                    borderRadius: 2.5,
+                    boxShadow: 'none',
+                    border: '1px solid',
+                    borderColor: border,
+                    bgcolor: isDark ? '#121212' : '#ffffff',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    '&:hover': {
+                      borderColor: deptColor.color,
+                      transform: 'translateY(-2px)',
+                      bgcolor: isDark ? '#18181b' : '#fafafa'
+                    },
                   }}
                 >
-                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-                      <Avatar sx={{ width: 36, height: 36, bgcolor: deptColor.bg, color: deptColor.color, fontSize: '0.7rem', fontWeight: 700 }}>
-                        {section.name.slice(0, 3).toUpperCase()}
-                      </Avatar>
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {section.name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
-                          {section.semester}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="caption" sx={{ color: '#A8A29E', fontWeight: 500, fontSize: '0.7rem' }}>
-                        {section.academic_year}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                    <Avatar sx={{ width: 38, height: 38, borderRadius: 2, bgcolor: deptColor.bg, color: deptColor.color, fontSize: '0.8rem', fontWeight: 600 }}>
+                      {section.name.slice(0, 3).toUpperCase()}
+                    </Avatar>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }}>
+                        {section.name}
                       </Typography>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Users size={12} color="#A8A29E" />
-                        <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: section.student_count > 0 ? '#16A34A' : '#A8A29E' }}>
-                          {section.student_count || 0}
-                        </Typography>
-                      </Box>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
+                        {section.semester} Semester · {section.academic_year}
+                      </Typography>
                     </Box>
-                  </CardContent>
+                  </Box>
+
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1.5, borderTop: '1px solid', borderColor: border }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Users size={13} color="#10b981" />
+                      <Typography variant="caption" sx={{ fontWeight: 500, color: '#10b981', fontSize: '0.74rem' }}>
+                        {section.student_count || 0} Enrolled
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" sx={{ color: brandTeal, fontWeight: 500, fontSize: '0.72rem' }}>
+                      View Class →
+                    </Typography>
+                  </Box>
                 </Card>
-              );
+              )
             })}
           </Box>
 
@@ -413,43 +490,63 @@ const Classes: React.FC = () => {
             onPageChange={(_, newPage) => setSectionPage(newPage)}
             rowsPerPage={sectionRowsPerPage}
             onRowsPerPageChange={(e) => { setSectionRowsPerPage(parseInt(e.target.value, 10)); setSectionPage(0); }}
+            sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
           />
 
           {/* Add Section Dialog */}
-          <Dialog open={addSectionOpen} onClose={() => setAddSectionOpen(false)} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>Add Section</DialogTitle>
-            <DialogContent>
-              {sectionError && <Alert severity="error" sx={{ mb: 2 }}>{sectionError}</Alert>}
-              <Stack spacing={2.5} sx={{ mt: 1 }}>
-                <TextField label="Section Name" value={sectionName} onChange={(e) => setSectionName(e.target.value)}
-                  fullWidth required placeholder="e.g. CSE-A, ECE-1" />
+          <Dialog
+            open={addSectionOpen}
+            onClose={() => setAddSectionOpen(false)}
+            maxWidth="sm"
+            fullWidth
+            PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+          >
+            <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+              Add Academic Section
+            </DialogTitle>
+            <DialogContent sx={{ px: 3 }}>
+              {sectionError && <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5, fontSize: '0.8rem' }}>{sectionError}</Alert>}
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <TextField label="Section Identifier" value={sectionName} onChange={(e) => setSectionName(e.target.value)}
+                  fullWidth required placeholder="e.g. CSE-A, ECE-1" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
                 <TextField label="Academic Year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)}
-                  fullWidth placeholder="e.g. 2026-27" />
-                <TextField select label="Semester" value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} fullWidth>
-                  <MenuItem value="Fall">Fall</MenuItem>
-                  <MenuItem value="Spring">Spring</MenuItem>
-                  <MenuItem value="Summer">Summer</MenuItem>
-                </TextField>
+                  fullWidth placeholder="e.g. 2026-27" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <Box>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
+                    Semester
+                  </Typography>
+                  <Select
+                    value={sectionSemester}
+                    onChange={(e) => setSectionSemester(e.target.value)}
+                    fullWidth
+                    size="small"
+                    sx={{ borderRadius: 1.5, fontSize: '0.84rem' }}
+                  >
+                    <MenuItem value="Fall">Fall Semester</MenuItem>
+                    <MenuItem value="Spring">Spring Semester</MenuItem>
+                    <MenuItem value="Summer">Summer Term</MenuItem>
+                  </Select>
+                </Box>
               </Stack>
             </DialogContent>
-            <DialogActions sx={{ p: 2, pt: 0 }}>
-              <Button onClick={() => setAddSectionOpen(false)}>Cancel</Button>
-              <Button onClick={handleCreateSection} variant="contained" color="primary" disabled={!sectionName.trim() || createSection.isPending}>
-                {createSection.isPending ? 'Creating...' : 'Add Section'}
+            <DialogActions sx={{ p: 2, px: 3 }}>
+              <Button onClick={() => setAddSectionOpen(false)} color="inherit" sx={{ fontWeight: 500, fontSize: '0.8rem' }}>Cancel</Button>
+              <Button onClick={handleCreateSection} variant="contained" disabled={!sectionName.trim() || createSection.isPending} sx={{ fontWeight: 500, borderRadius: 2, px: 3, fontSize: '0.8rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                {createSection.isPending ? 'Creating...' : 'Create Section'}
               </Button>
             </DialogActions>
           </Dialog>
 
           {/* Delete Confirmation */}
-          <Dialog open={!!confirmDeleteSection} onClose={() => setConfirmDeleteSection(null)} maxWidth="xs">
-            <DialogTitle sx={{ fontWeight: 700 }}>Delete Section?</DialogTitle>
-            <DialogContent>
-              <Typography variant="body2">This section must have no active enrollments to be deleted.</Typography>
+          <Dialog open={!!confirmDeleteSection} onClose={() => setConfirmDeleteSection(null)} maxWidth="xs" PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
+            <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem', pb: 1, pt: 2, px: 3 }}>Delete Section?</DialogTitle>
+            <DialogContent sx={{ px: 3 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>This section must have no active student enrollments to be deleted.</Typography>
             </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setConfirmDeleteSection(null)}>Cancel</Button>
+            <DialogActions sx={{ p: 2, px: 3 }}>
+              <Button onClick={() => setConfirmDeleteSection(null)} color="inherit" sx={{ fontSize: '0.8rem' }}>Cancel</Button>
               <Button onClick={() => handleDeleteSection(confirmDeleteSection!)} variant="contained" color="error"
-                disabled={deleteSection.isPending}>
+                disabled={deleteSection.isPending} sx={{ fontWeight: 500, borderRadius: 2, px: 3, fontSize: '0.8rem' }}>
                 {deleteSection.isPending ? 'Deleting...' : 'Delete'}
               </Button>
             </DialogActions>
@@ -461,59 +558,51 @@ const Classes: React.FC = () => {
       {/* SUBJECTS TAB                                                  */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 1 && (
-        <Box>
-          {/* Department overview */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {/* Department breakdown */}
           {deptStats.length > 0 && (
-            <Card sx={{ mb: 2.5, borderRadius: 2 }} variant="outlined">
-              <Box sx={{ px: 2.5, py: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                  <Building2 size={15} color="#78716C" />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    By Department
-                  </Typography>
-                </Box>
-                <Box sx={{ border: '1px solid', borderColor: '#E5E5E5', borderRadius: 1.5, overflow: 'hidden' }}>
-                  {deptStats.map((dept, idx) => {
-                    const pct = subjectMetrics.total > 0 ? Math.round((dept.count / subjectMetrics.total) * 100) : 0;
-                    return (
-                      <Box
-                        key={dept.name}
-                        sx={{
-                          display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1.25,
-                          borderBottom: idx < deptStats.length - 1 ? '1px solid #F0F0F0' : 'none',
-                          transition: 'all 0.1s',
-                          '&:hover': { bgcolor: '#F8FAFC' },
-                        }}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
-                          <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: dept.color, flexShrink: 0 }} />
-                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>
-                            {dept.name}
-                          </Typography>
-                        </Box>
-                        <Typography variant="caption" sx={{ fontWeight: 500, color: '#78716C', whiteSpace: 'nowrap' }}>
-                          {dept.count} subjects
-                        </Typography>
-                        <Box sx={{ width: 80 }}>
-                          <Box sx={{ height: 4, borderRadius: 2, bgcolor: '#F0F0F0', overflow: 'hidden' }}>
-                            <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 2, bgcolor: dept.color, transition: 'width 0.3s' }} />
-                          </Box>
-                        </Box>
-                        <Box sx={{ width: 36, textAlign: 'right' }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: dept.color }}>
-                            {pct}%
-                          </Typography>
-                        </Box>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Course Offerings by Department
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(200px, 1fr))' }, gap: 1.25 }}>
+                {deptStats.map((dept) => {
+                  const pct = subjectMetrics.total > 0 ? Math.round((dept.count / subjectMetrics.total) * 100) : 0
+                  return (
+                    <Box
+                      key={dept.name}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        bgcolor: headerBg,
+                        border: `1px solid ${border}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.75
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{dept.name}</Typography>
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: dept.color, fontSize: '0.72rem' }}>{dept.count} subjects</Typography>
                       </Box>
-                    );
-                  })}
-                </Box>
+                      <Box sx={{ height: 4, borderRadius: 99, bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0', overflow: 'hidden' }}>
+                        <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 99, bgcolor: dept.color, transition: 'width 0.3s' }} />
+                      </Box>
+                    </Box>
+                  )
+                })}
               </Box>
             </Card>
           )}
 
-          {/* Subject list */}
-          <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          {/* Subject List */}
+          <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+            <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                All Catalog Subjects ({subjects?.length || 0})
+              </Typography>
+            </Box>
+
             {subjectsLoading && (
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
                 <CircularProgress size={28} />
@@ -522,44 +611,48 @@ const Classes: React.FC = () => {
 
             {!subjectsLoading && (!subjects || subjects.length === 0) && (
               <Box sx={{ py: 8, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">No subjects found</Typography>
+                <Typography variant="body2" color="text.secondary">No subjects found in catalog.</Typography>
               </Box>
             )}
 
-            <Box sx={{ py: 1 }}>
+            <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25 }}>
               {(subjects || []).map((subject: any, idx: number) => {
-                const deptColor = getDeptColor(subject.department || '');
+                const deptColor = getDeptColor(subject.department || '')
                 return (
                   <Box
                     key={subject.code || subject.id || idx}
                     sx={{
-                      mx: 1.5, mb: 1, p: 2, borderRadius: 1.5,
-                      border: '1px solid', borderColor: '#E5E5E5',
+                      p: 1.5,
+                      borderRadius: 2,
+                      bgcolor: isDark ? '#18181b' : '#fafafa',
+                      border: '1px solid',
+                      borderColor: border,
                       transition: 'all 0.12s',
-                      '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
                     }}
                   >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      <Avatar sx={{ width: 32, height: 32, bgcolor: deptColor.bg, color: deptColor.color, flexShrink: 0, fontSize: '0.7rem', fontWeight: 700 }}>
-                        {subject.code || subject.subject_code || '?'}
-                      </Avatar>
-                      <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {subject.name || subject.subject_name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', lineHeight: 1.3 }}>
-                          {subject.department || 'No department'}
-                        </Typography>
-                      </Box>
-                      {subject.credits != null && (
-                        <Chip label={`${subject.credits} cr`} size="small" sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: '#F5F5F4' }} />
-                      )}
+                    <Avatar sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: deptColor.bg, color: deptColor.color, flexShrink: 0, fontSize: '0.72rem', fontWeight: 600 }}>
+                      {subject.code || subject.subject_code || '?'}
+                    </Avatar>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.84rem', color: 'text.primary' }}>
+                        {subject.name || subject.subject_name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                        {subject.department || 'General'}
+                      </Typography>
                     </Box>
+                    {subject.credits != null && (
+                      <Chip label={`${subject.credits} Credits`} size="small" sx={{ height: 20, fontSize: '0.66rem', fontWeight: 500 }} />
+                    )}
                   </Box>
-                );
+                )
               })}
             </Box>
-          </Paper>
+          </Card>
         </Box>
       )}
 
@@ -567,66 +660,116 @@ const Classes: React.FC = () => {
       {/* TIMETABLE TAB                                                 */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 2 && (
-        <Box>
-          {/* Day distribution */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {/* Day Distribution */}
           {Object.keys(slotMetrics.byDay).length > 0 && (
-            <Card sx={{ mb: 2.5, borderRadius: 2 }} variant="outlined">
-              <Box sx={{ px: 2.5, py: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                  <Clock size={15} color="#78716C" />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Slots by Day
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  {DAYS.filter((d) => slotMetrics.byDay[d]).map((day) => {
-                    const count = slotMetrics.byDay[day] || 0;
-                    const maxCount = Math.max(...Object.values(slotMetrics.byDay));
-                    const pct = maxCount > 0 ? (count / maxCount) * 100 : 0;
-                    return (
-                      <Paper key={day} variant="outlined" sx={{ flex: '1 1 auto', minWidth: 80, px: 1.5, py: 1, borderRadius: 1.5, textAlign: 'center' }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem', fontWeight: 500, textTransform: 'capitalize' }}>{day.slice(0, 3)}</Typography>
-                        <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2 }}>{count}</Typography>
-                        <Box sx={{ height: 3, borderRadius: 1.5, bgcolor: '#F0F0F0', overflow: 'hidden', mt: 0.5 }}>
-                          <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 1.5, bgcolor: theme.palette.primary.main }} />
-                        </Box>
-                      </Paper>
-                    );
-                  })}
-                </Box>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Active Lecture Slots by Day
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                {DAYS.filter((d) => slotMetrics.byDay[d]).map((day) => {
+                  const count = slotMetrics.byDay[day] || 0
+                  return (
+                    <Box key={day} sx={{ flex: '1 1 auto', minWidth: 80, p: 1.25, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}`, textAlign: 'center' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', fontWeight: 500 }}>{day.slice(0, 3)}</Typography>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: brandTeal }}>{count}</Typography>
+                    </Box>
+                  )
+                })}
               </Box>
             </Card>
           )}
 
-          {/* Filters */}
-          <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2 }}>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-              <TextField select size="small" label="Department" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} sx={{ minWidth: 160 }}>
-                {departments.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Departments' : d}</MenuItem>)}
-              </TextField>
-              <TextField select size="small" label="Section" value={filterSection} onChange={(e) => setFilterSection(e.target.value)} sx={{ minWidth: 120 }}>
-                {sectionNames.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Sections' : `Section ${s}`}</MenuItem>)}
-              </TextField>
-              <TextField select size="small" label="Day" value={filterDay} onChange={(e) => setFilterDay(e.target.value)} sx={{ minWidth: 130 }}>
-                {days.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Days' : d}</MenuItem>)}
-              </TextField>
-            </Stack>
-          </Paper>
+          {/* Filters Bar */}
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+            <Select
+              size="small"
+              value={filterDept}
+              onChange={(e) => setFilterDept(e.target.value)}
+              displayEmpty
+              sx={{
+                minWidth: 160,
+                height: 36,
+                borderRadius: 2,
+                fontSize: '0.8rem',
+                bgcolor: isDark ? '#121212' : '#ffffff',
+                border: '1px solid',
+                borderColor: border,
+                '& fieldset': { border: 'none' },
+                '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+              }}
+            >
+              {departments.map((d) => (
+                <MenuItem key={d} value={d} sx={{ fontSize: '0.8rem' }}>
+                  {d === 'All' ? 'All Departments' : `Dept: ${d}`}
+                </MenuItem>
+              ))}
+            </Select>
+
+            <Select
+              size="small"
+              value={filterSection}
+              onChange={(e) => setFilterSection(e.target.value)}
+              displayEmpty
+              sx={{
+                minWidth: 150,
+                height: 36,
+                borderRadius: 2,
+                fontSize: '0.8rem',
+                bgcolor: isDark ? '#121212' : '#ffffff',
+                border: '1px solid',
+                borderColor: border,
+                '& fieldset': { border: 'none' },
+                '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+              }}
+            >
+              {sectionNames.map((s) => (
+                <MenuItem key={s} value={s} sx={{ fontSize: '0.8rem' }}>
+                  {s === 'All' ? 'All Sections' : `Section ${s}`}
+                </MenuItem>
+              ))}
+            </Select>
+
+            <Select
+              size="small"
+              value={filterDay}
+              onChange={(e) => setFilterDay(e.target.value)}
+              displayEmpty
+              sx={{
+                minWidth: 140,
+                height: 36,
+                borderRadius: 2,
+                fontSize: '0.8rem',
+                bgcolor: isDark ? '#121212' : '#ffffff',
+                border: '1px solid',
+                borderColor: border,
+                '& fieldset': { border: 'none' },
+                '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+              }}
+            >
+              {days.map((d) => (
+                <MenuItem key={d} value={d} sx={{ fontSize: '0.8rem' }}>
+                  {d === 'All' ? 'All Days' : d}
+                </MenuItem>
+              ))}
+            </Select>
+          </Box>
 
           {/* DataGrid */}
-          <Card sx={{ height: 500, width: '100%', position: 'relative' }}>
-            {slotsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
-                <CircularProgress />
-              </Box>
-            )}
+          <Card sx={{ height: 480, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
             <DataGrid
               rows={slotRows}
               columns={slotColumns}
+              loading={slotsLoading}
               initialState={{ pagination: { paginationModel: { page: 0, pageSize: 20 } } }}
-              pageSizeOptions={[10, 20, 50, 100]}
+              pageSizeOptions={[10, 20, 50]}
               disableRowSelectionOnClick
-              sx={{ border: 'none', '& .MuiDataGrid-columnHeaders': { bgcolor: 'rgba(0,0,0,0.02)', borderBottom: '1px solid', borderColor: 'divider' } }}
+              sx={{
+                border: 'none',
+                '& .MuiDataGrid-columnHeaders': { bgcolor: headerBg, borderBottom: '1px solid', borderColor: border },
+                '& .MuiDataGrid-cell': { borderBottom: '1px solid', borderColor: border, fontSize: '0.82rem' }
+              }}
             />
           </Card>
         </Box>
@@ -636,52 +779,54 @@ const Classes: React.FC = () => {
       {/* ENROLLMENTS TAB                                               */}
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 3 && (
-        <Box>
-          {/* Enrollment metrics */}
-          <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-            <Paper variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderRadius: 2, minWidth: 140 }}>
-              <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: '#F0FDF4', color: '#16A34A', display: 'flex' }}><GraduationCap size={20} /></Box>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {/* Enrollment summary cards */}
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
+            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(brandTeal, 0.12), color: brandTeal }}><GraduationCap size={20} /></Box>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2 }}>{enrollmentMetrics.total}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 500 }}>Total</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1 }}>{enrollmentMetrics.total}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Total Enrolled Records</Typography>
               </Box>
-            </Paper>
-            <Paper variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderRadius: 2, minWidth: 140 }}>
-              <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: '#F0FDF4', color: '#16A34A', display: 'flex' }}><Users size={20} /></Box>
+            </Box>
+
+            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#10b981', 0.12), color: '#10b981' }}><Users size={20} /></Box>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2, color: '#16A34A' }}>{enrollmentMetrics.active}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 500 }}>Active</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1, color: '#10b981' }}>{enrollmentMetrics.active}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Active Enrolled Students</Typography>
               </Box>
-            </Paper>
-            <Paper variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5, borderRadius: 2, minWidth: 140 }}>
-              <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: '#FEF2F2', color: '#DC2626', display: 'flex' }}><Users size={20} /></Box>
+            </Box>
+
+            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444' }}><Users size={20} /></Box>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2, color: '#DC2626' }}>{enrollmentMetrics.dropped}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 500 }}>Dropped</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1, color: '#ef4444' }}>{enrollmentMetrics.dropped}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Dropped / Inactive</Typography>
               </Box>
-            </Paper>
+            </Box>
           </Box>
 
           {/* DataGrid */}
-          <Card sx={{ height: 500, width: '100%', position: 'relative' }}>
-            {enrollmentsLoading && (
-              <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
-                <CircularProgress />
-              </Box>
-            )}
+          <Card sx={{ height: 480, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
             <DataGrid
               rows={enrollmentRows}
               columns={enrollmentColumns}
+              loading={enrollmentsLoading}
               initialState={{ pagination: { paginationModel: { page: 0, pageSize: 20 } } }}
-              pageSizeOptions={[10, 20, 50, 100]}
+              pageSizeOptions={[10, 20, 50]}
               disableRowSelectionOnClick
-              sx={{ border: 'none', '& .MuiDataGrid-columnHeaders': { bgcolor: 'rgba(0,0,0,0.02)', borderBottom: '1px solid', borderColor: 'divider' } }}
+              sx={{
+                border: 'none',
+                '& .MuiDataGrid-columnHeaders': { bgcolor: headerBg, borderBottom: '1px solid', borderColor: border },
+                '& .MuiDataGrid-cell': { borderBottom: '1px solid', borderColor: border, fontSize: '0.82rem' }
+              }}
             />
           </Card>
         </Box>
       )}
     </Box>
-  );
-};
+  )
+}
 
-export default Classes;
+export default Classes

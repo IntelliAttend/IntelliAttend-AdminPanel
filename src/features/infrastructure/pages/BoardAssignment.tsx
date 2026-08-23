@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Alert, CircularProgress, TextField, MenuItem,
-  Stack, Button, Chip, Avatar, Tooltip, Paper, IconButton,
+  Stack, Button, Chip, Avatar, Tooltip, Paper, IconButton, Select,
 } from '@mui/material';
 import { Monitor, RefreshCw, ArrowRightLeft } from 'lucide-react';
 import { useSmartBoards, type SmartBoardRecord } from '../../../hooks/useApi';
@@ -89,10 +89,25 @@ const BoardAssignment: React.FC = () => {
 
       <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2 }}>
         <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-          <TextField select size="small" label="Building" value={filterBuilding}
-            onChange={(e) => setFilterBuilding(e.target.value)} sx={{ minWidth: 160 }}>
-            {buildings.map((d) => <MenuItem key={d} value={d}>{d === 'All' ? 'All Buildings' : d}</MenuItem>)}
-          </TextField>
+          <Select
+            size="small"
+            value={filterBuilding}
+            onChange={(e) => setFilterBuilding(e.target.value)}
+            displayEmpty
+            sx={{
+              minWidth: 160,
+              height: 36,
+              borderRadius: 2,
+              fontSize: '0.8rem',
+              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+            }}
+          >
+            {buildings.map((d) => (
+              <MenuItem key={d} value={d}>
+                {d === 'All' ? 'All Buildings' : `Building: ${d}`}
+              </MenuItem>
+            ))}
+          </Select>
         </Stack>
       </Paper>
 

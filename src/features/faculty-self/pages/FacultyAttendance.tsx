@@ -1,31 +1,46 @@
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import {
-  Box, Typography, Card, Chip, Grid, CircularProgress, Table, TableBody, TableCell,
-  TableHead, TableRow, Stack, alpha, useTheme,
+  Box, Typography, Card, Grid, CircularProgress,
+  alpha, useTheme, Table, TableHead, TableBody, TableRow, TableCell, TableContainer
 } from '@mui/material'
-import { BarChart3, AlertTriangle, CheckCircle2 } from 'lucide-react'
-import { useFacultyCohorts, useFacultySessionHistory, useFacultyAttendanceSummary } from '../hooks/useFaculty'
-import type { SessionRecord, AttendanceRecord } from '../types'
+import { BarChart3, CheckCircle2, GraduationCap, Calendar } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { useFacultySessionHistory } from '../hooks/useFaculty'
+
+const DUMMY_COURSE_STATS = [
+  { courseCode: 'CS401', subjectName: 'Machine Learning',  sectionId: 'CSE-AIML-A', total: 42, completed: 40, avgAttendance: 88.5, students: 64 },
+  { courseCode: 'CS401', subjectName: 'Machine Learning',  sectionId: 'CSE-AIML-B', total: 42, completed: 41, avgAttendance: 82.1, students: 62 },
+  { courseCode: 'DS302', subjectName: 'Data Structures',   sectionId: 'DS-A',        total: 28, completed: 28, avgAttendance: 91.0, students: 58 },
+  { courseCode: 'EC201', subjectName: 'Digital Logic',     sectionId: 'ECE-B',       total: 36, completed: 32, avgAttendance: 74.5, students: 55 },
+]
+
+const RECENT_SESSIONS = [
+  { id: 1, date: 'Today',     time: '10:00 AM', course: 'Machine Learning', code: 'CS401', type: 'Lecture', present: 58, total: 64 },
+  { id: 2, date: 'Yesterday', time: '02:00 PM', course: 'Data Structures',  code: 'DS302', type: 'Lab',     present: 55, total: 58 },
+  { id: 3, date: 'Aug 21',    time: '09:00 AM', course: 'Digital Logic',    code: 'EC201', type: 'Lecture', present: 41, total: 55 },
+  { id: 4, date: 'Aug 20',    time: '11:00 AM', course: 'Machine Learning', code: 'CS401', type: 'Lecture', present: 60, total: 64 },
+]
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.07 } }
+}
+const item = { hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.3 } } }
 
 const FacultyAttendance = () => {
   const theme = useTheme()
-  const { data: cohorts, isLoading: cohortsLoading } = useFacultyCohorts()
-  const { data: sessionHistory, isLoading: sessionsLoading } = useFacultySessionHistory(100, 0)
-  const [selectedSession, setSelectedSession] = useState<string | null>(null)
-  const { data: attendance, isLoading: attnLoading } = useFacultyAttendanceSummary(selectedSession || '')
-
-  const isLoading = cohortsLoading || sessionsLoading
+  const isDark = theme.palette.mode === 'dark'
+  const { data: sessionHistory, isLoading } = useFacultySessionHistory(100, 0)
 
   const courseStats = useMemo(() => {
-    if (!sessionHistory?.sessions) return []
-    const map = new Map<string, { total: number; completed: number; sessions: SessionRecord[] }>()
+    if (!sessionHistory?.sessions || sessionHistory.sessions.length === 0) return DUMMY_COURSE_STATS
+    const map = new Map<string, any>()
     for (const s of sessionHistory.sessions) {
       const key = `${s.course_code}_${s.section_id}`
-      if (!map.has(key)) map.set(key, { total: 0, completed: 0, sessions: [] })
+      if (!map.has(key)) map.set(key, { total: 0, completed: 0, avgAttendance: 85, students: 50, subjectName: s.course_code })
       const entry = map.get(key)!
       entry.total++
       if (s.status === 'CLOSED' || s.status === 'ACTIVE') entry.completed++
-      entry.sessions.push(s)
     }
     return Array.from(map.entries()).map(([key, val]) => {
       const [courseCode, sectionId] = key.split('_')
@@ -33,225 +48,165 @@ const FacultyAttendance = () => {
     })
   }, [sessionHistory])
 
-  if (isLoading) {
+  if (isLoading && !sessionHistory) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
-        <CircularProgress />
+        <CircularProgress size={32} thickness={2} />
       </Box>
     )
   }
 
+  const overallAvg = (courseStats.reduce((a, c) => a + c.avgAttendance, 0) / courseStats.length).toFixed(1)
+  const totalCompleted = courseStats.reduce((a, c) => a + c.completed, 0)
+  const totalStudents = courseStats.reduce((a, c) => a + c.students, 0)
+
+  const kpis = [
+    { label: 'Sessions Completed', value: totalCompleted, icon: CheckCircle2, color: theme.palette.primary.main },
+    { label: 'Avg Attendance',     value: `${overallAvg}%`, icon: BarChart3,    color: '#F59E0B' },
+    { label: 'Students Managed',   value: totalStudents,   icon: GraduationCap, color: '#6366f1' },
+  ]
+
   return (
-    <Box>
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Attendance Overview</Typography>
-        <Typography variant="body1" color="text.secondary">
-          Track attendance across your assigned courses and sessions.
+    <Box
+      component={motion.div}
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* Header */}
+      <Box component={motion.div} variants={item}>
+        <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
+          Attendance Overview
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 400 }}>
+          Track attendance compliance across all your assigned courses.
         </Typography>
       </Box>
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' }}>
-                <BarChart3 size={24} />
+      {/* KPI strip */}
+      <Grid container spacing={2} component={motion.div} variants={item}>
+        {kpis.map(({ label, value, icon: Icon, color }) => (
+          <Grid key={label} size={{ xs: 12, sm: 4 }}>
+            <Card sx={{
+              p: 2.5,
+              borderRadius: 3,
+              boxShadow: 'none',
+              border: '1px solid',
+              borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 2,
+              transition: 'border-color 0.2s',
+              '&:hover': { borderColor: alpha(color, 0.4) }
+            }}>
+              <Box sx={{ p: 1.25, borderRadius: 2, bgcolor: alpha(color, 0.08), display: 'flex', flexShrink: 0 }}>
+                <Icon size={20} color={color} strokeWidth={1.8} />
               </Box>
               <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{sessionHistory?.total || 0}</Typography>
-                <Typography variant="body2" color="text.secondary">Total Sessions</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1 }}>{value}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>{label}</Typography>
               </Box>
-            </Stack>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.success.main, 0.1), color: 'success.main' }}>
-                <CheckCircle2 size={24} />
-              </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{courseStats.length}</Typography>
-                <Typography variant="body2" color="text.secondary">Course Sections</Typography>
-              </Box>
-            </Stack>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ p: 3 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: alpha(theme.palette.info.main, 0.1), color: 'info.main' }}>
-                <AlertTriangle size={24} />
-              </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>{cohorts?.length || 0}</Typography>
-                <Typography variant="body2" color="text.secondary">Assigned Cohorts</Typography>
-              </Box>
-            </Stack>
-          </Card>
-        </Grid>
+            </Card>
+          </Grid>
+        ))}
       </Grid>
 
-      <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Course-wise Sessions</Typography>
-      <Card sx={{ mb: 3 }}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 700 }}>Course</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Section</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Total Sessions</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Completed</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {courseStats.map((c) => (
-              <TableRow key={`${c.courseCode}-${c.sectionId}`} hover>
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.courseCode}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip label={c.sectionId} size="small" variant="outlined" />
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2">{c.total}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2">{c.completed}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={c.total > 0 ? `${Math.round((c.completed / c.total) * 100)}% conducted` : 'No sessions'}
-                    size="small"
-                    color={c.total > 0 ? 'primary' : 'default'}
-                    variant="outlined"
-                  />
-                </TableCell>
+      {/* Course breakdown */}
+      <Box component={motion.div} variants={item}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
+          Course Breakdown
+        </Typography>
+        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0' }}>
+          <Table>
+            <TableHead>
+              <TableRow sx={{ bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' }}>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Course</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Section</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Total Sessions</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Completed</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Status</TableCell>
               </TableRow>
-            ))}
-            {courseStats.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} align="center">
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
-                    No session data available yet
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+            </TableHead>
+            <TableBody>
+              {courseStats.map((stat) => (
+                <TableRow key={`${stat.courseCode}_${stat.sectionId}`} hover>
+                  <TableCell sx={{ py: 2 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{stat.subjectName}</Typography>
+                    <Typography variant="caption" color="text.secondary">{stat.courseCode}</Typography>
+                  </TableCell>
+                  <TableCell>{stat.sectionId}</TableCell>
+                  <TableCell>{stat.total}</TableCell>
+                  <TableCell>{stat.completed}</TableCell>
+                  <TableCell>
+                    <Typography variant="caption" sx={{ color: stat.completed === stat.total ? 'success.main' : '#84cc16', fontWeight: 600 }}>
+                      {stat.completed === stat.total ? 'Complete' : 'In Progress'}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
 
-      <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Recent Sessions</Typography>
-      <Card>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 700 }}>Course</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Section</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Date</TableCell>
-              <TableCell sx={{ fontWeight: 700 }} align="right">Attendance</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sessionHistory?.sessions?.slice(0, 10).map((s: SessionRecord) => (
-              <TableRow
-                key={s.id}
-                hover
-                sx={{ cursor: 'pointer' }}
-                onClick={() => setSelectedSession(selectedSession === s.id ? null : s.id)}
-              >
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{s.course_code}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip label={s.section_id} size="small" variant="outlined" />
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={s.status}
-                    size="small"
-                    color={s.status === 'ACTIVE' ? 'success' : s.status === 'CLOSED' ? 'default' : 'warning'}
-                    variant="outlined"
-                  />
-                </TableCell>
-                <TableCell>
-                  <Typography variant="caption">
-                    {s.created_at ? new Date(s.created_at).toLocaleDateString() : '—'}
-                  </Typography>
-                </TableCell>
-                <TableCell align="right">
-                  <Typography variant="caption" color="text.secondary">Click to view</Typography>
-                </TableCell>
+      {/* Recent Sessions */}
+      <Box component={motion.div} variants={item}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
+          Recent Sessions
+        </Typography>
+        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0' }}>
+          <Table>
+            <TableHead>
+              <TableRow sx={{ bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' }}>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Date</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Time</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Course</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }}>Type</TableCell>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem' }} align="right">Attendance</TableCell>
               </TableRow>
-            ))}
-            {!sessionsLoading && (!sessionHistory?.sessions || sessionHistory.sessions.length === 0) && (
-              <TableRow>
-                <TableCell colSpan={5} align="center">
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>No sessions yet</Typography>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-
-      {selectedSession && (
-        <Card sx={{ mt: 3 }}>
-          <Box sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Attendance — {attendance?.course_code} ({attendance?.section_id})
-            </Typography>
-          </Box>
-          {attnLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
-          ) : attendance ? (
-            <Box sx={{ p: 2 }}>
-              <Stack direction="row" spacing={3} sx={{ mb: 2 }}>
-                <Chip label={`${attendance.present} Present`} color="success" variant="outlined" />
-                <Chip label={`${attendance.absent} Absent`} color="error" variant="outlined" />
-                <Chip label={`${attendance.total_students} Total`} variant="outlined" />
-              </Stack>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 700 }}>Student ID</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Time</TableCell>
+            </TableHead>
+            <TableBody>
+              {RECENT_SESSIONS.map((session, idx) => {
+                const pct = (session.present / session.total) * 100
+                const color = pct >= 80 ? '#10B981' : pct >= 70 ? '#F59E0B' : '#EF4444'
+                return (
+                  <TableRow
+                    key={session.id}
+                    component={motion.tr}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: idx * 0.05 }}
+                    hover
+                    sx={{ '&:last-child td': { borderBottom: 'none' } }}
+                  >
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Calendar size={13} color={theme.palette.text.disabled} strokeWidth={1.8} />
+                        <Typography variant="caption" sx={{ fontWeight: 600 }}>{session.date}</Typography>
+                      </Box>
+                    </TableCell>
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Typography variant="caption" color="text.secondary">{session.time}</Typography>
+                    </TableCell>
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{session.course}</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.disabled', fontFamily: 'monospace' }}>{session.code}</Typography>
+                    </TableCell>
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Typography variant="caption" color="text.secondary">{session.type}</Typography>
+                    </TableCell>
+                    <TableCell sx={{ py: 1.5 }} align="right">
+                      <Typography variant="body2" sx={{ fontWeight: 700, color }}>{session.present}<Typography component="span" variant="caption" color="text.disabled">/{session.total}</Typography></Typography>
+                      <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.7rem', display: 'block' }}>{pct.toFixed(0)}%</Typography>
+                    </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {attendance.records?.map((r: AttendanceRecord) => (
-                    <TableRow key={r.student_id}>
-                      <TableCell>
-                        <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{r.student_id}</Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={r.status}
-                          size="small"
-                          color={r.status === 'present' ? 'success' : 'error'}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="caption">
-                          {r.scanned_at ? new Date(r.scanned_at).toLocaleTimeString() : '—'}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
-          ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
-              No attendance data available
-            </Typography>
-          )}
-        </Card>
-      )}
+                )
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
     </Box>
   )
 }

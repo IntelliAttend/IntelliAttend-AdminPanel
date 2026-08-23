@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions, Grid,
-  Snackbar, IconButton, Tooltip,
+  Snackbar, IconButton, Tooltip, Select,
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Plus, Trash2, RefreshCw, Link2 } from 'lucide-react';
@@ -242,21 +242,69 @@ const Allocation: React.FC = () => {
 
       {/* Filters */}
       <Card sx={{ p: 2, borderRadius: 3 }}>
-        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-          <TextField select size="small" label="Semester" value={filterSem}
-            onChange={(e) => setFilterSem(e.target.value)} sx={{ minWidth: 120 }}>
+        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap alignItems="center">
+          <Select
+            size="small"
+            value={filterSem}
+            onChange={(e) => setFilterSem(e.target.value)}
+            displayEmpty
+            sx={{
+              minWidth: 150,
+              height: 36,
+              borderRadius: 2,
+              fontSize: '0.8rem',
+              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+            }}
+          >
             <MenuItem value="All">All Semesters</MenuItem>
-            {SEMESTERS.map((s) => <MenuItem key={s.value} value={String(s.value)}>{s.label}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Faculty" value={filterFaculty}
-            onChange={(e) => setFilterFaculty(e.target.value)} sx={{ minWidth: 180 }}>
-            {facultyOptions.map((f) => <MenuItem key={f} value={f}>{f === 'All' ? 'All Faculty' : f}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Section" value={filterSection}
-            onChange={(e) => setFilterSection(e.target.value)} sx={{ minWidth: 160 }}>
-            {sectionOptions.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Sections' : s}</MenuItem>)}
-          </TextField>
-          <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center', ml: 1 }}>
+            {SEMESTERS.map((s) => (
+              <MenuItem key={s.value} value={String(s.value)}>
+                Sem: {s.label}
+              </MenuItem>
+            ))}
+          </Select>
+
+          <Select
+            size="small"
+            value={filterFaculty}
+            onChange={(e) => setFilterFaculty(e.target.value)}
+            displayEmpty
+            sx={{
+              minWidth: 180,
+              height: 36,
+              borderRadius: 2,
+              fontSize: '0.8rem',
+              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+            }}
+          >
+            {facultyOptions.map((f) => (
+              <MenuItem key={f} value={f}>
+                {f === 'All' ? 'All Faculty' : `Faculty: ${f}`}
+              </MenuItem>
+            ))}
+          </Select>
+
+          <Select
+            size="small"
+            value={filterSection}
+            onChange={(e) => setFilterSection(e.target.value)}
+            displayEmpty
+            sx={{
+              minWidth: 160,
+              height: 36,
+              borderRadius: 2,
+              fontSize: '0.8rem',
+              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
+            }}
+          >
+            {sectionOptions.map((s) => (
+              <MenuItem key={s} value={s}>
+                {s === 'All' ? 'All Sections' : `Section: ${s}`}
+              </MenuItem>
+            ))}
+          </Select>
+
+          <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center', ml: 1, fontSize: '0.8rem' }}>
             {filteredRows.length} of {allocations.length} allocations
           </Typography>
         </Stack>

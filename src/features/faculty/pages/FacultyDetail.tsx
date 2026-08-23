@@ -113,8 +113,8 @@ const FacultyDetail: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+      <Box sx={{ p: { xs: 2, sm: 3 }, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' }, gap: 2, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
             <IconButton onClick={() => navigate(-1)} aria-label="Go back">
               <ArrowLeft size={24} />
@@ -126,11 +126,11 @@ const FacultyDetail: React.FC = () => {
               </Box>
             ) : member ? (
               <>
-                <Avatar sx={{ width: 48, height: 48, bgcolor: 'secondary.main', fontSize: 18 }}>
+                <Avatar sx={{ width: 48, height: 48, bgcolor: 'secondary.main', fontSize: 18, flexShrink: 0 }}>
                   {getInitials(member.name || 'F')}
                 </Avatar>
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 700, fontSize: { xs: '1.2rem', sm: '1.5rem' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {member.name}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
@@ -142,12 +142,12 @@ const FacultyDetail: React.FC = () => {
           </Stack>
 
           {!isLoading && member && (
-            <Stack direction="row" spacing={1}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ width: { xs: '100%', md: 'auto' } }}>
               <Button
                 variant="contained"
                 startIcon={<Send size={16} />}
                 onClick={() => setNotifOpen(true)}
-                sx={{ borderRadius: 3 }}
+                sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}
               >
                 Send Notification
               </Button>
@@ -155,7 +155,7 @@ const FacultyDetail: React.FC = () => {
                 variant="outlined"
                 startIcon={<Edit3 size={16} />}
                 onClick={openEdit}
-                sx={{ borderRadius: 3 }}
+                sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}
               >
                 Edit
               </Button>
@@ -165,21 +165,23 @@ const FacultyDetail: React.FC = () => {
                 startIcon={<Trash2 size={16} />}
                 onClick={handleDelete}
                 disabled={deleteMutation.isPending}
-                sx={{ borderRadius: 3 }}
+                sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}
               >
                 {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
               </Button>
-              <Chip
-                label={member.status || 'active'}
-                color={member.status === 'active' ? 'success' : 'default'}
-                size="medium"
-                sx={{ textTransform: 'capitalize' }}
-              />
-              <Tooltip title="Refresh data">
-                <IconButton onClick={() => refetch()}>
-                  <RefreshCw size={20} />
-                </IconButton>
-              </Tooltip>
+              <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                <Chip
+                  label={member.status || 'active'}
+                  color={member.status === 'active' ? 'success' : 'default'}
+                  size="medium"
+                  sx={{ textTransform: 'capitalize' }}
+                />
+                <Tooltip title="Refresh data">
+                  <IconButton onClick={() => refetch()}>
+                    <RefreshCw size={20} />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
             </Stack>
           )}
         </Box>
@@ -349,8 +351,8 @@ const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, value }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 140, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: '38%', sm: 140 }, fontSize: { xs: '0.82rem', sm: '0.875rem' }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', fontSize: { xs: '0.82rem', sm: '0.875rem' }, wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 );
 

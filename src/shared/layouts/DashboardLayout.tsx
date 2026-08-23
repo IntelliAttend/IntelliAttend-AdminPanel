@@ -1,3 +1,4 @@
+import React, { useState, useEffect, Suspense } from 'react'
 import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import {
   Box,
@@ -5,6 +6,7 @@ import {
   AppBar,
   Toolbar,
   List,
+  Button,
   Typography,
   Divider,
   IconButton,
@@ -51,10 +53,15 @@ import {
   Layers,
   ClipboardList,
   FileSpreadsheet,
+  CalendarClock,
+  Briefcase,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
-import React, { useState, Suspense } from 'react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
 import logoSquare from '@assets/logo_square.png'
+import { SessionNavBar } from '@/components/ui/sidebar'
 
 const drawerWidth = 260
 
@@ -81,27 +88,28 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Academic (Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'] },
-  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/academic/notifications',                allowedAxes: ['academic'] },
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'] },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'] },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'] },
   { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'] },
 
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
   { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'] },
-  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
-  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'] },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'] },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/faculty/curriculum',                    allowedAxes: ['faculty'] },
   { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'] },
-  { text: 'Notifications',      icon: <Bell size={20} />,               path: '/dashboard/faculty/notifications',                 allowedAxes: ['faculty'] },
+  { text: 'Activities',         icon: <Briefcase size={20} />,          path: '/dashboard/faculty/activities',                    allowedAxes: ['faculty'] },
+  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'] },
+  { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'] },
 
   // --- Student Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/student',                               allowedAxes: ['student'] },
@@ -114,6 +122,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'] },
   { text: 'Department Students',icon: <Users size={20} />,              path: '/dashboard/hod/students',                          allowedAxes: ['hod'] },
   { text: 'Department Faculty', icon: <UserSquare2 size={20} />,        path: '/dashboard/hod/faculty',                           allowedAxes: ['hod'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/hod/leave',                             allowedAxes: ['hod'] },
   { text: 'Allocation',         icon: <ClipboardList size={20} />,      path: '/dashboard/hod/allocation',                        allowedAxes: ['hod'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/hod/sessions',                          allowedAxes: ['hod'] },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'] },
@@ -125,6 +134,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/oversight',                             allowedAxes: ['oversight'] },
   { text: 'All Departments',    icon: <Building2 size={20} />,          path: '/dashboard/oversight/departments',                 allowedAxes: ['oversight'] },
   { text: 'All Faculty',        icon: <UserSquare2 size={20} />,        path: '/dashboard/oversight/faculty',                     allowedAxes: ['oversight'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/oversight/leave',                       allowedAxes: ['oversight'] },
   { text: 'All Students',       icon: <Users size={20} />,              path: '/dashboard/oversight/students',                    allowedAxes: ['oversight'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/oversight/sessions',                    allowedAxes: ['oversight'] },
   { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/oversight/reports',                     allowedAxes: ['oversight'] },
@@ -155,21 +165,80 @@ const ContentLoader = () => (
 export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
+  const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false)
+  const [isNotificationFullScreen, setIsNotificationFullScreen] = useState(false)
   const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const { mode, toggleTheme } = useThemeMode()
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, role, claims } = useAuthStore()
+  const { user, role, claims, logout, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const accessibleRoutes = masterSidebarConfig.filter((r) => r.allowedAxes.includes(currentAxis))
 
+  const [drawerNotifications, setDrawerNotifications] = useState<any[]>([])
+
+  const loadDrawerNotifs = () => {
+    try {
+      if (currentAxis === 'faculty') {
+        const raw = localStorage.getItem('ia_faculty_notifications')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDrawerNotifications(parsed.slice(0, 10))
+            return
+          }
+        }
+      } else if (currentAxis === 'student') {
+        const raw = localStorage.getItem('ia_student_notifications')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDrawerNotifications(parsed.slice(0, 10))
+            return
+          }
+        }
+      } else {
+        const raw = localStorage.getItem('ia_notifications_store')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDrawerNotifications(parsed.slice(0, 10))
+            return
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load drawer notifications', e)
+    }
+
+    setDrawerNotifications([
+      { id: '1', title: 'Mid-Term Exam Schedule Released', message: 'The mid-term exam schedule has been published for all departments.', time: '2m ago', priority: 'P2' },
+      { id: '2', title: 'SmartBoard Firmware Update v2.4.1', message: 'System maintenance scheduled on Saturday 2:00 AM – 4:00 AM.', time: '1d ago', priority: 'P3' },
+      { id: '3', title: 'Severe Weather Warning', message: 'All evening laboratories are suspended due to heavy rain advisory.', time: '3d ago', priority: 'P1' }
+    ])
+  }
+
+  useEffect(() => {
+    loadDrawerNotifs()
+    window.addEventListener('ia_notifications_updated', loadDrawerNotifs)
+    window.addEventListener('ia_faculty_notifications_updated', loadDrawerNotifs)
+    window.addEventListener('ia_student_notifications_updated', loadDrawerNotifs)
+    window.addEventListener('storage', loadDrawerNotifs)
+    return () => {
+      window.removeEventListener('ia_notifications_updated', loadDrawerNotifs)
+      window.removeEventListener('ia_faculty_notifications_updated', loadDrawerNotifs)
+      window.removeEventListener('ia_student_notifications_updated', loadDrawerNotifs)
+      window.removeEventListener('storage', loadDrawerNotifs)
+    }
+  }, [currentAxis])
+
   const handleDrawerToggle = () => setMobileOpen(!mobileOpen)
   const handleProfileClick = (e: React.MouseEvent<HTMLElement>) => setAnchorEl(e.currentTarget)
   const handleProfileClose = () => setAnchorEl(null)
-
-
 
   const handleLogout = async () => {
     handleProfileClose()
@@ -200,7 +269,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               color: theme.palette.primary.main,
               letterSpacing: '-0.04em',
               fontSize: '1.25rem',
-              display: { xs: 'block', sm: 'none', md: 'block' },
             }}
           >
             IntelliAttend
@@ -214,35 +282,33 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           <Box
             onClick={handleProfileClick}
             sx={{
-              px: { xs: 3, sm: 1.5, md: 3 },
-              py: 2.5,
+              px: 2.5,
+              py: 1.5,
+              mx: 1.5,
+              my: 1,
               display: 'flex',
-              flexDirection: 'column',
-              alignItems: { xs: 'flex-start', sm: 'center', md: 'flex-start' },
-              gap: 1,
+              alignItems: 'center',
+              gap: 1.5,
               cursor: 'pointer',
+              borderRadius: 3,
+              bgcolor: alpha(theme.palette.divider, 0.04),
+              border: `1px solid ${theme.palette.divider}`,
               transition: 'background-color 0.2s',
-              '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
+              '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.08) },
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', justifyContent: { xs: 'flex-start', sm: 'center', md: 'flex-start' } }}>
-              <Avatar sx={{ bgcolor: theme.palette.primary.main, width: 40, height: 40, flexShrink: 0 }}>
-                {user.email?.[0].toUpperCase()}
-              </Avatar>
-              <Box sx={{ overflow: 'hidden', flexGrow: 1, display: { xs: 'block', sm: 'none', md: 'block' } }}>
-                <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700 }}>{user.displayName || 'User'}</Typography>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{user.email}</Typography>
-              </Box>
-              <Box sx={{ display: { xs: 'block', sm: 'none', md: 'block' } }}>
-                <ChevronDown size={16} color={theme.palette.text.secondary} />
-              </Box>
+            <Avatar src={avatarUrl || undefined} sx={{ bgcolor: '#14B8A6', color: '#fff', width: 38, height: 38, fontWeight: 700, flexShrink: 0 }}>
+              {!avatarUrl && (user.displayName ? user.displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 3) : user.email?.[0].toUpperCase() || 'U')}
+            </Avatar>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                {user.displayName || user.email?.split('@')[0] || 'User'}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.72rem' }}>
+                {user.email}
+              </Typography>
             </Box>
-            {role && (
-              <Box sx={{ display: { xs: 'flex', sm: 'none', md: 'flex' } }}>
-                <Chip label={roleLabels[role] || 'User'} size="small" color="primary" variant="outlined"
-                  sx={{ mt: 1, fontWeight: 600, fontSize: '0.65rem', textTransform: 'uppercase' }} />
-              </Box>
-            )}
+            <ChevronDown size={16} color={theme.palette.text.secondary} />
           </Box>
 
           <Menu
@@ -294,84 +360,155 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <Divider sx={{ mb: 1 }} />
 
-      <List sx={{ px: { xs: 2, sm: 1, md: 2 }, flexGrow: 1, overflowY: 'auto' }}>
+      <List sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
         {accessibleRoutes.map((item) => {
-          const isActive =
-            location.pathname === item.path ||
-            (location.pathname.startsWith(item.path) && item.path !== `/dashboard/${currentAxis}`)
+          const isRootDashboard = [
+            '/dashboard/academic',
+            '/dashboard/infrastructure',
+            '/dashboard/faculty',
+            '/dashboard/student',
+            '/dashboard/hod',
+            '/dashboard/oversight'
+          ].includes(item.path)
+
+          const isActive = isRootDashboard
+            ? location.pathname === item.path || location.pathname === `${item.path}/`
+            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+
           const isEmergency = item.text === 'Emergency Alert'
-          const defaultColor = isEmergency ? theme.palette.error.main : 'inherit'
-          const activeBg = isEmergency ? alpha(theme.palette.error.main, 0.15) : alpha(theme.palette.primary.main, 0.1)
-          const hoverBg = isEmergency ? alpha(theme.palette.error.main, 0.2) : (isActive ? alpha(theme.palette.primary.main, 0.15) : theme.palette.action.hover)
+          const brandTeal = '#0d9488'
+          const defaultColor = isEmergency ? theme.palette.error.main : (theme.palette.mode === 'dark' ? '#cbd5e1' : '#334155')
+          const activeBg = isEmergency
+            ? alpha(theme.palette.error.main, 0.12)
+            : (theme.palette.mode === 'dark' ? alpha(brandTeal, 0.15) : alpha(brandTeal, 0.08))
+          const activeColor = isEmergency ? theme.palette.error.main : brandTeal
+          const hoverBg = isEmergency
+            ? alpha(theme.palette.error.main, 0.18)
+            : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
 
           return (
-            <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.5 }}>
-              <Tooltip title={item.text} placement="right" disableHoverListener={Boolean(mobileOpen)}>
-                <ListItemButton
-                  component={Link}
-                  to={item.path}
+            <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4 }}>
+              <ListItemButton
+                component={Link}
+                to={item.path}
+                onClick={() => setMobileOpen(false)}
+                sx={{
+                  borderRadius: 2,
+                  justifyContent: 'flex-start',
+                  px: 1.8,
+                  py: 0.9,
+                  transition: 'all 0.18s ease',
+                  bgcolor: isActive ? activeBg : 'transparent',
+                  color: isActive ? activeColor : defaultColor,
+                  '&:hover': {
+                    bgcolor: hoverBg,
+                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#ffffff' : '#0f172a'),
+                  },
+                }}
+              >
+                <ListItemIcon
                   sx={{
-                    borderRadius: 2,
-                    justifyContent: { xs: 'flex-start', sm: 'center', md: 'flex-start' },
-                    px: { xs: 2, sm: 1.5, md: 2 },
-                    transition: 'background-color 0.15s ease, color 0.15s ease',
-                    bgcolor: isActive ? activeBg : 'transparent',
-                    color: isActive ? (isEmergency ? theme.palette.error.main : theme.palette.primary.main) : defaultColor,
-                    '&:hover': {
-                      bgcolor: hoverBg,
-                    },
+                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
+                    minWidth: 34,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
+                    '& svg': {
+                      width: 18,
+                      height: 18,
+                      strokeWidth: isActive ? 2.2 : 1.8
+                    }
                   }}
                 >
-                  <ListItemIcon sx={{ color: isActive ? (isEmergency ? theme.palette.error.main : theme.palette.primary.main) : defaultColor, minWidth: { xs: 40, sm: 0, md: 40 }, justifyContent: 'center' }}>
-                    {item.icon}
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={item.text}
-                    primaryTypographyProps={{ fontWeight: isActive ? 700 : 500, variant: 'body2' }}
-                    sx={{ display: { xs: 'block', sm: 'none', md: 'block' } }}
-                  />
-                </ListItemButton>
-              </Tooltip>
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText
+                  primary={item.text}
+                  primaryTypographyProps={{
+                    fontWeight: isActive ? 600 : 500,
+                    variant: 'body2',
+                    fontSize: '0.86rem',
+                    letterSpacing: '-0.01em'
+                  }}
+                />
+              </ListItemButton>
             </ListItem>
           )
         })}
       </List>
 
-      <Box sx={{ p: { xs: 2, sm: 1, md: 2 } }}>
-        <Divider sx={{ mb: 1 }} />
+      <Box sx={{ p: 1.5 }}>
+        <Divider sx={{ mb: 1, borderColor: border }} />
         {['infra', 'academic', 'hod', 'oversight', 'higher_auth'].includes(currentAxis) && (
-          <ListItem disablePadding>
-            <Tooltip title="Settings" placement="right">
-              <ListItemButton
-                component={Link}
-                to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
+          <ListItem disablePadding sx={{ mb: 0.4 }}>
+            <ListItemButton
+              component={Link}
+              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
+              onClick={() => setMobileOpen(false)}
+              sx={{
+                borderRadius: 2,
+                justifyContent: 'flex-start',
+                px: 1.8,
+                py: 0.9,
+                bgcolor: location.pathname.includes('/settings')
+                  ? (theme.palette.mode === 'dark' ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.08))
+                  : 'transparent',
+                color: location.pathname.includes('/settings')
+                  ? '#0d9488'
+                  : (theme.palette.mode === 'dark' ? '#cbd5e1' : '#334155'),
+                '&:hover': {
+                  bgcolor: location.pathname.includes('/settings')
+                    ? (theme.palette.mode === 'dark' ? alpha('#0d9488', 0.2) : alpha('#0d9488', 0.12))
+                    : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)),
+                }
+              }}
+            >
+              <ListItemIcon
                 sx={{
-                  borderRadius: 2,
-                  justifyContent: { xs: 'flex-start', sm: 'center', md: 'flex-start' },
-                  px: { xs: 2, sm: 1.5, md: 2 },
-                  bgcolor: location.pathname.includes('/settings') ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
-                  color: location.pathname.includes('/settings') ? theme.palette.primary.main : 'inherit',
+                  minWidth: 34,
+                  color: location.pathname.includes('/settings') ? '#0d9488' : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  '& svg': { width: 18, height: 18, strokeWidth: 1.8 }
                 }}
               >
-                <ListItemIcon sx={{ minWidth: { xs: 40, sm: 0, md: 40 }, color: location.pathname.includes('/settings') ? theme.palette.primary.main : 'inherit', justifyContent: 'center' }}>
-                  <Settings size={20} />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Settings"
-                  primaryTypographyProps={{ variant: 'body2', fontWeight: location.pathname.includes('/settings') ? 700 : 400 }}
-                  sx={{ display: { xs: 'block', sm: 'none', md: 'block' } }}
-                />
-              </ListItemButton>
-            </Tooltip>
+                <Settings size={18} />
+              </ListItemIcon>
+              <ListItemText
+                primary="Settings"
+                primaryTypographyProps={{
+                  variant: 'body2',
+                  fontWeight: location.pathname.includes('/settings') ? 600 : 500,
+                  fontSize: '0.86rem',
+                  letterSpacing: '-0.01em'
+                }}
+              />
+            </ListItemButton>
           </ListItem>
         )}
         <ListItem disablePadding>
-          <Tooltip title="Logout" placement="right">
-            <ListItemButton onClick={handleLogout} sx={{ borderRadius: 2, color: theme.palette.error.main, justifyContent: { xs: 'flex-start', sm: 'center', md: 'flex-start' }, px: { xs: 2, sm: 1.5, md: 2 } }}>
-              <ListItemIcon sx={{ minWidth: { xs: 40, sm: 0, md: 40 }, color: 'inherit', justifyContent: 'center' }}><LogOut size={20} /></ListItemIcon>
-              <ListItemText primary="Logout" primaryTypographyProps={{ variant: 'body2', fontWeight: 600 }} sx={{ display: { xs: 'block', sm: 'none', md: 'block' } }} />
-            </ListItemButton>
-          </Tooltip>
+          <ListItemButton
+            onClick={handleLogout}
+            sx={{
+              borderRadius: 2,
+              color: theme.palette.error.main,
+              justifyContent: 'flex-start',
+              px: 1.8,
+              py: 0.9,
+              '&:hover': {
+                bgcolor: alpha(theme.palette.error.main, 0.08)
+              }
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: 34, color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+              <LogOut size={18} />
+            </ListItemIcon>
+            <ListItemText
+              primary="Logout"
+              primaryTypographyProps={{ variant: 'body2', fontWeight: 600, fontSize: '0.86rem', letterSpacing: '-0.01em' }}
+            />
+          </ListItemButton>
         </ListItem>
       </Box>
     </Box>
@@ -385,37 +522,32 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         position="fixed"
         elevation={0}
         sx={{
-          width: { sm: `calc(100% - 72px)`, md: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: '72px', md: `${drawerWidth}px` },
+          width: { xs: '100%', sm: `calc(100% - 3.05rem)` },
+          ml: { xs: 0, sm: '3.05rem' },
           bgcolor: alpha(theme.palette.background.paper, 0.8),
           backdropFilter: 'blur(8px)',
           borderBottom: `1px solid ${theme.palette.divider}`,
           zIndex: (t) => t.zIndex.drawer + 1,
         }}
       >
-        <Toolbar>
+        <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 1.5, sm: 3 } }}>
           <IconButton aria-label="Open navigation menu" color="inherit" edge="start" onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { sm: 'none' }, color: 'text.primary' }}>
-            <MenuIcon />
+            sx={{ mr: 1, display: { sm: 'none' }, color: 'text.primary' }}>
+            <MenuIcon size={22} />
           </IconButton>
-          <Typography variant="h6" noWrap component="div" sx={{ color: 'text.primary', fontWeight: 700, fontSize: '1.1rem' }}>
+          <Typography variant="h6" noWrap component="div" sx={{ color: 'text.primary', fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.1rem' }, maxW: { xs: 160, sm: 'none' } }}>
             {accessibleRoutes.find((item) => item.path === location.pathname)?.text || 'Institutional Portal'}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 1 }}>
-            <Link
-              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/notifications`}
-              style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex' }}
-            >
-              <NotificationBell onClick={() => {}} />
-            </Link>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
+            <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
             <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
               <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
-                onClick={toggleTheme} color="inherit" sx={{ color: 'text.secondary' }}>
-                {mode === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                onClick={toggleTheme} color="inherit" sx={{ color: 'text.secondary', p: { xs: 0.75, sm: 1 } }}>
+                {mode === 'light' ? <Moon size={18} /> : <Sun size={18} />}
               </IconButton>
             </Tooltip>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: { xs: 0.5, sm: 1 } }}>
               <Box
                 sx={{
                   width: 8, height: 8, borderRadius: '50%',
@@ -435,7 +567,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       </AppBar>
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}
-      <Box component="nav" sx={{ width: { sm: 72, md: drawerWidth }, flexShrink: { sm: 0 } }}>
+      <Box component="nav" sx={{ width: { sm: '3.05rem' }, flexShrink: { sm: 0 } }}>
         <Drawer
           variant="temporary" open={mobileOpen} onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
@@ -443,21 +575,17 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         >
           {drawer}
         </Drawer>
-        <Drawer
-          variant="permanent"
-          sx={{
-            display: { xs: 'none', sm: 'block' },
-            '& .MuiDrawer-paper': {
-              boxSizing: 'border-box',
-              width: { sm: 72, md: drawerWidth },
-              borderRight: `1px solid ${theme.palette.divider}`,
-              overflowX: 'hidden'
-            }
-          }}
-          open
-        >
-          {drawer}
-        </Drawer>
+        <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+          <SessionNavBar 
+            routes={accessibleRoutes} 
+            userEmail={user?.email || ''} 
+            userName={user?.displayName || user?.email?.split('@')[0] || 'User'} 
+            onLogout={handleLogout} 
+            settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
+            profilePath={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
+            avatarUrl={avatarUrl}
+          />
+        </Box>
       </Box>
 
       {/* ── Main content — ONLY this area changes on navigation ── */}
@@ -465,20 +593,120 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         component="main"
         sx={{
           flexGrow: 1,
-          p: { xs: 2, sm: 3 },
-          width: { sm: `calc(100% - 72px)`, md: `calc(100% - ${drawerWidth}px)` },
+          p: { xs: 1.5, sm: 2.5, md: 3 },
+          width: { xs: '100%', sm: `calc(100% - 3.05rem)` },
           position: 'relative',
           height: '100vh',
           overflowY: 'auto',
+          overflowX: 'hidden',
         }}
       >
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            {children ?? <Outlet />}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.3, ease: 'easeInOut' }}
+              >
+                {children ?? <Outlet />}
+              </motion.div>
+            </AnimatePresence>
           </Box>
         </Suspense>
       </Box>
+
+      {/* Notification Drawer Panel */}
+      <Drawer
+        anchor="right"
+        open={notificationDrawerOpen}
+        onClose={() => setNotificationDrawerOpen(false)}
+        PaperProps={{ sx: { width: { xs: '100%', sm: isNotificationFullScreen ? '100%' : 400 }, p: 0, bgcolor: 'background.default', transition: 'width 0.3s ease-in-out' } }}
+        sx={{ zIndex: 1400 }}
+      >
+        <Box sx={{ p: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+          <Typography variant="h6" fontWeight="bold">Notifications</Typography>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Tooltip title={isNotificationFullScreen ? "Exit Full Screen" : "Full Screen"}>
+              <IconButton onClick={() => setIsNotificationFullScreen(!isNotificationFullScreen)} size="small" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+                {isNotificationFullScreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Close">
+              <IconButton onClick={() => setNotificationDrawerOpen(false)} size="small">
+                <LogOut size={20} />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Box>
+        <List sx={{ p: 0 }}>
+          {drawerNotifications.map((notif, idx) => {
+            const priorityColor = notif.priority === 'P1' || notif.priority === 'high'
+              ? '#ef4444'
+              : notif.priority === 'P2' || notif.priority === 'medium'
+              ? '#f59e0b'
+              : '#0d9488'
+
+            return (
+              <ListItem
+                key={notif.id || idx}
+                divider
+                sx={{
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  p: 2.5,
+                  bgcolor: idx === 0 ? alpha('#0d9488', 0.04) : 'transparent',
+                  transition: 'background-color 0.15s ease',
+                  '&:hover': { bgcolor: alpha('#0d9488', 0.08) },
+                  cursor: 'pointer'
+                }}
+                onClick={() => {
+                  if (currentAxis === 'faculty') {
+                    setNotificationDrawerOpen(false)
+                    navigate('/dashboard/faculty/notifications')
+                  }
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75, width: '100%' }}>
+                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: priorityColor, flexShrink: 0 }} />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, flexGrow: 1, fontSize: '0.86rem' }} noWrap>
+                    {notif.title}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', flexShrink: 0 }}>
+                    {notif.time || 'Recent'}
+                  </Typography>
+                </Box>
+                <Typography variant="body2" color="text.secondary" sx={{ ml: 2, fontSize: '0.8rem', lineHeight: 1.4 }}>
+                  {notif.message || notif.body}
+                </Typography>
+              </ListItem>
+            )
+          })}
+          {drawerNotifications.length === 0 && (
+            <Box sx={{ p: 4, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                No notifications right now.
+              </Typography>
+            </Box>
+          )}
+        </List>
+        <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', position: 'sticky', bottom: 0 }}>
+          <Button
+            fullWidth
+            variant="outlined"
+            onClick={() => {
+              setNotificationDrawerOpen(false);
+              navigate(`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/notifications`);
+            }}
+          >
+            Manage Notifications
+          </Button>
+        </Box>
+      </Drawer>
+
     </Box>
   )
 }

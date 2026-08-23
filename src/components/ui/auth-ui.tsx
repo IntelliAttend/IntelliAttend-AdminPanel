@@ -8,6 +8,7 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { Typewriter } from "./typewriter-text";
+import { motion, AnimatePresence } from "framer-motion";
 import logoSquare from "@/assets/logo_square.png";
 
 function cn(...inputs: ClassValue[]) {
@@ -156,6 +157,30 @@ export interface AuthUIProps {
 }
 
 export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
+  const [featureIndex, setFeatureIndex] = useState(0);
+
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setFeatureIndex((prev) => (prev + 1) % 3);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const features = [
+    {
+      title: "Smart Attendance Management",
+      text: "Multi-factor verification, real-time sessions, and unified analytics — all in one place."
+    },
+    {
+      title: "Real-time AI Verification",
+      text: "Ensure absolute accuracy with advanced facial recognition and liveness detection."
+    },
+    {
+      title: "Comprehensive Analytics",
+      text: "Actionable insights, dynamic reporting, and performance tracking for everyone."
+    }
+  ];
+
   const handleSubmit =
     onSubmitSignIn ||
     ((e) => {
@@ -185,28 +210,52 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
           <span className="text-base font-bold text-slate-800 tracking-tight">IntelliAttend</span>
         </div>
 
-        {/* Center illustration + text */}
-        <div className="relative z-10 flex flex-col items-center px-12 max-w-lg">
-          <LoginIllustration className="w-full max-w-md h-auto mb-6" />
+          {/* Center illustration + text */}
+          <div className="relative z-10 flex flex-col items-center px-12 max-w-lg min-h-[160px]">
+            <LoginIllustration className="w-full max-w-md h-auto mb-6" />
 
-          <h2 className="text-xl font-bold text-slate-800 text-center mb-2">
-            Smart Attendance Management
-          </h2>
-          <p className="text-sm text-slate-500 text-center leading-relaxed max-w-sm">
-            <Typewriter
-              text="Multi-factor verification, real-time sessions, and unified analytics — all in one place."
-              speed={30}
-              cursor="|"
-            />
-          </p>
+            <h2 className="text-xl font-bold text-slate-800 text-center mb-2 h-7 transition-all duration-300">
+              {features[featureIndex].title}
+            </h2>
+            <p className="text-sm text-slate-500 text-center leading-relaxed max-w-sm h-10 flex items-center justify-center">
+              <AnimatePresence mode="wait">
+                {featureIndex === 0 ? (
+                  <motion.span key="typewriter" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: -10 }}>
+                    <Typewriter
+                      key={featureIndex}
+                      text={features[featureIndex].text}
+                      speed={30}
+                      cursor="|"
+                    />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key={featureIndex}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                    transition={{ duration: 0.4, ease: "easeOut" }}
+                  >
+                    {features[featureIndex].text}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </p>
 
-          {/* Dot indicators (decorative) */}
-          <div className="flex items-center gap-2 mt-6">
-            <div className="w-6 h-1.5 rounded-full bg-[#14B8A6]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-            <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+            {/* Dot indicators (decorative) */}
+            <div className="flex items-center gap-2 mt-6">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className={`rounded-full transition-all duration-500 ${
+                    featureIndex === idx
+                      ? "w-6 h-1.5 bg-[#14B8A6]"
+                      : "w-1.5 h-1.5 bg-slate-300"
+                  }`}
+                />
+              ))}
+            </div>
           </div>
-        </div>
       </div>
 
       {/* ─── RIGHT — Login Form (2 cols) ─────────────────────────────────── */}
@@ -296,10 +345,6 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
             </button>
           </form>
 
-          {/* Footer */}
-          <p className="mt-10 text-center text-xs text-slate-400">
-            Secured with Firebase Authentication
-          </p>
         </div>
       </div>
     </div>

@@ -5,6 +5,10 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 :root {
   --radius: 1rem;
   --accent: oklch(0.89 0 0);
@@ -17,9 +21,11 @@
   --destructive-foreground: oklch(0.985 0 0);
 }
 
-body {
+html, body {
   margin: 0;
   padding: 0;
+  max-width: 100vw;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -27,3 +33,154 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* Responsive Table & Scrollbar Utilities */
+.responsive-table-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.responsive-table-container::-webkit-scrollbar {
+  height: 6px;
+}
+
+
+.responsive-table-container::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.4);
+  border-radius: 9999px;
+}
+
+/* ── React DayPicker Emerald Green Calendar Overrides ──────────────── */
+.rdp, .rdp-root {
+  --rdp-accent-color: #10b981 !important;
+  --rdp-background-color: transparent !important;
+  --rdp-accent-color-dark: #059669 !important;
+  --rdp-selected-color: #ffffff !important;
+  --rdp-range_start-color: #ffffff !important;
+  --rdp-range_end-color: #ffffff !important;
+  --rdp-range_start-background: transparent !important;
+  --rdp-range_end-background: transparent !important;
+  --rdp-range_middle-background-color: #d1fae5 !important;
+  --rdp-range_middle-color: #065f46 !important;
+}
+
+/* Base table cells must never have solid background that squares out the circle */
+.rdp-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+
+td.rdp-day_range_start {
+  background: linear-gradient(to right, transparent 50%, #d1fae5 50%) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+td.rdp-day_range_end {
+  background: linear-gradient(to left, transparent 50%, #d1fae5 50%) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+/* ONLY start and end buttons are solid green circles */
+.rdp-day_range_start .rdp-button,
+.rdp-day_range_start button,
+.rdp-day_range_start.rdp-day_selected .rdp-button,
+td.rdp-day_range_start button,
+td.rdp-day_range_start .rdp-button,
+.rdp-day_range_end .rdp-button,
+.rdp-day_range_end button,
+.rdp-day_range_end.rdp-day_selected .rdp-button,
+td.rdp-day_range_end button,
+td.rdp-day_range_end .rdp-button,
+.rdp-day_selected:not(.rdp-day_range_middle):not(.rdp-day_range_start):not(.rdp-day_range_end) .rdp-button,
+.rdp-day_selected:not(.rdp-day_range_middle):not(.rdp-day_range_start):not(.rdp-day_range_end) button {
+  background-color: #10b981 !important;
+  background: #10b981 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-radius: 50% !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  margin: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  z-index: 3 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* In-between range is light continuous pastel green track (NO circle) */
+.rdp-day_range_middle,
+.rdp-day_range_middle[aria-selected="true"],
+td.rdp-day_range_middle {
+  background-color: #d1fae5 !important;
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+  font-weight: 600 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+.rdp-day_range_middle .rdp-button,
+.rdp-day_range_middle .rdp-button_reset,
+.rdp-day_range_middle button,
+.rdp-day_range_middle.rdp-day_selected,
+.rdp-day_range_middle.rdp-day_selected .rdp-button,
+.rdp-day_range_middle[aria-selected="true"] .rdp-button,
+td.rdp-day_range_middle button,
+td.rdp-day_range_middle .rdp-button {
+  background-color: transparent !important;
+  background: transparent !important;
+  color: #065f46 !important;
+  font-weight: 600 !important;
+  border-radius: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+}
+
+/* Dark mode */
+.dark .rdp, .dark .rdp-root {
+  --rdp-accent-color: #10b981 !important;
+  --rdp-background-color: transparent !important;
+  --rdp-range_start-background: transparent !important;
+  --rdp-range_end-background: transparent !important;
+  --rdp-range_middle-background-color: rgba(16, 185, 129, 0.2) !important;
+  --rdp-range_middle-color: #a7f3d0 !important;
+}
+
+.dark td.rdp-day_range_start {
+  background: linear-gradient(to right, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important;
+}
+
+.dark td.rdp-day_range_end {
+  background: linear-gradient(to left, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important;
+}
+
+.dark .rdp-day_range_middle,
+.dark .rdp-day_range_middle[aria-selected="true"],
+.dark td.rdp-day_range_middle {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  background: rgba(16, 185, 129, 0.2) !important;
+  color: #a7f3d0 !important;
+  border-radius: 0 !important;
+}
+
+.dark .rdp-day_range_middle .rdp-button,
+.dark .rdp-day_range_middle .rdp-button_reset,
+.dark .rdp-day_range_middle button,
+.dark .rdp-day_range_middle.rdp-day_selected,
+.dark .rdp-day_range_middle.rdp-day_selected .rdp-button,
+.dark .rdp-day_range_middle[aria-selected="true"] .rdp-button {
+  background-color: transparent !important;
+  background: transparent !important;
+  color: #a7f3d0 !important;
+  border-radius: 0 !important;
+}
+

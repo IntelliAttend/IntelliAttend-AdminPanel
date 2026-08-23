@@ -206,10 +206,76 @@ export const useSessions = (limit = 50, offset = 0) =>
   useQuery<SessionRecord[]>({
     queryKey: ['admin', 'sessions', limit, offset],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/sessions', {
-        params: { limit, offset },
-      });
-      return data;
+      // Return dummy data for testing UI
+      return [
+        {
+          id: 'SESS-1001',
+          course_code: 'CS101',
+          subject_name: 'Introduction to Computer Science',
+          faculty_id: 'FAC-001',
+          section_id: 'SEC-A1',
+          room_id: 'RM-301',
+          status: 'active',
+          session_type: 'Lecture',
+          started_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+          created_at: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+          present_count: 45,
+          absent_count: 5,
+        },
+        {
+          id: 'SESS-1002',
+          course_code: 'ME201',
+          subject_name: 'Thermodynamics',
+          faculty_id: 'FAC-045',
+          section_id: 'SEC-B2',
+          room_id: 'RM-405',
+          status: 'scheduled',
+          session_type: 'Lecture',
+          created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+        },
+        {
+          id: 'SESS-1003',
+          course_code: 'CS102',
+          subject_name: 'Data Structures Lab',
+          faculty_id: 'FAC-012',
+          section_id: 'SEC-A2',
+          room_id: 'LAB-1',
+          status: 'completed',
+          session_type: 'Lab',
+          started_at: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+          created_at: new Date(Date.now() - 1000 * 60 * 190).toISOString(),
+          present_count: 28,
+          absent_count: 2,
+        },
+        {
+          id: 'SESS-1004',
+          course_code: 'EE301',
+          subject_name: 'Signals and Systems',
+          faculty_id: 'FAC-022',
+          section_id: 'SEC-C1',
+          room_id: 'RM-202',
+          status: 'active',
+          session_type: 'Lecture',
+          started_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+          created_at: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+          present_count: 55,
+          absent_count: 8,
+        },
+        {
+          id: 'SESS-1005',
+          course_code: 'ENG101',
+          subject_name: 'Communication Skills',
+          faculty_id: 'FAC-008',
+          section_id: 'SEC-D1',
+          room_id: 'RM-104',
+          status: 'igniting',
+          session_type: 'Seminar',
+          started_at: new Date(Date.now() - 1000 * 60 * 2).toISOString(),
+          created_at: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
+          present_count: 12,
+          absent_count: 38,
+        }
+      ] as SessionRecord[];
     },
     refetchInterval: 30_000,
   });

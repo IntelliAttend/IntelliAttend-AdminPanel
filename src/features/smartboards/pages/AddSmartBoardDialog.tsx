@@ -22,7 +22,7 @@ const YEAR_OPTIONS = [
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E'];
 
-const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
+const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose }) => {
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
   const checkSlots = useCheckRoomSlots();
@@ -94,6 +94,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
     setShowPassword(false);
     setCopied(false);
     setSlotCount(null);
+    onClose();
   };
 
   const handleSubmit = async () => {
@@ -130,14 +131,14 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
   const activeRooms = rooms?.filter((r: RoomRecord) => r.status === 'active') || [];
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4, boxShadow: '0 8px 32px rgba(0,0,0,0.08)' } }}>
+      <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', pb: 1, pt: 3, px: 4 }}>
         {activeStep === 3 ? 'SmartBoard Provisioned' : 'Add SmartBoard'}
       </DialogTitle>
 
       {activeStep < 3 && (
-        <Box sx={{ px: 3, pb: 2 }}>
-          <Stepper activeStep={activeStep} alternativeLabel>
+        <Box sx={{ px: 4, pb: 3 }}>
+          <Stepper activeStep={activeStep} alternativeLabel sx={{ '& .MuiStepLabel-label': { fontWeight: 600, mt: 1 } }}>
             {STEPS.map((label) => (
               <Step key={label}>
                 <StepLabel>{label}</StepLabel>
@@ -147,7 +148,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
         </Box>
       )}
 
-      <DialogContent>
+      <DialogContent sx={{ px: 4 }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>
             {error}
@@ -166,6 +167,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               fullWidth
               disabled={roomsLoading}
               helperText="Select the room where this SmartBoard will be installed"
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             >
               {activeRooms.map((room: RoomRecord) => (
                 <MenuItem key={room.id} value={room.id}>
@@ -209,6 +211,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               fullWidth
               placeholder={autoDeviceName}
               helperText="Auto-generated from room number if left empty"
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             />
           </Stack>
         )}
@@ -226,6 +229,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
               fullWidth
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             >
               <MenuItem value="CSE-AIML">CSE-AIML</MenuItem>
             </TextField>
@@ -236,6 +240,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               value={year}
               onChange={(e) => setYear(e.target.value ? Number(e.target.value) : '')}
               fullWidth
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             >
               {YEAR_OPTIONS.map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>
@@ -255,6 +260,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
                   ? `${occupiedSections.length} section(s) already assigned in this room`
                   : undefined
               }
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             >
               {SECTIONS.map((sec) => {
                 const sectionId = `${department}-${sec}_${year}`;
@@ -409,10 +415,10 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
         )}
       </DialogContent>
 
-      <DialogActions sx={{ p: 2, pt: 0 }}>
+      <DialogActions sx={{ p: 3, px: 4 }}>
         {activeStep < 3 ? (
           <>
-            <Button onClick={activeStep === 0 ? handleClose : () => setActiveStep(activeStep - 1)} variant="text" color="inherit">
+            <Button onClick={activeStep === 0 ? handleClose : () => setActiveStep(activeStep - 1)} variant="text" color="inherit" sx={{ fontWeight: 600, borderRadius: 2 }}>
               {activeStep === 0 ? 'Cancel' : 'Back'}
             </Button>
             <Button
@@ -421,6 +427,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               color="primary"
               disabled={!isStepValid || createSmartBoard.isPending}
               startIcon={createSmartBoard.isPending ? <CircularProgress size={16} /> : undefined}
+              sx={{ fontWeight: 700, borderRadius: 2, px: 3, boxShadow: 'none' }}
             >
               {activeStep === 2
                 ? (createSmartBoard.isPending ? 'Creating...' : 'Create SmartBoard')
@@ -429,7 +436,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
           </>
         ) : (
           <>
-            <Button onClick={handleClose} variant="text" color="inherit">
+            <Button onClick={handleClose} variant="text" color="inherit" sx={{ fontWeight: 600, borderRadius: 2 }}>
               Close
             </Button>
             <Button
@@ -437,6 +444,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open }) => {
               variant="outlined"
               startIcon={copied ? <Check size={16} /> : <Copy size={16} />}
               color={copied ? 'success' : undefined}
+              sx={{ fontWeight: 700, borderRadius: 2 }}
             >
               {copied ? 'Copied!' : 'Copy All'}
             </Button>

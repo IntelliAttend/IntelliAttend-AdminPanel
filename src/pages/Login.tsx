@@ -22,6 +22,32 @@ const Login: React.FC = () => {
     const password = (formData.get('password') as string) || '';
 
     try {
+      // DEV BYPASS
+      if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+        let mockRole = 'admin';
+        if (email.includes('faculty')) mockRole = 'faculty';
+        else if (email.includes('student')) mockRole = 'student';
+        else if (email.includes('hod')) mockRole = 'hod';
+        else if (email.includes('principal')) mockRole = 'principal';
+        else if (email.includes('super')) mockRole = 'super_admin';
+
+        const mockUser = { uid: 'mock-user', email } as any;
+        setUser(mockUser);
+        setToken('mock-token');
+        setRole(mockRole as any);
+        setClaims({ role: mockRole });
+
+        if (mockRole === 'faculty') navigate('/dashboard/faculty');
+        else if (mockRole === 'student') navigate('/dashboard/student');
+        else if (mockRole === 'hod') navigate('/dashboard/hod');
+        else if (mockRole === 'principal') navigate('/dashboard/oversight');
+        else if (mockRole === 'super_admin') navigate('/dashboard/infrastructure');
+        else navigate('/dashboard/academic');
+
+        setLoading(false);
+        return;
+      }
+
       // Step 1: Authenticate with Firebase Auth
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
 

@@ -24,8 +24,16 @@ export interface AuthState {
    */
   sessionExpired: boolean
   claims?: Record<string, unknown>
+  avatarUrl: string | null
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
+  setToken: (token: string | null) => void
+  setLoading: (loading: boolean) => void
+  setAuthReady: (ready: boolean) => void
+  setSessionExpired: (expired: boolean) => void
+  setClaims: (claims: Record<string, unknown>) => void
+  setAvatarUrl: (url: string | null) => void
+  logout: () => void
   setToken: (token: string | null) => void
   setLoading: (loading: boolean) => void
   setAuthReady: (ready: boolean) => void
@@ -48,6 +56,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   authReady: false,
   sessionExpired: false,
   claims: undefined,
+  avatarUrl: localStorage.getItem('ia_admin_avatar') || null,
   setUser: (user) => {
     localStorage.setItem('ia_admin_user', JSON.stringify(user))
     set({ user })
@@ -66,10 +75,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   setAuthReady: (ready) => set({ authReady: ready }),
   setSessionExpired: (expired) => set({ sessionExpired: expired }),
   setClaims: (claims) => set({ claims }),
+  setAvatarUrl: (url) => {
+    if (url) localStorage.setItem('ia_admin_avatar', url)
+    else localStorage.removeItem('ia_admin_avatar')
+    set({ avatarUrl: url })
+  },
   logout: () => {
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')
+    localStorage.removeItem('ia_admin_avatar')
     set({
       user: null,
       role: null,
@@ -78,6 +93,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       authReady: true,  // keep true so routes don't spin forever after logout
       sessionExpired: false,
       claims: undefined,
+      avatarUrl: null,
     })
   },
 }))

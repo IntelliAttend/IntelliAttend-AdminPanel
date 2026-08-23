@@ -60,7 +60,11 @@ import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
 import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
 import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
+import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseReport'
 import FacultyReports from '@features/faculty-self/pages/FacultyReports'
+import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
+import FacultyActivities from '@features/faculty-self/pages/FacultyActivities'
+import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
@@ -68,6 +72,7 @@ import StudentAttendance from '@features/student-self/pages/StudentAttendance'
 import Curriculum from '@pages/Curriculum'
 import Allocation from '@pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
+import LeaveApprovals from '@pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -114,6 +119,20 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     setLoading(true)
+
+    // DEV BYPASS
+    if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+      setTimeout(() => {
+        setLoading(false)
+        setAuthReady(true)
+        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+          logout()
+          navigate('/login')
+        }
+      }, 100)
+      return;
+    }
+
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       if (user) {
         try {
@@ -265,9 +284,13 @@ const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
   </ErrorBoundary>
 )
 
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
+
 // ─── App ──────────────────────────────────────────────────────────────────────
 function App() {
   return (
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
     <QueryClientProvider client={queryClient}>
       <ThemeContextProvider>
         <CssBaseline />
@@ -319,6 +342,7 @@ function App() {
                 <Route path="curriculum"            element={<Curriculum />} />
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
+                <Route path="leave"                element={<LeaveApprovals />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
@@ -326,12 +350,16 @@ function App() {
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
+                <Route path="attendance/:courseId/:sectionId" element={<FacultyCourseReport />} />
                 <Route path="sessions"          element={<FacultySessions />} />
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
                 <Route path="curriculum"        element={<Curriculum />} />
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
-                <Route path="notifications"     element={<NotificationsList />} />
+                <Route path="notifications"     element={<FacultyNotifications />} />
+                <Route path="leave"             element={<FacultyLeave />} />
+                <Route path="activities"        element={<FacultyActivities />} />
+                <Route path="settings"          element={<Settings />} />
                 <Route path="profile"           element={<Profile />} />
               </Route>
 
@@ -353,6 +381,7 @@ function App() {
                 <Route path="sessions"                element={<DepartmentSessions />} />
                 <Route path="timetable"               element={<DepartmentTimetable />} />
                 <Route path="curriculum"              element={<Curriculum />} />
+                <Route path="leave"                   element={<LeaveApprovals />} />
                 <Route path="notifications"           element={<NotificationsList />} />
                 <Route path="notifications/create"    element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
@@ -371,6 +400,7 @@ function App() {
                 <Route path="sessions"                element={<Sessions />} />
                 <Route path="sessions/:sessionId"     element={<SessionDetail />} />
                 <Route path="reports"                 element={<CollegeReports />} />
+                <Route path="leave"                   element={<LeaveApprovals />} />
                 <Route path="smartboards"             element={<SmartBoards />} />
                 <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
                 <Route path="smartboards/emergency"   element={<EmergencyDispatch />} />
@@ -421,6 +451,7 @@ function App() {
         </Box>
       </ThemeContextProvider>
     </QueryClientProvider>
+    </LocalizationProvider>
   )
 }
 

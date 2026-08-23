@@ -1,25 +1,32 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
-  Stack, Button, Tooltip, Avatar, Paper, TablePagination, alpha, useTheme,
+  Box, Typography, Card, Chip, Alert, CircularProgress,
+  Stack, Button, TablePagination, alpha, useTheme, Grid, IconButton
 } from '@mui/material'
 import {
   BookOpen, RefreshCw, Building2, Users, Clock, Calendar,
-  CheckCircle2, AlertTriangle, Hourglass,
+  CheckCircle2, AlertTriangle, Hourglass, Activity, Check,
+  ChevronLeft, ChevronRight
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useSessions } from '../hooks/useApi'
 
 export const Sessions: React.FC = () => {
   const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: sessions, isLoading, isFetching, error } = useSessions(200)
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
 
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
+  const brandTeal = '#0d9488'
+
+  const [subjectIndex, setSubjectIndex] = useState<number>(0)
   const [filterStatus, setFilterStatus] = useState<string>('All')
-  const [filterType, setFilterType] = useState<string>('All')
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(20)
 
@@ -33,43 +40,95 @@ export const Sessions: React.FC = () => {
     const s = status.toLowerCase()
     if (s === 'active') {
       return {
-        color: theme.palette.success.main,
-        bg: alpha(theme.palette.success.main, 0.12),
-        icon: <CheckCircle2 size={14} />,
+        color: '#10b981',
+        bg: alpha('#10b981', 0.12),
+        icon: <CheckCircle2 size={13} />,
       }
     }
     if (s === 'scheduled') {
       return {
-        color: theme.palette.info.main,
-        bg: alpha(theme.palette.info.main, 0.12),
-        icon: <Hourglass size={14} />,
+        color: '#0284c7',
+        bg: alpha('#0284c7', 0.12),
+        icon: <Hourglass size={13} />,
       }
     }
     if (s === 'igniting') {
       return {
-        color: theme.palette.warning.main,
-        bg: alpha(theme.palette.warning.main, 0.12),
-        icon: <AlertTriangle size={14} />,
+        color: '#f59e0b',
+        bg: alpha('#f59e0b', 0.12),
+        icon: <AlertTriangle size={13} />,
       }
     }
     return {
-      color: theme.palette.text.secondary,
-      bg: alpha(theme.palette.text.secondary, 0.12),
-      icon: <Clock size={14} />,
+      color: '#71717a',
+      bg: alpha('#71717a', 0.12),
+      icon: <Clock size={13} />,
     }
   }
 
-  const statuses = useMemo(() => {
-    const set = new Set<string>()
-    sessions?.forEach((s) => { if (s.status) set.add(s.status) })
-    return ['All', ...Array.from(set).sort()]
+  const subjectList = useMemo(() => {
+    const map: Record<string, number> = {}
+    sessions?.forEach((s) => {
+      const name = s.subject_name || s.course_code || 'General Lecture'
+      map[name] = (map[name] || 0) + 1
+    })
+    const sorted = Object.entries(map).sort((a, b) => b[1] - a[1])
+    return [
+      { name: 'All Subjects', count: sessions?.length || 0 },
+      ...sorted.map(([name, count]) => ({ name, count }))
+    ]
   }, [sessions])
 
-  const types = useMemo(() => {
-    const set = new Set<string>()
-    sessions?.forEach((s) => { if (s.session_type) set.add(s.session_type) })
-    return ['All', ...Array.from(set).sort()]
-  }, [sessions])
+  // Keep index within range if session list changes
+  const activeSubject = subjectList[subjectIndex] || subjectList[0] || { name: 'All Subjects', count: 0 }
+
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('right')
+  const lastSwipeTimeRef = useRef<number>(0)
+  const touchStartXRef = useRef<number | null>(null)
+
+  const handlePrevSubject = () => {
+    setSlideDirection('left')
+    setSubjectIndex((prev) => (prev > 0 ? prev - 1 : subjectList.length - 1))
+    setPage(0)
+  }
+
+  const handleNextSubject = () => {
+    setSlideDirection('right')
+    setSubjectIndex((prev) => (prev < subjectList.length - 1 ? prev + 1 : 0))
+    setPage(0)
+  }
+
+  // ── Trackpad horizontal swipe handler (2 fingers) ──────────────
+  const handleWheel = (e: React.WheelEvent) => {
+    const currentTime = Date.now()
+    if (currentTime - lastSwipeTimeRef.current < 250) return
+    const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0)
+    if (Math.abs(dx) > 6) {
+      if (dx > 6) {
+        handleNextSubject()
+        lastSwipeTimeRef.current = currentTime
+      } else if (dx < -6) {
+        handlePrevSubject()
+        lastSwipeTimeRef.current = currentTime
+      }
+    }
+  }
+
+  // ── Touch swipe handlers ───────────────────────────────────────
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0].clientX
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return
+    const touchEndX = e.changedTouches[0].clientX
+    const diffX = touchStartXRef.current - touchEndX
+    if (Math.abs(diffX) > 25) {
+      if (diffX > 25) handleNextSubject()
+      else handlePrevSubject()
+    }
+    touchStartXRef.current = null
+  }
 
   const metrics = useMemo(() => {
     if (!sessions) return { total: 0, active: 0, completed: 0, scheduled: 0 }
@@ -99,19 +158,21 @@ export const Sessions: React.FC = () => {
   const rows = useMemo(() => {
     return (sessions || []).filter((s) => {
       if (filterStatus !== 'All' && s.status !== filterStatus) return false
-      if (filterType !== 'All' && s.session_type !== filterType) return false
+      if (activeSubject.name !== 'All Subjects') {
+        const name = s.subject_name || s.course_code || 'General Lecture'
+        if (name !== activeSubject.name) return false
+      }
       return true
     }).sort((a, b) => {
-      // Active/Igniting first, then by time (newest first)
-      const statusOrder: Record<string, number> = { ACTIVE: 0, IGNITING: 1, CLOSED: 2, SCHEDULED: 3 }
-      const sa = statusOrder[a.status] ?? 9
-      const sb = statusOrder[b.status] ?? 9
+      const statusOrder: Record<string, number> = { active: 0, igniting: 1, completed: 2, scheduled: 3 }
+      const sa = statusOrder[a.status?.toLowerCase()] ?? 9
+      const sb = statusOrder[b.status?.toLowerCase()] ?? 9
       if (sa !== sb) return sa - sb
       const ta = a.started_at || a.created_at || ''
       const tb = b.started_at || b.created_at || ''
       return tb.localeCompare(ta)
     })
-  }, [sessions, filterStatus, filterType])
+  }, [sessions, filterStatus, activeSubject.name])
 
   const paginatedRows = useMemo(() => {
     return rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
@@ -130,268 +191,387 @@ export const Sessions: React.FC = () => {
   }
 
   const METRIC_CARDS = [
-    { label: 'Total', key: 'total', icon: <BookOpen size={20} />, color: theme.palette.primary.main, bg: alpha(theme.palette.primary.main, 0.12) },
-    { label: 'Active', key: 'active', icon: <CheckCircle2 size={20} />, color: theme.palette.success.main, bg: alpha(theme.palette.success.main, 0.12) },
-    { label: 'Completed', key: 'completed', icon: <Users size={20} />, color: theme.palette.text.secondary, bg: alpha(theme.palette.text.secondary, 0.12) },
-    { label: 'Scheduled', key: 'scheduled', icon: <Calendar size={20} />, color: theme.palette.info.main, bg: alpha(theme.palette.info.main, 0.12) },
+    { label: 'Total Sessions', key: 'total', icon: <BookOpen size={17} />, color: brandTeal },
+    { label: 'Active Now', key: 'active', icon: <Activity size={17} />, color: '#10b981' },
+    { label: 'Scheduled', key: 'scheduled', icon: <Calendar size={17} />, color: '#0284c7' },
+    { label: 'Completed', key: 'completed', icon: <CheckCircle2 size={17} />, color: '#71717a' },
   ]
 
   const basePath = location.pathname.replace(/\/sessions\/?$/, '')
 
   return (
-    <Box>
-      {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* ── Header ─────────────────────────────────────────────────── */}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em', fontSize: { xs: '1.5rem', sm: '2rem' } }}>
-            Sessions
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
+            Live Academic Sessions & Lectures
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-              <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: metrics.active > 0 ? theme.palette.success.main : theme.palette.text.disabled, display: 'inline-block' }} />
-              {metrics.active} active now
-            </Box>
-            <Box component="span" sx={{ mx: 1, color: theme.palette.divider }}>&bull;</Box>
-            {metrics.total} total sessions
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
+            Real-time biometric attendance streams, RFID checkpoints, and room occupancy.
           </Typography>
         </Box>
+
         <Button
           variant="outlined"
           size="small"
           startIcon={<RefreshCw size={14} className={isFetching ? 'spin' : ''} />}
           onClick={() => queryClient.invalidateQueries({ queryKey: ['admin', 'sessions'] })}
           disabled={isFetching}
-          sx={{ borderRadius: 2 }}
+          sx={{
+            borderRadius: 2,
+            fontSize: '0.78rem',
+            fontWeight: 500,
+            borderColor: border,
+            color: 'text.secondary'
+          }}
         >
-          {isFetching ? 'Refreshing...' : 'Refresh'}
+          {isFetching ? 'Syncing...' : 'Sync Data'}
         </Button>
       </Box>
 
       {error && (
-        <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 2 }}>
+        <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
           Failed to load sessions. {(error as Error)?.message || 'Sign in to view data.'}
         </Alert>
       )}
 
-      {/* Metric bar */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 1.5, mb: 3 }}>
-        {METRIC_CARDS.map((m) => (
-          <Paper
-            key={m.key}
-            variant="outlined"
-            sx={{
-              display: 'flex', alignItems: 'center', gap: 1.5,
-              px: 2, py: 1.5, borderRadius: 2.5,
-              cursor: m.key !== 'total' ? 'pointer' : 'default',
-              transition: 'all 0.15s ease',
-              '&:hover': m.key !== 'total' ? { borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.04) } : {},
-            }}
-            onClick={() => {
-              if (m.key === 'active') setFilterStatus('active')
-              else if (m.key === 'completed') setFilterStatus('completed')
-              else if (m.key === 'scheduled') setFilterStatus('scheduled')
-              else setFilterStatus('All')
-              setPage(0)
-            }}
-          >
-            <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: m.bg, color: m.color, display: 'flex' }}>
-              {m.icon}
-            </Box>
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2, fontSize: { xs: '1.2rem', sm: '1.5rem' } }}>
-                {metrics[m.key as keyof typeof metrics]}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 600 }}>
-                {m.label}
-              </Typography>
-            </Box>
-          </Paper>
-        ))}
-      </Box>
-
-      {/* Building / Room Overview */}
-      {buildingStats.length > 0 && (
-        <Card sx={{ mb: 2.5, borderRadius: 2.5 }} variant="outlined">
-          <Box sx={{ px: 2.5, py: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-              <Building2 size={16} color={theme.palette.text.secondary} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Rooms Activity
-              </Typography>
-            </Box>
-            <Box sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 2, overflow: 'hidden' }}>
-              {buildingStats.map((room, idx) => {
-                const pct = room.total > 0 ? Math.round((room.active / room.total) * 100) : 0
-                return (
-                  <Box
-                    key={room.name}
-                    sx={{
-                      display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1.25,
-                      borderBottom: idx < buildingStats.length - 1 ? `1px solid ${theme.palette.divider}` : 'none',
-                      transition: 'background-color 0.15s ease',
-                      '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.03) },
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
-                      <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: room.active > 0 ? theme.palette.success.main : theme.palette.text.disabled, flexShrink: 0 }} />
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {room.name}
-                      </Typography>
-                    </Box>
-                    <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', whiteSpace: 'nowrap', display: { xs: 'none', sm: 'inline' } }}>
-                      {room.active}/{room.total} active
-                    </Typography>
-                    <Box sx={{ width: { xs: 50, sm: 80 } }}>
-                      <Box sx={{ height: 4, borderRadius: 2, bgcolor: alpha(theme.palette.text.primary, 0.08), overflow: 'hidden' }}>
-                        <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 2, bgcolor: room.active === room.total ? theme.palette.success.main : room.active > 0 ? theme.palette.warning.main : theme.palette.text.disabled, transition: 'width 0.3s' }} />
-                      </Box>
-                    </Box>
-                    <Box sx={{ width: 36, textAlign: 'right' }}>
-                      <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: room.active > 0 ? theme.palette.success.main : theme.palette.text.secondary }}>
-                        {pct}%
-                      </Typography>
-                    </Box>
-                  </Box>
-                )
-              })}
-            </Box>
-          </Box>
-        </Card>
-      )}
-
-      {/* Filters */}
-      <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2.5 }}>
-        <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-          <TextField select size="small" label="Status" value={filterStatus}
-            onChange={(e) => { setFilterStatus(e.target.value); setPage(0); }} sx={{ minWidth: { xs: '100%', sm: 140 } }}>
-            {statuses.map((s) => <MenuItem key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Type" value={filterType}
-            onChange={(e) => { setFilterType(e.target.value); setPage(0); }} sx={{ minWidth: { xs: '100%', sm: 140 } }}>
-            {types.map((t) => <MenuItem key={t} value={t}>{t === 'All' ? 'All Types' : t}</MenuItem>)}
-          </TextField>
-          {filterStatus !== 'All' && (
-            <Button size="small" onClick={() => { setFilterStatus('All'); setPage(0); }} sx={{ textTransform: 'none', color: 'text.secondary' }}>
-              Clear filters
-            </Button>
-          )}
-        </Stack>
-      </Paper>
-
-      {/* Session Cards */}
-      <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
-        {isLoading && rows.length === 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-            <CircularProgress size={28} />
-          </Box>
-        )}
-
-        {rows.length === 0 && !isLoading && (
-          <Box sx={{ py: 8, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">No sessions match the current filters</Typography>
-          </Box>
-        )}
-
-        <Box sx={{ py: 1 }}>
-          {paginatedRows.map((session, idx) => {
-            const statusCfg = getStatusConfig(session.status)
-            return (
+      {/* ── Metrics Grid ─────────────────────────────────────────────── */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
+        {METRIC_CARDS.map((m) => {
+          const isSelected = (m.key === 'total' && filterStatus === 'All') || filterStatus.toLowerCase() === m.key
+          return (
+            <Card
+              key={m.key}
+              onClick={() => {
+                if (m.key === 'total') setFilterStatus('All')
+                else setFilterStatus(m.key === 'active' ? 'active' : m.key === 'completed' ? 'completed' : 'scheduled')
+                setPage(0)
+              }}
+              sx={{
+                p: 2,
+                cursor: 'pointer',
+                borderRadius: 2.5,
+                boxShadow: 'none',
+                border: '1px solid',
+                borderColor: isSelected ? m.color : border,
+                bgcolor: isDark ? '#121212' : '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.75,
+                transition: 'all 0.15s ease',
+                '&:hover': { borderColor: m.color }
+              }}
+            >
               <Box
-                key={session.id}
-                onClick={() => navigate(`${basePath}/sessions/${session.id}`)}
                 sx={{
-                  mx: { xs: 1, sm: 1.5 }, mb: idx < paginatedRows.length - 1 ? 1 : 0, p: 2, cursor: 'pointer', borderRadius: 2,
-                  border: `1px solid ${theme.palette.divider}`,
-                  transition: 'all 0.15s ease',
-                  '&:hover': { borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.03) },
+                  width: 38,
+                  height: 38,
+                  borderRadius: 2,
+                  bgcolor: alpha(m.color, 0.12),
+                  color: m.color,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
                 }}
               >
-                {/* Top row: icon + subject + status */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1.5, gap: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden', minWidth: 0 }}>
-                    <Avatar sx={{ width: 34, height: 34, bgcolor: statusCfg.bg, color: statusCfg.color, flexShrink: 0 }}>
-                      <BookOpen size={16} />
-                    </Avatar>
-                    <Box sx={{ overflow: 'hidden' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {session.subject_name || session.course_code || 'Untitled Session'}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', lineHeight: 1.3 }}>
-                        {session.section_id}{session.session_type ? ` \u2022 ${session.session_type}` : ''}
-                      </Typography>
-                    </Box>
-                  </Box>
+                {m.icon}
+              </Box>
+              <Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
+                  {metrics[m.key as keyof typeof metrics]}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
+                  {m.label}
+                </Typography>
+              </Box>
+            </Card>
+          )
+        })}
+      </Box>
+
+      {/* ── Main 2-Column Content ────────────────────────────────────── */}
+      <Grid container spacing={2.5}>
+        {/* Left Column: Session Feed */}
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Stack spacing={2}>
+            {/* ── Single Subject Switcher (Clean, borderless, drag & trackpad swipe) ────── */}
+            <Box
+              onWheel={handleWheel}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mx: 'auto',
+                alignSelf: 'center',
+                width: 'fit-content',
+                p: 0.5,
+                px: 1,
+                borderRadius: 2,
+                bgcolor: 'transparent',
+                gap: 1.5,
+                userSelect: 'none'
+              }}
+            >
+              <IconButton
+                size="small"
+                onClick={handlePrevSubject}
+                sx={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 2,
+                  bgcolor: headerBg,
+                  color: 'text.secondary',
+                  border: `1px solid ${border}`,
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  '&:hover': { bgcolor: alpha(brandTeal, 0.12), color: brandTeal, borderColor: brandTeal }
+                }}
+              >
+                <ChevronLeft size={16} />
+              </IconButton>
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeSubject.name}
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.2}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.x > 20) handlePrevSubject()
+                    else if (info.offset.x < -20) handleNextSubject()
+                  }}
+                  initial={{ opacity: 0, x: slideDirection === 'right' ? 10 : -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: slideDirection === 'right' ? -10 : 10 }}
+                  transition={{ duration: 0.14 }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingLeft: 8,
+                    paddingRight: 8,
+                    cursor: 'grab'
+                  }}
+                >
+                  <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary' }}>
+                    {activeSubject.name}
+                  </Typography>
                   <Chip
-                    icon={statusCfg.icon as React.ReactElement}
-                    label={session.status}
+                    label={`${activeSubject.count}`}
                     size="small"
                     sx={{
-                      textTransform: 'capitalize', fontWeight: 700, fontSize: '0.7rem',
-                      bgcolor: statusCfg.bg, color: statusCfg.color, border: `1px solid ${alpha(statusCfg.color, 0.3)}`,
-                      '& .MuiChip-icon': { color: statusCfg.color },
+                      height: 20,
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      bgcolor: alpha(brandTeal, 0.14),
+                      color: brandTeal,
+                      border: 'none',
+                      px: 0.3
                     }}
                   />
-                </Box>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', flexShrink: 0 }}>
+                    ({subjectIndex + 1}/{subjectList.length})
+                  </Typography>
+                </motion.div>
+              </AnimatePresence>
 
-                {/* Detail rows */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 3 }, flexWrap: 'wrap' }}>
-                  <Box sx={{ minWidth: 90 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Faculty</Typography>
-                    <Tooltip title={session.faculty_id || ''}>
-                      <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', maxWidth: 120 }}>
-                        {session.faculty_id || '-'}
-                      </Typography>
-                    </Tooltip>
-                  </Box>
+              <IconButton
+                size="small"
+                onClick={handleNextSubject}
+                sx={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 2,
+                  bgcolor: headerBg,
+                  color: 'text.secondary',
+                  border: `1px solid ${border}`,
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  '&:hover': { bgcolor: alpha(brandTeal, 0.12), color: brandTeal, borderColor: brandTeal }
+                }}
+              >
+                <ChevronRight size={16} />
+              </IconButton>
+            </Box>
 
-                  <Box sx={{ minWidth: 60 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Room</Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.primary' }}>
-                      {session.room_id || '-'}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ minWidth: 70 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Present</Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem', color: session.present_count && session.present_count > 0 ? theme.palette.success.main : 'text.secondary' }}>
-                      {session.present_count ?? 0}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ minWidth: 60 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Absent</Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem', color: session.absent_count && session.absent_count > 0 ? theme.palette.error.main : 'text.secondary' }}>
-                      {session.absent_count ?? 0}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ minWidth: 70, ml: 'auto', textAlign: 'right' }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.3, display: 'block', mb: 0.25 }}>Started</Typography>
-                    <Tooltip title={session.started_at ? new Date(session.started_at).toLocaleString() : session.created_at ? new Date(session.created_at).toLocaleString() : 'Unknown'}>
-                      <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.75rem', color: 'text.secondary' }}>
-                        {getRelativeTime(session.started_at || session.created_at)}
-                      </Typography>
-                    </Tooltip>
-                  </Box>
-                </Box>
+            {/* Sessions Feed */}
+            {isLoading && rows.length === 0 && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress size={28} />
               </Box>
-            )
-          })}
-        </Box>
+            )}
 
-        <TablePagination
-          component="div"
-          count={rows.length}
-          page={page}
-          onPageChange={(_, newPage) => setPage(newPage)}
-          rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10))
-            setPage(0)
-          }}
-          sx={{ borderTop: `1px solid ${theme.palette.divider}` }}
-        />
-      </Paper>
+            {!isLoading && rows.length === 0 && (
+              <Card sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, border: '1px dashed', borderColor: border, bgcolor: 'transparent', boxShadow: 'none' }}>
+                <Clock size={32} color={theme.palette.text.disabled} style={{ margin: '0 auto 12px' }} />
+                <Typography variant="subtitle2" color="text.secondary">No Sessions Found for {activeSubject.name}</Typography>
+                <Typography variant="caption" color="text.disabled">Click Left or Right arrows above to view other subjects.</Typography>
+              </Card>
+            )}
+
+            <AnimatePresence>
+              <Stack spacing={1.5}>
+                {paginatedRows.map((session) => {
+                  const statusCfg = getStatusConfig(session.status)
+                  return (
+                    <Card
+                      key={session.id}
+                      onClick={() => navigate(`${basePath}/sessions/${session.id}`)}
+                      sx={{
+                        p: 2,
+                        cursor: 'pointer',
+                        borderRadius: 2.5,
+                        boxShadow: 'none',
+                        border: '1px solid',
+                        borderColor: border,
+                        bgcolor: isDark ? '#121212' : '#ffffff',
+                        transition: 'all 0.15s ease',
+                        '&:hover': {
+                          borderColor: brandTeal,
+                          bgcolor: isDark ? '#18181b' : '#fafafa'
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 1 }}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary' }}>
+                            {session.subject_name || session.course_code || 'Academic Lecture'}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                            {session.course_code} · {session.section_id} {session.session_type ? `· ${session.session_type}` : ''}
+                          </Typography>
+                        </Box>
+
+                        <Chip
+                          icon={statusCfg.icon as React.ReactElement}
+                          label={session.status}
+                          size="small"
+                          sx={{
+                            height: 22,
+                            fontSize: '0.68rem',
+                            fontWeight: 500,
+                            bgcolor: statusCfg.bg,
+                            color: statusCfg.color,
+                            border: 'none',
+                            textTransform: 'capitalize',
+                            '& .MuiChip-icon': { color: statusCfg.color }
+                          }}
+                        />
+                      </Box>
+
+                      {/* Metadata row */}
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 1, pt: 1.5, borderTop: '1px solid', borderColor: border }}>
+                        <Box>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>FACULTY</Typography>
+                          <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.76rem', display: 'block', mt: 0.25 }}>{session.faculty_id || '-'}</Typography>
+                        </Box>
+                        <Box>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>ROOM</Typography>
+                          <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.76rem', display: 'block', mt: 0.25 }}>{session.room_id || '-'}</Typography>
+                        </Box>
+                        <Box>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>PRESENT</Typography>
+                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.76rem', color: session.present_count ? '#10b981' : 'text.primary', display: 'block', mt: 0.25 }}>
+                            {session.present_count ?? 0}
+                          </Typography>
+                        </Box>
+                        <Box>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>ABSENT</Typography>
+                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.76rem', color: session.absent_count ? '#ef4444' : 'text.primary', display: 'block', mt: 0.25 }}>
+                            {session.absent_count ?? 0}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ textAlign: 'right' }}>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>TIME</Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', display: 'block', mt: 0.25 }}>
+                            {getRelativeTime(session.started_at || session.created_at)}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </Card>
+                  )
+                })}
+              </Stack>
+            </AnimatePresence>
+
+            <TablePagination
+              component="div"
+              count={rows.length}
+              page={page}
+              onPageChange={(_, newPage) => setPage(newPage)}
+              rowsPerPage={rowsPerPage}
+              onRowsPerPageChange={(e) => {
+                setRowsPerPage(parseInt(e.target.value, 10))
+                setPage(0)
+              }}
+              sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
+            />
+          </Stack>
+        </Grid>
+
+        {/* Right Column: Room Utilization */}
+        <Grid size={{ xs: 12, lg: 4 }}>
+          {buildingStats.length > 0 && (
+            <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                <Building2 size={16} color={brandTeal} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.88rem' }}>
+                  Room Occupancy & Utilization
+                </Typography>
+              </Box>
+
+              <Stack spacing={1.5}>
+                {buildingStats.map((room) => {
+                  const pct = room.total > 0 ? Math.round((room.active / room.total) * 100) : 0
+                  const isHigh = pct >= 80
+                  const isMed = pct >= 40 && pct < 80
+                  const progressColor = isHigh ? '#10b981' : isMed ? '#f59e0b' : '#71717a'
+
+                  return (
+                    <Box
+                      key={room.name}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        bgcolor: headerBg,
+                        border: `1px solid ${border}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.75
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>{room.name}</Typography>
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: progressColor, fontSize: '0.72rem' }}>
+                          {pct}% Active
+                        </Typography>
+                      </Box>
+
+                      <Box sx={{ height: 4, borderRadius: 99, bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0', overflow: 'hidden' }}>
+                        <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 99, bgcolor: progressColor, transition: 'width 0.3s' }} />
+                      </Box>
+
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
+                        {room.active} active / {room.total} total sessions
+                      </Typography>
+                    </Box>
+                  )
+                })}
+              </Stack>
+            </Card>
+          )}
+        </Grid>
+      </Grid>
     </Box>
   )
 }

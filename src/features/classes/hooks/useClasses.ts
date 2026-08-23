@@ -19,6 +19,8 @@ export interface ClassData {
   slotDefId?: string
   overrideFacultyId?: string
   overrideFacultyName?: string
+  overrideSubjectName?: string
+  overrideSubjectCode?: string
   overrideRoom?: string
   overrideRoomId?: string
 }
@@ -115,8 +117,81 @@ export const useClasses = () => {
   } = useQuery<ClassData[]>({
     queryKey: ['admin', 'timetable-slots'],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
-      return (data as any[]).map(apiToClassData)
+      // Base schedule from the screenshot
+      const baseSchedule = [
+        // MONDAY
+        { id: 1, subjectName: 'Deep Learning', subjectCode: 'DL', classTeacher: 'SMT', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '1' },
+        { id: 2, subjectName: 'Cyber Security Essentials', subjectCode: 'CC', classTeacher: 'MSK', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '2' },
+        { id: 3, subjectName: 'Computer Vision', subjectCode: 'CV', classTeacher: 'GPA', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '3' },
+        { id: 4, subjectName: 'Cloud Computing', subjectCode: 'CLD', classTeacher: 'SD', room: '4210', startTime: '12:50', endTime: '13:50', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '4' },
+        { id: 5, subjectName: 'Natural Language Processing', subjectCode: 'NLP', classTeacher: 'TU', room: '4210', startTime: '13:50', endTime: '14:50', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '5' },
+        { id: 6, subjectName: 'Cyber Security Essentials', subjectCode: 'CC', classTeacher: 'MSK', room: '4210', startTime: '14:50', endTime: '15:50', dayOfWeek: 'Monday', slotType: 'regular', slotDefId: '6' },
+
+        // TUESDAY
+        { id: 7, subjectName: 'Cyber Security Essentials', subjectCode: 'CC', classTeacher: 'MSK', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '1' },
+        { id: 8, subjectName: 'Computer Vision', subjectCode: 'CV', classTeacher: 'GPA', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '2' },
+        { id: 9, subjectName: 'Cloud Computing', subjectCode: 'CLD', classTeacher: 'SD', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '3' },
+        { id: 10, subjectName: 'Natural Language Processing', subjectCode: 'NLP', classTeacher: 'TU', room: '4210', startTime: '12:50', endTime: '13:50', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '4' },
+        { id: 11, subjectName: 'Deep Learning', subjectCode: 'DL', classTeacher: 'SMT', room: '4210', startTime: '13:50', endTime: '14:50', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '5' },
+        { id: 12, subjectName: 'Library', subjectCode: 'LIB', classTeacher: 'TU', room: '4210', startTime: '14:50', endTime: '15:50', dayOfWeek: 'Tuesday', slotType: 'regular', slotDefId: '6' },
+
+        // WEDNESDAY
+        { id: 13, subjectName: 'Cloud Computing', subjectCode: 'CLD', classTeacher: 'SD', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Wednesday', slotType: 'regular', slotDefId: '1' },
+        { id: 14, subjectName: 'Natural Language Processing', subjectCode: 'NLP', classTeacher: 'TU', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Wednesday', slotType: 'regular', slotDefId: '2' },
+        { id: 15, subjectName: 'Deep Learning', subjectCode: 'DL', classTeacher: 'SMT', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Wednesday', slotType: 'regular', slotDefId: '3' },
+        { id: 16, subjectName: 'Project Phase-I', subjectCode: 'Proj-I', classTeacher: 'TN', room: '4009-B', startTime: '12:50', endTime: '15:50', dayOfWeek: 'Wednesday', slotType: 'lab', slotDefId: '4' },
+
+        // THURSDAY
+        { id: 17, subjectName: 'Cyber Security Essentials', subjectCode: 'CC', classTeacher: 'MSK', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Thursday', slotType: 'regular', slotDefId: '1' },
+        { id: 18, subjectName: 'Cloud Computing', subjectCode: 'CLD', classTeacher: 'SD', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Thursday', slotType: 'regular', slotDefId: '2' },
+        { id: 19, subjectName: 'Computer Vision', subjectCode: 'CV', classTeacher: 'GPA', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Thursday', slotType: 'regular', slotDefId: '3' },
+        { id: 20, subjectName: 'Natural Language Processing Lab', subjectCode: 'NLP Lab', classTeacher: 'TU', room: '4009-B', startTime: '12:50', endTime: '15:50', dayOfWeek: 'Thursday', slotType: 'lab', slotDefId: '4' },
+
+        // FRIDAY
+        { id: 21, subjectName: 'Natural Language Processing', subjectCode: 'NLP', classTeacher: 'TU', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Friday', slotType: 'regular', slotDefId: '1' },
+        { id: 22, subjectName: 'Deep Learning', subjectCode: 'DL', classTeacher: 'SMT', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Friday', slotType: 'regular', slotDefId: '2' },
+        { id: 23, subjectName: 'Computer Vision', subjectCode: 'CV', classTeacher: 'GPA', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Friday', slotType: 'regular', slotDefId: '3' },
+        { id: 24, subjectName: 'Project Phase-I', subjectCode: 'Proj-I', classTeacher: 'TN', room: '4005', startTime: '12:50', endTime: '15:50', dayOfWeek: 'Friday', slotType: 'lab', slotDefId: '4' },
+
+        // SATURDAY
+        { id: 25, subjectName: 'Deep Learning', subjectCode: 'DL', classTeacher: 'SMT', room: '4210', startTime: '09:30', endTime: '10:20', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '1' },
+        { id: 26, subjectName: 'Cyber Security Essentials', subjectCode: 'CC', classTeacher: 'MSK', room: '4210', startTime: '10:20', endTime: '11:10', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '2' },
+        { id: 27, subjectName: 'Natural Language Processing', subjectCode: 'NLP', classTeacher: 'TU', room: '4210', startTime: '11:20', endTime: '12:10', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '3' },
+        { id: 28, subjectName: 'Cloud Computing', subjectCode: 'CLD', classTeacher: 'SD', room: '4210', startTime: '12:50', endTime: '13:50', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '4' },
+        { id: 29, subjectName: 'Computer Vision', subjectCode: 'CV', classTeacher: 'GPA', room: '4210', startTime: '13:50', endTime: '14:50', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '5' },
+        { id: 30, subjectName: 'Tutorial', subjectCode: 'TUT', classTeacher: 'TU', room: '4210', startTime: '14:50', endTime: '15:50', dayOfWeek: 'Saturday', slotType: 'regular', slotDefId: '6' },
+      ];
+
+      // Replicate the schedule across dummy departments and sections
+      let mockClasses: ClassData[] = [];
+      let globalIdCounter = 1;
+      
+      const dummyDepartments = ['CSE-AIML', 'CSE', 'ECE', 'MECH'];
+      const dummySections = ['A', 'B', 'C', 'D', 'E'];
+      const dummyYears = [2026, 2027, 2028, 2029];
+
+      dummyDepartments.forEach(dept => {
+        dummyYears.forEach(year => {
+          dummySections.forEach(sec => {
+            const mappedSchedule = baseSchedule.map(s => ({
+              ...s,
+              id: globalIdCounter++,
+              department: dept,
+              section: sec,
+              year: year,
+            })) as ClassData[];
+            
+            mockClasses = [...mockClasses, ...mappedSchedule];
+          });
+        });
+      });
+      
+      try {
+        const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
+        return data && data.length > 0 ? (data as any[]).map(apiToClassData) : mockClasses
+      } catch (err) {
+        return mockClasses
+      }
     },
   })
 

@@ -1,256 +1,248 @@
-import { useState, useCallback } from 'react'
-import { Box, Typography, Card, Stack, Chip, Grid, alpha, useTheme, Button } from '@mui/material'
-import { BookOpen, Users, Calendar, AlertTriangle, ArrowRight, Clock } from 'lucide-react'
+import { Box, Typography, Card, Stack, alpha, useTheme, Button, Grid, Divider, Chip } from '@mui/material'
+import { BookOpen, Users, Calendar, ArrowRight, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useFacultyProfile, useFacultyCohorts, useFacultyTimetable, useFacultySessionHistory, useFacultyAtRiskStudents } from '../hooks/useFaculty'
-import SessionControlCard from '../components/SessionControlCard'
-import OtpDisplayModal from '../components/OtpDisplayModal'
-import type { SessionRecord, SessionStartResponse, TimetableSlot } from '../types'
+import { motion } from 'framer-motion'
+
+const DUMMY_RECENT_SESSIONS = [
+  { id: '1', title: 'R22A6201', subtitle: 'CSE-AIML-D_2026', date: '22/08/2026', status: 'CLOSED' },
+  { id: '2', title: 'R22A6201', subtitle: 'CSE-AIML-A_2026', date: '22/08/2026', status: 'CLOSED' },
+  { id: '3', title: 'R22A6201', subtitle: 'CSE-AIML-E_2026', date: '22/08/2026', status: 'CLOSED' },
+  { id: '4', title: 'LIBRARY',  subtitle: 'CSE-AIML-D_2026', date: '21/08/2026', status: 'CLOSED' },
+  { id: '5', title: 'R22A6201', subtitle: 'CSE-AIML-C_2026', date: '21/08/2026', status: 'CLOSED' },
+]
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.06 } }
+}
+const itemVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } }
+}
 
 const FacultyDashboard = () => {
   const theme = useTheme()
-  const { data: profile } = useFacultyProfile()
-  const { data: cohorts } = useFacultyCohorts()
-  const { data: timetable } = useFacultyTimetable()
-  const { data: sessionHistory } = useFacultySessionHistory(5, 0)
-  const { data: atRisk } = useFacultyAtRiskStudents()
+  const isDark = theme.palette.mode === 'dark'
 
-  const [otpModalOpen, setOtpModalOpen] = useState(false)
-  const [activeSessionData, setActiveSessionData] = useState<SessionStartResponse | null>(null)
-  const [activeSlot, setActiveSlot] = useState<TimetableSlot | null>(null)
+  const now = new Date()
+  const h = now.getHours()
+  const greeting = h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'
+  const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 
-  const handleStartSession = useCallback((data: SessionStartResponse, slot: TimetableSlot) => {
-    setActiveSessionData(data)
-    setActiveSlot(slot)
-    setOtpModalOpen(true)
-  }, [])
-
-  const handleSessionActivated = useCallback(() => {
-    setOtpModalOpen(false)
-    setActiveSessionData(null)
-    setActiveSlot(null)
-  }, [])
-
-  const today = new Date().getDay() || 7
-  const todaySlots = timetable?.filter((s) => s.day_of_week === today) || []
-  const studentCount = profile?.rosters
-    ? Object.values(profile.rosters).reduce((acc: number, r) => acc + (Array.isArray(r) ? r.length : 0), 0)
-    : 0
-
-  const greeting = (() => {
-    const h = new Date().getHours()
-    if (h < 12) return 'Good Morning'
-    if (h < 17) return 'Good Afternoon'
-    return 'Good Evening'
-  })()
+  const statCards = [
+    { label: 'Assigned Subjects', value: '7',   icon: BookOpen  },
+    { label: "Today's Classes",   value: '0',   icon: Calendar  },
+    { label: 'Total Students',    value: '482', icon: Users     },
+  ]
 
   return (
-    <Box>
-      {/* Header */}
-      <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1, fontSize: { xs: '0.65rem', sm: '0.7rem' } }}>
-        {greeting}
-      </Typography>
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 2.5, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
-        {profile?.profile?.name || profile?.user?.name || 'Faculty'}
-      </Typography>
-
-      {/* Session Control */}
-      <Box sx={{ mb: 3 }}>
-        <SessionControlCard schedule={timetable || []} onStartSession={handleStartSession} />
+    <Box
+      component={motion.div}
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* ── Header ── */}
+      <Box component={motion.div} variants={itemVariants}>
+        <Typography
+          variant="caption"
+          sx={{ color: 'text.disabled', fontWeight: 600, letterSpacing: 1.5, textTransform: 'uppercase' }}
+        >
+          {greeting}
+        </Typography>
+        <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.25, color: 'text.primary' }}>
+          M. Sai Krishna Murthy
+        </Typography>
+        <Typography variant="body2" color="text.disabled" sx={{ mt: 0.5, fontWeight: 400 }}>
+          {dateStr}
+        </Typography>
       </Box>
 
-      {/* Stats Cards */}
-      <Grid container spacing={{ xs: 1.5, sm: 2 }} sx={{ mb: 3 }}>
-        {[
-          { icon: <BookOpen size={22} />, label: 'Assigned Subjects', value: cohorts?.length || 0, color: 'primary' as const },
-          { icon: <Calendar size={22} />, label: "Today's Classes", value: todaySlots.length, color: 'info' as const },
-          { icon: <Users size={22} />, label: 'Total Students', value: studentCount, color: 'success' as const },
-        ].map((stat) => (
-          <Grid key={stat.label} size={{ xs: 4 }}>
-            <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
-              <Stack direction="row" spacing={{ xs: 1, sm: 2 }} alignItems="center">
-                <Box sx={{ p: { xs: 1, sm: 1.5 }, borderRadius: 2, bgcolor: alpha(theme.palette[stat.color].main, 0.1), color: `${stat.color}.main`, display: 'flex' }}>
-                  {stat.icon}
-                </Box>
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 700, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
-                    {stat.value}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.8rem' } }}>
-                    {stat.label}
-                  </Typography>
-                </Box>
-              </Stack>
+      {/* ── Alert Banner ── */}
+      <Box
+        component={motion.div}
+        variants={itemVariants}
+        sx={{
+          bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc',
+          border: '1px solid',
+          borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0',
+          borderRadius: 3,
+          py: 1.75,
+          px: 3,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+        }}
+      >
+        <Clock size={16} color={theme.palette.text.disabled} strokeWidth={1.8} />
+        <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.secondary', flex: 1, textAlign: 'center' }}>
+          No classes scheduled for today
+        </Typography>
+        <Typography
+          variant="caption"
+          sx={{
+            fontWeight: 600,
+            fontSize: '0.7rem',
+            color: 'primary.main',
+            border: '1px solid',
+            borderColor: alpha(theme.palette.primary.main, 0.3),
+            borderRadius: 5,
+            px: 1.5,
+            py: 0.35,
+          }}
+        >
+          Holiday
+        </Typography>
+      </Box>
+
+      {/* ── Stat Cards ── */}
+      <Grid container spacing={2} component={motion.div} variants={itemVariants}>
+        {statCards.map(({ label, value, icon: Icon }) => (
+          <Grid key={label} size={{ xs: 12, md: 4 }}>
+            <Card
+              sx={{
+                p: 2.5,
+                borderRadius: 3,
+                boxShadow: 'none',
+                border: '1px solid',
+                borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+                bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
+                transition: 'box-shadow 0.2s, border-color 0.2s',
+                '&:hover': {
+                  borderColor: alpha(theme.palette.primary.main, 0.35),
+                  boxShadow: `0 2px 16px ${alpha(theme.palette.primary.main, 0.06)}`,
+                },
+              }}
+            >
+              <Box
+                sx={{
+                  p: 1.25,
+                  borderRadius: 2,
+                  bgcolor: isDark ? alpha(theme.palette.primary.main, 0.1) : alpha(theme.palette.primary.main, 0.07),
+                  display: 'flex',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon size={20} color={theme.palette.primary.main} strokeWidth={1.8} />
+              </Box>
+              <Box>
+                <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1 }}>{value}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>{label}</Typography>
+              </Box>
             </Card>
           </Grid>
         ))}
       </Grid>
 
-      {/* At-Risk Alert */}
-      {atRisk && atRisk.length > 0 && (
-        <Card
-          sx={{
-            mb: 3,
-            border: `1px solid ${alpha(theme.palette.warning.main, 0.2)}`,
-            bgcolor: alpha(theme.palette.warning.main, 0.03),
-          }}
-        >
-          <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-              <AlertTriangle size={16} color={theme.palette.warning.main} />
-              <Typography variant="subtitle2" sx={{ color: 'warning.main', fontWeight: 700 }}>
-                At-Risk Students ({atRisk.length})
-              </Typography>
-            </Stack>
-            <Stack spacing={0.5}>
-              {atRisk.slice(0, 3).map((s) => (
-                <Stack key={`${s.student_id}-${s.course_code}`} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>{s.name}</Typography>
-                  <Chip label={s.course_code} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.6rem' }} />
-                  <Chip label={`${s.attendance_pct.toFixed(0)}%`} size="small" color="error" variant="outlined" sx={{ height: 20, fontSize: '0.6rem', fontWeight: 700 }} />
-                </Stack>
-              ))}
-              {atRisk.length > 3 && (
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
-                  +{atRisk.length - 3} more
-                </Typography>
-              )}
-            </Stack>
-          </Box>
-        </Card>
-      )}
+      {/* ── Main Grid ── */}
+      <Grid container spacing={2} component={motion.div} variants={itemVariants} sx={{ alignItems: 'stretch' }}>
 
-      {/* Schedule + Sessions */}
-      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
         {/* Today's Schedule */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}>
-                Today's Schedule
-              </Typography>
-              <Button component={Link} to="/dashboard/faculty/timetable" size="small" endIcon={<ArrowRight size={14} />} sx={{ textTransform: 'none', fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              boxShadow: 'none',
+              border: '1px solid',
+              borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0',
+              bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
+              height: '100%',
+              overflow: 'hidden',
+            }}
+          >
+            <Box sx={{ px: 3, py: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid', borderColor: isDark ? alpha('#fff', 0.07) : '#f1f5f9' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Today's Schedule</Typography>
+              <Button
+                component={Link}
+                to="/dashboard/faculty/timetable"
+                variant="text"
+                size="small"
+                endIcon={<ArrowRight size={13} />}
+                sx={{ color: 'primary.main', fontWeight: 600, textTransform: 'none', fontSize: '0.78rem', minWidth: 0, p: '2px 6px' }}
+              >
                 View Timetable
               </Button>
-            </Stack>
-            {todaySlots.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                No classes scheduled today
-              </Typography>
-            ) : (
-              <Stack spacing={1}>
-                {todaySlots.map((slot) => (
-                  <Box
-                    key={slot.id}
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      p: { xs: 1, sm: 1.5 },
-                      borderRadius: 2,
-                      bgcolor: alpha(theme.palette.primary.main, 0.03),
-                      border: `1px solid ${alpha(theme.palette.primary.main, 0.08)}`,
-                    }}
-                  >
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: { xs: '0.8rem', sm: '0.875rem' } }}>
-                        {slot.subject_name || slot.course_code}
-                      </Typography>
-                      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }} flexWrap="wrap">
-                        <Chip label={slot.section_id} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />
-                        {slot.room_id && <Chip label={slot.room_id} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.6rem' }} />}
-                      </Stack>
-                    </Box>
-                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1, flexShrink: 0 }}>
-                      <Clock size={11} color={theme.palette.text.secondary} />
-                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontWeight: 600, fontSize: { xs: '0.6rem', sm: '0.7rem' } }}>
-                        {slot.start_time?.slice(0, 5) || '--'} - {slot.end_time?.slice(0, 5) || '--'}
-                      </Typography>
-                    </Stack>
-                  </Box>
-                ))}
-              </Stack>
-            )}
+            </Box>
+
+            <Box sx={{ px: 3, py: 5, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 220 }}>
+              <Calendar size={32} color={isDark ? alpha('#fff', 0.12) : '#cbd5e1'} strokeWidth={1.4} />
+              <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.disabled', mt: 2 }}>No classes scheduled today</Typography>
+            </Box>
           </Card>
         </Grid>
 
         {/* Recent Sessions */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ p: { xs: 1.5, sm: 2.5 }, height: '100%' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}>
-                Recent Sessions
-              </Typography>
-              <Button component={Link} to="/dashboard/faculty/sessions" size="small" endIcon={<ArrowRight size={14} />} sx={{ textTransform: 'none', fontSize: { xs: '0.7rem', sm: '0.8rem' } }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              boxShadow: 'none',
+              border: '1px solid',
+              borderColor: isDark ? alpha('#fff', 0.07) : '#e2e8f0',
+              bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
+              height: '100%',
+              overflow: 'hidden',
+            }}
+          >
+            <Box sx={{ px: 3, py: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid', borderColor: isDark ? alpha('#fff', 0.07) : '#f1f5f9' }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Recent Sessions</Typography>
+              <Button
+                component={Link}
+                to="/dashboard/academic/sessions"
+                variant="text"
+                size="small"
+                endIcon={<ArrowRight size={13} />}
+                sx={{ color: 'primary.main', fontWeight: 600, textTransform: 'none', fontSize: '0.78rem', minWidth: 0, p: '2px 6px' }}
+              >
                 View All
               </Button>
+            </Box>
+
+            <Stack divider={<Divider />}>
+              {DUMMY_RECENT_SESSIONS.map((session) => (
+                <Box
+                  key={session.id}
+                  sx={{
+                    px: 3, py: 1.75,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    transition: 'background 0.15s',
+                    '&:hover': { bgcolor: isDark ? alpha('#fff', 0.02) : '#fafcff' },
+                  }}
+                >
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{session.title}</Typography>
+                    <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 400 }}>
+                      {session.subtitle} · {session.date}
+                    </Typography>
+                  </Box>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: '0.65rem',
+                      letterSpacing: 0.5,
+                      color: 'text.disabled',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 1,
+                      px: 1,
+                      py: 0.25,
+                    }}
+                  >
+                    {session.status}
+                  </Typography>
+                </Box>
+              ))}
             </Stack>
-            {sessionHistory?.sessions?.length > 0 ? (
-              <Stack spacing={1}>
-                {sessionHistory.sessions.map((s: SessionRecord) => (
-                  <Stack key={s.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5 }}>
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: { xs: '0.8rem', sm: '0.875rem' } }}>
-                        {s.course_code}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.75rem' } }}>
-                        {s.section_id} · {s.created_at ? new Date(s.created_at).toLocaleDateString() : '-'}
-                      </Typography>
-                    </Box>
-                    <Chip
-                      label={s.status}
-                      size="small"
-                      color={s.status === 'ACTIVE' ? 'success' : 'default'}
-                      variant="outlined"
-                      sx={{ height: 20, fontSize: '0.6rem', fontWeight: 600 }}
-                    />
-                  </Stack>
-                ))}
-              </Stack>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                No sessions yet
-              </Typography>
-            )}
           </Card>
         </Grid>
       </Grid>
-
-      {/* Quick Links */}
-      <Grid container spacing={{ xs: 1, sm: 1.5 }} sx={{ mt: 1 }}>
-        {[
-          { to: '/dashboard/faculty/students', icon: <Users size={18} />, label: 'View My Students' },
-          { to: '/dashboard/faculty/attendance', icon: <Calendar size={18} />, label: 'Attendance Overview' },
-          { to: '/dashboard/faculty/reports', icon: <BookOpen size={18} />, label: 'View Reports' },
-        ].map((link) => (
-          <Grid key={link.to} size={{ xs: 12, sm: 4 }}>
-            <Button
-              component={Link}
-              to={link.to}
-              fullWidth
-              variant="outlined"
-              startIcon={link.icon}
-              sx={{ py: { xs: 1.25, sm: 1.75 }, borderRadius: 2, fontWeight: 700, textTransform: 'none' }}
-            >
-              {link.label}
-            </Button>
-          </Grid>
-        ))}
-      </Grid>
-
-      {/* OTP Modal */}
-      {activeSessionData && activeSlot && (
-        <OtpDisplayModal
-          open={otpModalOpen}
-          onClose={() => setOtpModalOpen(false)}
-          sessionData={activeSessionData}
-          subjectName={activeSlot.subject_name}
-          subjectCode={activeSlot.course_code}
-          roomNumber={activeSlot.room_id || 'TBD'}
-          sectionId={activeSlot.section_id}
-          onSessionActivated={handleSessionActivated}
-        />
-      )}
     </Box>
   )
 }

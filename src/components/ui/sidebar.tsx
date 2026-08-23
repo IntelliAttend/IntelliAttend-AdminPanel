@@ -1,0 +1,281 @@
+import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { motion } from "framer-motion";
+import { Badge } from "@/components/ui/badge"
+import {
+  Blocks,
+  ChevronsUpDown,
+  FileClock,
+  GraduationCap,
+  Layout,
+  LayoutDashboard,
+  LogOut,
+  MessageSquareText,
+  MessagesSquare,
+  Plus,
+  Settings,
+  UserCircle,
+  UserCog,
+  UserSearch,
+} from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import { Link, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useThemeMode } from '@shared/theme/ThemeContext';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
+
+const sidebarVariants = {
+  open: {
+    width: "15rem",
+  },
+  closed: {
+    width: "3.05rem",
+  },
+};
+
+const contentVariants = {
+  open: { display: "block", opacity: 1 },
+  closed: { display: "block", opacity: 1 },
+};
+
+const variants = {
+  open: {
+    x: 0,
+    opacity: 1,
+    transition: {
+      x: { stiffness: 1000, velocity: -100 },
+    },
+  },
+  closed: {
+    x: -20,
+    opacity: 0,
+    transition: {
+      x: { stiffness: 100 },
+    },
+  },
+};
+
+const transitionProps = {
+  type: "tween",
+  ease: "easeOut",
+  duration: 0.2,
+  staggerChildren: 0.1,
+};
+
+const staggerVariants = {
+  open: {
+    transition: { staggerChildren: 0.03, delayChildren: 0.02 },
+  },
+};
+
+
+export interface SidebarRoute {
+  text: string;
+  icon: React.ReactNode;
+  path: string;
+}
+
+export interface SessionNavBarProps {
+  routes: SidebarRoute[];
+  userEmail?: string;
+  userName?: string;
+  onLogout?: () => void;
+  settingsPath?: string;
+  profilePath?: string;
+  avatarUrl?: string | null;
+}
+
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl }: SessionNavBarProps) {
+  const [isCollapsed, setIsCollapsed] = useState(true);
+  const location = useLocation();
+  const pathname = location.pathname;
+  const { mode } = useThemeMode();
+  const isDark = mode === 'dark';
+  
+  return (
+    <motion.div
+      className={cn(
+        "sidebar fixed left-0 z-[1300] h-full shrink-0 border-r",
+        isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
+      )}
+      initial={isCollapsed ? "closed" : "open"}
+      animate={isCollapsed ? "closed" : "open"}
+      variants={sidebarVariants}
+      transition={transitionProps}
+      onMouseEnter={() => setIsCollapsed(false)}
+      onMouseLeave={() => setIsCollapsed(true)}
+    >
+      <motion.div
+        className={cn(
+          "relative z-40 flex h-full shrink-0 flex-col transition-all",
+          isDark ? "bg-[#121212] text-gray-300" : "bg-white text-gray-700"
+        )}
+        variants={contentVariants}
+      >
+        <motion.ul variants={staggerVariants} className="flex h-full flex-col">
+          <div className="flex grow flex-col items-center">
+            <div className={cn(
+              "flex h-[64px] w-full shrink-0 items-center justify-center border-b p-2",
+              isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
+            )}>
+              <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
+                <img src="/src/assets/logo_square.png" alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
+                <motion.li
+                  variants={variants}
+                  className="flex w-fit items-center"
+                >
+                  {!isCollapsed && (
+                    <span className="whitespace-nowrap text-[1.25rem] font-[900] tracking-[-0.04em] text-[#14B8A6]">
+                      IntelliAttend
+                    </span>
+                  )}
+                </motion.li>
+              </div>
+            </div>
+
+            <div className=" flex h-full w-full flex-col">
+              <div className="flex grow flex-col gap-4">
+                <ScrollArea className="h-16 grow p-2">
+                  <div className={cn("flex w-full flex-col gap-1")}>
+                    {routes.map((route, index) => {
+                      // Only highlight if the pathname matches exactly, or starts with it (basic logic)
+                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                      return (
+                        <Link
+                          key={index}
+                          to={route.path}
+                          className={cn(
+                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
+                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                            isActive 
+                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                              : (isDark ? "text-gray-400" : "text-gray-700")
+                          )}
+                        >
+                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                            {route.icon}
+                          </div>
+                          <motion.li variants={variants}>
+                            {!isCollapsed && (
+                              <p className="ml-3 text-sm font-medium">{route.text}</p>
+                            )}
+                          </motion.li>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              </div>
+              <div className="flex flex-col p-2">
+                <Link
+                  to={settingsPath}
+                  className={cn(
+                    "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
+                    isDark ? "hover:bg-white/5 text-gray-400" : "hover:bg-gray-100 text-gray-700"
+                  )}
+                >
+                  <Settings className="h-4 w-4 shrink-0" />{" "}
+                  <motion.li variants={variants}>
+                    {!isCollapsed && (
+                      <p className="ml-3 text-sm font-medium"> Settings</p>
+                    )}
+                  </motion.li>
+                </Link>
+                <div className="mt-2">
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger className="w-full outline-none">
+                      <div className={cn(
+                        "flex h-12 w-full flex-row items-center gap-2 rounded-lg pl-0 pr-2 py-1.5 transition",
+                        isDark ? "hover:bg-white/5" : "hover:bg-gray-100"
+                      )}>
+                        <Avatar className={cn(
+                          "size-8 shrink-0 border",
+                          isDark ? "border-gray-800" : "border-gray-200"
+                        )}>
+                          <AvatarImage src={avatarUrl || undefined} alt="User" />
+                          <AvatarFallback className={isDark ? "bg-teal-900 text-teal-300" : "bg-teal-100 text-teal-700"}>
+                            {userName ? userName.charAt(0).toUpperCase() : 'U'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <motion.li
+                          variants={variants}
+                          className="flex w-full items-center gap-2 overflow-hidden"
+                        >
+                          {!isCollapsed && (
+                            <>
+                              <div className="flex flex-col text-left overflow-hidden">
+                                <span className={cn("text-sm font-semibold truncate", isDark ? "text-gray-100" : "text-gray-900")}>{userName || "Unknown User"}</span>
+                                <span className={cn("text-[10px] truncate", isDark ? "text-gray-400" : "text-gray-500")}>{userEmail || ""}</span>
+                              </div>
+                              <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
+                            </>
+                          )}
+                        </motion.li>
+                      </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent 
+                      side="right"
+                      align="end"
+                      sideOffset={12} 
+                      className={cn(
+                        "w-[15rem] border shadow-xl rounded-xl p-1",
+                        isDark ? "bg-[#1A1A1A] border-gray-800" : "bg-white border-gray-200"
+                      )}
+                    >
+                      <div className="flex flex-row items-center gap-3 p-3">
+                        <Avatar className="size-10">
+                          <AvatarImage src={avatarUrl || undefined} alt="User" />
+                          <AvatarFallback className={isDark ? "bg-teal-900 text-teal-300" : "bg-teal-100 text-teal-700"}>
+                            {userName ? userName.charAt(0).toUpperCase() : 'U'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col text-left overflow-hidden">
+                          <span className={cn("text-sm font-semibold truncate", isDark ? "text-gray-100" : "text-gray-900")}>
+                            {userName || "Unknown User"}
+                          </span>
+                          <span className={cn("line-clamp-1 text-xs truncate", isDark ? "text-gray-400" : "text-gray-500")}>
+                            {userEmail || "No email available"}
+                          </span>
+                        </div>
+                      </div>
+                      <DropdownMenuSeparator className={isDark ? "bg-gray-800" : "bg-gray-200"} />
+                      <DropdownMenuItem
+                        asChild
+                        className={cn(
+                          "flex items-center gap-2 cursor-pointer",
+                          isDark ? "focus:bg-white/5" : "focus:bg-gray-100"
+                        )}
+                      >
+                        <Link to={profilePath}>
+                          <UserCircle className={cn("h-4 w-4", isDark ? "text-gray-400" : "text-gray-500")} /> 
+                          <span className={isDark ? "text-gray-300" : "text-gray-700"}>Profile</span>
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className={cn(
+                          "flex items-center gap-2 cursor-pointer text-red-600",
+                          isDark ? "focus:bg-red-900/20 text-red-400" : "focus:bg-red-50"
+                        )}
+                        onClick={onLogout}
+                      >
+                        <LogOut className="h-4 w-4" /> <span>Sign out</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.ul>
+      </motion.div>
+    </motion.div>
+  );
+}

@@ -17,6 +17,17 @@ import {
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
 
+const formatYear = (val: string | number | undefined | null) => {
+  if (!val) return '-'
+  const num = Number(val)
+  if (isNaN(num)) return String(val)
+  if (num === 1) return '1st Year'
+  if (num === 2) return '2nd Year'
+  if (num === 3) return '3rd Year'
+  if (num >= 4) return `${num}th Year`
+  return `${val} Year`
+}
+
 const StudentDetail: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const navigate = useNavigate();
@@ -229,8 +240,8 @@ const StudentDetail: React.FC = () => {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
-      <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+      <Box sx={{ p: { xs: 2, sm: 3 }, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' }, gap: 2, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
             <IconButton onClick={() => navigate(-1)} aria-label="Go back">
               <ArrowLeft size={24} />
@@ -242,11 +253,11 @@ const StudentDetail: React.FC = () => {
               </Box>
             ) : student ? (
               <>
-                <Avatar sx={{ width: 48, height: 48, bgcolor: 'primary.main', fontSize: 18 }}>
+                <Avatar sx={{ width: 48, height: 48, bgcolor: 'primary.main', fontSize: 18, flexShrink: 0 }}>
                   {getInitials(student.name || student.full_name || 'S')}
                 </Avatar>
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 700, fontSize: { xs: '1.2rem', sm: '1.5rem' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {student.name || student.full_name}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
@@ -258,13 +269,13 @@ const StudentDetail: React.FC = () => {
           </Stack>
 
           {!isLoading && student && (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ width: { xs: '100%', md: 'auto' } }}>
               <Button
                 variant="outlined"
                 color="inherit"
                 startIcon={<Pencil size={16} />}
                 onClick={handleOpenEdit}
-                sx={{ borderRadius: 2.5 }}
+                sx={{ borderRadius: 2.5, width: { xs: '100%', sm: 'auto' } }}
               >
                 Edit Profile
               </Button>
@@ -273,21 +284,23 @@ const StudentDetail: React.FC = () => {
                 color="primary"
                 startIcon={<Send size={16} />}
                 onClick={() => setNotifOpen(true)}
-                sx={{ borderRadius: 2.5 }}
+                sx={{ borderRadius: 2.5, width: { xs: '100%', sm: 'auto' } }}
               >
                 Send Notification
               </Button>
-              <Chip
-                label={student.status || 'active'}
-                color={student.status === 'active' ? 'success' : 'default'}
-                size="medium"
-                sx={{ textTransform: 'capitalize', fontWeight: 750 }}
-              />
-              <Tooltip title="Refresh data">
-                <IconButton onClick={() => refetch()}>
-                  <RefreshCw size={20} />
-                </IconButton>
-              </Tooltip>
+              <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                <Chip
+                  label={student.status || 'active'}
+                  color={student.status === 'active' ? 'success' : 'default'}
+                  size="medium"
+                  sx={{ textTransform: 'capitalize', fontWeight: 750 }}
+                />
+                <Tooltip title="Refresh data">
+                  <IconButton onClick={() => refetch()}>
+                    <RefreshCw size={20} />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
             </Stack>
           )}
         </Box>
@@ -329,7 +342,7 @@ const StudentDetail: React.FC = () => {
                 <InfoTable>
                   <InfoRow label="Department" value={student.department || '-'} />
                   <InfoRow label="Section" value={student.section || '-'} />
-                  <InfoRow label="Year of Study" value={student.year ? `Year ${student.year}` : '-'} />
+                  <InfoRow label="Year of Study" value={formatYear(student.year)} />
                   <InfoRow label="Enrollment Year" value={student.enrollment_year || '-'} />
                   <InfoRow label="Admission Type" value={student.admission_type || '-'} />
                   <InfoRow label="Entrance Rank" value={student.entrance_rank || '-'} />
@@ -371,39 +384,6 @@ const StudentDetail: React.FC = () => {
               </Card>
             </Grid>
 
-            {/* Danger Zone Actions */}
-            <Grid size={{ xs: 12 }}>
-              <Card sx={{ p: 3, borderRadius: 3, borderColor: 'error.light', borderStyle: 'dashed' }}>
-                <Typography variant="h6" color="error" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <ShieldAlert size={20} /> Administrative Actions (Danger Zone)
-                </Typography>
-                <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-                  <Button
-                    variant="outlined"
-                    color="warning"
-                    startIcon={<KeyRound size={16} />}
-                    onClick={() => setConfirmDeviceReset(true)}
-                  >
-                    Clear Device Binding
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    color="secondary"
-                    onClick={() => setConfirmStatusToggle(true)}
-                  >
-                    {student.status === 'active' ? 'Deactivate Student Account' : 'Activate Student Account'}
-                  </Button>
-                  <Button
-                    variant="contained"
-                    color="error"
-                    startIcon={<UserMinus size={16} />}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    Archive Student Record
-                  </Button>
-                </Stack>
-              </Card>
-            </Grid>
           </Grid>
         ) : null}
       </Box>
@@ -681,7 +661,8 @@ const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, v
         pr: 2,
         fontWeight: 600,
         color: 'text.secondary',
-        width: 160,
+        width: { xs: '38%', sm: 160 },
+        fontSize: { xs: '0.82rem', sm: '0.875rem' },
         verticalAlign: 'top',
       }}
     >
@@ -692,6 +673,8 @@ const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, v
       sx={{
         py: 1.5,
         color: 'text.primary',
+        fontSize: { xs: '0.82rem', sm: '0.875rem' },
+        wordBreak: 'break-word',
       }}
     >
       {value}
