@@ -27,6 +27,8 @@ export interface CircleProgressProps
   gradientColors?: string[]
   // Optional custom ID for the gradient
   gradientId?: string
+  // Track color for the unfilled portion
+  trackColor?: string
 }
 
 const CircleProgress = ({
@@ -59,10 +61,8 @@ const CircleProgress = ({
   const animatedValueRef = React.useRef(animatedValue)
 
   // Generate a unique gradient ID if not provided
-  const uniqueGradientId = React.useRef(
-    gradientId ||
-      `circle-progress-gradient-${Math.random().toString(36).substring(2, 9)}`
-  ).current
+  const generatedId = React.useId()
+  const uniqueGradientId = gradientId || `circle-progress-gradient-${generatedId}`
 
   // Update ref when state changes
   React.useEffect(() => {

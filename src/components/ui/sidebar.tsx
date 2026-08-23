@@ -1,27 +1,15 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
-import { Badge } from "@/components/ui/badge"
 import {
-  Blocks,
   ChevronsUpDown,
-  FileClock,
-  GraduationCap,
-  Layout,
-  LayoutDashboard,
   LogOut,
-  MessageSquareText,
-  MessagesSquare,
-  Plus,
   Settings,
   UserCircle,
-  UserCog,
-  UserSearch,
 } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useThemeMode } from '@shared/theme/ThemeContext';
 import {
   DropdownMenu,
@@ -30,7 +18,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Separator } from "@/components/ui/separator";
 
 const sidebarVariants = {
   open: {
