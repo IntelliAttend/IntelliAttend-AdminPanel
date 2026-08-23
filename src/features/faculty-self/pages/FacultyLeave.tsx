@@ -1,36 +1,17 @@
 import { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions,
+  TableHead, TableRow, Dialog, DialogContent, DialogActions,
   TextField, MenuItem, Snackbar, Alert, Popover, alpha, useTheme, Chip, Tabs, Tab,
   LinearProgress, IconButton, Tooltip, Select
 } from '@mui/material'
 import {
-  CalendarClock, CheckCircle2, Clock, XCircle, Calendar, Plus, X, UserCheck, Trash2
+  Calendar, Plus, X, Trash2
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import type { DateRange } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-
-interface LeaveRequest {
-  id: string
-  type: string
-  typeCode: 'CL' | 'SL' | 'EL'
-  dates: string
-  days: number
-  status: 'Approved' | 'Pending' | 'Rejected'
-  reason: string
-  substitute: string
-  appliedOn: string
-}
-
-const INITIAL_LEAVE_HISTORY: LeaveRequest[] = [
-  { id: 'L1', type: 'Casual Leave', typeCode: 'CL', dates: 'Aug 25 – Aug 26, 2026', days: 2, status: 'Approved', reason: 'Personal domestic work', substitute: 'Dr. James Smith', appliedOn: 'Aug 18, 2026' },
-  { id: 'L2', type: 'Sick Leave', typeCode: 'SL', dates: 'Jul 10 – Jul 11, 2026', days: 2, status: 'Approved', reason: 'Viral fever & medical rest', substitute: 'Prof. Alan Turing', appliedOn: 'Jul 09, 2026' },
-  { id: 'L3', type: 'Earned Leave', typeCode: 'EL', dates: 'Sep 01 – Sep 05, 2026', days: 5, status: 'Pending', reason: 'Family vacation & travel', substitute: 'Dr. Maria Garcia', appliedOn: 'Aug 20, 2026' },
-  { id: 'L4', type: 'Casual Leave', typeCode: 'CL', dates: 'Jun 14, 2026', days: 1, status: 'Approved', reason: 'Official university work', substitute: 'Dr. Sarah Connor', appliedOn: 'Jun 10, 2026' },
-]
 
 const LEAVE_BALANCES = [
   { label: 'Casual Leave', code: 'CL', used: 4, total: 12, color: '#0d9488' },
@@ -65,10 +46,10 @@ const FacultyLeave = () => {
   const [leaveType, setLeaveType] = useState<'CL' | 'SL' | 'EL'>('CL')
   const [reason, setReason] = useState('')
   const [substitute, setSubstitute] = useState('Dr. James Smith')
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
     from: new Date(),
-    to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-  })
+    to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+  }))
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLDivElement | null>(null)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
