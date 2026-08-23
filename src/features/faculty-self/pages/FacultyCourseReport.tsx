@@ -2,8 +2,8 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Card, Chip, Grid, Table, TableBody, TableCell,
-  TableHead, TableRow, Stack, alpha, useTheme, IconButton, Button,
-  LinearProgress, CircularProgress
+  TableHead, TableRow, Stack, alpha, useTheme, Button,
+  CircularProgress
 } from '@mui/material';
 import { ArrowLeft, Users, CheckCircle2, AlertTriangle, FileText, Download } from 'lucide-react';
 import { motion } from 'framer-motion';

@@ -3,7 +3,6 @@ import {
   Typography,
   Card,
   CircularProgress,
-  Alert,
   Button,
   IconButton,
   Dialog,
@@ -53,7 +52,6 @@ import {
   X,
 } from 'lucide-react'
 import React, { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -74,12 +72,6 @@ const DAYS_SHORT = {
 }
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
-
-const YEAR_LABELS: Record<string, string> = {
-  '2029': '2nd Year',
-  '2028': '3rd Year',
-  '2026': '4th Year',
-}
 
 const BATCH_YEAR_DISPLAY: Record<string, string> = {
   '2026': '4th Year (2026 Batch)',
@@ -194,7 +186,7 @@ const getSubjectShortName = (name: string, code: string) => {
 const Timetable: React.FC = () => {
   const theme = useTheme()
   const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
-  const { classes, loading, error, refetch } = useClasses()
+  const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
   const [open, setOpen] = useState(false)
@@ -226,27 +218,6 @@ const Timetable: React.FC = () => {
     if (currentIndex > 0) {
       setSlideDirection('right')
       setSelectedSec(sections[currentIndex - 1])
-    }
-  }
-
-  const isWheeling = useRef(false)
-
-  const handleWheel = (e: React.WheelEvent) => {
-    if (isWheeling.current) return;
-    
-    // Check if the scroll is primarily horizontal and significant
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 20) {
-      isWheeling.current = true;
-      if (e.deltaX > 0) {
-        handleNextSection();
-      } else {
-        handlePrevSection();
-      }
-      
-      // Cooldown to prevent rapid triggering from a single trackpad swipe
-      setTimeout(() => {
-        isWheeling.current = false;
-      }, 600); 
     }
   }
 

@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react'
 import {
-  Box, Typography, Card, Button, Stack, alpha, useTheme, Chip, Tabs, Tab,
-  Grid, List, ListItem, ListItemText, IconButton, Tooltip, Snackbar, Alert,
-  Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
+  Box, Typography, Card, Button, alpha, useTheme, Chip, Tabs, Tab,
+  Grid, List, ListItem, ListItemText, IconButton, Snackbar, Alert,
+  Dialog, DialogContent, DialogActions, CircularProgress
 } from '@mui/material'
 import {
   Calendar, Clock, MapPin, Users, AlertCircle, Video, Target,
-  Briefcase, CheckCircle2, ArrowUpRight, Bell, CalendarCheck, ExternalLink, X
+  Briefcase, CheckCircle2, ArrowUpRight, Bell, CalendarCheck, X
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useFacultyTimetable, useFacultySessionHistory } from '../hooks/useFaculty'
@@ -45,7 +45,7 @@ const FacultyActivities = () => {
       const slotDay = dayMap[(slot.day_of_week || '').toLowerCase()]
       if (slotDay !== undefined && slotDay >= dayOfWeek) {
         items.push({
-          id: `tt-${slot.id || slot.slot_id || Math.random()}`,
+          id: `tt-${slot.id || slot.slot_id || slot.course_code || 'class'}`,
           title: `${slot.course_code || slot.subject_code || 'Class'} — ${slot.section_id || slot.section || ''}`,
           type: 'Meeting',
           date: slotDay === dayOfWeek ? 'Today' : `This Week`,
@@ -79,7 +79,7 @@ const FacultyActivities = () => {
 
   const departmentNotices = useMemo(() => {
     return (notifications || []).slice(0, 5).map((n: any) => ({
-      id: n.id || `notif-${Math.random()}`,
+      id: n.id || `notif-${n.title || 'item'}`,
       title: n.title || n.subject || 'Notice',
       date: n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Recent',
       desc: n.message || n.body || '',
