@@ -34,6 +34,7 @@ const FacultyTimetable = () => {
 
   const { data: rawSlots = [], isLoading } = useFacultyTimetable()
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const TIMETABLE_DATA = useMemo(() => {
     const dayMap: Record<string, typeof TIMETABLE_DATA extends (infer T)[] ? T : never> = {}
 

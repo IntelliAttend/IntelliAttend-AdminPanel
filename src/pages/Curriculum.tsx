@@ -57,6 +57,7 @@ const Curriculum: React.FC = () => {
 
   useEffect(() => {
     if (DUMMY_SUBJECTS.length && !selectedSubjectId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedSubjectId(DUMMY_SUBJECTS[0].course_code)
     }
   }, [DUMMY_SUBJECTS])

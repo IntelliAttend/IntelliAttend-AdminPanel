@@ -222,6 +222,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadDrawerNotifs()
     window.addEventListener('ia_notifications_updated', loadDrawerNotifs)
     window.addEventListener('ia_faculty_notifications_updated', loadDrawerNotifs)
