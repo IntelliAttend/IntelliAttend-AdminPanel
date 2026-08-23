@@ -1,10 +1,11 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent, DialogActions
+  TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
 } from '@mui/material'
 import { Calendar, Clock, MapPin, BookOpen, User } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { useFacultyTimetable } from '../hooks/useFaculty'
 
 interface SlotData {
   subject: string
@@ -14,82 +15,6 @@ interface SlotData {
   isSpecial?: boolean
   colSpan?: number
 }
-
-const TIMETABLE_DATA: {
-  day: string
-  slots: {
-    p1?: SlotData
-    p2?: SlotData
-    p3?: SlotData
-    p4?: SlotData
-    p5?: SlotData
-    p6?: SlotData
-    p1p2?: SlotData
-    p4p5p6?: SlotData
-  }
-}[] = [
-  {
-    day: 'MON',
-    slots: {
-      p1p2: { subject: 'Proj-I', subText: '2h Lab', facultyRoom: 'SS • R: 4005', isLab: true, colSpan: 2 },
-      p3: { subject: 'Proj-I', facultyRoom: 'SS • R: 4005', isLab: true },
-      p4: { subject: 'CC', facultyRoom: 'MSK • R: 4213' },
-      p5: { subject: 'DL', facultyRoom: 'YK • R: 4213' },
-      p6: { subject: 'LIB', facultyRoom: 'YK • R: 4213', isSpecial: true }
-    }
-  },
-  {
-    day: 'TUE',
-    slots: {
-      p1: { subject: 'CLD', facultyRoom: 'SD • R: 4213' },
-      p2: { subject: 'NLP', facultyRoom: 'KB • R: 4213' },
-      p3: { subject: 'DL', facultyRoom: 'YK • R: 4213' },
-      p4: { subject: 'NLP', facultyRoom: 'KB • R: 4213' },
-      p5: { subject: 'CV', facultyRoom: 'GPA • R: 4213' },
-      p6: { subject: 'CC', facultyRoom: 'MSK • R: 4213' }
-    }
-  },
-  {
-    day: 'WED',
-    slots: {
-      p1: { subject: 'CC', facultyRoom: 'MSK • R: 4213' },
-      p2: { subject: 'DL', facultyRoom: 'YK • R: 4213' },
-      p3: { subject: 'CLD', facultyRoom: 'SD • R: 4213' },
-      p4: { subject: 'CV', facultyRoom: 'GPA • R: 4213' },
-      p5: { subject: 'NLP', facultyRoom: 'KB • R: 4213' },
-      p6: { subject: 'TUT', facultyRoom: 'YK • R: 4213' }
-    }
-  },
-  {
-    day: 'THU',
-    slots: {
-      p1: { subject: 'DL', facultyRoom: 'YK • R: 4213' },
-      p2: { subject: 'CC', facultyRoom: 'MSK • R: 4213' },
-      p3: { subject: 'CLD', facultyRoom: 'SD • R: 4213' },
-      p4: { subject: 'CV', facultyRoom: 'GPA • R: 4213' },
-      p5: { subject: 'NLP', facultyRoom: 'KB • R: 4213' },
-      p6: { subject: 'CLD', facultyRoom: 'SD • R: 4213' }
-    }
-  },
-  {
-    day: 'FRI',
-    slots: {
-      p1: { subject: 'CV', facultyRoom: 'GPA • R: 4213' },
-      p2: { subject: 'DL', facultyRoom: 'YK • R: 4213' },
-      p3: { subject: 'CC', facultyRoom: 'MSK • R: 4213' },
-      p4p5p6: { subject: 'NLP Lab', subText: '3h Lab', facultyRoom: 'KB • R: 4003', isLab: true, colSpan: 3 }
-    }
-  },
-  {
-    day: 'SAT',
-    slots: {
-      p1: { subject: 'NLP', facultyRoom: 'KB • R: 4213' },
-      p2: { subject: 'CLD', facultyRoom: 'SD • R: 4213' },
-      p3: { subject: 'CV', facultyRoom: 'GPA • R: 4213' },
-      p4p5p6: { subject: 'Proj-I', subText: '3h Lab', facultyRoom: 'SS • R: 4009-B', isLab: true, colSpan: 3 }
-    }
-  }
-]
 
 const PERIOD_HEADERS = [
   { name: 'Period 1', time: '09:30  -  10:20', isPeriod: true },
@@ -106,6 +31,47 @@ const FacultyTimetable = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [selectedSlot, setSelectedSlot] = useState<SlotData | null>(null)
+
+  const { data: rawSlots = [], isLoading } = useFacultyTimetable()
+
+  const TIMETABLE_DATA = useMemo(() => {
+    const dayMap: Record<string, typeof TIMETABLE_DATA extends (infer T)[] ? T : never> = {}
+
+    const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    const shortDay: Record<string, string> = {
+      monday: 'MON', tuesday: 'TUE', wednesday: 'WED',
+      thursday: 'THU', friday: 'FRI', saturday: 'SAT',
+    }
+
+    for (const slot of rawSlots as any[]) {
+      const day = slot.day_of_week?.toLowerCase()
+      if (!day || !dayOrder.includes(day)) continue
+      if (!dayMap[day]) {
+        dayMap[day] = { day: shortDay[day], slots: {} }
+      }
+
+      const slotNum = slot.slot_definition_id || slot.period_number
+      const subText = slot.slot_type === 'lab' ? 'Lab' : undefined
+      const facultyRoom = `${slot.faculty_name || slot.faculty_id || ''} · R: ${slot.room || slot.room_number || 'N/A'}`
+
+      const slotData: SlotData = {
+        subject: slot.subject_code || slot.course_code || 'N/A',
+        subText,
+        facultyRoom,
+        isLab: slot.slot_type === 'lab',
+        colSpan: slot.slot_type === 'lab' ? 2 : 1,
+      }
+
+      if (slotNum === 1 || slotNum === '1') dayMap[day].slots.p1 = slotData
+      else if (slotNum === 2 || slotNum === '2') dayMap[day].slots.p2 = slotData
+      else if (slotNum === 3 || slotNum === '3') dayMap[day].slots.p3 = slotData
+      else if (slotNum === 4 || slotNum === '4') dayMap[day].slots.p4 = slotData
+      else if (slotNum === 5 || slotNum === '5') dayMap[day].slots.p5 = slotData
+      else if (slotNum === 6 || slotNum === '6') dayMap[day].slots.p6 = slotData
+    }
+
+    return dayOrder.filter(d => dayMap[d]).map(d => dayMap[d])
+  }, [rawSlots])
 
   const borderClr = isDark ? alpha('#fff', 0.1) : '#e6edf5'
   const breakBg = isDark ? alpha('#fff', 0.02) : '#ffffff'
@@ -342,7 +308,21 @@ const FacultyTimetable = () => {
           </TableHead>
 
           <TableBody>
-            {TIMETABLE_DATA.map((row, rIdx) => (
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
+                  <CircularProgress size={28} />
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Loading timetable...</Typography>
+                </TableCell>
+              </TableRow>
+            ) : TIMETABLE_DATA.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
+                  <Typography variant="body2" color="text.secondary">No timetable data available</Typography>
+                </TableCell>
+              </TableRow>
+            ) : (
+            TIMETABLE_DATA.map((row, rIdx) => (
               <TableRow key={row.day}>
                 {/* Day Label */}
                 <TableCell
@@ -448,7 +428,8 @@ const FacultyTimetable = () => {
                   </>
                 )}
               </TableRow>
-            ))}
+            ))
+            )}
           </TableBody>
         </Table>
       </TableContainer>

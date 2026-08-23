@@ -1,15 +1,8 @@
-import { Box, Typography, Card, Stack, alpha, useTheme, Button, Grid, Divider, Chip } from '@mui/material'
+import { Box, Typography, Card, Stack, alpha, useTheme, Button, Grid, Divider, Chip, CircularProgress } from '@mui/material'
 import { BookOpen, Users, Calendar, ArrowRight, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-
-const DUMMY_RECENT_SESSIONS = [
-  { id: '1', title: 'R22A6201', subtitle: 'CSE-AIML-D_2026', date: '22/08/2026', status: 'CLOSED' },
-  { id: '2', title: 'R22A6201', subtitle: 'CSE-AIML-A_2026', date: '22/08/2026', status: 'CLOSED' },
-  { id: '3', title: 'R22A6201', subtitle: 'CSE-AIML-E_2026', date: '22/08/2026', status: 'CLOSED' },
-  { id: '4', title: 'LIBRARY',  subtitle: 'CSE-AIML-D_2026', date: '21/08/2026', status: 'CLOSED' },
-  { id: '5', title: 'R22A6201', subtitle: 'CSE-AIML-C_2026', date: '21/08/2026', status: 'CLOSED' },
-]
+import { useFacultyProfile, useFacultySessionHistory, useFacultyTimetable, useFacultyCohorts } from '../hooks/useFaculty'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -24,15 +17,25 @@ const FacultyDashboard = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
+  const { data: profile, isLoading: profileLoading } = useFacultyProfile()
+  const { data: sessions = [], isLoading: sessionsLoading } = useFacultySessionHistory(10)
+  const { data: timetable = [] } = useFacultyTimetable()
+  const { data: cohorts = [] } = useFacultyCohorts()
+
   const now = new Date()
   const h = now.getHours()
   const greeting = h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'
   const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 
+  const todayDay = now.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
+  const todayClasses = timetable.filter((s: any) => s.day_of_week?.toLowerCase() === todayDay)
+
+  const totalStudents = cohorts.reduce((sum: number, c: any) => sum + (c.student_count || 0), 0)
+
   const statCards = [
-    { label: 'Assigned Subjects', value: '7',   icon: BookOpen  },
-    { label: "Today's Classes",   value: '0',   icon: Calendar  },
-    { label: 'Total Students',    value: '482', icon: Users     },
+    { label: 'Assigned Subjects', value: String(cohorts.length || 0), icon: BookOpen },
+    { label: "Today's Classes", value: String(todayClasses.length), icon: Calendar },
+    { label: 'Total Students', value: String(totalStudents || 0), icon: Users },
   ]
 
   return (
@@ -52,7 +55,7 @@ const FacultyDashboard = () => {
           {greeting}
         </Typography>
         <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.25, color: 'text.primary' }}>
-          M. Sai Krishna Murthy
+          {profileLoading ? '...' : (profile?.name || profile?.full_name || 'Faculty')}
         </Typography>
         <Typography variant="body2" color="text.disabled" sx={{ mt: 0.5, fontWeight: 400 }}>
           {dateStr}
@@ -169,8 +172,24 @@ const FacultyDashboard = () => {
             </Box>
 
             <Box sx={{ px: 3, py: 5, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 220 }}>
-              <Calendar size={32} color={isDark ? alpha('#fff', 0.12) : '#cbd5e1'} strokeWidth={1.4} />
-              <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.disabled', mt: 2 }}>No classes scheduled today</Typography>
+              {todayClasses.length === 0 ? (
+                <>
+                  <Calendar size={32} color={isDark ? alpha('#fff', 0.12) : '#cbd5e1'} strokeWidth={1.4} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.disabled', mt: 2 }}>No classes scheduled today</Typography>
+                </>
+              ) : (
+                <Stack spacing={1} sx={{ width: '100%' }}>
+                  {todayClasses.map((cls: any, idx: number) => (
+                    <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 1, px: 1, borderRadius: 1, '&:hover': { bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' } }}>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{cls.subject_name || cls.subjectName || 'N/A'}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>{cls.start_time || cls.startTime} - {cls.end_time || cls.endTime}</Typography>
+                      </Box>
+                      <Chip label={cls.slot_type || 'regular'} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 600 }} />
+                    </Box>
+                  ))}
+                </Stack>
+              )}
             </Box>
           </Card>
         </Grid>
@@ -203,42 +222,52 @@ const FacultyDashboard = () => {
             </Box>
 
             <Stack divider={<Divider />}>
-              {DUMMY_RECENT_SESSIONS.map((session) => (
-                <Box
-                  key={session.id}
-                  sx={{
-                    px: 3, py: 1.75,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    transition: 'background 0.15s',
-                    '&:hover': { bgcolor: isDark ? alpha('#fff', 0.02) : '#fafcff' },
-                  }}
-                >
-                  <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{session.title}</Typography>
-                    <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 400 }}>
-                      {session.subtitle} · {session.date}
-                    </Typography>
-                  </Box>
-                  <Typography
-                    variant="caption"
+              {sessionsLoading ? (
+                <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+                  <CircularProgress size={24} />
+                </Box>
+              ) : (sessions as any[]).length === 0 ? (
+                <Box sx={{ py: 4, textAlign: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">No recent sessions</Typography>
+                </Box>
+              ) : (
+                (sessions as any[]).slice(0, 5).map((session: any) => (
+                  <Box
+                    key={session.id}
                     sx={{
-                      fontWeight: 600,
-                      fontSize: '0.65rem',
-                      letterSpacing: 0.5,
-                      color: 'text.disabled',
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      borderRadius: 1,
-                      px: 1,
-                      py: 0.25,
+                      px: 3, py: 1.75,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      transition: 'background 0.15s',
+                      '&:hover': { bgcolor: isDark ? alpha('#fff', 0.02) : '#fafcff' },
                     }}
                   >
-                    {session.status}
-                  </Typography>
-                </Box>
-              ))}
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{session.course_code || session.subject_name || 'N/A'}</Typography>
+                      <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 400 }}>
+                        {session.section_name || session.section_id || ''} · {session.started_at ? new Date(session.started_at).toLocaleDateString() : ''}
+                      </Typography>
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 600,
+                        fontSize: '0.65rem',
+                        letterSpacing: 0.5,
+                        color: session.status === 'completed' ? 'text.disabled' : 'primary.main',
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 1,
+                        px: 1,
+                        py: 0.25,
+                      }}
+                    >
+                      {session.status?.toUpperCase() || 'UNKNOWN'}
+                    </Typography>
+                  </Box>
+                ))
+              )}
             </Stack>
           </Card>
         </Grid>

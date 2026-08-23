@@ -3,13 +3,14 @@ import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions, IconButton,
   Tooltip, TextField, MenuItem, Snackbar, Alert, alpha, useTheme, Chip, Tabs, Tab,
-  InputAdornment, LinearProgress
+  InputAdornment, LinearProgress, CircularProgress
 } from '@mui/material'
 import {
   UploadCloud, Trash2, FileText, Copy, Smartphone, FolderSync,
   ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Check, Send, X, ExternalLink
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession } from '../hooks/useFaculty'
 
 interface ResourceItem {
   id: string
@@ -20,15 +21,6 @@ interface ResourceItem {
   type_label: 'Presentation' | 'Document' | 'Archive' | 'Template'
   scope: 'private' | 'college'
 }
-
-const ALL_RESOURCES: ResourceItem[] = [
-  { id: 'res-1', file_name: 'ML_Unit_1_Lecture_Slides.pptx', mime_type: 'application/vnd.ms-powerpoint', file_size: 4500000, created_at: '2026-08-20T10:00:00Z', type_label: 'Presentation', scope: 'private' },
-  { id: 'res-2', file_name: 'CS401_Assignment_1_Questions.pdf', mime_type: 'application/pdf', file_size: 1200000, created_at: '2026-08-21T14:30:00Z', type_label: 'Document', scope: 'private' },
-  { id: 'res-3', file_name: 'Data_Structures_Datasets.zip', mime_type: 'application/zip', file_size: 15600000, created_at: '2026-08-22T09:15:00Z', type_label: 'Archive', scope: 'private' },
-  { id: 'col-1', file_name: 'R22_Academic_Regulations_Manual.pdf', mime_type: 'application/pdf', file_size: 3400000, created_at: '2026-07-15T08:00:00Z', type_label: 'Document', scope: 'college' },
-  { id: 'col-2', file_name: 'Standard_Lab_Manual_Template.docx', mime_type: 'application/msword', file_size: 520000, created_at: '2026-07-20T11:00:00Z', type_label: 'Template', scope: 'college' },
-  { id: 'col-3', file_name: 'Institutional_Examination_Guidelines.pdf', mime_type: 'application/pdf', file_size: 2100000, created_at: '2026-07-25T13:00:00Z', type_label: 'Document', scope: 'college' },
-]
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
@@ -48,13 +40,29 @@ const FacultyResources = () => {
   const [typeFilter, setTypeFilter] = useState('all')
 
   const [uploadOpen, setUploadOpen] = useState(false)
-  const [pushOpen, setPushOpen] = useState<ResourceItem | null>(null)
-  const [selectedSession, setSelectedSession] = useState('CS401-A')
+  const [pushOpen, setPushOpen] = useState<any | null>(null)
+  const [selectedSession, setSelectedSession] = useState('')
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [resources, setResources] = useState<ResourceItem[]>(ALL_RESOURCES)
+
+  const { data: privateResources = [], isLoading: privateLoading } = useFacultyResources('faculty_private')
+  const { data: collegeResources = [], isLoading: collegeLoading } = useFacultyCollegeResources()
+  const uploadMutation = useFacultyUploadResource()
+  const deleteMutation = useFacultyDeleteResource()
+  const presignedUrlMutation = useFacultyPresignedUrl()
+  const pushToSessionMutation = useFacultyPushToSession()
+
+  const loading = privateLoading || collegeLoading
+
+  const resources = useMemo(() => {
+    const all = [
+      ...privateResources.map((r: any) => ({ ...r, scope: 'private' })),
+      ...collegeResources.map((r: any) => ({ ...r, scope: 'college' })),
+    ]
+    return all
+  }, [privateResources, collegeResources])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -75,38 +83,47 @@ const FacultyResources = () => {
   const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
   const storagePct = Math.min(100, Math.round((totalBytes / (5 * 1024 * 1024 * 1024)) * 100))
 
-  const handleCopyUrl = (id: string) => {
-    navigator.clipboard.writeText(`https://docs.intelliattend.com/shared/${id}`)
-    setSnack({ msg: 'Shareable URL copied to clipboard!', severity: 'success' })
-  }
-
-  const confirmPush = () => {
-    if (pushOpen) {
-      setSnack({ msg: `"${pushOpen.file_name}" pushed to SmartBoard (${selectedSession})`, severity: 'success' })
-      setPushOpen(null)
+  const handleCopyUrl = async (id: string) => {
+    try {
+      const result = await presignedUrlMutation.mutateAsync(id)
+      navigator.clipboard.writeText(result.presigned_url || result.url || `https://docs.intelliattend.com/shared/${id}`)
+      setSnack({ msg: 'Shareable URL copied to clipboard!', severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Failed to generate shareable URL', severity: 'error' })
     }
   }
 
-  const handleDelete = (id: string) => {
-    setResources((prev) => prev.filter((r) => r.id !== id))
-    setSnack({ msg: 'File removed from your private cloud.', severity: 'success' })
+  const confirmPush = async () => {
+    if (pushOpen && selectedSession) {
+      try {
+        await pushToSessionMutation.mutateAsync({ resourceId: pushOpen.id, sessionId: selectedSession })
+        setSnack({ msg: `"${pushOpen.file_name}" pushed to SmartBoard`, severity: 'success' })
+        setPushOpen(null)
+      } catch {
+        setSnack({ msg: 'Failed to push to SmartBoard', severity: 'error' })
+      }
+    }
   }
 
-  const handleFileUpload = () => {
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id)
+      setSnack({ msg: 'File removed from your private cloud.', severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Failed to delete file', severity: 'error' })
+    }
+  }
+
+  const handleFileUpload = async () => {
     if (!selectedFile) return
-    const newItem: ResourceItem = {
-      id: `res-${Date.now()}`,
-      file_name: selectedFile.name,
-      mime_type: selectedFile.type || 'application/octet-stream',
-      file_size: selectedFile.size,
-      created_at: new Date().toISOString(),
-      type_label: selectedFile.name.endsWith('.pptx') ? 'Presentation' : selectedFile.name.endsWith('.zip') ? 'Archive' : 'Document',
-      scope: 'private'
+    try {
+      await uploadMutation.mutateAsync({ file: selectedFile, scope: 'faculty_private' })
+      setUploadOpen(false)
+      setSelectedFile(null)
+      setSnack({ msg: `"${selectedFile.name}" uploaded successfully!`, severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Upload failed', severity: 'error' })
     }
-    setResources([newItem, ...resources])
-    setUploadOpen(false)
-    setSelectedFile(null)
-    setSnack({ msg: `"${newItem.file_name}" uploaded successfully!`, severity: 'success' })
   }
 
   return (

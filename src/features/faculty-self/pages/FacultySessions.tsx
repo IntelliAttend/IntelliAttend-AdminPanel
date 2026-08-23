@@ -3,6 +3,7 @@ import {
   Box, Typography, Card, Chip, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TablePagination, Dialog, DialogContent, Button,
   LinearProgress, alpha, useTheme, IconButton, Tooltip, Grid, Tab, Tabs, Avatar,
+  CircularProgress,
 } from '@mui/material'
 import {
   Eye, Calendar, Clock, MapPin, Users,
@@ -10,7 +11,7 @@ import {
   UserCheck, UserX, CheckCircle2,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useFacultySessionHistory } from '../hooks/useFaculty'
+import { useFacultySessionHistory, useFacultyAttendanceSummary } from '../hooks/useFaculty'
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -18,30 +19,6 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   IGNITING:  { label: 'Starting', color: '#F59E0B', bg: 'rgba(245,158,11,0.12)' },
   CLOSED:    { label: 'Completed',color: '#10B981', bg: 'rgba(16,185,129,0.12)' },
   EXPIRED:   { label: 'Expired',  color: '#EF4444', bg: 'rgba(239,68,68,0.12)'  },
-}
-
-const DUMMY: any[] = [
-  { id: 's1', course_code: 'CS401', section_id: 'CSE-AIML-A', status: 'ACTIVE',   session_type: 'Lecture',  room_id: 'SmartBoard 301', created_at: new Date().toISOString(),                            started_at: new Date(Date.now()-15*60000).toISOString(),                                                             present: 42, absent: 22, total: 64 },
-  { id: 's2', course_code: 'DS302', section_id: 'DS-A',        status: 'CLOSED',   session_type: 'Lab',      room_id: 'SmartBoard 202', created_at: new Date(Date.now()-24*3600000).toISOString(),      started_at: new Date(Date.now()-25*3600000).toISOString(), ended_at: new Date(Date.now()-24*3600000).toISOString(),  present: 55, absent: 3,  total: 58 },
-  { id: 's3', course_code: 'EC201', section_id: 'ECE-B',       status: 'CLOSED',   session_type: 'Lecture',  room_id: 'SmartBoard 105', created_at: new Date(Date.now()-48*3600000).toISOString(),      started_at: new Date(Date.now()-49*3600000).toISOString(), ended_at: new Date(Date.now()-48*3600000).toISOString(),  present: 41, absent: 14, total: 55 },
-  { id: 's4', course_code: 'CS401', section_id: 'CSE-AIML-B', status: 'CLOSED',   session_type: 'Tutorial', room_id: 'SmartBoard 302', created_at: new Date(Date.now()-72*3600000).toISOString(),      started_at: new Date(Date.now()-73*3600000).toISOString(), ended_at: new Date(Date.now()-72*3600000).toISOString(),  present: 60, absent: 2,  total: 62 },
-  { id: 's5', course_code: 'DS302', section_id: 'DS-A',        status: 'EXPIRED',  session_type: 'Lab',      room_id: 'SmartBoard 202', created_at: new Date(Date.now()-96*3600000).toISOString(),      started_at: new Date(Date.now()-97*3600000).toISOString(), ended_at: new Date(Date.now()-96*3600000).toISOString(),  present: 30, absent: 28, total: 58 },
-]
-
-// ─── Dummy student roster per session ──────────────────────────────────────────
-const makeStudents = (presentCount: number, absentCount: number, prefix: string) => {
-  const names = ['Aarav Singh','Priya Sharma','Rohan Mehta','Anjali Gupta','Vikram Rao','Sneha Patel','Arjun Nair','Divya Iyer','Karan Malhotra','Neha Joshi','Siddharth Das','Pooja Reddy','Amit Kumar','Shreya Bose','Ravi Pillai','Kavya Menon','Nikhil Jain','Ritika Shah','Aditya Verma','Meera Nambiar','Suresh Pandey','Tanvi Choudhary','Rahul Mishra','Swati Aggarwal','Yash Tiwari','Layla Hassan','Mihir Desai','Ananya Roy','Pranav Shetty','Kritika Saxena','Deepak Naidu','Simran Kaur','Varun Bhatt','Ishita Ghosh','Tejas Patil','Nandini Kulkarni','Harshit Bajaj','Pallavi Rao','Mohit Sharma','Gauri Kapoor']
-  const present = Array.from({ length: presentCount }, (_, i) => ({ id: `${prefix}-p${i}`, name: names[i % names.length], roll: `${prefix}${String(i + 1).padStart(3,'0')}`, status: 'present' }))
-  const absent  = Array.from({ length: absentCount  }, (_, i) => ({ id: `${prefix}-a${i}`, name: names[(i + presentCount) % names.length], roll: `${prefix}${String(i + presentCount + 1).padStart(3,'0')}`, status: 'absent'  }))
-  return [...present, ...absent]
-}
-
-const STUDENTS: Record<string, any[]> = {
-  's1': makeStudents(42, 22, 'CA'),
-  's2': makeStudents(55,  3, 'DA'),
-  's3': makeStudents(41, 14, 'EB'),
-  's4': makeStudents(60,  2, 'CB'),
-  's5': makeStudents(30, 28, 'DB'),
 }
 
 const fmtTime = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'
@@ -65,13 +42,15 @@ const FacultySessions = () => {
   const [selected, setSelected] = useState<any | null>(null)
   const [rosterTab, setRosterTab] = useState<'present' | 'absent'>('present')
 
-  const { data: apiData } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
-  const sessions: any[] = apiData?.sessions?.length ? apiData.sessions : DUMMY
+  const { data: apiData, isLoading } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
+  const sessions: any[] = apiData?.sessions || []
 
-  const liveSession = sessions.find(s => s.status === 'ACTIVE')
-  const totalSessions  = sessions.length
-  const totalPresent   = sessions.reduce((a, s) => a + (s.present ?? 0), 0)
-  const totalEnrolled  = sessions.reduce((a, s) => a + (s.total ?? 0), 0)
+  const { data: sessionDetail, isLoading: detailLoading } = useFacultyAttendanceSummary(selected?.id || '')
+
+  const liveSession = sessions.find(s => s.status === 'ACTIVE' || s.status === 'active')
+  const totalSessions  = apiData?.total ?? sessions.length
+  const totalPresent   = sessions.reduce((a, s) => a + (s.present ?? s.present_count ?? 0), 0)
+  const totalEnrolled  = sessions.reduce((a, s) => a + (s.total ?? s.total_count ?? 0), 0)
   const avgPct         = totalEnrolled ? ((totalPresent / totalEnrolled) * 100).toFixed(1) : '0'
 
   const kpis = [
@@ -223,7 +202,20 @@ const FacultySessions = () => {
 
             {/* tbody */}
             <TableBody>
-              {sessions.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((s: any, idx: number) => {
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={7} sx={{ textAlign: 'center', py: 6 }}>
+                    <CircularProgress size={24} />
+                  </TableCell>
+                </TableRow>
+              ) : sessions.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} sx={{ textAlign: 'center', py: 6 }}>
+                    <Typography variant="body2" color="text.secondary">No sessions found.</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+              sessions.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((s: any, idx: number) => {
                 const cfg    = STATUS[s.status] ?? STATUS.CLOSED
                 const isLive = s.status === 'ACTIVE'
                 const pct    = s.total ? (s.present / s.total) * 100 : 0
@@ -342,14 +334,15 @@ const FacultySessions = () => {
                       )}
                     </TableCell>
                   </TableRow>
-                )
-              })}
+                  )
+                })
+              )}
             </TableBody>
           </Table>
 
           <TablePagination
             component="div"
-            count={apiData?.total ?? DUMMY.length}
+            count={apiData?.total ?? sessions.length}
             page={page}
             onPageChange={(_, p) => setPage(p)}
             rowsPerPage={rowsPerPage}
@@ -362,11 +355,18 @@ const FacultySessions = () => {
       {/* ── Session Detail Dialog ───────────────────────────────────────────── */}
       <AnimatePresence>
         {selected && (() => {
-          const students  = STUDENTS[selected.id] ?? makeStudents(selected.present ?? 0, selected.absent ?? 0, 'ST')
+          const students = (sessionDetail?.students || []).map((s: any) => ({
+            id: s.student_id || s.id || '',
+            name: s.student_name || s.name || '',
+            roll: s.roll_number || s.roll || '',
+            status: s.status === 'present' ? 'present' : 'absent',
+          }))
           const presented = students.filter(s => s.status === 'present')
           const absented  = students.filter(s => s.status === 'absent')
           const list      = rosterTab === 'present' ? presented : absented
-          const pct       = selected.total ? (selected.present / selected.total) * 100 : 0
+          const total = sessionDetail?.total || selected.total || 0
+          const presentCount = sessionDetail?.present || selected.present || 0
+          const pct       = total ? (presentCount / total) * 100 : 0
           const barColor  = pct >= 80 ? '#10B981' : pct >= 60 ? '#F59E0B' : '#EF4444'
           return (
             <Dialog
@@ -416,9 +416,9 @@ const FacultySessions = () => {
                 {/* ── Stat strip ── */}
                 <Box sx={{ display: 'flex', borderBottom: '1px solid', borderColor: border }}>
                   {[
-                    { label: 'Present',  value: selected.present, color: '#10B981' },
-                    { label: 'Absent',   value: selected.absent,  color: '#EF4444' },
-                    { label: 'Total',    value: selected.total,   color: 'text.primary' },
+                    { label: 'Present',  value: presentCount, color: '#10B981' },
+                    { label: 'Absent',   value: (sessionDetail?.absent || selected.absent || 0),  color: '#EF4444' },
+                    { label: 'Total',    value: total,   color: 'text.primary' },
                     { label: 'Rate',     value: `${pct.toFixed(1)}%`, color: barColor },
                   ].map(({ label, value, color }, i) => (
                     <Box key={label} sx={{
@@ -442,7 +442,7 @@ const FacultySessions = () => {
                   }}
                 />
 
-                {/* ── Tabs ── */}
+                {/* ── Student list ── */}
                 <Box sx={{ px: 2.5, borderBottom: '1px solid', borderColor: border }}>
                   <Tabs
                     value={rosterTab}
@@ -463,7 +463,11 @@ const FacultySessions = () => {
                   </Tabs>
                 </Box>
 
-                {/* ── Student list ── */}
+                {detailLoading ? (
+                  <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={24} />
+                  </Box>
+                ) : (
                 <Box sx={{ overflowY: 'auto', flex: 1, maxHeight: 360 }}>
                   {list.map((student, idx) => {
                     const isPresent = student.status === 'present'
@@ -501,6 +505,7 @@ const FacultySessions = () => {
                     )
                   })}
                 </Box>
+                )}
               </DialogContent>
             </Dialog>
           )

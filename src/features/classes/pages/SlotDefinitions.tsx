@@ -51,22 +51,11 @@ const DAYS_SHORT = {
   Saturday: 'SAT',
 }
 
-const DEFAULT_SLOTS: SlotDef[] = [
-  { id: 1, period_number: 1, period_name: 'Period 1', start: '09:30', end: '10:20', is_break: false, slot_type: 'regular', sort_order: 1 },
-  { id: 2, period_number: 2, period_name: 'Period 2', start: '10:20', end: '11:10', is_break: false, slot_type: 'regular', sort_order: 2 },
-  { id: 3, period_number: 3, period_name: 'Short Break', start: '11:10', end: '11:20', is_break: true, slot_type: 'break', sort_order: 3 },
-  { id: 4, period_number: 4, period_name: 'Period 3', start: '11:20', end: '12:10', is_break: false, slot_type: 'regular', sort_order: 4 },
-  { id: 5, period_number: 5, period_name: 'Lunch Break', start: '12:10', end: '12:50', is_break: true, slot_type: 'break', sort_order: 5 },
-  { id: 6, period_number: 6, period_name: 'Period 4', start: '12:50', end: '13:50', is_break: false, slot_type: 'regular', sort_order: 6 },
-  { id: 7, period_number: 7, period_name: 'Period 5', start: '13:50', end: '14:50', is_break: false, slot_type: 'regular', sort_order: 7 },
-  { id: 8, period_number: 8, period_name: 'Period 6', start: '14:50', end: '15:50', is_break: false, slot_type: 'regular', sort_order: 8 },
-]
-
 const MotionBox = motion(Box)
 
 const SlotDefinitions: React.FC = () => {
   const theme = useTheme()
-  const [slots, setSlots] = useState<SlotDef[]>(DEFAULT_SLOTS)
+  const [slots, setSlots] = useState<SlotDef[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [open, setOpen] = useState(false)
@@ -95,17 +84,13 @@ const SlotDefinitions: React.FC = () => {
     try {
       const { data } = await apiClient.get('/api/v1/admin/slot-definitions')
       const existing = data?.slots || []
-      if (existing.length === 0) {
-        setSlots(DEFAULT_SLOTS)
-      } else {
-        existing.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
-        setSlots(existing)
-      }
+      existing.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
+      setSlots(existing)
       setHasChanges(false)
     } catch (err: unknown) {
-      setSlots(DEFAULT_SLOTS)
+      setSlots([])
       setHasChanges(false)
-      console.warn('Backend slot fetch failed, using default slots:', err)
+      console.warn('Backend slot fetch failed:', err)
     } finally {
       setLoading(false)
     }

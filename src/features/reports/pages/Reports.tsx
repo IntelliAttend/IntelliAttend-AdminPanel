@@ -87,28 +87,12 @@ const toLocalDate = (d: Date) => {
 const today = () => toLocalDate(new Date())
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return toLocalDate(d) }
 
-const DUMMY_SECTIONS: any[] = []
-;['CSE', 'ECE', 'MECH', 'CIVIL', 'IT', 'EEE', 'AIML', 'DS'].forEach(dept => {
-  ;['1', '2', '3', '4'].forEach(year => {
-    ;['A', 'B', 'C'].forEach(sec => {
-      if (Math.random() > 0.2) {
-        DUMMY_SECTIONS.push({
-          id: `sec-${dept.toLowerCase()}-${year}${sec.toLowerCase()}`,
-          name: `${dept}_${year}${sec}`,
-          student_count: Math.floor(Math.random() * 30) + 40,
-          academic_year: '2026-27'
-        })
-      }
-    })
-  })
-})
-
 const Reports: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const { data: apiSections } = useSections()
-  const sections = apiSections && apiSections.length > 0 ? apiSections : DUMMY_SECTIONS
+  const sections = apiSections || []
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'

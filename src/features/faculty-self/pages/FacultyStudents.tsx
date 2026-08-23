@@ -11,27 +11,10 @@ import { useFacultyStudents, useFacultyCohorts } from '../hooks/useFaculty'
 import type { FacultyStudent } from '../types'
 import { CircleProgress } from '@/components/ui/circle-progress'
 
-const DUMMY_STUDENTS: FacultyStudent[] = [
-  { student_id: 'stu-1', roll_number: '22XYZ1A0001', name: 'Emily Davis', email: 'student1@college.edu', section_id: 'CSE-A', course_code: 'EC201', attendance_pct: 92.6 },
-  { student_id: 'stu-2', roll_number: '22XYZ1A0002', name: 'Benjamin Jackson', email: 'student2@college.edu', section_id: 'CSE-A', course_code: 'CS401', attendance_pct: 76.1 },
-  { student_id: 'stu-3', roll_number: '22XYZ1A0003', name: 'Michael Brown', email: 'student3@college.edu', section_id: 'CSE-B', course_code: 'DS302', attendance_pct: 81.4 },
-  { student_id: 'stu-4', roll_number: '22XYZ1A0004', name: 'Michael Brown', email: 'student4@college.edu', section_id: 'CSE-A', course_code: 'CS401', attendance_pct: 97.3 },
-  { student_id: 'stu-5', roll_number: '22XYZ1A0005', name: 'John Doe', email: 'student5@college.edu', section_id: 'CSE-B', course_code: 'EC201', attendance_pct: 64.0 },
-  { student_id: 'stu-6', roll_number: '22XYZ1A0006', name: 'Sophia Thomas', email: 'student6@college.edu', section_id: 'CSE-A', course_code: 'DS302', attendance_pct: 92.0 },
-  { student_id: 'stu-7', roll_number: '22XYZ1A0007', name: 'Emily Davis', email: 'student7@college.edu', section_id: 'DS-A', course_code: 'CS401', attendance_pct: 45.8 },
-  { student_id: 'stu-8', roll_number: '22XYZ1A0008', name: 'Alice Johnson', email: 'student8@college.edu', section_id: 'CSE-B', course_code: 'DS302', attendance_pct: 56.5 },
-  { student_id: 'stu-9', roll_number: '22XYZ1A0009', name: 'Michael Brown', email: 'student9@college.edu', section_id: 'ECE-A', course_code: 'EC201', attendance_pct: 87.1 },
-  { student_id: 'stu-10', roll_number: '22XYZ1A0010', name: 'Alice Johnson', email: 'student10@college.edu', section_id: 'CSE-B', course_code: 'EC201', attendance_pct: 75.5 },
-  { student_id: 'stu-11', roll_number: '22XYZ1A0011', name: 'James Anderson', email: 'student11@college.edu', section_id: 'CSE-A', course_code: 'CS401', attendance_pct: 89.2 },
-  { student_id: 'stu-12', roll_number: '22XYZ1A0012', name: 'Olivia Taylor', email: 'student12@college.edu', section_id: 'DS-A', course_code: 'DS302', attendance_pct: 71.4 },
-]
-
 const FacultyStudents = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
-  const { data: apiStudents, isLoading } = useFacultyStudents()
-  
-  const students = apiStudents && apiStudents.length > 0 ? apiStudents : DUMMY_STUDENTS
+  const { data: students = [], isLoading } = useFacultyStudents()
 
   const [search, setSearch] = useState('')
   const [filterSection, setFilterSection] = useState('all')
@@ -135,7 +118,7 @@ const FacultyStudents = () => {
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
 
-  if (isLoading && !apiStudents) {
+  if (isLoading && students.length === 0) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
         <CircularProgress />

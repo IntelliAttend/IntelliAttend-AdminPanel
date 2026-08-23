@@ -5,21 +5,7 @@ import {
 } from '@mui/material'
 import { BarChart3, CheckCircle2, GraduationCap, Calendar } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultySessionHistory } from '../hooks/useFaculty'
-
-const DUMMY_COURSE_STATS = [
-  { courseCode: 'CS401', subjectName: 'Machine Learning',  sectionId: 'CSE-AIML-A', total: 42, completed: 40, avgAttendance: 88.5, students: 64 },
-  { courseCode: 'CS401', subjectName: 'Machine Learning',  sectionId: 'CSE-AIML-B', total: 42, completed: 41, avgAttendance: 82.1, students: 62 },
-  { courseCode: 'DS302', subjectName: 'Data Structures',   sectionId: 'DS-A',        total: 28, completed: 28, avgAttendance: 91.0, students: 58 },
-  { courseCode: 'EC201', subjectName: 'Digital Logic',     sectionId: 'ECE-B',       total: 36, completed: 32, avgAttendance: 74.5, students: 55 },
-]
-
-const RECENT_SESSIONS = [
-  { id: 1, date: 'Today',     time: '10:00 AM', course: 'Machine Learning', code: 'CS401', type: 'Lecture', present: 58, total: 64 },
-  { id: 2, date: 'Yesterday', time: '02:00 PM', course: 'Data Structures',  code: 'DS302', type: 'Lab',     present: 55, total: 58 },
-  { id: 3, date: 'Aug 21',    time: '09:00 AM', course: 'Digital Logic',    code: 'EC201', type: 'Lecture', present: 41, total: 55 },
-  { id: 4, date: 'Aug 20',    time: '11:00 AM', course: 'Machine Learning', code: 'CS401', type: 'Lecture', present: 60, total: 64 },
-]
+import { useFacultySessionHistory, useFacultyCohorts } from '../hooks/useFaculty'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -31,24 +17,43 @@ const FacultyAttendance = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { data: sessionHistory, isLoading } = useFacultySessionHistory(100, 0)
+  const { data: cohorts = [] } = useFacultyCohorts()
 
   const courseStats = useMemo(() => {
-    if (!sessionHistory?.sessions || sessionHistory.sessions.length === 0) return DUMMY_COURSE_STATS
+    if (!sessionHistory?.sessions || sessionHistory.sessions.length === 0) {
+      return cohorts.map((c: any) => ({
+        courseCode: c.course_code || c.code || '',
+        subjectName: c.subject_name || c.course_code || '',
+        sectionId: c.section_id || c.section || '',
+        total: 0,
+        completed: 0,
+        avgAttendance: 0,
+        students: c.student_count || 0,
+      }))
+    }
     const map = new Map<string, any>()
     for (const s of sessionHistory.sessions) {
       const key = `${s.course_code}_${s.section_id}`
-      if (!map.has(key)) map.set(key, { total: 0, completed: 0, avgAttendance: 85, students: 50, subjectName: s.course_code })
+      if (!map.has(key)) map.set(key, { total: 0, completed: 0, presentSum: 0, totalStudents: 0, subjectName: s.course_code })
       const entry = map.get(key)!
       entry.total++
-      if (s.status === 'CLOSED' || s.status === 'ACTIVE') entry.completed++
+      if (s.status === 'CLOSED' || s.status === 'closed' || s.status === 'ACTIVE' || s.status === 'active') entry.completed++
+      entry.presentSum += s.present ?? s.present_count ?? 0
+      entry.totalStudents += s.total ?? s.total_count ?? 0
     }
     return Array.from(map.entries()).map(([key, val]) => {
       const [courseCode, sectionId] = key.split('_')
-      return { courseCode, sectionId, ...val }
+      const avgAttendance = val.totalStudents ? (val.presentSum / val.totalStudents) * 100 : 0
+      return { courseCode, sectionId, ...val, avgAttendance, students: val.totalStudents }
     })
+  }, [sessionHistory, cohorts])
+
+  const recentSessions = useMemo(() => {
+    if (!sessionHistory?.sessions) return []
+    return sessionHistory.sessions.slice(0, 10)
   }, [sessionHistory])
 
-  if (isLoading && !sessionHistory) {
+  if (isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
         <CircularProgress size={32} thickness={2} />
@@ -167,12 +172,23 @@ const FacultyAttendance = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {RECENT_SESSIONS.map((session, idx) => {
-                const pct = (session.present / session.total) * 100
+              {recentSessions.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ textAlign: 'center', py: 4 }}>
+                    <Typography variant="body2" color="text.secondary">No recent sessions.</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+              recentSessions.map((session: any, idx: number) => {
+                const present = session.present ?? session.present_count ?? 0
+                const total = session.total ?? session.total_count ?? 0
+                const pct = total ? (present / total) * 100 : 0
                 const color = pct >= 80 ? '#10B981' : pct >= 70 ? '#F59E0B' : '#EF4444'
+                const dateStr = session.created_at ? new Date(session.created_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '--'
+                const timeStr = session.started_at ? new Date(session.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--'
                 return (
                   <TableRow
-                    key={session.id}
+                    key={session.id || idx}
                     component={motion.tr}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -183,26 +199,27 @@ const FacultyAttendance = () => {
                     <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <Calendar size={13} color={theme.palette.text.disabled} strokeWidth={1.8} />
-                        <Typography variant="caption" sx={{ fontWeight: 600 }}>{session.date}</Typography>
+                        <Typography variant="caption" sx={{ fontWeight: 600 }}>{dateStr}</Typography>
                       </Box>
                     </TableCell>
                     <TableCell sx={{ py: 1.5 }}>
-                      <Typography variant="caption" color="text.secondary">{session.time}</Typography>
+                      <Typography variant="caption" color="text.secondary">{timeStr}</Typography>
                     </TableCell>
                     <TableCell sx={{ py: 1.5 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{session.course}</Typography>
-                      <Typography variant="caption" sx={{ color: 'text.disabled', fontFamily: 'monospace' }}>{session.code}</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{session.course_code || '--'}</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.disabled', fontFamily: 'monospace' }}>{session.section_id || ''}</Typography>
                     </TableCell>
                     <TableCell sx={{ py: 1.5 }}>
-                      <Typography variant="caption" color="text.secondary">{session.type}</Typography>
+                      <Typography variant="caption" color="text.secondary">{session.session_type || 'Lecture'}</Typography>
                     </TableCell>
                     <TableCell sx={{ py: 1.5 }} align="right">
-                      <Typography variant="body2" sx={{ fontWeight: 700, color }}>{session.present}<Typography component="span" variant="caption" color="text.disabled">/{session.total}</Typography></Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700, color }}>{present}<Typography component="span" variant="caption" color="text.disabled">/{total}</Typography></Typography>
                       <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.7rem', display: 'block' }}>{pct.toFixed(0)}%</Typography>
                     </TableCell>
                   </TableRow>
                 )
-              })}
+              })
+              )}
             </TableBody>
           </Table>
         </TableContainer>

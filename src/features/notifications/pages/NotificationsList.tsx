@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   Box,
   Typography,
@@ -59,91 +59,6 @@ import type { NotificationMaster } from '../types'
 
 const brandTeal = '#0d9488'
 
-const DEFAULT_ADMIN_NOTIFICATIONS: NotificationMaster[] = [
-  {
-    id: 'notif-1',
-    title: 'Mid-Term Examination Schedule Released',
-    body: 'Odd semester mid-term exams will commence from September 15. All faculty must upload question papers by Friday.',
-    priority: 'P2',
-    notification_type: 'academic',
-    source_type: 'admin',
-    status: 'ACTIVE',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    expires_at: new Date(Date.now() + 86400000 * 7).toISOString(),
-    target_spec: { scope: 'institution' },
-    requires_acknowledgement: true,
-  },
-  {
-    id: 'notif-2',
-    title: 'SmartBoard Firmware Update v2.4.1 Scheduled',
-    body: 'Automated Over-the-Air firmware deployment will run across all smartboards on Saturday between 02:00 AM – 04:00 AM.',
-    priority: 'P3',
-    notification_type: 'system',
-    source_type: 'admin',
-    status: 'ACTIVE',
-    created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-    expires_at: new Date(Date.now() + 86400000 * 14).toISOString(),
-    target_spec: { scope: 'institution' },
-    requires_acknowledgement: false,
-  },
-  {
-    id: 'notif-3',
-    title: 'Emergency: Severe Weather Protocol Activated',
-    body: 'Due to torrential rainfall, all evening laboratory sessions are suspended today. Students are advised to depart safely.',
-    priority: 'P1',
-    notification_type: 'emergency',
-    source_type: 'admin',
-    status: 'ACTIVE',
-    created_at: new Date(Date.now() - 3600000 * 48).toISOString(),
-    expires_at: new Date(Date.now() + 86400000 * 2).toISOString(),
-    target_spec: { scope: 'institution' },
-    requires_acknowledgement: true,
-  },
-  {
-    id: 'notif-4',
-    title: 'Campus Placement Drive: TCS Digital & Infosys',
-    body: 'Final year CSE, AIML, and ECE students must report to Seminar Hall 1 at 09:00 AM with formal resumes.',
-    priority: 'P2',
-    notification_type: 'broadcast',
-    source_type: 'admin',
-    status: 'ACTIVE',
-    created_at: new Date(Date.now() - 3600000 * 72).toISOString(),
-    expires_at: new Date(Date.now() + 86400000 * 5).toISOString(),
-    target_spec: { scope: 'department', refs: ['CSE', 'AIML', 'ECE'] },
-    requires_acknowledgement: false,
-  },
-  {
-    id: 'notif-5',
-    title: 'Annual Sports & Cultural Fest Registration Open',
-    body: 'Registrations are now open for inter-college tournaments and hackathons. Visit the Student Affairs portal to register.',
-    priority: 'P3',
-    notification_type: 'broadcast',
-    source_type: 'admin',
-    status: 'ACTIVE',
-    created_at: new Date(Date.now() - 3600000 * 96).toISOString(),
-    expires_at: new Date(Date.now() + 86400000 * 10).toISOString(),
-    target_spec: { scope: 'institution' },
-    requires_acknowledgement: false,
-  }
-]
-
-const getStoredAdminNotifications = (): NotificationMaster[] => {
-  try {
-    const raw = localStorage.getItem('ia_notifications_store')
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const ids = new Set(parsed.map((n: any) => n.id))
-        const unmerged = DEFAULT_ADMIN_NOTIFICATIONS.filter(n => !ids.has(n.id))
-        return [...parsed, ...unmerged]
-      }
-    }
-  } catch (e) {
-    console.error('Failed to load stored admin notifications', e)
-  }
-  return DEFAULT_ADMIN_NOTIFICATIONS
-}
-
 const NotificationsList: React.FC = () => {
   const navigate = useNavigate()
   const theme = useTheme()
@@ -157,26 +72,15 @@ const NotificationsList: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
   const [selectedNotif, setSelectedNotif] = useState<NotificationMaster | null>(null)
-  const [localNotifications, setLocalNotifications] = useState<NotificationMaster[]>(getStoredAdminNotifications)
 
   const { data, isLoading } = useNotificationsList({
     page: page + 1,
     perPage: rowsPerPage,
   })
 
-  useEffect(() => {
-    const sync = () => setLocalNotifications(getStoredAdminNotifications())
-    window.addEventListener('ia_notifications_updated', sync)
-    window.addEventListener('storage', sync)
-    return () => {
-      window.removeEventListener('ia_notifications_updated', sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-
   const rawNotifications = useMemo(() => {
-    return (data?.notifications && data.notifications.length > 0) ? data.notifications : localNotifications
-  }, [data?.notifications, localNotifications])
+    return data?.notifications || []
+  }, [data?.notifications])
 
   // KPIs
   const stats = useMemo(() => {
@@ -224,17 +128,16 @@ const NotificationsList: React.FC = () => {
     try {
       await statusMutation.mutateAsync({ id, status })
     } catch {
-      // Local store update
-      const updated = localNotifications.map(n => n.id === id ? { ...n, status: status as any } : n)
-      setLocalNotifications(updated)
-      localStorage.setItem('ia_notifications_store', JSON.stringify(updated))
+      console.error('Failed to update notification status')
     }
   }
 
-  const handleDeleteNotification = (id: string) => {
-    const updated = localNotifications.filter(n => n.id !== id)
-    setLocalNotifications(updated)
-    localStorage.setItem('ia_notifications_store', JSON.stringify(updated))
+  const handleDeleteNotification = async (id: string) => {
+    try {
+      await statusMutation.mutateAsync({ id, status: 'ARCHIVED' })
+    } catch {
+      console.error('Failed to archive notification')
+    }
   }
 
   const getTypeIcon = (type: string) => {

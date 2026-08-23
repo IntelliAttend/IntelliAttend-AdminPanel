@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Button, Stack, alpha, useTheme, Chip, Tabs, Tab,
   Grid, List, ListItem, ListItemText, IconButton, Tooltip, Snackbar, Alert,
-  Dialog, DialogTitle, DialogContent, DialogActions
+  Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
 } from '@mui/material'
 import {
   Calendar, Clock, MapPin, Users, AlertCircle, Video, Target,
   Briefcase, CheckCircle2, ArrowUpRight, Bell, CalendarCheck, ExternalLink, X
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useFacultyTimetable, useFacultySessionHistory } from '../hooks/useFaculty'
+import { useInbox } from '../../notifications/hooks/useNotifications'
 
 interface Activity {
   id: string
@@ -24,69 +26,74 @@ interface Activity {
   isDone?: boolean
 }
 
-const INITIAL_ACTIVITIES: Activity[] = [
-  {
-    id: '1',
-    title: 'Department Faculty Review Meeting',
-    type: 'Meeting',
-    date: 'Today',
-    time: '04:00 PM – 05:00 PM',
-    location: 'Conference Room B / Virtual',
-    priority: 'high',
-    desc: 'Monthly review of academic syllabus progression, attendance metrics, and mid-term evaluations.',
-    actionLabel: 'Join Meet'
-  },
-  {
-    id: '2',
-    title: 'Upload Mid-Term Exam Question Papers',
-    type: 'Deadline',
-    date: 'Friday, Aug 28',
-    time: 'Before 11:59 PM',
-    location: 'Exam Controller Portal',
-    priority: 'high',
-    desc: 'Finalized question papers with taxonomy mappings for CS401 & DS302 must be submitted.',
-    actionLabel: 'Open Portal'
-  },
-  {
-    id: '3',
-    title: 'Hands-on AI & ML Workshop for Students',
-    type: 'Event',
-    date: 'Tuesday, Sep 01',
-    time: '10:00 AM – 01:00 PM',
-    location: 'Main Auditorium (Block 4)',
-    priority: 'medium',
-    desc: 'Industry guest lecture on Generative AI architectures. Faculty coordination duty assigned.',
-    actionLabel: 'View Schedule'
-  },
-  {
-    id: '4',
-    title: 'Curriculum & Syllabus Revision Committee',
-    type: 'Duty',
-    date: 'Thursday, Sep 03',
-    time: '02:30 PM – 04:00 PM',
-    location: 'HOD Office, Dept of CSE',
-    priority: 'medium',
-    desc: 'Review proposed elective curriculum changes for upcoming R23 regulation revisions.',
-    actionLabel: 'Agenda Docs'
-  },
-]
-
-const DEPARTMENT_NOTICES = [
-  { id: 'n1', title: 'NBA Peer Team Accreditation Visit', date: 'Scheduled for next month', desc: 'Faculty course files and lab registers must be up to date.' },
-  { id: 'n2', title: 'AICTE Research Grant Applications', date: 'Due Sep 15, 2026', desc: 'Faculty members are encouraged to submit collaborative proposals.' },
-]
-
 const FacultyActivities = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
-  const [activities, setActivities] = useState<Activity[]>(INITIAL_ACTIVITIES)
+  const { data: timetable = [], isLoading: timetableLoading } = useFacultyTimetable()
+  const { data: sessionData, isLoading: sessionsLoading } = useFacultySessionHistory(10, 0)
+  const { data: notifications = [], isLoading: notifLoading } = useInbox()
+
+  const activities = useMemo(() => {
+    const items: Activity[] = []
+
+    // Derive activities from timetable (upcoming classes)
+    for (const slot of timetable) {
+      const dayMap: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
+      const now = new Date()
+      const dayOfWeek = now.getDay()
+      const slotDay = dayMap[(slot.day_of_week || '').toLowerCase()]
+      if (slotDay !== undefined && slotDay >= dayOfWeek) {
+        items.push({
+          id: `tt-${slot.id || slot.slot_id || Math.random()}`,
+          title: `${slot.course_code || slot.subject_code || 'Class'} — ${slot.section_id || slot.section || ''}`,
+          type: 'Meeting',
+          date: slotDay === dayOfWeek ? 'Today' : `This Week`,
+          time: slot.start_time && slot.end_time ? `${slot.start_time} – ${slot.end_time}` : slot.time_slot || 'Scheduled',
+          location: slot.room_id || slot.room || slot.location || 'Assigned Room',
+          priority: 'medium',
+          desc: `Scheduled ${slot.slot_type || 'lecture'} for ${slot.course_code || slot.subject_code || 'course'}.`,
+          actionLabel: 'Start Session',
+        })
+      }
+    }
+
+    // Derive recent sessions as past activities
+    const sessions = sessionData?.sessions || []
+    for (const s of sessions.slice(0, 5)) {
+      items.push({
+        id: `sess-${s.id}`,
+        title: `Session: ${s.course_code || ''} — ${s.section_id || ''}`,
+        type: 'Deadline',
+        date: s.created_at ? new Date(s.created_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : 'Recent',
+        time: s.started_at ? new Date(s.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+        location: s.room_id || '—',
+        priority: 'low',
+        desc: `Status: ${s.status || 'closed'}. ${s.present ?? 0} present out of ${s.total ?? 0} students.`,
+        isDone: s.status === 'CLOSED' || s.status === 'closed',
+      })
+    }
+
+    return items
+  }, [timetable, sessionData])
+
+  const departmentNotices = useMemo(() => {
+    return (notifications || []).slice(0, 5).map((n: any) => ({
+      id: n.id || `notif-${Math.random()}`,
+      title: n.title || n.subject || 'Notice',
+      date: n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Recent',
+      desc: n.message || n.body || '',
+    }))
+  }, [notifications])
+
   const [tabFilter, setTabFilter] = useState<'all' | 'Meeting' | 'Deadline' | 'Duty' | 'Event'>('all')
   const [snack, setSnack] = useState<string | null>(null)
 
   // Meeting Platform Modal State
   const [meetModalOpen, setMeetModalOpen] = useState(false)
   const [selectedMeetingTitle, setSelectedMeetingTitle] = useState('Department Faculty Meeting')
+
+  const isLoading = timetableLoading || sessionsLoading || notifLoading
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -184,11 +191,16 @@ const FacultyActivities = () => {
       </Box>
 
       {/* ── Metric Summary Strip ────────────────────────────────────── */}
+      {isLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+          <CircularProgress size={24} />
+        </Box>
+      ) : (
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {[
-          { label: 'Upcoming Meetings', count: meetingCount, sub: 'Next today at 04:00 PM', icon: Users, color: brandTeal },
-          { label: 'Pending Deadlines', count: deadlineCount, sub: '1 urgent paper submission', icon: AlertCircle, color: '#ef4444' },
-          { label: 'Assigned Duties & Events', count: dutyCount, sub: 'Committee & workshop', icon: Briefcase, color: '#0284c7' },
+          { label: 'Upcoming Meetings', count: meetingCount, sub: meetingCount > 0 ? `${meetingCount} scheduled` : 'No meetings scheduled', icon: Users, color: brandTeal },
+          { label: 'Pending Deadlines', count: deadlineCount, sub: deadlineCount > 0 ? `${deadlineCount} pending` : 'No pending deadlines', icon: AlertCircle, color: '#ef4444' },
+          { label: 'Assigned Duties & Events', count: dutyCount, sub: dutyCount > 0 ? `${dutyCount} assigned` : 'No duties assigned', icon: Briefcase, color: '#0284c7' },
         ].map(({ label, count, sub, icon: Icon, color }) => (
           <Card
             key={label}
@@ -221,6 +233,7 @@ const FacultyActivities = () => {
           </Card>
         ))}
       </Box>
+      )}
 
       {/* ── Main Layout (Left: Activities List, Right: Sidebar) ─────── */}
       <Grid container spacing={2.5}>
@@ -446,13 +459,23 @@ const FacultyActivities = () => {
               </Box>
 
               <List disablePadding>
-                {DEPARTMENT_NOTICES.map((n, idx) => (
+                {departmentNotices.length === 0 ? (
+                  <ListItem>
+                    <ListItemText
+                      primary="No notices"
+                      secondary="No department notices at this time."
+                      primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 600, color: 'text.secondary' }}
+                      secondaryTypographyProps={{ fontSize: '0.72rem', color: 'text.secondary' }}
+                    />
+                  </ListItem>
+                ) : (
+                departmentNotices.map((n: any, idx: number) => (
                   <ListItem
                     key={n.id}
                     sx={{
                       px: 2,
                       py: 1.5,
-                      borderBottom: idx !== DEPARTMENT_NOTICES.length - 1 ? '1px solid' : 'none',
+                      borderBottom: idx !== departmentNotices.length - 1 ? '1px solid' : 'none',
                       borderColor: border
                     }}
                   >
@@ -463,7 +486,8 @@ const FacultyActivities = () => {
                       secondaryTypographyProps={{ fontSize: '0.72rem', color: 'text.secondary', lineHeight: 1.4 }}
                     />
                   </ListItem>
-                ))}
+                ))
+                )}
               </List>
             </Card>
           </Box>

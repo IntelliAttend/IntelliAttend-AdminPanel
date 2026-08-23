@@ -14,24 +14,6 @@ import {
 import type { FacultyRecord } from '../hooks/useApi'
 import { ResponsiveDataContainer, MobileFilterBar } from '../shared/components'
 
-const DEFAULT_FACULTY: FacultyRecord[] = [
-  { id: 'fac-101', name: 'Dr. Alan Turing', email: 'alan.turing@univ.edu', employee_id: 'EMP-1001', department: 'CSE', department_id: 'dept-cse', designation: 'Professor & HOD', phone: '+91 9845012340', status: 'active' },
-  { id: 'fac-102', name: 'Dr. Ada Lovelace', email: 'ada.lovelace@univ.edu', employee_id: 'EMP-1002', department: 'CSE', department_id: 'dept-cse', designation: 'Professor', phone: '+91 9845012341', status: 'active' },
-  { id: 'fac-103', name: 'Dr. Geoffrey Hinton', email: 'geoffrey.hinton@univ.edu', employee_id: 'EMP-1003', department: 'AIML', department_id: 'dept-aiml', designation: 'Professor & HOD', phone: '+91 9845012342', status: 'active' },
-  { id: 'fac-104', name: 'Dr. Yann LeCun', email: 'yann.lecun@univ.edu', employee_id: 'EMP-1004', department: 'AIML', department_id: 'dept-aiml', designation: 'Associate Professor', phone: '+91 9845012343', status: 'active' },
-  { id: 'fac-105', name: 'Dr. Claude Shannon', email: 'claude.shannon@univ.edu', employee_id: 'EMP-1005', department: 'ECE', department_id: 'dept-ece', designation: 'Professor & HOD', phone: '+91 9845012344', status: 'active' },
-  { id: 'fac-106', name: 'Dr. Andrew Ng', email: 'andrew.ng@univ.edu', employee_id: 'EMP-1006', department: 'AIML', department_id: 'dept-aiml', designation: 'Adjunct Professor', phone: '+91 9845012345', status: 'active' },
-  { id: 'fac-107', name: 'Dr. Barbara Liskov', email: 'barbara.liskov@univ.edu', employee_id: 'EMP-1007', department: 'CSE', department_id: 'dept-cse', designation: 'Associate Professor', phone: '+91 9845012346', status: 'active' },
-  { id: 'fac-108', name: 'Dr. Donald Knuth', email: 'donald.knuth@univ.edu', employee_id: 'EMP-1008', department: 'CSE', department_id: 'dept-cse', designation: 'Professor Emeritus', phone: '+91 9845012347', status: 'active' },
-  { id: 'fac-109', name: 'Dr. Grace Hopper', email: 'grace.hopper@univ.edu', employee_id: 'EMP-1009', department: 'IT', department_id: 'dept-it', designation: 'Associate Professor', phone: '+91 9845012348', status: 'active' },
-  { id: 'fac-110', name: 'Dr. Nikola Tesla', email: 'nikola.tesla@univ.edu', employee_id: 'EMP-1010', department: 'EEE', department_id: 'dept-eee', designation: 'Professor & HOD', phone: '+91 9845012349', status: 'active' },
-  { id: 'fac-111', name: 'Dr. James Watt', email: 'james.watt@univ.edu', employee_id: 'EMP-1011', department: 'MECH', department_id: 'dept-mech', designation: 'Professor & HOD', phone: '+91 9845012350', status: 'active' },
-  { id: 'fac-112', name: 'Dr. Arthur Casagrande', email: 'arthur.casagrande@univ.edu', employee_id: 'EMP-1012', department: 'CIVIL', department_id: 'dept-civil', designation: 'Professor & HOD', phone: '+91 9845012351', status: 'active' },
-  { id: 'fac-113', name: 'Prof. Linus Torvalds', email: 'linus.torvalds@univ.edu', employee_id: 'EMP-1013', department: 'CSE', department_id: 'dept-cse', designation: 'Assistant Professor', phone: '+91 9845012352', status: 'active' },
-  { id: 'fac-114', name: 'Dr. Margaret Hamilton', email: 'margaret.hamilton@univ.edu', employee_id: 'EMP-1014', department: 'CSE', department_id: 'dept-cse', designation: 'Associate Professor', phone: '+91 9845012353', status: 'active' },
-  { id: 'fac-115', name: 'Dr. Fei-Fei Li', email: 'feifei.li@univ.edu', employee_id: 'EMP-1015', department: 'AIML', department_id: 'dept-aiml', designation: 'Associate Professor', phone: '+91 9845012354', status: 'active' }
-]
-
 const Faculty: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -45,9 +27,7 @@ const Faculty: React.FC = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const effectiveFaculty = useMemo(() => {
-    return (faculty && faculty.length > 0) ? faculty : DEFAULT_FACULTY
-  }, [faculty])
+  const effectiveFaculty = faculty || []
 
   const [filterDept, setFilterDept] = useState<string>('All')
   const [filterStatus, setFilterStatus] = useState<string>('All')

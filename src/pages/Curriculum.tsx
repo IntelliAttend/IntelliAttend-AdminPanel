@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
   Box, Typography, Card, Chip, TextField, MenuItem, CircularProgress,
   Tab, Tabs, Grid, List, ListItem, ListItemText, ListItemButton,
@@ -10,6 +10,7 @@ import {
   CheckCircle2, FileDown, ExternalLink, UploadCloud, BookOpen
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useRegulations, useSubjectSyllabus, useSemesterSyllabus } from '@hooks/useApi'
 
 const SEMESTERS = [
   { value: 1, label: 'I Year I Sem (Sem 1)' },
@@ -28,107 +29,12 @@ const SECTIONS = [
   { id: 'DS-A', name: 'Data Science A' },
 ]
 
-const DUMMY_SUBJECTS = [
-  {
-    course_code: 'CS401',
-    name: 'Machine Learning',
-    credits: 4,
-    type: 'Theory',
-    progress: 45,
-    units: [
-      {
-        id: 'u1',
-        title: 'Unit I: Introduction to Machine Learning',
-        topics: [
-          { title: 'Supervised vs Unsupervised Learning', completed: true },
-          { title: 'Linear Regression & Cost Functions', completed: true },
-          { title: 'Gradient Descent Optimization', completed: true },
-          { title: 'Logistic Regression & Classification', completed: false },
-        ]
-      },
-      {
-        id: 'u2',
-        title: 'Unit II: Neural Networks & Deep Learning',
-        topics: [
-          { title: 'Perceptrons & Multi-layer Perceptrons', completed: false },
-          { title: 'Backpropagation Algorithm', completed: false },
-          { title: 'Activation Functions', completed: false },
-        ]
-      },
-      {
-        id: 'u3',
-        title: 'Unit III: Support Vector Machines',
-        topics: [
-          { title: 'Margin Classification', completed: false },
-          { title: 'Kernels and Non-linear SVMs', completed: false },
-        ]
-      }
-    ],
-    outcomes: [
-      'CO1: Understand the core concepts of supervised and unsupervised learning.',
-      'CO2: Apply mathematical optimization techniques to train models.',
-      'CO3: Design and implement neural networks for complex classification tasks.',
-    ]
-  },
-  {
-    course_code: 'DS302',
-    name: 'Data Structures',
-    credits: 3,
-    type: 'Theory',
-    progress: 80,
-    units: [
-      {
-        id: 'u1',
-        title: 'Unit I: Arrays & Linked Lists',
-        topics: [
-          { title: 'Dynamic Arrays', completed: true },
-          { title: 'Singly and Doubly Linked Lists', completed: true },
-          { title: 'Circular Linked Lists', completed: true },
-        ]
-      },
-      {
-        id: 'u2',
-        title: 'Unit II: Trees & Graphs',
-        topics: [
-          { title: 'Binary Search Trees', completed: true },
-          { title: 'AVL Trees', completed: true },
-          { title: 'Graph Traversal (BFS/DFS)', completed: false },
-        ]
-      }
-    ],
-    outcomes: [
-      'CO1: Analyze time and space complexity of algorithms.',
-      'CO2: Implement linear and non-linear data structures.',
-    ]
-  },
-  {
-    course_code: 'EC201',
-    name: 'Digital Logic',
-    credits: 3,
-    type: 'Theory',
-    progress: 25,
-    units: [
-      {
-        id: 'u1',
-        title: 'Unit I: Boolean Algebra',
-        topics: [
-          { title: 'Logic Gates & Truth Tables', completed: true },
-          { title: 'Karnaugh Maps (K-Maps)', completed: false },
-        ]
-      }
-    ],
-    outcomes: [
-      'CO1: Simplify boolean expressions using K-Maps and design combinational circuits.',
-    ]
-  }
-]
-
 const Curriculum: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [selectedSem, setSelectedSem] = useState<number>(3)
   const [selectedSection, setSelectedSection] = useState<string>(SECTIONS[0].id)
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(DUMMY_SUBJECTS[0].course_code)
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('')
   const [activeTab, setActiveTab] = useState<number>(0)
   const [expandedUnit, setExpandedUnit] = useState<string | false>('u1')
 
@@ -136,6 +42,26 @@ const Curriculum: React.FC = () => {
   const [showToast, setShowToast] = useState(false)
 
   const [localProgress, setLocalProgress] = useState<Record<string, boolean>>({})
+
+  const { data: regulations } = useRegulations()
+  const { data: semesterData = [], isLoading: semesterLoading } = useSemesterSyllabus(selectedSem)
+  const { data: subjectData, isLoading: subjectLoading } = useSubjectSyllabus(selectedSubjectId)
+
+  const DUMMY_SUBJECTS = (semesterData || []).map((s: any) => ({
+    course_code: s.course_code || s.code,
+    name: s.name || s.subject_name,
+    credits: s.credits || 3,
+    type: s.type || 'Theory',
+    progress: s.progress || 0,
+    units: s.units || [],
+    outcomes: s.outcomes || []
+  }))
+
+  useEffect(() => {
+    if (DUMMY_SUBJECTS.length && !selectedSubjectId) {
+      setSelectedSubjectId(DUMMY_SUBJECTS[0].course_code)
+    }
+  }, [DUMMY_SUBJECTS])
 
   const selectedSubject = DUMMY_SUBJECTS.find(s => s.course_code === selectedSubjectId) || DUMMY_SUBJECTS[0]
 

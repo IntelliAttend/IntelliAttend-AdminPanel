@@ -12,34 +12,6 @@ import { useStudents, useCreateStudent, useDepartments, useSections } from '../h
 import { ResponsiveDataContainer, MobileFilterBar } from '@shared/components'
 import type { StudentRecord } from '../hooks/useApi'
 
-const DEFAULT_STUDENTS: StudentRecord[] = [
-  { id: 'stu-001', student_id: '23N31A6601', roll_number: '23N31A6601', name: 'Aarav Sharma', full_name: 'Aarav Sharma', email: 'aarav.sharma@student.edu', department: 'AIML', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-002', student_id: '23N31A6602', roll_number: '23N31A6602', name: 'Ananya Verma', full_name: 'Ananya Verma', email: 'ananya.verma@student.edu', department: 'AIML', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-003', student_id: '23N31A6603', roll_number: '23N31A6603', name: 'Rohan Gupta', full_name: 'Rohan Gupta', email: 'rohan.gupta@student.edu', department: 'AIML', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-004', student_id: '22N31A0501', roll_number: '22N31A0501', name: 'Priya Nair', full_name: 'Priya Nair', email: 'priya.nair@student.edu', department: 'CSE', section: '2A', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-005', student_id: '22N31A0502', roll_number: '22N31A0502', name: 'Vikram Reddy', full_name: 'Vikram Reddy', email: 'vikram.reddy@student.edu', department: 'CSE', section: '2A', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-006', student_id: '22N31A0503', roll_number: '22N31A0503', name: 'Sneha Patel', full_name: 'Sneha Patel', email: 'sneha.patel@student.edu', department: 'CSE', section: '2B', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-007', student_id: '21N31A0501', roll_number: '21N31A0501', name: 'Aditya Rao', full_name: 'Aditya Rao', email: 'aditya.rao@student.edu', department: 'CSE', section: '3A', year: 3, status: 'active', enrollment_year: 2021 },
-  { id: 'stu-008', student_id: '21N31A0502', roll_number: '21N31A0502', name: 'Diya Menon', full_name: 'Diya Menon', email: 'diya.menon@student.edu', department: 'CSE', section: '3A', year: 3, status: 'active', enrollment_year: 2021 },
-  { id: 'stu-009', student_id: '20N31A0501', roll_number: '20N31A0501', name: 'Kabir Khan', full_name: 'Kabir Khan', email: 'kabir.khan@student.edu', department: 'CSE', section: '4A', year: 4, status: 'active', enrollment_year: 2020 },
-  { id: 'stu-010', student_id: '23N31A0401', roll_number: '23N31A0401', name: 'Meera Iyer', full_name: 'Meera Iyer', email: 'meera.iyer@student.edu', department: 'ECE', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-011', student_id: '22N31A0401', roll_number: '22N31A0401', name: 'Siddharth Joshi', full_name: 'Siddharth Joshi', email: 'siddharth.joshi@student.edu', department: 'ECE', section: '2A', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-012', student_id: '21N31A0401', roll_number: '21N31A0401', name: 'Tanvi Deshmukh', full_name: 'Tanvi Deshmukh', email: 'tanvi.deshmukh@student.edu', department: 'ECE', section: '3A', year: 3, status: 'active', enrollment_year: 2021 },
-  { id: 'stu-013', student_id: '23N31A0201', roll_number: '23N31A0201', name: 'Varun Pillai', full_name: 'Varun Pillai', email: 'varun.pillai@student.edu', department: 'EEE', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-014', student_id: '23N31A0301', roll_number: '23N31A0301', name: 'Kavya Hegde', full_name: 'Kavya Hegde', email: 'kavya.hegde@student.edu', department: 'MECH', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-015', student_id: '23N31A0101', roll_number: '23N31A0101', name: 'Arjun Nambiar', full_name: 'Arjun Nambiar', email: 'arjun.nambiar@student.edu', department: 'CIVIL', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-016', student_id: '23N31A1201', roll_number: '23N31A1201', name: 'Ishita Roy', full_name: 'Ishita Roy', email: 'ishita.roy@student.edu', department: 'IT', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-017', student_id: '23N31A6701', roll_number: '23N31A6701', name: 'Manish Chawla', full_name: 'Manish Chawla', email: 'manish.chawla@student.edu', department: 'DS', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-018', student_id: '22N31A6601', roll_number: '22N31A6601', name: 'Pooja Agarwal', full_name: 'Pooja Agarwal', email: 'pooja.agarwal@student.edu', department: 'AIML', section: '2A', year: 2, status: 'pending', enrollment_year: 2022 },
-  { id: 'stu-019', student_id: '21N31A6601', roll_number: '21N31A6601', name: 'Rahul Bose', full_name: 'Rahul Bose', email: 'rahul.bose@student.edu', department: 'AIML', section: '3A', year: 3, status: 'active', enrollment_year: 2021 },
-  { id: 'stu-020', student_id: '22N31A0504', roll_number: '22N31A0504', name: 'Swati Kulkarni', full_name: 'Swati Kulkarni', email: 'swati.kulkarni@student.edu', department: 'CSE', section: '2B', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-021', student_id: '23N31A0505', roll_number: '23N31A0505', name: 'Karthik Raja', full_name: 'Karthik Raja', email: 'karthik.raja@student.edu', department: 'CSE', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-022', student_id: '23N31A0506', roll_number: '23N31A0506', name: 'Nisha Sundaram', full_name: 'Nisha Sundaram', email: 'nisha.sundaram@student.edu', department: 'CSE', section: '1B', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-023', student_id: '23N31A6604', roll_number: '23N31A6604', name: 'Devendra Mehra', full_name: 'Devendra Mehra', email: 'devendra.mehra@student.edu', department: 'AIML', section: '1A', year: 1, status: 'active', enrollment_year: 2023 },
-  { id: 'stu-024', student_id: '22N31A0202', roll_number: '22N31A0202', name: 'Gautam Singhania', full_name: 'Gautam Singhania', email: 'gautam.singhania@student.edu', department: 'EEE', section: '2A', year: 2, status: 'active', enrollment_year: 2022 },
-  { id: 'stu-025', student_id: '21N31A0302', roll_number: '21N31A0302', name: 'Ritu Sen', full_name: 'Ritu Sen', email: 'ritu.sen@student.edu', department: 'MECH', section: '3A', year: 3, status: 'active', enrollment_year: 2021 },
-]
-
 const formatYear = (val: string | number | undefined | null) => {
   if (!val) return '-'
   const num = Number(val)
@@ -66,9 +38,7 @@ const Students: React.FC = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const effectiveStudents = useMemo(() => {
-    return (students && students.length > 0) ? students : DEFAULT_STUDENTS
-  }, [students])
+  const effectiveStudents = students || []
 
   const [filterDept, setFilterDept] = useState<string>('All')
   const [filterSection, setFilterSection] = useState<string>('All')

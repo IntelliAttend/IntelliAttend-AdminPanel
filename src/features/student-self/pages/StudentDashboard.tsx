@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useStudentProfile, useStudentAttendance, useStudentTimetable } from '../hooks/useStudent'
+import { useInbox } from '../../notifications/hooks/useNotifications'
 
 interface StudentNotice {
   id: string
@@ -25,22 +26,6 @@ interface StudentNotice {
   read: boolean
 }
 
-const DEFAULT_NOTICES: StudentNotice[] = [
-  {
-    id: 'notice-init-1',
-    student_email: 'student1@college.edu',
-    student_name: 'Emily Davis',
-    sender_name: 'Dr. M. Sai Krishna',
-    sender_email: 'm_sai_krishna@mrcet.ac.in',
-    sender_role: 'Associate Professor (CSE)',
-    course_code: 'CS401',
-    subject: 'Academic Attendance Notice — CS401',
-    message: 'Dear Student,\n\nYour current recorded attendance is 92.6%. Keep up the regular presence in upcoming laboratory and theory sessions.\n\nRegards,\nDr. M. Sai Krishna\nDepartment of CSE',
-    sent_at: '2 hours ago',
-    read: false
-  }
-]
-
 const StudentDashboard = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -48,41 +33,30 @@ const StudentDashboard = () => {
   const { data: profile } = useStudentProfile()
   const { data: attendance } = useStudentAttendance()
   const { data: timetable } = useStudentTimetable()
+  const { data: inboxNotifications = [] } = useInbox()
 
-  const [notices, setNotices] = useState<StudentNotice[]>([])
-  const [selectedNotice, setSelectedNotice] = useState<StudentNotice | null>(null)
+  const [selectedNotice, setSelectedNotice] = useState<any | null>(null)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  // Load notices from shared store
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem('ia_student_messages')
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setNotices(parsed)
-          return
-        }
-      }
-      setNotices(DEFAULT_NOTICES)
-    } catch {
-      setNotices(DEFAULT_NOTICES)
-    }
-  }, [])
+  const notices = (inboxNotifications || []).map((n: any) => ({
+    id: n.id,
+    student_email: '',
+    student_name: '',
+    sender_name: n.sender || 'System',
+    sender_email: '',
+    sender_role: '',
+    course_code: '',
+    subject: n.title || n.subject || 'Notice',
+    message: n.message || n.body || '',
+    sent_at: n.created_at ? new Date(n.created_at).toLocaleString() : '',
+    read: n.read || false,
+  }))
 
-  const handleOpenNotice = (notice: StudentNotice) => {
+  const handleOpenNotice = (notice: any) => {
     setSelectedNotice(notice)
-    // Mark as read in state & localStorage
-    const updated = notices.map(n => n.id === notice.id ? { ...n, read: true } : n)
-    setNotices(updated)
-    try {
-      localStorage.setItem('ia_student_messages', JSON.stringify(updated))
-    } catch (e) {
-      console.error(e)
-    }
   }
 
   const today = new Date().getDay() || 7

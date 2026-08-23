@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   Box, Typography, Card, Button, Stack, alpha, useTheme, Chip, Tabs, Tab,
   IconButton, Tooltip, Snackbar, Alert, Dialog, DialogContent, DialogActions,
-  TextField, MenuItem
+  TextField, MenuItem, CircularProgress
 } from '@mui/material'
 import {
   Bell, CheckCircle2, AlertCircle, Clock, FileText, UserCheck, Trash2,
   CheckCheck, Send, ShieldAlert, BookOpen, X, Info
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useInbox, useMarkRead, useDismiss } from '../../notifications/hooks/useNotifications'
 
 interface FacultyNotification {
   id: string
@@ -22,92 +23,18 @@ interface FacultyNotification {
   actionPath?: string
 }
 
-const INITIAL_NOTIFICATIONS: FacultyNotification[] = [
-  {
-    id: 'n1',
-    title: 'Low Attendance Alert: CS401 — Advanced Algorithms',
-    category: 'Attendance',
-    message: '3 students in Section A have dropped below the 75% minimum mandatory attendance threshold.',
-    time: '20 mins ago',
-    read: false,
-    priority: 'high',
-    actionLabel: 'View Defaulters'
-  },
-  {
-    id: 'n2',
-    title: 'Leave Request Approved: Casual Leave (CL)',
-    category: 'Approval',
-    message: 'Your leave application for Aug 25 – Aug 26 (2 days) has been approved by the Head of Department.',
-    time: '2 hours ago',
-    read: false,
-    priority: 'low',
-    actionLabel: 'View Leave Details'
-  },
-  {
-    id: 'n3',
-    title: 'Substitute Lecture Assignment: DS302',
-    category: 'Approval',
-    message: 'You have been assigned as substitute faculty for Prof. Alan Turing for DS302 on Friday Period 3.',
-    time: 'Yesterday',
-    read: true,
-    priority: 'medium',
-    actionLabel: 'Check Timetable'
-  },
-  {
-    id: 'n4',
-    title: 'Mid-Term Exam Question Paper Submission',
-    category: 'Department',
-    message: 'Reminder: Question papers for odd-semester mid-term exams must be uploaded to the portal by Friday.',
-    time: '2 days ago',
-    read: true,
-    priority: 'high',
-    actionLabel: 'Exam Portal'
-  },
-  {
-    id: 'n5',
-    title: 'Lab 4 SmartBoard Calibration Completed',
-    category: 'System',
-    message: 'Infrastructure IT team has recalibrated interactive stylus and camera sensors in Lab 4.',
-    time: '3 days ago',
-    read: true,
-    priority: 'low'
-  }
-]
-
-const getStoredFacultyNotifications = (): FacultyNotification[] => {
-  try {
-    const raw = localStorage.getItem('ia_faculty_notifications')
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const ids = new Set(parsed.map(n => n.id))
-        const unmerged = INITIAL_NOTIFICATIONS.filter(n => !ids.has(n.id))
-        return [...parsed, ...unmerged]
-      }
-    }
-  } catch (e) {
-    console.error('Failed to load faculty notifications', e)
-  }
-  return INITIAL_NOTIFICATIONS
-}
-
 const FacultyNotifications = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
-  const [notifications, setNotifications] = useState<FacultyNotification[]>(getStoredFacultyNotifications)
-  const [tabFilter, setTabFilter] = useState<'all' | 'Attendance' | 'Approval' | 'Department'>('all')
+  const [tabFilter, setTabFilter] = useState<string>('all')
   const [snack, setSnack] = useState<string | null>(null)
 
-  useEffect(() => {
-    const sync = () => setNotifications(getStoredFacultyNotifications())
-    window.addEventListener('ia_faculty_notifications_updated', sync)
-    window.addEventListener('storage', sync)
-    return () => {
-      window.removeEventListener('ia_faculty_notifications_updated', sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
+  const { data: inboxData, isLoading } = useInbox({ limit: 50 })
+  const markReadMutation = useMarkRead()
+  const dismissMutation = useDismiss()
+
+  const notifications = (inboxData?.notifications || inboxData || []) as any[]
 
   // Broadcast Modal State
   const [broadcastOpen, setBroadcastOpen] = useState(false)
@@ -118,26 +45,29 @@ const FacultyNotifications = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const unreadCount = notifications.filter(n => !n.read).length
-  const attendanceAlertsCount = notifications.filter(n => n.category === 'Attendance' && !n.read).length
-  const approvalCount = notifications.filter(n => n.category === 'Approval').length
+  const unreadCount = notifications.filter((n: any) => !n.read).length
+  const attendanceAlertsCount = notifications.filter((n: any) => (n.category === 'Attendance' || n.type === 'attendance') && !n.read).length
+  const approvalCount = notifications.filter((n: any) => n.category === 'Approval' || n.type === 'approval').length
 
-  const filtered = notifications.filter(n => {
+  const filtered = notifications.filter((n: any) => {
     if (tabFilter === 'all') return true
-    return n.category === tabFilter
+    return n.category === tabFilter || n.type === tabFilter
   })
 
-  const handleMarkAllRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+  const handleMarkAllRead = async () => {
+    const unread = notifications.filter((n: any) => !n.read)
+    for (const n of unread) {
+      try { await markReadMutation.mutateAsync(n.id) } catch { /* continue */ }
+    }
     setSnack('All notifications marked as read.')
   }
 
-  const handleToggleRead = (id: string) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: !n.read } : n))
+  const handleToggleRead = async (id: string) => {
+    try { await markReadMutation.mutateAsync(id) } catch { /* continue */ }
   }
 
-  const handleDeleteNotification = (id: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== id))
+  const handleDeleteNotification = async (id: string) => {
+    try { await dismissMutation.mutateAsync(id) } catch { /* continue */ }
     setSnack('Notification removed.')
   }
 
@@ -279,7 +209,12 @@ const FacultyNotifications = () => {
         {/* Notifications List */}
         <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <AnimatePresence mode="popLayout">
-            {filtered.map((item) => {
+            {isLoading ? (
+              <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={24} />
+              </Box>
+            ) : filtered.map((item: any) => {
+              const category = item.category || item.type || 'System'
               return (
                 <Box
                   key={item.id}
@@ -302,7 +237,6 @@ const FacultyNotifications = () => {
                 >
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0, flex: 1 }}>
-                      {/* Unread Indicator Dot */}
                       <Box
                         sx={{
                           width: 8,
@@ -314,7 +248,7 @@ const FacultyNotifications = () => {
                       />
 
                       <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', flexShrink: 0 }}>
-                        {getCategoryIcon(item.category)}
+                        {getCategoryIcon(category)}
                       </Box>
 
                       <Typography
@@ -325,13 +259,13 @@ const FacultyNotifications = () => {
                           color: 'text.primary'
                         }}
                       >
-                        {item.title}
+                        {item.title || item.subject || 'Notification'}
                       </Typography>
                     </Box>
 
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Chip
-                        label={item.category}
+                        label={category}
                         size="small"
                         sx={{
                           height: 20,
@@ -344,13 +278,13 @@ const FacultyNotifications = () => {
                         }}
                       />
                       <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem', whiteSpace: 'nowrap' }}>
-                        {item.time}
+                        {item.time || item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
                       </Typography>
                     </Box>
                   </Box>
 
                   <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem', pl: 3.5 }}>
-                    {item.message}
+                    {item.message || item.body || ''}
                   </Typography>
 
                   {/* Actions Strip */}

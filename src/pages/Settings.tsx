@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
-  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar, IconButton, Tooltip
+  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar, IconButton, Tooltip,
+  CircularProgress
 } from '@mui/material'
 import {
   Save, BellRing, Mail, Smartphone, RefreshCw,
@@ -10,12 +11,16 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore } from '@store/authStore'
+import { useSettings, useUpdateSettings } from '@hooks/useApi'
 
 const Settings: React.FC = () => {
   const theme = useTheme()
   const { mode, toggleTheme } = useThemeMode()
   const isDark = mode === 'dark'
   const { user, avatarUrl, setAvatarUrl } = useAuthStore()
+
+  const { data: serverSettings, isLoading } = useSettings()
+  const updateSettingsMutation = useUpdateSettings()
 
   const [activeTab, setActiveTab] = useState(0)
   const [settings, setSettings] = useState<any>({
@@ -31,6 +36,12 @@ const Settings: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [avatarNotice, setAvatarNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (serverSettings) {
+      setSettings((prev: any) => ({ ...prev, ...serverSettings }))
+    }
+  }, [serverSettings])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -64,14 +75,18 @@ const Settings: React.FC = () => {
     setTimeout(() => setAvatarNotice(null), 3000)
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setSaving(true)
     setSuccess(false)
-    setTimeout(() => {
-      setSaving(false)
+    try {
+      await updateSettingsMutation.mutateAsync(settings)
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
-    }, 600)
+    } catch (error) {
+      console.error('Failed to save settings:', error)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const tabContent = [

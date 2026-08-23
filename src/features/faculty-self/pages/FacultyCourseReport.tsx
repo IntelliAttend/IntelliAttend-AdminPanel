@@ -3,32 +3,38 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Card, Chip, Grid, Table, TableBody, TableCell,
   TableHead, TableRow, Stack, alpha, useTheme, IconButton, Button,
-  LinearProgress
+  LinearProgress, CircularProgress
 } from '@mui/material';
 import { ArrowLeft, Users, CheckCircle2, AlertTriangle, FileText, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
-
-// Expanded dummy data for the detailed report
-const DUMMY_REPORT = Array.from({ length: 45 }).map((_, i) => {
-  const isAtRisk = Math.random() < 0.2;
-  const attendance = isAtRisk ? 40 + Math.random() * 30 : 75 + Math.random() * 25;
-  return {
-    id: `stu-${i}`,
-    name: `Student ${i + 1}`,
-    roll: `22XYZ1A${String(i + 1).padStart(4, '0')}`,
-    attendancePct: attendance,
-    classesAttended: Math.floor((attendance / 100) * 42),
-    totalClasses: 42
-  };
-}).sort((a, b) => b.attendancePct - a.attendancePct);
+import { useFacultyCourseReport } from '../hooks/useFaculty';
 
 const FacultyCourseReport = () => {
   const theme = useTheme();
   const navigate = useNavigate();
   const { courseId, sectionId } = useParams<{ courseId: string; sectionId: string }>();
 
-  const avgAttendance = (DUMMY_REPORT.reduce((a, c) => a + c.attendancePct, 0) / DUMMY_REPORT.length).toFixed(1);
-  const atRiskCount = DUMMY_REPORT.filter(s => s.attendancePct < 75).length;
+  const { data: reportData, isLoading } = useFacultyCourseReport(courseId || '')
+
+  const DUMMY_REPORT = (reportData?.students || reportData?.data || []).map((s: any, i: number) => ({
+    id: s.student_id || s.id || `stu-${i}`,
+    name: s.student_name || s.name || `Student ${i + 1}`,
+    roll: s.roll_number || s.roll || `22XYZ1A${String(i + 1).padStart(4, '0')}`,
+    attendancePct: s.attendance_pct || s.pct || 0,
+    classesAttended: s.classes_attended || s.attended || 0,
+    totalClasses: s.total_classes || s.total || 42
+  })).sort((a: any, b: any) => b.attendancePct - a.attendancePct)
+
+  const avgAttendance = DUMMY_REPORT.length ? (DUMMY_REPORT.reduce((a: any, c: any) => a + c.attendancePct, 0) / DUMMY_REPORT.length).toFixed(1) : '0.0'
+  const atRiskCount = DUMMY_REPORT.filter((s: any) => s.attendancePct < 75).length
+
+  if (isLoading) {
+    return (
+      <Box sx={{ py: 6, display: 'flex', justifyContent: 'center' }}>
+        <CircularProgress size={28} />
+      </Box>
+    )
+  }
 
   return (
     <Box component={motion.div} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} sx={{ pb: 6 }}>
