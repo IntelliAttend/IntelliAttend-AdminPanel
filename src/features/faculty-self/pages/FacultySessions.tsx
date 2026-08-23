@@ -2,13 +2,12 @@ import { useState } from 'react'
 import {
   Box, Typography, Card, Chip, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TablePagination, Dialog, DialogContent, Button,
-  LinearProgress, alpha, useTheme, IconButton, Tooltip, Grid, Tab, Tabs, Avatar,
+  LinearProgress, alpha, useTheme, IconButton, Tooltip, Grid, Tab, Tabs,
   CircularProgress,
 } from '@mui/material'
 import {
   Eye, Calendar, Clock, MapPin, Users,
   Play, Square, X, Zap, BookOpen, TrendingUp, Activity,
-  UserCheck, UserX, CheckCircle2,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useFacultySessionHistory, useFacultyAttendanceSummary } from '../hooks/useFaculty'

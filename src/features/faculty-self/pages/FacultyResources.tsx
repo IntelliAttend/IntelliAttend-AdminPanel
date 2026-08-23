@@ -1,30 +1,20 @@
 import { useState, useRef, useMemo } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions, IconButton,
+  TableHead, TableRow, Dialog, DialogContent, DialogActions, IconButton,
   Tooltip, TextField, MenuItem, Snackbar, Alert, alpha, useTheme, Chip, Tabs, Tab,
-  InputAdornment, LinearProgress, CircularProgress
+  InputAdornment, LinearProgress
 } from '@mui/material'
 import {
   UploadCloud, Trash2, FileText, Copy, Smartphone, FolderSync,
-  ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Check, Send, X, ExternalLink
+  ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession } from '../hooks/useFaculty'
-
-interface ResourceItem {
-  id: string
-  file_name: string
-  mime_type: string
-  file_size: number
-  created_at: string
-  type_label: 'Presentation' | 'Document' | 'Archive' | 'Template'
-  scope: 'private' | 'college'
-}
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
-const getFileIcon = (type: string, isDark: boolean) => {
+const getFileIcon = (type: string) => {
   if (type === 'Presentation') return <PlayCircle size={16} color="#F59E0B" />
   if (type === 'Archive') return <HardDrive size={16} color="#0284C7" />
   if (type === 'Template') return <FileCode size={16} color="#8B5CF6" />
@@ -47,14 +37,12 @@ const FacultyResources = () => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
-  const { data: privateResources = [], isLoading: privateLoading } = useFacultyResources('faculty_private')
-  const { data: collegeResources = [], isLoading: collegeLoading } = useFacultyCollegeResources()
+  const { data: privateResources = [] } = useFacultyResources('faculty_private')
+  const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
   const deleteMutation = useFacultyDeleteResource()
   const presignedUrlMutation = useFacultyPresignedUrl()
   const pushToSessionMutation = useFacultyPushToSession()
-
-  const loading = privateLoading || collegeLoading
 
   const resources = useMemo(() => {
     const all = [
@@ -294,7 +282,7 @@ const FacultyResources = () => {
             </TableHead>
 
             <TableBody>
-              {filteredResources.map((r, idx) => {
+              {filteredResources.map((r) => {
                 const isCollege = r.scope === 'college'
 
                 return (
@@ -310,7 +298,7 @@ const FacultyResources = () => {
                     <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center' }}>
-                          {getFileIcon(r.type_label, isDark)}
+                          {getFileIcon(r.type_label)}
                         </Box>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }} noWrap>
