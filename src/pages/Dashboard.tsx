@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react'
 import {
-  Box, Typography, Card, CardContent, Stack, Avatar, Alert,
-  useTheme, Tabs, Tab, alpha, Chip, Button
+  Box, Typography, Card, Stack, Alert,
+  useTheme, Tabs, Tab, alpha, Chip
 } from '@mui/material'
 import {
   Users, BookOpen, AlertCircle, School, Building2,
-  TrendingUp, CalendarDays, Radio, ArrowUpRight, CheckCircle2
+  TrendingUp, CalendarDays
 } from 'lucide-react'
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useDashboardStats, useActiveSessions, useSecurityEvents } from '../hooks/useApi'
+import { useDashboardStats, useActiveSessions } from '../hooks/useApi'
 import { StatsCard } from '../components/StatsCard'
 
 const Dashboard: React.FC = () => {
@@ -20,9 +20,8 @@ const Dashboard: React.FC = () => {
 
   const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats()
   const { data: sessions, isLoading: sessionsLoading } = useActiveSessions()
-  const { data: events, isLoading: eventsLoading } = useSecurityEvents(10)
 
-  const isLoading = statsLoading || sessionsLoading || eventsLoading
+  const isLoading = statsLoading || sessionsLoading
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'

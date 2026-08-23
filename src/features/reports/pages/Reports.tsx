@@ -1,14 +1,14 @@
 import React, { useState, useMemo, useCallback } from 'react'
 import {
-  Box, Typography, Card, CardContent, Button, Stack, TextField,
+  Box, Typography, Card, CardContent, Button, Stack,
   CircularProgress, Alert, Chip, Divider, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Radio, RadioGroup, FormControl,
-  FormControlLabel, Paper, Avatar, alpha, Select, MenuItem,
+  FormControlLabel, alpha,
   IconButton, Tooltip, useMediaQuery, useTheme, Dialog,
   Tabs, Tab
 } from '@mui/material'
 import {
-  Download, Eye, BarChart3, CheckCircle2,
+  Download, Eye, CheckCircle2,
   UserX, Copy, Check, Calendar, Filter, Plus
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -604,7 +604,6 @@ const Reports: React.FC = () => {
                   .filter(dept => dept === (selectedDeptTab && sortedDepartments.includes(selectedDeptTab) ? selectedDeptTab : sortedDepartments[0]))
                   .map((dept) => {
                     const secs = departmentGroups[dept] || []
-                    const config = getDepartmentConfig(secs[0]?.name || 'Other')
                     const allSelected = secs.every((s) => selectedSections.includes(s.id))
                     return (
                       <Box key={dept} sx={{ mb: 2 }}>

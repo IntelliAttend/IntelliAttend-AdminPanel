@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
-  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar, IconButton, Tooltip,
-  CircularProgress
+  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar
 } from '@mui/material'
 import {
-  Save, BellRing, Mail, Smartphone, RefreshCw,
-  HardDriveUpload, Cloud, Check, Camera, Trash2, Upload
+  Save, Mail, Smartphone, RefreshCw,
+  HardDriveUpload, Cloud, Check, Camera, Trash2,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useThemeMode } from '@shared/theme/ThemeContext'
@@ -19,7 +18,7 @@ const Settings: React.FC = () => {
   const isDark = mode === 'dark'
   const { user, avatarUrl, setAvatarUrl } = useAuthStore()
 
-  const { data: serverSettings, isLoading } = useSettings()
+  const { data: serverSettings } = useSettings()
   const updateSettingsMutation = useUpdateSettings()
 
   const [activeTab, setActiveTab] = useState(0)
@@ -35,7 +34,6 @@ const Settings: React.FC = () => {
 
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
-  const [avatarNotice, setAvatarNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (serverSettings) {

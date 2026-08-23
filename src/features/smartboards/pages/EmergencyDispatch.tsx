@@ -2,14 +2,14 @@ import React, { useCallback, useMemo, useState } from 'react'
 import {
   Box, Typography, Button, Stack, Alert, Snackbar, Chip, Grid,
   TextField, MenuItem, Paper, Checkbox, List, ListItem,
-  ListItemText, ListItemIcon, Divider, Card, CardContent, useTheme, alpha
+  ListItemText, ListItemIcon, Card, useTheme, alpha
 } from '@mui/material'
 import {
-  SendHorizonal, ArrowLeft, Monitor, Search,
+  Monitor, Search,
   AlertTriangle, Flame, ShieldAlert, CloudLightning, Activity,
-  CheckCircle2, AlertOctagon, Check, Send
+  Send
 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useSmartBoards, useSendSmartBoardNotification } from '../../../hooks/useApi'
 
@@ -127,7 +127,6 @@ const SCENARIOS: Scenario[] = [
 ]
 
 const EmergencyDispatch: React.FC = () => {
-  const navigate = useNavigate()
   const location = useLocation()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'

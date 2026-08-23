@@ -2,12 +2,12 @@ import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, TextField, MenuItem, Chip, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TablePagination, InputAdornment, CircularProgress,
-  useTheme, Avatar, LinearProgress, IconButton, alpha, Tooltip,
-  Dialog, DialogTitle, DialogContent, DialogActions, Button, Snackbar, Alert
+  useTheme, Avatar, IconButton, alpha, Tooltip,
+  Dialog, DialogContent, DialogActions, Button, Snackbar, Alert
 } from '@mui/material'
 import { Search, Users, Mail, Phone, AlertTriangle, X, Send, PhoneCall, User } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultyStudents, useFacultyCohorts } from '../hooks/useFaculty'
+import { useFacultyStudents } from '../hooks/useFaculty'
 import type { FacultyStudent } from '../types'
 import { CircleProgress } from '@/components/ui/circle-progress'
 
@@ -246,9 +246,8 @@ const FacultyStudents = () => {
             </TableHead>
 
             <TableBody>
-              {paged.map((s, index) => {
+              {paged.map((s) => {
                 const color = getAttendanceColor(s.attendance_pct)
-                const initials = s.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)
 
                 return (
                   <TableRow

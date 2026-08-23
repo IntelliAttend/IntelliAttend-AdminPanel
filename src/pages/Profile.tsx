@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
 import {
-  Box, Typography, Card, Avatar, Button, Divider, useTheme,
-  Switch, IconButton, Chip, alpha, Snackbar, Alert, Stack
+  Box, Typography, Card, Avatar, Button, useTheme,
+  Chip, alpha, Snackbar, Alert, Stack
 } from '@mui/material'
 import {
-  Mail, LogOut, ArrowLeft, Briefcase, Bell, Phone,
-  Building2, Camera, Trash2, Check, ShieldCheck, UserCheck, Upload
+  Mail, LogOut, ArrowLeft, Briefcase,
+  Camera, Trash2, ShieldCheck,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@store/authStore'
@@ -19,8 +19,6 @@ const Profile: React.FC = () => {
   const { user, role, claims, logout, avatarUrl, setAvatarUrl } = useAuthStore()
 
   const [snack, setSnack] = useState<string | null>(null)
-  const [emailAlerts, setEmailAlerts] = useState(true)
-  const [pushAlerts, setPushAlerts] = useState(true)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'

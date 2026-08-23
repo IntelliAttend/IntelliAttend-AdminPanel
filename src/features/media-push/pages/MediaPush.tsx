@@ -2,19 +2,17 @@ import React, { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Box, Typography, Button, Stack, Alert, Snackbar, Chip, Grid,
   TextField, MenuItem, Paper, Checkbox, List, ListItem,
-  ListItemText, ListItemIcon, Divider, Card, CardContent, useTheme,
-  IconButton, LinearProgress, Switch, FormControlLabel, alpha
+  ListItemText, ListItemIcon, Card, useTheme,
+  IconButton, Switch, alpha
 } from '@mui/material'
 import {
-  Upload, Image as ImageIcon, Video, Trash2, Play, Square,
-  Clock, Calendar, Monitor, Search, SendHorizonal, CheckCircle2,
-  Sparkles, FileText, Check
+  Upload, Monitor, Search, SendHorizonal,
+  Trash2,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import {
   useUploadMedia, usePushMedia, useScheduleMedia,
   useActivePushes, useClearMedia, useDeleteMediaPush,
-  useSchedules, useDeleteSchedule,
 } from '../hooks/useMediaPush'
 import { useSmartBoards } from '../../../hooks/useApi'
 import type { TargetConfig, ScheduleConfig, MediaPushRequest } from '../types'
@@ -43,17 +41,18 @@ const MediaPush: React.FC = () => {
   const [targetType, setTargetType] = useState<'all' | 'building' | 'board_ids' | 'academic'>('all')
   const [selectedBuilding, setSelectedBuilding] = useState('All')
   const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
-  const [selectedDepartment, setSelectedDepartment] = useState('All')
-  const [selectedSection, setSelectedSection] = useState('All')
+  const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
+  const [selectedDepartment] = useState('All')
+  const [selectedSection] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
   // ── Schedule state ──
-  const [recurrence, setRecurrence] = useState<ScheduleConfig['recurrence']>('daily')
-  const [startTime, setStartTime] = useState('09:00')
-  const [endTime, setEndTime] = useState('15:00')
-  const [selectedDays, setSelectedDays] = useState<number[]>([0, 1, 2, 3, 4])
-  const [scheduleStartDate, setScheduleStartDate] = useState('')
-  const [scheduleEndDate, setScheduleEndDate] = useState('')
+  const [recurrence] = useState<ScheduleConfig['recurrence']>('daily')
+  const [startTime] = useState('09:00')
+  const [endTime] = useState('15:00')
+  const [selectedDays] = useState<number[]>([0, 1, 2, 3, 4])
+  const [scheduleStartDate] = useState('')
+  const [scheduleEndDate] = useState('')
 
   // ── UI state ──
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
@@ -62,8 +61,7 @@ const MediaPush: React.FC = () => {
 
   // ── Queries ──
   const { data: boards = [] } = useSmartBoards()
-  const { data: activePushes = [], isLoading: loadingActive } = useActivePushes()
-  const { data: schedules = [] } = useSchedules()
+  const { data: activePushes = [] } = useActivePushes()
 
   // ── Mutations ──
   const uploadMutation = useUploadMedia()
@@ -71,16 +69,10 @@ const MediaPush: React.FC = () => {
   const scheduleMutation = useScheduleMedia()
   const clearMutation = useClearMedia()
   const deleteMutation = useDeleteMediaPush()
-  const deleteScheduleMutation = useDeleteSchedule()
 
   // ── Derived data ──
   const buildings = useMemo(() => {
     const set = new Set(boards.map((b: any) => b.building).filter(Boolean))
-    return ['All', ...Array.from(set).sort()]
-  }, [boards])
-
-  const departments = useMemo(() => {
-    const set = new Set(boards.map((b: any) => b.department).filter(Boolean))
     return ['All', ...Array.from(set).sort()]
   }, [boards])
 

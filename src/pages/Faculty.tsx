@@ -1,18 +1,17 @@
 import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
-  Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
-  IconButton, Tooltip, Avatar, alpha, useTheme, Grid, Select
+  Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
+  Tooltip, Avatar, alpha, useTheme, Grid, Select
 } from '@mui/material'
-import { Plus, Trash2, Copy, Check, User, Mail, Building2, Search, Users, ShieldCheck, UserPlus, Phone, Briefcase, Layers } from 'lucide-react'
+import { Trash2, Copy, Check, User, Search, Users, ShieldCheck, UserPlus } from 'lucide-react'
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   useFaculty, useCreateFaculty, useDeleteFaculty,
 } from '../hooks/useApi'
-import type { FacultyRecord } from '../hooks/useApi'
-import { ResponsiveDataContainer, MobileFilterBar } from '../shared/components'
+import { ResponsiveDataContainer } from '../shared/components'
 
 const Faculty: React.FC = () => {
   const theme = useTheme()

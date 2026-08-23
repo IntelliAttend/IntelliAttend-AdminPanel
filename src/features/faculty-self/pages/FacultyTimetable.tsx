@@ -3,7 +3,7 @@ import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
 } from '@mui/material'
-import { Calendar, Clock, MapPin, BookOpen, User } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useFacultyTimetable } from '../hooks/useFaculty'
 

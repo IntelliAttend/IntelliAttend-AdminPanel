@@ -2,12 +2,12 @@ import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Alert, CircularProgress, Chip, TextField, MenuItem,
   Stack, Button, Dialog, DialogTitle, DialogContent, DialogActions,
-  Avatar, Paper, Tabs, Tab, TablePagination, CardContent, alpha, useTheme, Select
+  Avatar, Tabs, Tab, TablePagination, alpha, useTheme, Select
 } from '@mui/material'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import {
-  Plus, BookOpen, Users, GraduationCap, Clock, Building2,
-  Calendar, Layers
+  Plus, BookOpen, Users, GraduationCap, Clock,
+  Layers
 } from 'lucide-react'
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,

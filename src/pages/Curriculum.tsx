@@ -1,16 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react'
 import {
   Box, Typography, Card, Chip, TextField, MenuItem, CircularProgress,
-  Tab, Tabs, Grid, List, ListItem, ListItemText, ListItemButton,
+  Tab, Tabs, Grid, List, ListItem, ListItemText,
   LinearProgress, Checkbox, FormControlLabel, Accordion, AccordionSummary,
   AccordionDetails, alpha, useTheme, IconButton, Button, Snackbar, Alert
 } from '@mui/material'
 import {
-  BookOpenCheck, ChevronDown, Award, PlayCircle, FileText,
-  CheckCircle2, FileDown, ExternalLink, UploadCloud, BookOpen
+  ChevronDown, Award, PlayCircle, FileText,
+  CheckCircle2, FileDown, ExternalLink, UploadCloud
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useRegulations, useSubjectSyllabus, useSemesterSyllabus } from '@hooks/useApi'
+import { useSemesterSyllabus } from '@hooks/useApi'
 
 const SEMESTERS = [
   { value: 1, label: 'I Year I Sem (Sem 1)' },
@@ -43,9 +43,7 @@ const Curriculum: React.FC = () => {
 
   const [localProgress, setLocalProgress] = useState<Record<string, boolean>>({})
 
-  const { data: regulations } = useRegulations()
-  const { data: semesterData = [], isLoading: semesterLoading } = useSemesterSyllabus(selectedSem)
-  const { data: subjectData, isLoading: subjectLoading } = useSubjectSyllabus(selectedSubjectId)
+  const { data: semesterData = [] } = useSemesterSyllabus(selectedSem)
 
   const DUMMY_SUBJECTS = (semesterData || []).map((s: any) => ({
     course_code: s.course_code || s.code,

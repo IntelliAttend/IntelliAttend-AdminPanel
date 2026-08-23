@@ -3,7 +3,6 @@ import {
   Box,
   Typography,
   Card,
-  CardContent,
   Grid,
   TextField,
   MenuItem,
@@ -15,34 +14,27 @@ import {
   alpha,
   useTheme,
   IconButton,
-  Divider,
   Chip,
   Select,
 } from '@mui/material'
 import {
   SendHorizonal,
   ArrowLeft,
-  BellRing,
-  AlertTriangle,
-  Info,
   Users,
   GraduationCap,
   Settings,
   Briefcase,
   CheckCircle2,
-  Building2,
-  Hash,
   MessageSquare,
   Target,
   ShieldAlert,
   Radio,
-  Clock,
   FileText,
   Smartphone,
   Check,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useCreateNotification } from '../hooks/useNotifications'
 import type { NotificationPriority, NotificationType, SourceType, NotificationMaster } from '../types'
 

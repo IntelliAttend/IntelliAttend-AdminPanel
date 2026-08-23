@@ -1,16 +1,15 @@
 import React, { useMemo, useState } from 'react'
 import {
-  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Stack, Button,
-  Dialog, DialogTitle, DialogContent, DialogActions, Grid, useTheme, Avatar, alpha,
-  IconButton, Select
+  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Button,
+  Dialog, DialogTitle, DialogContent, DialogActions, Grid, useTheme, alpha,
+  Select
 } from '@mui/material'
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
-import { Plus, UserPlus, User, Search, Users, ShieldCheck, Mail, BookOpen, GraduationCap, Building2, Layers } from 'lucide-react'
+import { UserPlus, User, Search, Users, ShieldCheck, GraduationCap, Layers } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi'
-import { ResponsiveDataContainer, MobileFilterBar } from '@shared/components'
-import type { StudentRecord } from '../hooks/useApi'
+import { ResponsiveDataContainer } from '@shared/components'
 
 const formatYear = (val: string | number | undefined | null) => {
   if (!val) return '-'
@@ -35,7 +34,6 @@ const Students: React.FC = () => {
   const location = useLocation()
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
-  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
   const effectiveStudents = students || []

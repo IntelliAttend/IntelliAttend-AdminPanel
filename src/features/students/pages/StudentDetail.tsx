@@ -6,7 +6,7 @@ import {
   TextField, MenuItem, Snackbar, Divider
 } from '@mui/material';
 import {
-  ArrowLeft, User, GraduationCap, RefreshCw, Send, Pencil, ShieldAlert, KeyRound, UserMinus
+  ArrowLeft, User, GraduationCap, RefreshCw, Send, Pencil,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from '@mui/material';

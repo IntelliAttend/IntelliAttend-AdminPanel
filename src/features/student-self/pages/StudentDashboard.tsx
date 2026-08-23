@@ -1,30 +1,14 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import {
   Box, Typography, Card, Stack, Grid, Chip, alpha, useTheme,
-  Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton,
-  Divider, Avatar, Tooltip
+  Button, Dialog, DialogContent, DialogActions, IconButton,
 } from '@mui/material'
 import {
-  BookOpen, CalendarCheck, BarChart3, Mail, Clock, User, X,
-  CheckCircle2, ArrowUpRight, AlertCircle, Sparkles
+  BookOpen, CalendarCheck, BarChart3, Mail, X,
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useStudentProfile, useStudentAttendance, useStudentTimetable } from '../hooks/useStudent'
 import { useInbox } from '../../notifications/hooks/useNotifications'
-
-interface StudentNotice {
-  id: string
-  student_email: string
-  student_name: string
-  sender_name: string
-  sender_email: string
-  sender_role: string
-  course_code: string
-  subject: string
-  message: string
-  sent_at: string
-  read: boolean
-}
 
 const StudentDashboard = () => {
   const theme = useTheme()

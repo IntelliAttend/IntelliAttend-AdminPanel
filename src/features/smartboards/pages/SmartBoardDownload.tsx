@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Box, Typography, Card, CardContent, Button, Stack, Chip,
-  CircularProgress, Alert, Paper, Divider, Snackbar, alpha, useTheme
+  Box, Typography, Card, Button, Stack, Chip,
+  CircularProgress, Alert, Snackbar, alpha, useTheme
 } from '@mui/material'
 import {
-  Download, Monitor, RefreshCw, CheckCircle, Info,
-  ExternalLink, Calendar, HardDrive, Shield, Sparkles, Check
+  Download, RefreshCw, Check
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 
@@ -25,7 +24,6 @@ interface GitHubRelease {
   commitHash: string
 }
 
-const GITHUB_REPO = 'IntelliAttend/IntelliAttend-SmartBoard'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.intelliattend.app'
 const BACKEND_RELEASE_URL = `${API_BASE_URL}/api/v1/board/release/latest`
 const BACKEND_DOWNLOAD_URL = `${API_BASE_URL}/api/v1/board/download/latest`

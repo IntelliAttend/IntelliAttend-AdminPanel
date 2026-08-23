@@ -16,7 +16,6 @@ import {
   ListItemText,
   useTheme,
   Avatar,
-  Chip,
   alpha,
   Tooltip,
   Menu,
@@ -173,7 +172,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const { mode, toggleTheme } = useThemeMode()
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, role, claims, logout, avatarUrl } = useAuthStore()
+  const { user, role, claims, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
@@ -245,16 +244,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     useAuthStore.getState().logout()
     try { await auth.signOut() } catch { /* ignore */ }
     navigate('/login')
-  }
-
-  const roleLabels: Record<string, string> = {
-    higher_auth: 'Higher Authority',
-    super_admin:  'Super Admin',
-    admin:        'Administrator',
-    faculty:      'Faculty Member',
-    student:      'Student',
-    hod:          'Head of Department',
-    principal:    'Principal',
   }
 
   const drawer = (

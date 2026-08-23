@@ -9,7 +9,6 @@ import {
   MenuItem,
   Stack,
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   Table,
@@ -26,14 +25,11 @@ import {
   Tab,
   alpha,
   useTheme,
-  Avatar,
-  Badge,
 } from '@mui/material'
 import {
   Plus,
   Eye,
   Trash2,
-  Send,
   Archive,
   Radio,
   Megaphone,
@@ -41,19 +37,16 @@ import {
   Users,
   Bell,
   Search,
-  AlertTriangle,
   CheckCircle2,
   Clock,
   ShieldAlert,
   SendHorizonal,
-  Layers,
-  Building2,
   X,
   FileText
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useNotificationsList, useUpdateNotificationStatus, useNotificationMetrics } from '../hooks/useNotifications'
+import { motion } from 'framer-motion'
+import { useNotificationsList, useUpdateNotificationStatus } from '../hooks/useNotifications'
 import { useNotificationStore } from '../store/notificationStore'
 import type { NotificationMaster } from '../types'
 
@@ -73,7 +66,7 @@ const NotificationsList: React.FC = () => {
   const [priorityFilter, setPriorityFilter] = useState('All')
   const [selectedNotif, setSelectedNotif] = useState<NotificationMaster | null>(null)
 
-  const { data, isLoading } = useNotificationsList({
+  const { data } = useNotificationsList({
     page: page + 1,
     perPage: rowsPerPage,
   })
@@ -736,7 +729,7 @@ interface DetailModalProps {
   onStatusChange: (id: string, status: string) => Promise<void>
 }
 
-const NotificationDetailModal: React.FC<DetailModalProps> = ({ notif, onClose, onStatusChange }) => {
+const NotificationDetailModal: React.FC<DetailModalProps> = ({ notif, onClose }) => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'

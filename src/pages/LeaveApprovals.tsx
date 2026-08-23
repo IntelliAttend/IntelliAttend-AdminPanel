@@ -3,13 +3,12 @@ import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, MenuItem, Snackbar, Alert, alpha, useTheme, Chip, Tabs, Tab,
-  IconButton, Tooltip, Avatar, Select, Grid
+  Avatar, Select
 } from '@mui/material'
 import {
   CalendarClock, CheckCircle2, Clock, XCircle, Search, UserCheck, Check, X,
-  Filter, AlertCircle, Sparkles, Building2, User, FileText, ChevronRight
+  FileText,
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
 
 export interface LeaveItem {
   id: string
