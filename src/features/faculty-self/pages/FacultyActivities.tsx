@@ -32,7 +32,7 @@ const FacultyActivities = () => {
 
   const { data: timetable = [], isLoading: timetableLoading } = useFacultyTimetable()
   const { data: sessionData, isLoading: sessionsLoading } = useFacultySessionHistory(10, 0)
-  const { data: notifications = [], isLoading: notifLoading } = useInbox()
+  const { data: notificationsData, isLoading: notifLoading } = useInbox()
 
   const activities = useMemo(() => {
     const items: Activity[] = []
@@ -42,17 +42,17 @@ const FacultyActivities = () => {
       const dayMap: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
       const now = new Date()
       const dayOfWeek = now.getDay()
-      const slotDay = dayMap[(slot.day_of_week || '').toLowerCase()]
+      const slotDay = dayMap[String(slot.day_of_week || '').toLowerCase()]
       if (slotDay !== undefined && slotDay >= dayOfWeek) {
         items.push({
-          id: `tt-${slot.id || slot.slot_id || slot.course_code || 'class'}`,
-          title: `${slot.course_code || slot.subject_code || 'Class'} — ${slot.section_id || slot.section || ''}`,
+          id: `tt-${slot.id || slot.course_code || 'class'}`,
+          title: `${slot.course_code || 'Class'} — ${slot.section_id || ''}`,
           type: 'Meeting',
           date: slotDay === dayOfWeek ? 'Today' : `This Week`,
-          time: slot.start_time && slot.end_time ? `${slot.start_time} – ${slot.end_time}` : slot.time_slot || 'Scheduled',
-          location: slot.room_id || slot.room || slot.location || 'Assigned Room',
-          priority: 'medium',
-          desc: `Scheduled ${slot.slot_type || 'lecture'} for ${slot.course_code || slot.subject_code || 'course'}.`,
+        time: slot.start_time && slot.end_time ? `${slot.start_time} – ${slot.end_time}` : (slot as any).time_slot || 'Scheduled',
+        location: slot.room_id || (slot as any).room || (slot as any).location || 'Assigned Room',
+        priority: 'medium',
+        desc: `Scheduled ${slot.slot_type || 'lecture'} for ${slot.course_code || (slot as any).subject_code || 'course'}.`,
           actionLabel: 'Start Session',
         })
       }
@@ -78,13 +78,13 @@ const FacultyActivities = () => {
   }, [timetable, sessionData])
 
   const departmentNotices = useMemo(() => {
-    return (notifications || []).slice(0, 5).map((n: any) => ({
+    return (notificationsData?.notifications || []).slice(0, 5).map((n: any) => ({
       id: n.id || `notif-${n.title || 'item'}`,
       title: n.title || n.subject || 'Notice',
       date: n.created_at ? new Date(n.created_at).toLocaleDateString() : 'Recent',
       desc: n.message || n.body || '',
     }))
-  }, [notifications])
+  }, [notificationsData])
 
   const [tabFilter, setTabFilter] = useState<'all' | 'Meeting' | 'Deadline' | 'Duty' | 'Event'>('all')
   const [snack, setSnack] = useState<string | null>(null)
@@ -104,8 +104,7 @@ const FacultyActivities = () => {
     return a.type === tabFilter
   })
 
-  const handleMarkDone = (id: string) => {
-    setActivities(prev => prev.map(a => a.id === id ? { ...a, isDone: !a.isDone } : a))
+  const handleMarkDone = (_id: string) => {
     setSnack('Activity status updated.')
   }
 

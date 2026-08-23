@@ -76,10 +76,10 @@ const Curriculum: React.FC = () => {
 
   // Calculate live completion % for any subject
   const getSubjectProgress = (subject: typeof DUMMY_SUBJECTS[0]) => {
-    const total = subject.units.reduce((acc, u) => acc + u.topics.length, 0)
+    const total = subject.units.reduce((acc: any, u: any) => acc + u.topics.length, 0)
     if (total === 0) return subject.progress
-    const completed = subject.units.reduce((acc, u) => {
-      return acc + u.topics.filter((t, tIdx) => {
+    const completed = subject.units.reduce((acc: any, u: any) => {
+      return acc + u.topics.filter((t: any, tIdx: any) => {
         const key = `${subject.course_code}_${u.id}_${tIdx}`
         return localProgress[key] !== undefined ? localProgress[key] : t.completed
       }).length
@@ -307,7 +307,7 @@ const Curriculum: React.FC = () => {
               {/* Tab 0: Units List */}
               {activeTab === 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                  {selectedSubject.units.map((unit) => (
+                  {selectedSubject.units.map((unit: any) => (
                     <Accordion
                       key={unit.id}
                       expanded={expandedUnit === unit.id}
@@ -343,7 +343,7 @@ const Curriculum: React.FC = () => {
 
                       <AccordionDetails sx={{ p: 0, borderTop: '1px solid', borderColor: border }}>
                         <List disablePadding>
-                          {unit.topics.map((topic, tIdx) => {
+                          {unit.topics.map((topic: any, tIdx: any) => {
                             const key = `${selectedSubject.course_code}_${unit.id}_${tIdx}`
                             const isCompleted = localProgress[key] !== undefined ? localProgress[key] : topic.completed
 
@@ -401,7 +401,7 @@ const Curriculum: React.FC = () => {
               {activeTab === 1 && (
                 <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
                   <List disablePadding>
-                    {selectedSubject.outcomes.map((co, idx) => (
+                    {selectedSubject.outcomes.map((co: any, idx: any) => (
                       <ListItem
                         key={idx}
                         sx={{
@@ -512,7 +512,7 @@ const Curriculum: React.FC = () => {
               </Box>
 
               <List disablePadding>
-                {selectedSubject.units.map((unit, idx) => (
+                {selectedSubject.units.map((unit: any, idx: any) => (
                   <ListItem
                     key={unit.id}
                     sx={{

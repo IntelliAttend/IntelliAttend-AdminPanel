@@ -143,7 +143,7 @@ const NotificationCreate: React.FC = () => {
       }
 
       // 1. Admin Master Store
-      const newAdminItem: NotificationMaster = {
+      const newAdminItem = {
         id: `notif-${Date.now()}`,
         title: form.title,
         body: form.body,
@@ -155,7 +155,7 @@ const NotificationCreate: React.FC = () => {
         expires_at: new Date(Date.now() + 86400000 * 7).toISOString(),
         target_spec: buildTargetSpec(),
         requires_acknowledgement: form.requires_acknowledgement,
-      }
+      } as NotificationMaster
 
       try {
         const rawAdmin = localStorage.getItem('ia_notifications_store')

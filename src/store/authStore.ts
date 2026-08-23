@@ -34,12 +34,6 @@ export interface AuthState {
   setClaims: (claims: Record<string, unknown>) => void
   setAvatarUrl: (url: string | null) => void
   logout: () => void
-  setToken: (token: string | null) => void
-  setLoading: (loading: boolean) => void
-  setAuthReady: (ready: boolean) => void
-  setSessionExpired: (expired: boolean) => void
-  setClaims: (claims: Record<string, unknown>) => void
-  logout: () => void
 }
 
 export type UserRole = AuthState['role']

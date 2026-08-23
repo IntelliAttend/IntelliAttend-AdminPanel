@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
@@ -14,6 +14,11 @@ interface SlotData {
   isLab?: boolean
   isSpecial?: boolean
   colSpan?: number
+}
+
+interface TimetableRow {
+  day: string
+  slots: Record<string, SlotData>
 }
 
 const PERIOD_HEADERS = [
@@ -36,7 +41,7 @@ const FacultyTimetable = () => {
 
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const TIMETABLE_DATA = useMemo(() => {
-    const dayMap: Record<string, typeof TIMETABLE_DATA extends (infer T)[] ? T : never> = {}
+    const dayMap: Record<string, TimetableRow> = {}
 
     const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
     const shortDay: Record<string, string> = {
@@ -323,7 +328,7 @@ const FacultyTimetable = () => {
                 </TableCell>
               </TableRow>
             ) : (
-            TIMETABLE_DATA.map((row, rIdx) => (
+            TIMETABLE_DATA.map((row: TimetableRow, rIdx: number) => (
               <TableRow key={row.day}>
                 {/* Day Label */}
                 <TableCell

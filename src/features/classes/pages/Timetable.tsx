@@ -981,20 +981,12 @@ const Timetable: React.FC = () => {
                     </IconButton>
                   </Box>
               </Box>
-            <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+            <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={selectedSec}
-                custom={slideDirection}
-                initial={(dir: 'left' | 'right') => ({
-                  opacity: 0,
-                  x: dir === 'left' ? 30 : -30,
-                })}
+                initial={{ opacity: 0, x: slideDirection === 'left' ? 30 : -30 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={(dir: 'left' | 'right') => ({
-                  opacity: 0,
-                  x: dir === 'left' ? -30 : 30,
-                  transition: { duration: 0.15 },
-                })}
+                exit={{ opacity: 0, x: slideDirection === 'left' ? -30 : 30, transition: { duration: 0.15 } }}
                 transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
               >
                 {/* Fullscreen Action */}
@@ -1673,7 +1665,7 @@ const Timetable: React.FC = () => {
                             color: theme.palette.warning.contrastText,
                           }}
                         >
-                          {(selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId).charAt(0).toUpperCase()}
+                          {(selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId)?.charAt(0)?.toUpperCase() || ''}
                         </Avatar>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: 'warning.main' }}>

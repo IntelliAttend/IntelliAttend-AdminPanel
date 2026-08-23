@@ -30,7 +30,7 @@ const FacultyNotifications = () => {
   const [tabFilter, setTabFilter] = useState<string>('all')
   const [snack, setSnack] = useState<string | null>(null)
 
-  const { data: inboxData, isLoading } = useInbox({ limit: 50 })
+  const { data: inboxData, isLoading } = useInbox({ perPage: 50 })
   const markReadMutation = useMarkRead()
   const dismissMutation = useDismiss()
 

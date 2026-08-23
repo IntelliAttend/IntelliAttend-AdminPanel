@@ -25,12 +25,12 @@ const FacultyReports = () => {
   const { data: streaksData = [], isLoading: streaksLoading } = useFacultyAbsentStreak()
 
   const OVERVIEW = {
-    sessions: overviewData?.total_sessions || overviewData?.sessions || 0,
-    students: overviewData?.total_students || overviewData?.students || 0,
-    avg: overviewData?.overall_average || overviewData?.avg || 0,
+    sessions: overviewData?.total_sessions || 0,
+    students: overviewData?.total_students || 0,
+    avg: overviewData?.avg_attendance_pct || 0,
   }
 
-  const COURSES = overviewData?.courses || overviewData?.course_breakdown || []
+  const COURSES = overviewData?.courses || []
   const AT_RISK = atRiskData
   const TOP = topData
   const STREAKS = streaksData
@@ -85,7 +85,7 @@ const FacultyReports = () => {
       ...STREAKS.map((s: any, idx: number) => [idx + 1, s.name || s.student_name, s.roll || s.roll_number, s.code || s.course_code, `${s.absences || s.streak || 0} classes`])
     ]
 
-    const csvContent = '\uFEFF' + rows.map(e => e.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csvContent = '\uFEFF' + rows.map(e => e.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -165,7 +165,7 @@ const FacultyReports = () => {
               </tr>
             </thead>
             <tbody>
-              ${COURSES.map(c => `
+              ${(COURSES as any[]).map(c => `
                 <tr>
                   <td><strong>${c.code}</strong></td>
                   <td>${c.section}</td>
@@ -189,7 +189,7 @@ const FacultyReports = () => {
               </tr>
             </thead>
             <tbody>
-              ${AT_RISK.map((s, i) => `
+              ${(AT_RISK as any[]).map((s: any, i: number) => `
                 <tr>
                   <td>${i + 1}</td>
                   <td><strong>${s.name}</strong></td>
@@ -213,7 +213,7 @@ const FacultyReports = () => {
               </tr>
             </thead>
             <tbody>
-              ${TOP.map((s, i) => `
+              ${(TOP as any[]).map((s: any, i: number) => `
                 <tr>
                   <td>#${i + 1}</td>
                   <td><strong>${s.name}</strong></td>

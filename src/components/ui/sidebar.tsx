@@ -96,7 +96,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
       initial={isCollapsed ? "closed" : "open"}
       animate={isCollapsed ? "closed" : "open"}
       variants={sidebarVariants}
-      transition={transitionProps}
+      transition={transitionProps as any}
       onMouseEnter={() => setIsCollapsed(false)}
       onMouseLeave={() => setIsCollapsed(true)}
     >

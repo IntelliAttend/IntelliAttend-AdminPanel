@@ -659,7 +659,7 @@ const SlotDefinitions: React.FC = () => {
                   </TableCell>
 
                   {(() => {
-                    const cells = []
+                    const cells: React.ReactNode[] = []
                     let skipCount = 0
 
                     baseSlots.forEach((col, colIdx) => {

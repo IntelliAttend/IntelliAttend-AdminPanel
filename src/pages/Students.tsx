@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Button,
   Dialog, DialogTitle, DialogContent, DialogActions, Grid, useTheme, alpha,
-  Select
+  Select, Avatar
 } from '@mui/material'
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { UserPlus, User, Search, Users, ShieldCheck, GraduationCap, Layers } from 'lucide-react'

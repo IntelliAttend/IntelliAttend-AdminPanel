@@ -41,7 +41,6 @@ const MediaPush: React.FC = () => {
   const [targetType, setTargetType] = useState<'all' | 'building' | 'board_ids' | 'academic'>('all')
   const [selectedBuilding, setSelectedBuilding] = useState('All')
   const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
-  const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
   const [selectedDepartment] = useState('All')
   const [selectedSection] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -152,7 +151,7 @@ const MediaPush: React.FC = () => {
         : targetType === 'board_ids' ? selectedBoardIds
         : targetType === 'academic' ? { department: selectedDepartment, section: selectedSection }
         : undefined,
-    }
+    } as any
 
     const req: MediaPushRequest = {
       title,
@@ -485,7 +484,7 @@ const MediaPush: React.FC = () => {
                   Live Active Media Pushes
                 </Typography>
                 {activePushes.length > 0 && (
-                  <Button size="small" onClick={() => clearMutation.mutate(undefined)} sx={{ fontSize: '0.7rem', color: '#ef4444', p: 0, minWidth: 0 }}>
+                  <Button size="small" onClick={() => clearMutation.mutate(undefined as any)} sx={{ fontSize: '0.7rem', color: '#ef4444', p: 0, minWidth: 0 }}>
                     Clear All
                   </Button>
                 )}

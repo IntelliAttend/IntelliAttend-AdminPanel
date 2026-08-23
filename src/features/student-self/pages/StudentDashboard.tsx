@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
   Box, Typography, Card, Stack, Grid, Chip, alpha, useTheme,
   Button, Dialog, DialogContent, DialogActions, IconButton,
@@ -17,7 +17,7 @@ const StudentDashboard = () => {
   const { data: profile } = useStudentProfile()
   const { data: attendance } = useStudentAttendance()
   const { data: timetable } = useStudentTimetable()
-  const { data: inboxNotifications = [] } = useInbox()
+  const { data: inboxData } = useInbox()
 
   const [selectedNotice, setSelectedNotice] = useState<any | null>(null)
 
@@ -25,7 +25,7 @@ const StudentDashboard = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const notices = (inboxNotifications || []).map((n: any) => ({
+  const notices = (inboxData?.notifications || []).map((n: any) => ({
     id: n.id,
     student_email: '',
     student_name: '',
@@ -49,7 +49,7 @@ const StudentDashboard = () => {
     ? (attendance.reduce((s, a) => s + a.attendance_percentage, 0) / attendance.length).toFixed(1)
     : '84.2'
 
-  const unreadCount = notices.filter(n => !n.read).length
+  const unreadCount = notices.filter((n: any) => !n.read).length
 
   return (
     <Box
@@ -147,7 +147,7 @@ const StudentDashboard = () => {
         </Box>
 
         <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-          {notices.map((notice) => (
+          {notices.map((notice: any) => (
             <Box
               key={notice.id}
               onClick={() => handleOpenNotice(notice)}

@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem,
   Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
-  Tooltip, Avatar, alpha, useTheme, Grid, Select
+  Tooltip, Avatar, alpha, useTheme, Grid, Select, IconButton
 } from '@mui/material'
-import { Trash2, Copy, Check, User, Search, Users, ShieldCheck, UserPlus } from 'lucide-react'
+import { Trash2, Copy, Check, User, Search, Users, ShieldCheck, UserPlus, Building2, Briefcase } from 'lucide-react'
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -239,7 +239,7 @@ const Faculty: React.FC = () => {
       sortable: false,
       renderCell: (params) => (
         <Tooltip title="Deactivate">
-          <IconButton size="small" onClick={(e) => handleDelete(e, params.row.id, params.row.name)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
+          <IconButton size="small" onClick={(e: any) => handleDelete(e, params.row.id, params.row.name)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
             <Trash2 size={14} />
           </IconButton>
         </Tooltip>

@@ -1,4 +1,3 @@
-import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Card, Chip, Grid, Table, TableBody, TableCell,
@@ -63,7 +62,7 @@ const FacultyCourseReport = () => {
 
       {/* KPI Cards */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={4}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Card sx={{ p: 3, borderRadius: 4, boxShadow: '0 4px 24px rgba(0,0,0,0.03)', border: '1px solid', borderColor: 'divider' }}>
             <Stack direction="row" spacing={2} alignItems="center">
               <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' }}>
@@ -76,7 +75,7 @@ const FacultyCourseReport = () => {
             </Stack>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={4}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Card sx={{ p: 3, borderRadius: 4, boxShadow: '0 4px 24px rgba(0,0,0,0.03)', border: '1px solid', borderColor: 'divider' }}>
             <Stack direction="row" spacing={2} alignItems="center">
               <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha('#F59E0B', 0.1), color: '#F59E0B' }}>
@@ -89,7 +88,7 @@ const FacultyCourseReport = () => {
             </Stack>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={4}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Card sx={{ p: 3, borderRadius: 4, boxShadow: '0 4px 24px rgba(0,0,0,0.03)', border: '1px solid', borderColor: 'error.light', bgcolor: alpha(theme.palette.error.main, 0.02) }}>
             <Stack direction="row" spacing={2} alignItems="center">
               <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha(theme.palette.error.main, 0.1), color: 'error.main' }}>
@@ -117,7 +116,7 @@ const FacultyCourseReport = () => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {DUMMY_REPORT.map((s, index) => {
+            {DUMMY_REPORT.map((s: any, index: number) => {
               const color = s.attendancePct >= 80 ? '#10B981' : s.attendancePct >= 75 ? '#F59E0B' : '#EF4444';
               const statusText = s.attendancePct >= 75 ? 'Safe' : 'Critical';
               return (

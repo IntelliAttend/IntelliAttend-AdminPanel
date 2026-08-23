@@ -34,6 +34,7 @@ const Settings: React.FC = () => {
 
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [_avatarNotice, setAvatarNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (serverSettings) {
@@ -107,7 +108,7 @@ const Settings: React.FC = () => {
                   fontSize: '1.2rem',
                 }}
               >
-                {!avatarUrl && (user?.name ? user.name.split(' ').map(n => n[0]).join('').slice(0, 3) : 'MSK')}
+                {!avatarUrl && ((user as any)?.name ? (user as any).name.split(' ').map((n: any) => n[0]).join('').slice(0, 3) : 'MSK')}
               </Avatar>
 
               <label htmlFor="avatar-file-input" style={{ position: 'absolute', bottom: -4, right: -4, cursor: 'pointer' }}>
@@ -141,7 +142,7 @@ const Settings: React.FC = () => {
             <Box sx={{ minWidth: 0, flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
                 <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.05rem', color: 'text.primary' }}>
-                  {user?.name || 'Dr. M. Sai Krishna'}
+                  {(user as any)?.name || 'Dr. M. Sai Krishna'}
                 </Typography>
                 <Chip
                   label="Verified Faculty"
@@ -222,7 +223,7 @@ const Settings: React.FC = () => {
                 Assigned Portal Axis
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {user?.role?.toUpperCase() || 'FACULTY'} (Academic Self-Service)
+                {(user as any)?.role?.toUpperCase() || 'FACULTY'} (Academic Self-Service)
               </Typography>
             </Box>
           </Box>

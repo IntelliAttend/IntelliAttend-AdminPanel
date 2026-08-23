@@ -168,7 +168,7 @@ const Profile: React.FC = () => {
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', mb: 0.5 }}>
               <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.15rem', color: 'text.primary' }}>
-                {user?.displayName || user?.name || 'Dr. M. Sai Krishna'}
+                {user?.displayName || (user as any)?.name || 'Dr. M. Sai Krishna'}
               </Typography>
               <Chip
                 label="Verified SSO Identity"
@@ -240,7 +240,7 @@ const Profile: React.FC = () => {
                 Clearance & Scope
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {claims?.clearance_scope === '*' ? 'Global / Campus-Wide' : (claims?.clearance_scope || 'CSE Academic Axis')}
+                {claims?.clearance_scope === '*' ? 'Global / Campus-Wide' : (String(claims?.clearance_scope) || 'CSE Academic Axis')}
               </Typography>
             </Box>
 

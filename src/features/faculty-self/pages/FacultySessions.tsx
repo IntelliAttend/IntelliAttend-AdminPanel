@@ -354,16 +354,16 @@ const FacultySessions = () => {
       {/* ── Session Detail Dialog ───────────────────────────────────────────── */}
       <AnimatePresence>
         {selected && (() => {
-          const students = (sessionDetail?.students || []).map((s: any) => ({
+          const students = ((sessionDetail as any)?.students || []).map((s: any) => ({
             id: s.student_id || s.id || '',
             name: s.student_name || s.name || '',
             roll: s.roll_number || s.roll || '',
             status: s.status === 'present' ? 'present' : 'absent',
           }))
-          const presented = students.filter(s => s.status === 'present')
-          const absented  = students.filter(s => s.status === 'absent')
+          const presented = students.filter((s: any) => s.status === 'present')
+          const absented  = students.filter((s: any) => s.status === 'absent')
           const list      = rosterTab === 'present' ? presented : absented
-          const total = sessionDetail?.total || selected.total || 0
+          const total = (sessionDetail as any)?.total || selected.total || 0
           const presentCount = sessionDetail?.present || selected.present || 0
           const pct       = total ? (presentCount / total) * 100 : 0
           const barColor  = pct >= 80 ? '#10B981' : pct >= 60 ? '#F59E0B' : '#EF4444'
@@ -468,7 +468,7 @@ const FacultySessions = () => {
                   </Box>
                 ) : (
                 <Box sx={{ overflowY: 'auto', flex: 1, maxHeight: 360 }}>
-                  {list.map((student, idx) => {
+                  {list.map((student: any, idx: number) => {
                     const isPresent = student.status === 'present'
                     const dot = isPresent ? '#10B981' : '#EF4444'
                     return (
