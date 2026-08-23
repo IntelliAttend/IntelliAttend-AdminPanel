@@ -104,7 +104,7 @@ const FacultyActivities = () => {
     return a.type === tabFilter
   })
 
-  const handleMarkDone = (_id: string) => {
+  const handleMarkDone = (id: string) => {
     setSnack('Activity status updated.')
   }
 

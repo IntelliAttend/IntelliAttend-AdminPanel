@@ -34,7 +34,7 @@ const Settings: React.FC = () => {
 
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
-  const [_avatarNotice, setAvatarNotice] = useState<string | null>(null)
+  const [, setAvatarNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (serverSettings) {
