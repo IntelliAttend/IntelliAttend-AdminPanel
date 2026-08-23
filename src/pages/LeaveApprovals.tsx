@@ -140,6 +140,7 @@ const DEFAULT_LEAVE_DATA: LeaveItem[] = [
 
 const STORAGE_KEY = 'ia_faculty_leave_requests'
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const getStoredLeaves = (): LeaveItem[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -153,6 +154,7 @@ export const getStoredLeaves = (): LeaveItem[] => {
   return DEFAULT_LEAVE_DATA
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const saveStoredLeaves = (data: LeaveItem[]) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
