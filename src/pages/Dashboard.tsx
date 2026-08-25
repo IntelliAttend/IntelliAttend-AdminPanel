@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import {
   Box, Typography, Card, Stack, Alert,
-  useTheme, Tabs, Tab, alpha, Chip
+  useTheme, alpha, Chip
 } from '@mui/material'
 import {
   Users, BookOpen, AlertCircle, School, Building2,
-  TrendingUp, CalendarDays
+  TrendingUp, CalendarDays, CalendarOff
 } from 'lucide-react'
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
@@ -68,38 +68,7 @@ const Dashboard: React.FC = () => {
     )
   }
 
-  const liveClassesData = [
-    { name: '4th Year AIML-A', id: 'sec-cse-aiml-a', icon: '4', present: 54, total: 70, color: '#0d9488' },
-    { name: '4th Year CSE-B', id: 'sec-cse-b', icon: '4', present: 60, total: 65, color: '#0d9488' },
-    { name: '3rd Year ECE-A', id: 'sec-ece-a', icon: '3', present: 45, total: 50, color: '#0284c7' },
-    { name: '3rd Year IT-B', id: 'sec-it-b', icon: '3', present: 55, total: 60, color: '#0284c7' },
-    { name: '2nd Year CSE-A', id: 'sec-cse-a', icon: '2', present: 68, total: 70, color: '#10b981' },
-    { name: '2nd Year AIML-B', id: 'sec-cse-aiml-b', icon: '2', present: 48, total: 55, color: '#10b981' },
-    { name: '1st Year EEE-A', id: 'sec-eee-a', icon: '1', present: 30, total: 40, color: '#f59e0b' },
-    { name: '1st Year MECH-B', id: 'sec-mech-b', icon: '1', present: 25, total: 35, color: '#f59e0b' },
-    { name: '4th Year DS-A', id: 'sec-ds-a', icon: '4', present: 50, total: 52, color: '#0d9488' },
-    { name: '3rd Year EEE-B', id: 'sec-eee-b', icon: '3', present: 38, total: 45, color: '#0284c7' },
-    { name: '2nd Year ECE-B', id: 'sec-ece-b', icon: '2', present: 41, total: 48, color: '#10b981' },
-    { name: '1st Year CIVIL-A', id: 'sec-civ-a', icon: '1', present: 33, total: 35, color: '#f59e0b' },
-  ]
 
-  const groupedClasses = useMemo(() => {
-    return liveClassesData.reduce((acc, curr) => {
-      const parts = curr.name.split(' ')
-      const deptAndSection = parts[parts.length - 1]
-      const dept = deptAndSection.split('-')[0]
-      if (!acc[dept]) acc[dept] = []
-      acc[dept].push(curr)
-      return acc
-    }, {} as Record<string, typeof liveClassesData>)
-  }, [])
-
-  const departments = useMemo(() => Object.keys(groupedClasses).sort(), [groupedClasses])
-  const [activeTab, setActiveTab] = useState(0)
-
-  const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
-    setActiveTab(newValue)
-  }
 
   return (
     <Box
@@ -215,7 +184,7 @@ const Dashboard: React.FC = () => {
           gap: 2.5
         }}
       >
-        {/* Department-wise Live Attendance */}
+        {/* Department Attendance */}
         <Card
           sx={{
             borderRadius: 2.5,
@@ -228,35 +197,10 @@ const Dashboard: React.FC = () => {
             height: { xs: 'auto', sm: 460 }
           }}
         >
-          <Box sx={{ p: 2, pb: 1, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
+          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-              Department-wise Live Attendance
+              Department Attendance
             </Typography>
-            <Tabs
-              value={activeTab}
-              onChange={handleTabChange}
-              variant="scrollable"
-              scrollButtons="auto"
-              sx={{
-                minHeight: 34,
-                mt: 1,
-                '& .MuiTab-root': {
-                  minHeight: 34,
-                  py: 0.25,
-                  px: 1.5,
-                  fontWeight: 500,
-                  fontSize: '0.76rem',
-                  textTransform: 'none',
-                  color: 'text.secondary',
-                  '&.Mui-selected': { color: `${brandTeal} !important`, fontWeight: 600 }
-                },
-                '& .MuiTabs-indicator': { bgcolor: brandTeal, height: 2 }
-              }}
-            >
-              {departments.map((dept) => (
-                <Tab key={dept} label={dept} />
-              ))}
-            </Tabs>
           </Box>
 
           <Box
@@ -264,86 +208,36 @@ const Dashboard: React.FC = () => {
               p: 2,
               flexGrow: 1,
               overflowY: 'auto',
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(180px, 1fr))' },
-              gap: 1.25,
-              alignContent: 'start'
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
             }}
           >
-            {groupedClasses[departments[activeTab]]?.sort((a, b) => {
-              if (a.icon !== b.icon) return b.icon.localeCompare(a.icon)
-              return a.name.localeCompare(b.name)
-            }).map((section, idx) => {
-              const pct = Math.round((section.present / section.total) * 100)
-              return (
-                <Box
-                  key={idx}
-                  onClick={() => navigate(`/dashboard/academic/classes/${section.id}`)}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    p: 1.25,
-                    px: 1.5,
-                    borderRadius: 2,
-                    bgcolor: isDark ? '#18181b' : '#fafafa',
-                    border: '1px solid',
-                    borderColor: border,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    '&:hover': {
-                      borderColor: brandTeal,
-                      bgcolor: isDark ? '#202024' : '#f1f5f9',
-                      transform: 'translateY(-1px)'
-                    }
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    <Box
-                      sx={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 1.5,
-                        bgcolor: alpha(section.color, 0.12),
-                        color: section.color,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 600,
-                        fontSize: '0.72rem',
-                        flexShrink: 0
-                      }}
-                    >
-                      {section.icon}
-                    </Box>
-                    <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.78rem', color: 'text.primary' }}>
-                      {section.name}
-                    </Typography>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      bgcolor: alpha(pct >= 75 ? '#10b981' : '#f59e0b', 0.12),
-                      px: 0.75,
-                      py: 0.25,
-                      borderRadius: 1.5,
-                      flexShrink: 0
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.68rem', color: pct >= 75 ? '#10b981' : '#f59e0b' }}>
-                      {section.present}/{section.total}
-                    </Typography>
-                  </Box>
-                </Box>
-              )
-            })}
+            <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 2,
+                  bgcolor: alpha('#71717a', 0.08),
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <CalendarOff size={24} color="#71717a" />
+              </Box>
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
+                No attendance data available
+              </Typography>
+              <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem', textAlign: 'center', maxWidth: 240 }}>
+                Department attendance will appear here once sessions are active.
+              </Typography>
+            </Stack>
           </Box>
         </Card>
 
-        {/* Active Sessions Live Feed */}
+        {/* Active Sessions */}
         <Card
           sx={{
             borderRadius: 2.5,
@@ -360,146 +254,119 @@ const Dashboard: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
               <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                Live Active Sessions
+                Active Sessions
               </Typography>
             </Box>
-            <Typography variant="caption" color="text.secondary">
-              Real-time RFID & Camera Streams
-            </Typography>
+            {sessions && sessions.length > 0 && (
+              <Chip
+                label={`${sessions.length} live`}
+                size="small"
+                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
+              />
+            )}
           </Box>
 
           <Box sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
-            {!sessions || sessions.length === 0 ? (
+            {sessionsLoading ? (
               <Stack spacing={1.25}>
-                {[
-                  { id: 'sess-1', name: 'CS401 — Advanced Algorithms', section: 'CSE-A', room: 'Room 301', present: 54, absent: 6 },
-                  { id: 'sess-2', name: 'DS302 — Machine Learning Lab', section: 'CSE-B', room: 'Lab 4', present: 48, absent: 4 },
-                  { id: 'sess-3', name: 'EC201 — Digital Signal Processing', section: 'ECE-A', room: 'Room 204', present: 45, absent: 5 },
-                  { id: 'sess-4', name: 'IT301 — Cloud Computing Systems', section: 'IT-A', room: 'Room 102', present: 52, absent: 3 },
-                  { id: 'sess-5', name: 'ME204 — Applied Thermodynamics', section: 'MECH-A', room: 'Room 401', present: 38, absent: 7 },
-                ].map((s) => (
-                  <Box
-                    key={s.id}
-                    onClick={() => navigate(`/dashboard/academic/sessions/${s.id}`)}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      p: 1.25,
-                      px: 1.5,
-                      borderRadius: 2,
-                      bgcolor: isDark ? '#18181b' : '#fafafa',
-                      border: '1px solid',
-                      borderColor: border,
-                      cursor: 'pointer',
-                      transition: 'all 0.12s',
-                      '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 1.5,
-                        bgcolor: alpha(brandTeal, 0.12),
-                        color: brandTeal,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 600,
-                        fontSize: '0.78rem',
-                        flexShrink: 0
-                      }}
-                    >
-                      {s.name[0]}
+                {[1, 2, 3].map((i) => (
+                  <Box key={i} sx={{ p: 1.5, borderRadius: 2, bgcolor: isDark ? '#18181b' : '#fafafa', border: '1px solid', borderColor: border }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Box sx={{ width: 32, height: 32, borderRadius: 1.5, bgcolor: alpha('#71717a', 0.12) }} />
+                      <Box sx={{ flex: 1 }}>
+                        <Box sx={{ width: '60%', height: 12, borderRadius: 1, bgcolor: alpha('#71717a', 0.12), mb: 0.5 }} />
+                        <Box sx={{ width: '40%', height: 10, borderRadius: 1, bgcolor: alpha('#71717a', 0.08) }} />
+                      </Box>
                     </Box>
-
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
-                        {s.name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-                        {s.section} · {s.room}
-                      </Typography>
-                    </Box>
-
-                    <Stack direction="row" spacing={0.75} alignItems="center">
-                      <Chip
-                        label={`${s.present} Present`}
-                        size="small"
-                        sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
-                      />
-                      <Chip
-                        label={`${s.absent} Absent`}
-                        size="small"
-                        sx={{ height: 20, fontSize: '0.68rem', fontWeight: 500, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444', border: 'none' }}
-                      />
-                    </Stack>
                   </Box>
                 ))}
               </Stack>
+            ) : !sessions || sessions.length === 0 ? (
+              <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
+                <Box
+                  sx={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 2,
+                    bgcolor: alpha('#71717a', 0.08),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <CalendarOff size={24} color="#71717a" />
+                </Box>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
+                  No active sessions right now
+                </Typography>
+                <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem', textAlign: 'center', maxWidth: 240 }}>
+                  Sessions will appear here when faculty start lectures.
+                </Typography>
+              </Stack>
             ) : (
               <Stack spacing={1.25}>
-                {sessions.slice(0, 8).map((session) => (
-                  <Box
-                    key={session.id}
-                    onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      p: 1.25,
-                      px: 1.5,
-                      borderRadius: 2,
-                      bgcolor: isDark ? '#18181b' : '#fafafa',
-                      border: '1px solid',
-                      borderColor: border,
-                      cursor: 'pointer',
-                      transition: 'all 0.12s',
-                      '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
-                    }}
-                  >
+                {sessions.slice(0, 8).map((session) => {
+                  const sectionName = session.section_id || ''
+                  const sectionParts = sectionName.split('-')
+                  const deptCode = sectionParts[0] || ''
+                  const sectionLetter = sectionParts[sectionParts.length - 1] || ''
+
+                  return (
                     <Box
+                      key={session.id}
+                      onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
                       sx={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 1.5,
-                        bgcolor: alpha(brandTeal, 0.12),
-                        color: brandTeal,
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 600,
-                        fontSize: '0.78rem',
-                        flexShrink: 0
+                        gap: 1.5,
+                        p: 1.25,
+                        px: 1.5,
+                        borderRadius: 2,
+                        bgcolor: isDark ? '#18181b' : '#fafafa',
+                        border: '1px solid',
+                        borderColor: border,
+                        cursor: 'pointer',
+                        transition: 'all 0.12s',
+                        '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
                       }}
                     >
-                      {session.subject_name?.[0] || 'S'}
-                    </Box>
+                      <Box
+                        sx={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 1.5,
+                          bgcolor: alpha(brandTeal, 0.12),
+                          color: brandTeal,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 600,
+                          fontSize: '0.78rem',
+                          flexShrink: 0
+                        }}
+                      >
+                        {session.subject_name?.[0] || 'S'}
+                      </Box>
 
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
-                        {session.subject_name || `Active Lecture Session`}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-                        {session.section_id} · {session.room_id || 'Classroom Stream'}
-                      </Typography>
-                    </Box>
+                      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
+                          {session.subject_name || 'Active Session'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                          {deptCode && sectionLetter ? `${deptCode} — Section ${sectionLetter}` : session.section_id}
+                        </Typography>
+                      </Box>
 
-                    <Stack direction="row" spacing={0.75} alignItems="center">
-                      <Chip
-                        label={`${session.present_count ?? 0} Present`}
-                        size="small"
-                        sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
-                      />
-                      <Chip
-                        label={`${session.absent_count ?? 0} Absent`}
-                        size="small"
-                        sx={{ height: 20, fontSize: '0.68rem', fontWeight: 500, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444', border: 'none' }}
-                      />
-                    </Stack>
-                  </Box>
-                ))}
+                      <Stack direction="row" spacing={0.75} alignItems="center">
+                        <Chip
+                          label={`${session.present_count ?? 0} present`}
+                          size="small"
+                          sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
+                        />
+                      </Stack>
+                    </Box>
+                  )
+                })}
               </Stack>
             )}
           </Box>

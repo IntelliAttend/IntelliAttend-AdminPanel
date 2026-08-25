@@ -64,6 +64,7 @@ const Classes: React.FC = () => {
   const [filterSection, setFilterSection] = useState<string>('All')
   const [filterDay, setFilterDay] = useState<string>('All')
   const [confirmDeleteSection, setConfirmDeleteSection] = useState<string | null>(null)
+  const [subjectSearch, setSubjectSearch] = useState('')
 
   const [sectionPage, setSectionPage] = useState(0)
   const [sectionRowsPerPage, setSectionRowsPerPage] = useState(20)
@@ -123,12 +124,6 @@ const Classes: React.FC = () => {
     })
     return { total: subjects.length, byDept }
   }, [subjects])
-
-  const deptStats = useMemo(() => {
-    return Object.entries(subjectMetrics.byDept)
-      .map(([name, count]) => ({ name, count, ...getDeptColor(name) }))
-      .sort((a, b) => b.count - a.count)
-  }, [subjectMetrics])
 
   // ── Slot metrics ────────────────────────────────────────────────
 
@@ -559,50 +554,29 @@ const Classes: React.FC = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 1 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          {/* Department breakdown */}
-          {deptStats.length > 0 && (
-            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Course Offerings by Department
-              </Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(200px, 1fr))' }, gap: 1.25 }}>
-                {deptStats.map((dept) => {
-                  const pct = subjectMetrics.total > 0 ? Math.round((dept.count / subjectMetrics.total) * 100) : 0
-                  return (
-                    <Box
-                      key={dept.name}
-                      sx={{
-                        p: 1.5,
-                        borderRadius: 2,
-                        bgcolor: headerBg,
-                        border: `1px solid ${border}`,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.75
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{dept.name}</Typography>
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: dept.color, fontSize: '0.72rem' }}>{dept.count} subjects</Typography>
-                      </Box>
-                      <Box sx={{ height: 4, borderRadius: 99, bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0', overflow: 'hidden' }}>
-                        <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 99, bgcolor: dept.color, transition: 'width 0.3s' }} />
-                      </Box>
-                    </Box>
-                  )
-                })}
-              </Box>
-            </Card>
-          )}
+          {/* Search Bar */}
+          <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+            <TextField
+              size="small"
+              placeholder="Search subjects by name, code, or department..."
+              value={subjectSearch}
+              onChange={(e) => setSubjectSearch(e.target.value)}
+              sx={{
+                flex: 1,
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: 2,
+                  fontSize: '0.84rem',
+                  bgcolor: isDark ? '#121212' : '#ffffff'
+                }
+              }}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
+              {subjects?.length || 0} total
+            </Typography>
+          </Box>
 
           {/* Subject List */}
           <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
-            <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                All Catalog Subjects ({subjects?.length || 0})
-              </Typography>
-            </Box>
-
             {subjectsLoading && (
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
                 <CircularProgress size={28} />
@@ -615,43 +589,54 @@ const Classes: React.FC = () => {
               </Box>
             )}
 
-            <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25 }}>
-              {(subjects || []).map((subject: any, idx: number) => {
-                const deptColor = getDeptColor(subject.department || '')
-                return (
-                  <Box
-                    key={subject.code || subject.id || idx}
-                    sx={{
-                      p: 1.5,
-                      borderRadius: 2,
-                      bgcolor: isDark ? '#18181b' : '#fafafa',
-                      border: '1px solid',
-                      borderColor: border,
-                      transition: 'all 0.12s',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
-                    }}
-                  >
-                    <Avatar sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: deptColor.bg, color: deptColor.color, flexShrink: 0, fontSize: '0.72rem', fontWeight: 600 }}>
-                      {subject.code || subject.subject_code || '?'}
-                    </Avatar>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.84rem', color: 'text.primary' }}>
-                        {subject.name || subject.subject_name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-                        {subject.department || 'General'}
-                      </Typography>
-                    </Box>
-                    {subject.credits != null && (
-                      <Chip label={`${subject.credits} Credits`} size="small" sx={{ height: 20, fontSize: '0.66rem', fontWeight: 500 }} />
-                    )}
-                  </Box>
-                )
-              })}
-            </Box>
+            {!subjectsLoading && subjects && subjects.length > 0 && (
+              <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25 }}>
+                {(subjects || [])
+                  .filter((subject: any) => {
+                    if (!subjectSearch) return true
+                    const q = subjectSearch.toLowerCase()
+                    const name = (subject.name || subject.subject_name || '').toLowerCase()
+                    const code = (subject.code || subject.subject_code || '').toLowerCase()
+                    const dept = (subject.department || '').toLowerCase()
+                    return name.includes(q) || code.includes(q) || dept.includes(q)
+                  })
+                  .map((subject: any, idx: number) => {
+                    const deptColor = getDeptColor(subject.department || '')
+                    return (
+                      <Box
+                        key={subject.code || subject.id || idx}
+                        sx={{
+                          p: 1.5,
+                          borderRadius: 2,
+                          bgcolor: isDark ? '#18181b' : '#fafafa',
+                          border: '1px solid',
+                          borderColor: border,
+                          transition: 'all 0.12s',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.5,
+                          '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
+                        }}
+                      >
+                        <Avatar sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: deptColor.bg, color: deptColor.color, flexShrink: 0, fontSize: '0.72rem', fontWeight: 600 }}>
+                          {subject.code || subject.subject_code || '?'}
+                        </Avatar>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.84rem', color: 'text.primary' }}>
+                            {subject.name || subject.subject_name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                            {subject.department || 'General'}
+                          </Typography>
+                        </Box>
+                        {subject.credits != null && (
+                          <Chip label={`${subject.credits} Credits`} size="small" sx={{ height: 20, fontSize: '0.66rem', fontWeight: 500 }} />
+                        )}
+                      </Box>
+                    )
+                  })}
+              </Box>
+            )}
           </Card>
         </Box>
       )}
@@ -661,28 +646,8 @@ const Classes: React.FC = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 2 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          {/* Day Distribution */}
-          {Object.keys(slotMetrics.byDay).length > 0 && (
-            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Active Lecture Slots by Day
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                {DAYS.filter((d) => slotMetrics.byDay[d]).map((day) => {
-                  const count = slotMetrics.byDay[day] || 0
-                  return (
-                    <Box key={day} sx={{ flex: '1 1 auto', minWidth: 80, p: 1.25, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}`, textAlign: 'center' }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', fontWeight: 500 }}>{day.slice(0, 3)}</Typography>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: brandTeal }}>{count}</Typography>
-                    </Box>
-                  )
-                })}
-              </Box>
-            </Card>
-          )}
-
           {/* Filters Bar */}
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             <Select
               size="small"
               value={filterDept}
@@ -754,10 +719,14 @@ const Classes: React.FC = () => {
                 </MenuItem>
               ))}
             </Select>
+
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', ml: 'auto' }}>
+              {slotRows.length} slots
+            </Typography>
           </Box>
 
           {/* DataGrid */}
-          <Card sx={{ height: 480, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+          <Card sx={{ height: 520, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
             <DataGrid
               rows={slotRows}
               columns={slotColumns}
@@ -780,35 +749,33 @@ const Classes: React.FC = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       {activeTab === 3 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          {/* Enrollment summary cards */}
+          {/* Enrollment summary */}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
-            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(brandTeal, 0.12), color: brandTeal }}><GraduationCap size={20} /></Box>
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1 }}>{enrollmentMetrics.total}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Total Enrolled Records</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Total Enrollments</Typography>
               </Box>
-            </Box>
-
-            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            </Card>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#10b981', 0.12), color: '#10b981' }}><Users size={20} /></Box>
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1, color: '#10b981' }}>{enrollmentMetrics.active}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Active Enrolled Students</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Active</Typography>
               </Box>
-            </Box>
-
-            <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff', border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            </Card>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444' }}><Users size={20} /></Box>
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1, color: '#ef4444' }}>{enrollmentMetrics.dropped}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Dropped / Inactive</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Dropped</Typography>
               </Box>
-            </Box>
+            </Card>
           </Box>
 
           {/* DataGrid */}
-          <Card sx={{ height: 480, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+          <Card sx={{ height: 520, width: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
             <DataGrid
               rows={enrollmentRows}
               columns={enrollmentColumns}

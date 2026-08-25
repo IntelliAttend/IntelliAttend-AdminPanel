@@ -73,10 +73,11 @@ const DAYS_SHORT = {
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
 
-const BATCH_YEAR_DISPLAY: Record<string, string> = {
-  '2026': '4th Year (2026 Batch)',
-  '2028': '3rd Year (2028 Batch)',
-  '2029': '2nd Year (2029 Batch)',
+// Study-year digit -> ordinal label, derived from Section.name (e.g. CSE_AIML_3C -> 3rd Year)
+const ORDINALS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' }
+const yearLabel = (batchYear: string, studyYear?: number) => {
+  if (studyYear && ORDINALS[studyYear]) return `${ORDINALS[studyYear]} Year (${batchYear} Batch)`
+  return `${batchYear} Batch`
 }
 
 interface SlotDef {
@@ -90,83 +91,10 @@ interface SlotDef {
   sort_order: number
 }
 
-const getSubjectShortName = (name: string, code: string) => {
+const getSubjectShortName = (name: string, code: string, dbShortName?: string) => {
+  // Prefer the canonical short name stored in DB (courses.short_name)
+  if (dbShortName && dbShortName !== 'N/A') return dbShortName;
   if (!name || name === 'N/A') return code;
-  
-  const customMap: Record<string, string> = {
-    'Knowledge Representation and Reasoning': 'KRR',
-    'Full Stack Development': 'FSD',
-    'Big Data Analytics': 'BDA',
-    'Scripting Languages': 'SL',
-    'Software Engineering': 'SE',
-    'Professional Skill Development-II': 'PSD-II',
-    'Professional Skill Development': 'PSD',
-    'Application Development-II': 'AD-II',
-    'Application Development': 'AD',
-    'IoT and Its Applications': 'IoT',
-    'Big Data Analytics Lab': 'BDA Lab',
-    'Full Stack Development Lab': 'FSD Lab',
-    'Deep Learning': 'DL',
-    'Natural Language Processing': 'NLP',
-    'Natural Language Processing Lab': 'NLP Lab',
-    'Cyber Security Essentials': 'CC',
-    'Computer Vision': 'CV',
-    'Cloud Computing': 'CLD',
-    'Project Phase-I': 'Proj-I',
-    'Project Phase- I Lab': 'Proj-I Lab',
-    'Data Structures and Algorithms': 'DAA',
-    'Design and Analysis of Algorithms': 'DAA',
-    'Database Management Systems': 'DBMS',
-    'Operating Systems': 'OS',
-    'Computer Networks': 'CN',
-    'Theory of Computation': 'TOC',
-    'Compiler Design': 'CD',
-    'Digital Logic Design': 'DLD',
-    'Discrete Mathematics': 'DM',
-    'Linear Algebra': 'LA',
-    'Probability and Statistics': 'PS',
-    'Machine Learning': 'ML',
-    'Artificial Intelligence': 'AI',
-    'Data Mining': 'DM',
-    'Data Warehousing': 'DW',
-    'Web Technologies': 'WT',
-    'Object Oriented Programming': 'OOP',
-    'Tutorial': 'TUT',
-    'Library': 'LIB',
-    'Professional Communication Skills': 'PCS',
-    'Environmental Science': 'EVS',
-    'Engineering Ethics': 'EE',
-    'Mathematics – I': 'M-I',
-    'Mathematics – II': 'M-II',
-    'Applied Physics': 'AP',
-    'Engineering Chemistry': 'EC',
-    'English': 'ENG',
-    'Professional English': 'PE',
-    'Technical Writing': 'TW',
-    'Computer Organization and Architecture': 'COA',
-    'Microprocessors and Microcontrollers': 'MPMC',
-    'Digital Signal Processing': 'DSP',
-    'VLSI Design': 'VLSI',
-    'Embedded Systems': 'ES',
-    'Internet of Things': 'IoT',
-    'Cyber Security': 'CS',
-    'Information Security': 'IS',
-    'Cryptography': 'CRYPT',
-    'Network Security': 'NS',
-    'Software Testing': 'ST',
-    'Software Project Management': 'SPM',
-    'Data Science': 'DS',
-    'Big Data': 'BD',
-    'Cloud Computing Lab': 'CLD Lab',
-    'Deep Learning Lab': 'DL Lab',
-    'Machine Learning Lab': 'ML Lab',
-    'Computer Vision Lab': 'CV Lab',
-    'Data Structures Lab': 'DSA Lab',
-    'Programming Lab': 'PROG Lab',
-  }
-  
-  const matched = Object.keys(customMap).find(k => k.toLowerCase() === name.toLowerCase().trim());
-  if (matched) return customMap[matched];
 
   const ignoreWords = ['and', 'its', 'of', 'to', 'in', 'for', 'with', 'the', 'a', 'an'];
   const words = name.split(/[\s_-]+/);
@@ -179,7 +107,7 @@ const getSubjectShortName = (name: string, code: string) => {
       return word[0].toUpperCase();
     })
     .join('');
-    
+
   return acronym || code;
 }
 
@@ -273,7 +201,7 @@ const Timetable: React.FC = () => {
   const [formData, setFormData] = useState<Partial<ClassData>>({
     subjectName: '',
     subjectCode: '',
-    department: 'CSE',
+    department: '',
     section: 'A',
     classTeacher: '',
     room: '',
@@ -300,12 +228,26 @@ const Timetable: React.FC = () => {
   }, [fetchSlotDefinitions])
 
   // Unique departments from classes
+  // value = section-id prefix (kept for filtering + slot creation, e.g. "CSE-AIML")
+  // label = canonical DB name (department code from section→program→department chain)
   const departments = React.useMemo(() => {
-    const depts = new Set<string>()
+    const map = new Map<string, string>()
     classes.forEach((c) => {
-      if (c.department && c.department !== 'N/A') depts.add(c.department)
+      if (!c.department || c.department === 'N/A') return
+      if (!map.has(c.department)) {
+        map.set(c.department, c.departmentCode || c.departmentName || c.department)
+      }
     })
-    return Array.from(depts).sort()
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [classes])
+
+  // Batch year -> study year lookup for dynamic labels (e.g. "2029" -> "2nd Year")
+  const batchStudyYear = React.useMemo(() => {
+    const map: Record<string, number | undefined> = {}
+    classes.forEach((c) => {
+      if (c.year) map[String(c.year)] = c.studyYear ?? map[String(c.year)]
+    })
+    return map
   }, [classes])
 
   // Unique years from classes
@@ -523,8 +465,8 @@ const Timetable: React.FC = () => {
       setFormData({
         subjectName: '',
         subjectCode: '',
-        department: selectedDept !== 'All' ? selectedDept : 'CSE',
-        section: selectedSec !== 'All' ? selectedSec : 'A',
+        department: selectedDept && selectedDept !== 'All' ? selectedDept : departments[0]?.[0] || '',
+        section: selectedSec && selectedSec !== 'All' ? selectedSec : 'A',
         classTeacher: '',
         room: '',
         startTime: '09:00',
@@ -549,8 +491,8 @@ const Timetable: React.FC = () => {
     setFormData({
       subjectName: '',
       subjectCode: '',
-      department: selectedDept !== 'All' ? selectedDept : 'CSE',
-      section: selectedSec !== 'All' ? selectedSec : 'A',
+      department: selectedDept && selectedDept !== 'All' ? selectedDept : departments[0]?.[0] || '',
+      section: selectedSec && selectedSec !== 'All' ? selectedSec : 'A',
       classTeacher: '',
       room: '',
       startTime: col.startTime,
@@ -777,7 +719,7 @@ const Timetable: React.FC = () => {
       width: 120,
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant="body2">
-          {params.row.department} / {params.row.section}
+          {params.row.departmentCode || params.row.department} / {params.row.section}
         </Typography>
       ),
     },
@@ -882,8 +824,8 @@ const Timetable: React.FC = () => {
                 sx={{ minWidth: { xs: '100%', sm: 140 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
               >
                 <MenuItem value="" disabled>Select Department</MenuItem>
-                {departments.map((dept) => (
-                  <MenuItem key={dept} value={dept}>{dept}</MenuItem>
+                {departments.map(([prefix, label]) => (
+                  <MenuItem key={prefix} value={prefix}>{label}</MenuItem>
                 ))}
               </TextField>
 
@@ -901,7 +843,7 @@ const Timetable: React.FC = () => {
                 <MenuItem value="" disabled>Select Year</MenuItem>
                 {years.map((year) => (
                   <MenuItem key={year} value={year}>
-                    {BATCH_YEAR_DISPLAY[year] || `${year} Batch`}
+                    {yearLabel(year, batchStudyYear[year])}
                   </MenuItem>
                 ))}
               </TextField>
@@ -1246,7 +1188,7 @@ const Timetable: React.FC = () => {
                                       transition: 'transform 0.2s ease-in-out',
                                     }}
                                   >
-                                    {getSubjectShortName(effectiveSubjectName, effectiveSubjectCode)}
+                                    {getSubjectShortName(effectiveSubjectName, effectiveSubjectCode, slot.shortName)}
                                   </Typography>
                                   {isLabGroup && (
                                     <Typography
@@ -1558,7 +1500,7 @@ const Timetable: React.FC = () => {
                   Slot details
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {selectedSlot.department} - Section {selectedSlot.section}
+                  {selectedSlot.departmentCode || selectedSlot.department} — Section {selectedSlot.section}
                 </Typography>
               </Box>
             </DialogTitle>
@@ -2023,11 +1965,16 @@ const Timetable: React.FC = () => {
               </TextField>
               <TextField
                 fullWidth
+                select
                 label="Department"
                 value={formData.department}
                 onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
-              />
+              >
+                {departments.map(([prefix, label]) => (
+                  <MenuItem key={prefix} value={prefix}>{label}</MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </Stack>
         </DialogContent>
@@ -2271,7 +2218,7 @@ const Timetable: React.FC = () => {
                           {slot ? (
                             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
                               <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isLabGroup ? '#84cc16' : '#14B8A6', fontSize: '0.85rem', lineHeight: 1.2 }}>
-                                {getSubjectShortName(slot.overrideSubjectName || slot.subjectName, slot.overrideSubjectCode || slot.subjectCode)}
+                                {getSubjectShortName(slot.overrideSubjectName || slot.subjectName, slot.overrideSubjectCode || slot.subjectCode, slot.shortName)}
                               </Typography>
                               <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600, mt: 0.3 }}>
                                 R: {slot.room || 'N/A'}

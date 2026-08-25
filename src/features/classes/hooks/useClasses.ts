@@ -5,13 +5,17 @@ import apiClient from '@config/apiClient'
 export interface ClassData {
   id: string
   department: string
+  departmentName?: string
+  departmentCode?: string
   year?: number
+  studyYear?: number
   section: string
   classTeacher: string
   room: string
   studentCount?: number
   subjectName: string
   subjectCode: string
+  shortName?: string
   startTime: string
   endTime: string
   dayOfWeek: string
@@ -82,9 +86,19 @@ function apiToClassData(item: any): ClassData {
     ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
     : 'N/A';
 
+  // Canonical values from DB (section → program → department chain)
+  const dbDeptName: string = item.department || ''
+  const dbDeptCode: string = item.department_code || ''
+
+  // Study year from section name, e.g. "CSE_AIML_3C" -> 3
+  const studyYearMatch = (item.section || '').match(/_(\d)[A-E]$/i)
+
   return {
     id: item.id || item.slot_id || String(Math.random()),
     department: parsedDept,
+    departmentName: dbDeptName || undefined,
+    departmentCode: dbDeptCode || undefined,
+    studyYear: studyYearMatch ? parseInt(studyYearMatch[1]) : undefined,
     section: parsedSec,
     classTeacher:
       item.faculty_emails?.[0] ||
@@ -95,6 +109,7 @@ function apiToClassData(item: any): ClassData {
     studentCount: item.student_count || item.enrollment || 0,
     subjectName: item.subject_name || item.subjectName || 'N/A',
     subjectCode: item.subject_code || item.subjectCode || 'N/A',
+    shortName: item.short_name || undefined,
     startTime: item.start_time || item.startTime || '--:--',
     endTime: item.end_time || item.endTime || '--:--',
     dayOfWeek: dayOfWeek,

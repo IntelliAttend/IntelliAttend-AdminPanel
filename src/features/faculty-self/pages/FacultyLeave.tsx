@@ -19,7 +19,7 @@ const LEAVE_BALANCES = [
   { label: 'Earned Leave', code: 'EL', used: 5, total: 15, color: '#0d9488' },
 ]
 
-import { getStoredLeaves, saveStoredLeaves, type LeaveItem } from '../../../pages/LeaveApprovals'
+import { getStoredLeaves, saveStoredLeaves, type LeaveItem } from '@features/leaves/pages/LeaveApprovals'
 
 const FacultyLeave = () => {
   const theme = useTheme()

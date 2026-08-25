@@ -117,8 +117,13 @@ const Reports: React.FC = () => {
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
   const [dateRange, setDateRange] = useState<any>({
     from: new Date(rangeStart),
-    to: new Date(rangeEnd)
+    to: undefined
   })
+
+  const handleOpenDatePicker = (e: React.MouseEvent<HTMLElement>) => {
+    setDateRange({ from: new Date(rangeStart), to: undefined })
+    setDateAnchorEl(e.currentTarget)
+  }
 
   const handleCloseDatePicker = () => {
     setDateAnchorEl(null)
@@ -331,7 +336,7 @@ const Reports: React.FC = () => {
                   DATE RANGE
                 </Typography>
                 <Box
-                  onClick={(e) => setDateAnchorEl(e.currentTarget)}
+                  onClick={handleOpenDatePicker}
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
@@ -502,7 +507,13 @@ const Reports: React.FC = () => {
                       <DayPicker
                         mode="range"
                         selected={dateRange}
-                        onSelect={setDateRange}
+                        onSelect={(range) => {
+                          if (range?.from && !range?.to) {
+                            setDateRange({ from: range.from, to: undefined })
+                          } else {
+                            setDateRange(range)
+                          }
+                        }}
                         max={14}
                       />
                     </Box>

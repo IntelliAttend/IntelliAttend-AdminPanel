@@ -211,10 +211,10 @@ export const Sessions: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Live Academic Sessions & Lectures
+            Academic Sessions
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
-            Real-time biometric attendance streams, RFID checkpoints, and room occupancy.
+            Monitor and manage all active, scheduled, and completed sessions.
           </Typography>
         </Box>
 
@@ -519,14 +519,14 @@ export const Sessions: React.FC = () => {
           </Stack>
         </Grid>
 
-        {/* Right Column: Room Utilization */}
+        {/* Right Column: Session Breakdown by Room */}
         <Grid size={{ xs: 12, lg: 4 }}>
           {buildingStats.length > 0 && (
             <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                 <Building2 size={16} color={brandTeal} />
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                  Room Occupancy & Utilization
+                  Sessions by Room
                 </Typography>
               </Box>
 
@@ -553,7 +553,7 @@ export const Sessions: React.FC = () => {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>{room.name}</Typography>
                         <Typography variant="caption" sx={{ fontWeight: 600, color: progressColor, fontSize: '0.72rem' }}>
-                          {pct}% Active
+                          {room.active} active
                         </Typography>
                       </Box>
 
@@ -562,7 +562,7 @@ export const Sessions: React.FC = () => {
                       </Box>
 
                       <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                        {room.active} active / {room.total} total sessions
+                        {room.active} of {room.total} sessions active
                       </Typography>
                     </Box>
                   )
