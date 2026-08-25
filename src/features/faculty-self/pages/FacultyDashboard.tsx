@@ -18,7 +18,9 @@ const FacultyDashboard = () => {
   const isDark = theme.palette.mode === 'dark'
 
   const { data: profile, isLoading: profileLoading } = useFacultyProfile()
-  const { data: sessions = [], isLoading: sessionsLoading } = useFacultySessionHistory(10)
+  // API returns { total, sessions: [...] } — unwrap the array
+  const { data: sessionData, isLoading: sessionsLoading } = useFacultySessionHistory(10)
+  const sessions: any[] = sessionData?.sessions || []
   const { data: timetable = [] } = useFacultyTimetable()
   const { data: cohorts = [] } = useFacultyCohorts()
 
@@ -226,12 +228,12 @@ const FacultyDashboard = () => {
                 <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
                   <CircularProgress size={24} />
                 </Box>
-              ) : (sessions as any[]).length === 0 ? (
+              ) : sessions.length === 0 ? (
                 <Box sx={{ py: 4, textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">No recent sessions</Typography>
                 </Box>
               ) : (
-                (sessions as any[]).slice(0, 5).map((session: any) => (
+                sessions.slice(0, 5).map((session: any) => (
                   <Box
                     key={session.id}
                     sx={{
