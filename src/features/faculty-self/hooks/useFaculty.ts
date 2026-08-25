@@ -32,13 +32,31 @@ export const useFacultyCohorts = () =>
     },
   })
 
+const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+// Normalize day_of_week which may be an integer (1-7), full name, or abbreviation
+const normalizeDay = (d: any): string => {
+  if (typeof d === 'number') return DAY_NAMES[d - 1] || ''
+  if (typeof d === 'string') {
+    const idx = DAY_NAMES.findIndex((n) => n.startsWith(d.toLowerCase()))
+    return idx >= 0 ? DAY_NAMES[idx] : d.toLowerCase()
+  }
+  return ''
+}
+
 export const useFacultyTimetable = (weekStart?: string) =>
   useQuery<TimetableSlot[]>({
     queryKey: ['faculty-timetable', weekStart],
     queryFn: async () => {
       const params = weekStart ? { week_start: weekStart } : {}
       const { data } = await apiClient.get('/api/v1/faculty/timetable', { params })
-      return data
+      const rows = Array.isArray(data) ? data : data?.slots || []
+      return rows.map((s: any) => ({
+        ...s,
+        day_of_week: normalizeDay(s.day_of_week),
+        start_time: typeof s.start_time === 'string' ? s.start_time.slice(0, 5) : s.start_time,
+        end_time: typeof s.end_time === 'string' ? s.end_time.slice(0, 5) : s.end_time,
+      }))
     },
   })
 
