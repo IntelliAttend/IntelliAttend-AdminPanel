@@ -1,11 +1,15 @@
-import { Box, Typography, Card, Table, TableBody, TableCell, TableHead, TableRow, Chip, TextField, InputAdornment } from '@mui/material'
+import { Box, Typography, Card, Table, TableBody, TableCell, TableHead, TableRow, Chip, TextField, InputAdornment, CircularProgress, alpha, useTheme } from '@mui/material'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { usePrincipalStudents } from '../hooks/usePrincipal'
 
 const AllStudents = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: students, isLoading } = usePrincipalStudents(500, 0)
   const [search, setSearch] = useState('')
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
 
   const filtered = students?.filter((s) =>
     !search || s.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -24,7 +28,7 @@ const AllStudents = () => {
         slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search size={18} /></InputAdornment> } }}
       />
 
-      <Card>
+      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Table>
           <TableHead>
             <TableRow>
@@ -38,7 +42,7 @@ const AllStudents = () => {
           </TableHead>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6 }}>Loading...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6 }}><CircularProgress size={28} /></TableCell></TableRow>
             ) : filtered.length === 0 ? (
               <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6, color: 'text.secondary' }}>No students found.</TableCell></TableRow>
             ) : filtered.map((s) => (

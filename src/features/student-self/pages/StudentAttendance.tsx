@@ -1,11 +1,15 @@
 import { useState } from 'react'
-import { Box, Typography, Card, Chip, Grid, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material'
+import { Box, Typography, Card, Chip, Grid, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, alpha, useTheme } from '@mui/material'
 import { useStudentAttendance, useStudentAttendanceDetail } from '../hooks/useStudent'
 
 const StudentAttendance = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: summaries, isLoading } = useStudentAttendance()
   const [selectedCourse, setSelectedCourse] = useState<string | undefined>(undefined)
   const { data: details } = useStudentAttendanceDetail(selectedCourse)
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
 
   const getColor = (pct: number) => pct >= 75 ? 'success' as const : pct >= 50 ? 'warning' as const : 'error' as const
 
@@ -16,12 +20,12 @@ const StudentAttendance = () => {
         <Typography variant="body1" color="text.secondary">Track your attendance across subjects.</Typography>
       </Box>
 
-      {isLoading ? <CircularProgress /> : (
+      {isLoading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box> : (
         <Grid container spacing={3}>
           {summaries?.map((s) => (
             <Grid key={`${s.course_code}-${s.section_id}`} size={{ xs: 12, sm: 6, md: 4 }}>
               <Card
-                sx={{ p: 3, cursor: 'pointer', border: selectedCourse === s.course_code ? 2 : 0, borderColor: 'primary.main', '&:hover': { bgcolor: 'action.hover' } }}
+                sx={{ p: 3, cursor: 'pointer', borderRadius: 2.5, boxShadow: 'none', border: selectedCourse === s.course_code ? 2 : '1px solid', borderColor: selectedCourse === s.course_code ? 'primary.main' : border, '&:hover': { bgcolor: isDark ? alpha('#fff', 0.04) : '#f8fafc' } }}
                 onClick={() => setSelectedCourse(selectedCourse === s.course_code ? undefined : s.course_code)}
               >
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>{s.course_code}</Typography>
@@ -42,7 +46,7 @@ const StudentAttendance = () => {
       )}
 
       {selectedCourse && (
-        <Card sx={{ mt: 3 }}>
+        <Card sx={{ mt: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
           <Box sx={{ p: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>Session Details — {selectedCourse}</Typography>
           </Box>

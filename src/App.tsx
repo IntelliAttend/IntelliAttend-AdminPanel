@@ -38,7 +38,7 @@ import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
 import Security from '@features/security/pages/Security'
 import Settings from '@features/settings/pages/Settings'
-import Profile from '@pages/Profile'
+import Profile from '@features/profile/pages/Profile'
 import NotificationsList from '@features/notifications/pages/NotificationsList'
 import NotificationCreate from '@features/notifications/pages/NotificationCreate'
 import NotificationPreferences from '@features/notifications/pages/NotificationPreferences'
@@ -69,10 +69,10 @@ import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
 import StudentAttendance from '@features/student-self/pages/StudentAttendance'
-import Curriculum from '@pages/Curriculum'
-import Allocation from '@pages/Allocation'
+import Curriculum from '@features/curriculum/pages/Curriculum'
+import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
-import LeaveApprovals from '@pages/LeaveApprovals'
+import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -361,15 +361,34 @@ function App() {
                 <Route path="activities"        element={<FacultyActivities />} />
                 <Route path="settings"          element={<Settings />} />
                 <Route path="profile"           element={<Profile />} />
+                {/*
+                  ── SKELETON ROUTES (Faculty Person: build these) ────────────
+                  Uncomment and replace placeholder as you build each page:
+                */}
+                {/* <Route path="academics"          element={<FacultyAcademics />} /> */}
+                {/* <Route path="analytics"          element={<FacultyAnalytics />} /> */}
+                {/* <Route path="schedule"           element={<FacultySchedule />} /> */}
+                {/* <Route path="announcements"      element={<FacultyAnnouncements />} /> */}
               </Route>
 
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
-                <Route path="resources"          element={<StudentResourcesSelf />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
+                <Route path="resources"          element={<StudentResourcesSelf />} />
                 <Route path="curriculum"         element={<Curriculum />} />
+                {/*
+                  ── SKELETON ROUTES (Student Person: build these) ────────────
+                  Uncomment and replace placeholder as you build each page:
+                */}
+                {/* <Route path="phr"               element={<PHRList />} /> */}
+                {/* <Route path="phr/:recordId"      element={<PHRDetail />} /> */}
+                {/* <Route path="notifications"       element={<StudentNotifications />} /> */}
+                {/* <Route path="faculty-info"        element={<FacultyInfo />} /> */}
+                {/* <Route path="academic-progress"   element={<AcademicProgress />} /> */}
+                {/* <Route path="reminders"           element={<Reminders />} /> */}
+                {/* <Route path="settings"            element={<Settings />} /> */}
               </Route>
 
               {/* ── HOD (Head of Department) ─────────────────────────────── */}

@@ -1,16 +1,20 @@
-import { Box, Typography, Card, Table, TableBody, TableCell, TableHead, TableRow, Chip } from '@mui/material'
+import { Box, Typography, Card, Table, TableBody, TableCell, TableHead, TableRow, Chip, CircularProgress, alpha, useTheme } from '@mui/material'
 import { useHodSessions } from '../hooks/useHod'
 import type { DepartmentSession } from '../types'
 
 const DepartmentSessions = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: sessions, isLoading } = useHodSessions(100, 0)
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
 
   return (
     <Box>
       <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Session History</Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>All attendance sessions conducted in your department.</Typography>
 
-      <Card>
+      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Table>
           <TableHead>
             <TableRow>
@@ -25,7 +29,7 @@ const DepartmentSessions = () => {
           </TableHead>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={7} align="center" sx={{ py: 6 }}>Loading...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} align="center" sx={{ py: 6 }}><CircularProgress size={28} /></TableCell></TableRow>
             ) : !sessions || sessions.length === 0 ? (
               <TableRow><TableCell colSpan={7} align="center" sx={{ py: 6, color: 'text.secondary' }}>No sessions found.</TableCell></TableRow>
             ) : sessions.map((s: DepartmentSession) => (

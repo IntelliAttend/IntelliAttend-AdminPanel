@@ -1,9 +1,13 @@
-import { Box, Typography, Card, CardContent, Grid, Chip, Stack } from '@mui/material'
+import { Box, Typography, Card, CardContent, Grid, Chip, Stack, CircularProgress, alpha, useTheme } from '@mui/material'
 import { Building2, Users, UserSquare2, TrendingUp, AlertCircle } from 'lucide-react'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
 
 const AllDepartments = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: departments, isLoading } = usePrincipalDepartments()
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
 
   return (
     <Box>
@@ -11,16 +15,16 @@ const AllDepartments = () => {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>College-wide department overview and comparison.</Typography>
 
       {isLoading ? (
-        <Typography variant="body2" color="text.secondary">Loading departments...</Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
       ) : !departments || departments.length === 0 ? (
-        <Card sx={{ p: 4, textAlign: 'center' }}>
+        <Card sx={{ p: 4, textAlign: 'center', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
           <Typography variant="body2" color="text.secondary">No departments found.</Typography>
         </Card>
       ) : (
         <Grid container spacing={3}>
           {departments.map((dept) => (
             <Grid size={{ xs: 12, sm: 6, md: 4 }} key={dept.id}>
-              <Card sx={{ height: '100%', transition: 'transform 0.2s', '&:hover': { transform: 'translateY(-4px)' } }}>
+              <Card sx={{ height: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, transition: 'transform 0.2s', '&:hover': { transform: 'translateY(-4px)' } }}>
                 <CardContent>
                   <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
                     <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: 'primary.light', color: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

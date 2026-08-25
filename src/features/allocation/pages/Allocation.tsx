@@ -14,7 +14,7 @@ import {
   useFacultyList,
   useSections,
   useSubjects,
-} from '../hooks/useApi';
+} from '@hooks/useApi';
 
 interface AllocationRow {
   id: string;

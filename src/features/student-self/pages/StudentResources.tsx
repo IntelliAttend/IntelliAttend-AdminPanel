@@ -1,4 +1,4 @@
-import { Box, Typography, Card, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton, Tooltip, Snackbar, Alert, LinearProgress } from '@mui/material'
+import { Box, Typography, Card, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton, Tooltip, Snackbar, Alert, LinearProgress, alpha, useTheme } from '@mui/material'
 import { FileText, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useStudentResources, useStudentPresignedUrl } from '../hooks/useStudent'
@@ -6,9 +6,13 @@ import { useStudentResources, useStudentPresignedUrl } from '../hooks/useStudent
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
 const StudentResources = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: resources, isLoading } = useStudentResources()
   const presignedMutation = useStudentPresignedUrl()
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
 
   const handleDownload = async (resourceId: string) => {
     const r = await presignedMutation.mutateAsync(resourceId)
@@ -27,7 +31,7 @@ const StudentResources = () => {
         <Typography variant="body1" color="text.secondary">Materials shared by your faculty.</Typography>
       </Box>
 
-      <Card>
+      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <TableContainer>
           <Table>
             <TableHead>
