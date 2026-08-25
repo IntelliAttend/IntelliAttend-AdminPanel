@@ -126,7 +126,8 @@ const FacultyStudents = () => {
     )
   }
 
-  const atRiskCount = students.filter(s => (s.attendance_pct || 0) < 75).length
+  // Only count students with a known attendance % as at-risk
+  const atRiskCount = students.filter(s => typeof s.attendance_pct === 'number' && s.attendance_pct < 75).length
 
   return (
     <Box
@@ -564,14 +565,28 @@ const FacultyStudents = () => {
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                   Primary Guardian
                 </Typography>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 0.5 }}>
-                  Mr. Richard {parentStudent.name.split(' ').pop()} (Father)
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Phone size={14} /> +1 (555) 987-6543
-                </Typography>
+                {parentStudent.father_name || parentStudent.father_phone ? (
+                  <>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 0.5 }}>
+                      {parentStudent.father_name || 'Guardian'} (Father)
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      component={parentStudent.father_phone ? 'a' : 'span'}
+                      href={parentStudent.father_phone ? `tel:${parentStudent.father_phone}` : undefined}
+                      color="text.secondary"
+                      sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1, textDecoration: 'none' }}
+                    >
+                      <Phone size={14} /> {parentStudent.father_phone || 'Not available'}
+                    </Typography>
+                  </>
+                ) : (
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    Guardian contact details are not on file for this student.
+                  </Typography>
+                )}
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Mail size={14} /> richard.parent@example.com
+                  <Mail size={14} /> {parentStudent.email || '—'}
                 </Typography>
               </Card>
             </>
@@ -581,14 +596,17 @@ const FacultyStudents = () => {
           <Button onClick={() => setParentStudent(null)} color="inherit" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
             Close
           </Button>
-          <Button
-            variant="contained"
-            startIcon={<PhoneCall size={14} />}
-            onClick={() => setParentStudent(null)}
-            sx={{ borderRadius: 2, fontWeight: 600, fontSize: '0.8rem' }}
-          >
-            Call Guardian
-          </Button>
+          {parentStudent?.father_phone && (
+            <Button
+              variant="contained"
+              startIcon={<PhoneCall size={14} />}
+              component="a"
+              href={`tel:${parentStudent.father_phone}`}
+              sx={{ borderRadius: 2, fontWeight: 600, fontSize: '0.8rem' }}
+            >
+              Call Guardian
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
       {/* ── Snackbar Alert ────────────────────────────────────────── */}

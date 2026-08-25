@@ -57,7 +57,7 @@ const FacultyDashboard = () => {
           {greeting}
         </Typography>
         <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.25, color: 'text.primary' }}>
-          {profileLoading ? '...' : (profile?.name || profile?.full_name || 'Faculty')}
+          {profileLoading ? '...' : ((profile as any)?.profile?.name || profile?.name || profile?.full_name || 'Faculty')}
         </Typography>
         <Typography variant="body2" color="text.disabled" sx={{ mt: 0.5, fontWeight: 400 }}>
           {dateStr}
@@ -82,22 +82,24 @@ const FacultyDashboard = () => {
       >
         <Clock size={16} color={theme.palette.text.disabled} strokeWidth={1.8} />
         <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.secondary', flex: 1, textAlign: 'center' }}>
-          No classes scheduled for today
+          {todayClasses.length > 0
+            ? `${todayClasses.length} class${todayClasses.length !== 1 ? 'es' : ''} scheduled today — next at ${todayClasses[0]?.start_time?.slice(0, 5) || '—'}`
+            : 'No classes scheduled for today'}
         </Typography>
         <Typography
           variant="caption"
           sx={{
             fontWeight: 600,
             fontSize: '0.7rem',
-            color: 'primary.main',
+            color: todayClasses.length > 0 ? 'primary.main' : 'text.disabled',
             border: '1px solid',
-            borderColor: alpha(theme.palette.primary.main, 0.3),
+            borderColor: todayClasses.length > 0 ? alpha(theme.palette.primary.main, 0.3) : 'divider',
             borderRadius: 5,
             px: 1.5,
             py: 0.35,
           }}
         >
-          Holiday
+          {todayClasses.length > 0 ? 'Teaching Day' : 'Holiday'}
         </Typography>
       </Box>
 

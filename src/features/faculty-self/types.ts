@@ -97,6 +97,8 @@ export interface FacultyStudent {
   course_code: string
   subject_name?: string
   attendance_pct?: number
+  father_name?: string
+  father_phone?: string
 }
 
 export interface AbsentStreak {

@@ -13,19 +13,20 @@ const FacultyCourseReport = () => {
   const navigate = useNavigate();
   const { courseId, sectionId } = useParams<{ courseId: string; sectionId: string }>();
 
-  const { data: reportData, isLoading } = useFacultyCourseReport(courseId || '')
+  const { data: reportData, isLoading } = useFacultyCourseReport(courseId || '', sectionId)
 
-  const DUMMY_REPORT = (reportData?.students || reportData?.data || []).map((s: any, i: number) => ({
-    id: s.student_id || s.id || `stu-${i}`,
-    name: s.student_name || s.name || `Student ${i + 1}`,
-    roll: s.roll_number || s.roll || `22XYZ1A${String(i + 1).padStart(4, '0')}`,
-    attendancePct: s.attendance_pct || s.pct || 0,
-    classesAttended: s.classes_attended || s.attended || 0,
-    totalClasses: s.total_classes || s.total || 42
+  // Backend now returns a per-student roster for this course (+ section filter)
+  const STUDENTS = (reportData?.students || []).map((s: any) => ({
+    id: s.student_id,
+    name: s.name || 'Unknown',
+    roll: s.roll_number || s.roll || '-',
+    attendancePct: Number(s.attendance_pct ?? s.percentage ?? 0),
+    classesAttended: Number(s.attended ?? 0),
+    totalClasses: Number(s.total_classes ?? s.total ?? 0),
   })).sort((a: any, b: any) => b.attendancePct - a.attendancePct)
 
-  const avgAttendance = DUMMY_REPORT.length ? (DUMMY_REPORT.reduce((a: any, c: any) => a + c.attendancePct, 0) / DUMMY_REPORT.length).toFixed(1) : '0.0'
-  const atRiskCount = DUMMY_REPORT.filter((s: any) => s.attendancePct < 75).length
+  const avgAttendance = STUDENTS.length ? (STUDENTS.reduce((a: any, c: any) => a + c.attendancePct, 0) / STUDENTS.length).toFixed(1) : '0.0'
+  const atRiskCount = STUDENTS.filter((s: any) => s.attendancePct < 75).length
 
   if (isLoading) {
     return (
@@ -55,7 +56,7 @@ const FacultyCourseReport = () => {
             Detailed attendance analysis for Section <Chip label={sectionId} size="small" sx={{ fontWeight: 700 }} />
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<Download size={18} />} sx={{ borderRadius: 2, fontWeight: 700 }}>
+        <Button variant="contained" startIcon={<Download size={18} />} onClick={() => window.print()} sx={{ borderRadius: 2, fontWeight: 700 }}>
           Export PDF
         </Button>
       </Box>
@@ -70,7 +71,7 @@ const FacultyCourseReport = () => {
               </Box>
               <Box>
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>Total Students</Typography>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary' }}>{DUMMY_REPORT.length}</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary' }}>{STUDENTS.length}</Typography>
               </Box>
             </Stack>
           </Card>
@@ -116,7 +117,7 @@ const FacultyCourseReport = () => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {DUMMY_REPORT.map((s: any, index: number) => {
+            {STUDENTS.map((s: any, index: number) => {
               const color = s.attendancePct >= 80 ? '#10B981' : s.attendancePct >= 75 ? '#F59E0B' : '#EF4444';
               const statusText = s.attendancePct >= 75 ? 'Safe' : 'Critical';
               return (

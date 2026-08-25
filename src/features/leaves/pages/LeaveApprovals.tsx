@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, MenuItem, Snackbar, Alert, alpha, useTheme, Chip, Tabs, Tab,
-  Avatar, Select
+  Avatar, Select, CircularProgress
 } from '@mui/material'
 import {
   CalendarClock, CheckCircle2, Clock, XCircle, Search, UserCheck, Check, X,
   FileText,
 } from 'lucide-react'
+import { useAdminLeaves, useReviewLeave } from '../hooks/useLeaves'
 
 export interface LeaveItem {
   id: string
@@ -30,145 +31,57 @@ export interface LeaveItem {
   remarks?: string
 }
 
-const DEFAULT_LEAVE_DATA: LeaveItem[] = [
-  {
-    id: 'L-101',
-    facultyName: 'Dr. Geoffrey Hinton',
-    facultyId: 'EMP-1003',
-    facultyEmail: 'geoffrey.hinton@univ.edu',
-    facultyDept: 'AIML',
-    facultyDesignation: 'Professor & HOD',
-    type: 'Casual Leave',
-    typeCode: 'CL',
-    dates: 'Aug 25 – Aug 26, 2026',
-    days: 2,
-    status: 'Pending',
-    reason: 'Keynote presentation at National AI Research Summit',
-    substitute: 'Dr. Yann LeCun',
-    appliedOn: 'Aug 22, 2026'
-  },
-  {
-    id: 'L-102',
-    facultyName: 'Dr. Ada Lovelace',
-    facultyId: 'EMP-1002',
-    facultyEmail: 'ada.lovelace@univ.edu',
-    facultyDept: 'CSE',
-    facultyDesignation: 'Professor',
-    type: 'Sick Leave',
-    typeCode: 'SL',
-    dates: 'Aug 24, 2026',
-    days: 1,
-    status: 'Pending',
-    reason: 'Medical appointment & recovery',
-    substitute: 'Dr. Alan Turing',
-    appliedOn: 'Aug 23, 2026'
-  },
-  {
-    id: 'L-103',
-    facultyName: 'Dr. Claude Shannon',
-    facultyId: 'EMP-1005',
-    facultyEmail: 'claude.shannon@univ.edu',
-    facultyDept: 'ECE',
-    facultyDesignation: 'Professor & HOD',
-    type: 'Earned Leave',
-    typeCode: 'EL',
-    dates: 'Sep 01 – Sep 05, 2026',
-    days: 5,
-    status: 'Pending',
-    reason: 'Family annual vacation',
-    substitute: 'Dr. Barbara Liskov',
-    appliedOn: 'Aug 20, 2026'
-  },
-  {
-    id: 'L-104',
-    facultyName: 'Prof. Linus Torvalds',
-    facultyId: 'EMP-1013',
-    facultyEmail: 'linus.torvalds@univ.edu',
-    facultyDept: 'CSE',
-    facultyDesignation: 'Assistant Professor',
-    type: 'Casual Leave',
-    typeCode: 'CL',
-    dates: 'Aug 18, 2026',
-    days: 1,
-    status: 'Approved',
-    reason: 'Kernel architecture workshop',
-    substitute: 'Dr. Margaret Hamilton',
-    appliedOn: 'Aug 14, 2026',
-    approvedBy: 'Admin Office',
-    actionDate: 'Aug 15, 2026',
-    remarks: 'Approved with substitute coverage verified.'
-  },
-  {
-    id: 'L-105',
-    facultyName: 'Dr. Nikola Tesla',
-    facultyId: 'EMP-1010',
-    facultyEmail: 'nikola.tesla@univ.edu',
-    facultyDept: 'EEE',
-    facultyDesignation: 'Professor & HOD',
-    type: 'Casual Leave',
-    typeCode: 'CL',
-    dates: 'Aug 10 – Aug 12, 2026',
-    days: 3,
-    status: 'Approved',
-    reason: 'Power grid symposium',
-    substitute: 'Dr. James Watt',
-    appliedOn: 'Aug 05, 2026',
-    approvedBy: 'Principal Office',
-    actionDate: 'Aug 06, 2026',
-    remarks: 'Duty leave sanctioned.'
-  },
-  {
-    id: 'L-106',
-    facultyName: 'Dr. Arthur Casagrande',
-    facultyId: 'EMP-1012',
-    facultyEmail: 'arthur.casagrande@univ.edu',
-    facultyDept: 'CIVIL',
-    facultyDesignation: 'Professor & HOD',
-    type: 'Casual Leave',
-    typeCode: 'CL',
-    dates: 'Aug 02, 2026',
-    days: 1,
-    status: 'Rejected',
-    reason: 'Personal work during mid-term examination week',
-    substitute: 'None',
-    appliedOn: 'Jul 30, 2026',
-    approvedBy: 'Academic Dean',
-    actionDate: 'Jul 31, 2026',
-    remarks: 'Cannot grant leave during central examination duty dates.'
-  }
-]
-
-const STORAGE_KEY = 'ia_faculty_leave_requests'
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const getStoredLeaves = (): LeaveItem[] => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
-    }
-  } catch (e) {
-    console.error('Failed to parse leave storage', e)
-  }
-  return DEFAULT_LEAVE_DATA
+const TYPE_LABELS: Record<string, string> = {
+  CL: 'Casual Leave',
+  SL: 'Sick Leave',
+  EL: 'Earned Leave',
+  OD: 'On Duty',
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const saveStoredLeaves = (data: LeaveItem[]) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-    window.dispatchEvent(new Event('ia_leave_updated'))
-  } catch (e) {
-    console.error('Failed to save leave storage', e)
-  }
+const fmtDate = (iso: string) => {
+  const d = new Date(iso + 'T00:00:00')
+  return isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const LeaveApprovals: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
-  const [leaves, setLeaves] = useState<LeaveItem[]>(getStoredLeaves)
+  // ── Real API data ─────────────────────────────────────────────────
+  const { data: apiLeaves = [], isLoading } = useAdminLeaves()
+  const reviewLeave = useReviewLeave()
+
+  // Adapt API rows to the display shape used by this page
+  const leaves: LeaveItem[] = useMemo(
+    () =>
+      apiLeaves.map((r) => ({
+        id: r.id,
+        facultyName: r.faculty_name || r.faculty_id,
+        facultyId: r.faculty_id,
+        facultyEmail: '',
+        facultyDept: '',
+        facultyDesignation: '',
+        type: TYPE_LABELS[r.leave_type] || r.leave_type,
+        typeCode: r.leave_type as LeaveItem['typeCode'],
+        dates: `${fmtDate(r.from_date)} – ${fmtDate(r.to_date)}`,
+        days: r.days,
+        status:
+          r.status === 'approved'
+            ? 'Approved'
+            : r.status === 'rejected' || r.status === 'cancelled'
+              ? 'Rejected'
+              : 'Pending',
+        reason: r.reason,
+        substitute: r.substitute_name || r.substitute_faculty_id || 'None',
+        appliedOn: r.created_at ? fmtDate(r.created_at.slice(0, 10)) : '',
+        approvedBy: r.reviewer_name || undefined,
+        remarks: r.review_comment || undefined,
+      })),
+    [apiLeaves]
+  )
+
   const [tabFilter, setTabFilter] = useState<'all' | 'Pending' | 'Approved' | 'Rejected'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [filterDept, setFilterDept] = useState('All')
@@ -187,18 +100,6 @@ const LeaveApprovals: React.FC = () => {
     type: 'approve',
     remarks: ''
   })
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setLeaves(getStoredLeaves())
-    }
-    window.addEventListener('ia_leave_updated', handleUpdate)
-    window.addEventListener('storage', handleUpdate)
-    return () => {
-      window.removeEventListener('ia_leave_updated', handleUpdate)
-      window.removeEventListener('storage', handleUpdate)
-    }
-  }, [])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -248,48 +149,24 @@ const LeaveApprovals: React.FC = () => {
 
   const handleConfirmAction = () => {
     if (!actionDialog.item) return
-    const updated = leaves.map(l => {
-      if (l.id === actionDialog.item?.id) {
-        return {
-          ...l,
-          status: actionDialog.type === 'approve' ? ('Approved' as const) : ('Rejected' as const),
-          approvedBy: 'Admin Office',
-          actionDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          remarks: actionDialog.remarks || (actionDialog.type === 'approve' ? 'Sanctioned' : 'Declined')
+    reviewLeave.mutate(
+      { requestId: actionDialog.item.id, action: actionDialog.type as 'approve' | 'reject' },
+      {
+        onSuccess: () => {
+          setActionDialog({ open: false, item: null, type: 'approve', remarks: '' })
+          setSnack({
+            msg: `Leave request ${actionDialog.type === 'approve' ? 'Approved' : 'Rejected'} successfully.`,
+            severity: actionDialog.type === 'approve' ? 'success' : 'info'
+          })
+        },
+        onError: (err: any) => {
+          setSnack({
+            msg: err?.response?.data?.detail || `Failed to ${actionDialog.type} leave request.`,
+            severity: 'error'
+          })
         }
       }
-      return l
-    })
-
-    setLeaves(updated)
-    saveStoredLeaves(updated)
-
-    // Also dispatch notification to faculty notification inbox
-    try {
-      const rawNotifs = localStorage.getItem('ia_faculty_notifications')
-      const existingNotifs = rawNotifs ? JSON.parse(rawNotifs) : []
-      const newNotif = {
-        id: `notif-${Date.now()}`,
-        title: `Leave Request ${actionDialog.type === 'approve' ? 'Approved' : 'Declined'}: ${actionDialog.item.type} (${actionDialog.item.typeCode})`,
-        category: 'Approval',
-        message: `Your leave application for ${actionDialog.item.dates} (${actionDialog.item.days} days) has been ${actionDialog.type === 'approve' ? 'approved' : 'declined'} by the Admin Office. Remarks: "${actionDialog.remarks || (actionDialog.type === 'approve' ? 'Sanctioned' : 'Declined')}".`,
-        time: 'Just now',
-        read: false,
-        priority: actionDialog.type === 'approve' ? 'low' : 'high',
-        actionLabel: 'View Leave Details',
-        actionPath: '/dashboard/faculty/leave'
-      }
-      localStorage.setItem('ia_faculty_notifications', JSON.stringify([newNotif, ...existingNotifs]))
-      window.dispatchEvent(new Event('ia_faculty_notifications_updated'))
-    } catch (e) {
-      console.error('Failed to dispatch faculty notification', e)
-    }
-
-    setActionDialog({ open: false, item: null, type: 'approve', remarks: '' })
-    setSnack({
-      msg: `Leave request ${actionDialog.type === 'approve' ? 'Approved' : 'Rejected'} successfully.`,
-      severity: actionDialog.type === 'approve' ? 'success' : 'info'
-    })
+    )
   }
 
   const getStatusColor = (status: string) => {
@@ -588,7 +465,13 @@ const LeaveApprovals: React.FC = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredLeaves.length === 0 ? (
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                    <CircularProgress size={26} />
+                  </TableCell>
+                </TableRow>
+              ) : filteredLeaves.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>

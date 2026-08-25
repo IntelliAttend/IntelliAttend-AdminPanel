@@ -3,14 +3,17 @@ import {
   Box, Typography, Card, Chip, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TablePagination, Dialog, DialogContent, Button,
   LinearProgress, alpha, useTheme, IconButton, Tooltip, Grid, Tab, Tabs,
-  CircularProgress,
+  CircularProgress, Stack, Snackbar,
 } from '@mui/material'
 import {
   Eye, Calendar, Clock, MapPin, Users,
   Play, Square, X, Zap, BookOpen, TrendingUp, Activity,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useFacultySessionHistory, useFacultyAttendanceSummary } from '../hooks/useFaculty'
+import {
+  useFacultySessionHistory, useFacultyAttendanceSummary,
+  useTerminateSession, useStartSession, useFacultyTimetable,
+} from '../hooks/useFaculty'
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -40,9 +43,21 @@ const FacultySessions = () => {
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [selected, setSelected] = useState<any | null>(null)
   const [rosterTab, setRosterTab] = useState<'present' | 'absent'>('present')
+  const [startOpen, setStartOpen] = useState(false)
+  const [chosenSlot, setChosenSlot] = useState('')
+  const [snack, setSnack] = useState<string | null>(null)
+
+  const { data: timetable = [] } = useFacultyTimetable()
+  const startSession = useStartSession()
+  const terminateSession = useTerminateSession()
 
   const { data: apiData, isLoading } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
-  const sessions: any[] = apiData?.sessions || []
+  // API returns present_count/total_count; normalize for downstream rendering
+  const sessions: any[] = (apiData?.sessions || []).map((s: any) => ({
+    ...s,
+    present: s.present_count ?? 0,
+    total: s.total_count ?? 0,
+  }))
 
   const { data: sessionDetail, isLoading: detailLoading } = useFacultyAttendanceSummary(selected?.id || '')
 
@@ -81,6 +96,7 @@ const FacultySessions = () => {
         <Button
           variant="contained"
           startIcon={<Play size={15} />}
+          onClick={() => setStartOpen(true)}
           sx={{
             borderRadius: 2,
             fontWeight: 600,
@@ -167,6 +183,13 @@ const FacultySessions = () => {
                   variant="outlined"
                   size="small"
                   startIcon={<Square size={13} />}
+                  onClick={() =>
+                    terminateSession.mutate(liveSession.id, {
+                      onSuccess: () => setSnack('Session ended'),
+                      onError: () => setSnack('Failed to end session'),
+                    })
+                  }
+                  disabled={terminateSession.isPending}
                   sx={{ borderColor: '#EF4444', color: '#EF4444', fontWeight: 700, borderRadius: 2, '&:hover': { bgcolor: alpha('#EF4444', 0.08) } }}
                 >
                   End
@@ -510,6 +533,79 @@ const FacultySessions = () => {
           )
         })()}
       </AnimatePresence>
+
+      {/* ── Start Session dialog ───────────────────────────────────────────── */}
+      <Dialog open={startOpen} onClose={() => setStartOpen(false)} maxWidth="xs" fullWidth>
+        <DialogContent>
+          <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 0.5 }}>Start a Session</Typography>
+          <Typography variant="caption" color="text.secondary">
+            Pick one of today's scheduled classes to ignite attendance for.
+          </Typography>
+          {(() => {
+            const todayDay = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
+            const todays = (timetable as any[]).filter((s) => s.day_of_week === todayDay)
+            if (todays.length === 0) {
+              return (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No classes scheduled today.
+                </Typography>
+              )
+            }
+            return (
+              <Stack spacing={1} sx={{ mt: 2 }}>
+                {todays.map((slot: any) => (
+                  <Box
+                    key={slot.id}
+                    onClick={() => setChosenSlot(slot.id)}
+                    sx={{
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      p: 1.25, px: 1.5, borderRadius: 2, cursor: 'pointer',
+                      border: '1px solid',
+                      borderColor: chosenSlot === slot.id ? '#0d9488' : 'divider',
+                      bgcolor: chosenSlot === slot.id ? alpha('#0d9488', 0.06) : 'transparent',
+                      transition: 'all 0.15s',
+                      '&:hover': { borderColor: '#0d9488' },
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{slot.subject_name || slot.course_code}</Typography>
+                      <Typography variant="caption" color="text.secondary">{slot.section_id}</Typography>
+                    </Box>
+                    <Chip label={`${(slot.start_time || '').slice(0, 5)}`} size="small" variant="outlined" sx={{ fontWeight: 700 }} />
+                  </Box>
+                ))}
+              </Stack>
+            )
+          })()}
+          <Button
+            fullWidth
+            variant="contained"
+            disabled={!chosenSlot || startSession.isPending}
+            onClick={() =>
+              startSession.mutate(chosenSlot, {
+                onSuccess: () => {
+                  setStartOpen(false)
+                  setChosenSlot('')
+                  setSnack('Session started')
+                },
+                onError: () => setSnack('Failed to start session'),
+              })
+            }
+            sx={{ mt: 2, borderRadius: 2, fontWeight: 700, bgcolor: '#0d9488', '&:hover': { bgcolor: '#0f766e' } }}
+          >
+            {startSession.isPending ? 'Starting…' : 'Ignite Session'}
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Feedback snackbar ──────────────────────────────────────────────── */}
+      <Snackbar
+        open={!!snack}
+        autoHideDuration={3500}
+        onClose={() => setSnack(null)}
+        message={snack}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Box>
   )
 }

@@ -172,11 +172,18 @@ export const useFacultyReportOverview = (academicYear?: string, semester?: strin
     },
   })
 
-export const useFacultyCourseReport = (courseCode: string) =>
-  useQuery({
-    queryKey: ['faculty-course-report', courseCode],
+export const useFacultyCourseReport = (courseCode: string, sectionId?: string) =>
+  useQuery<{
+    course_code: string
+    section_id?: string | null
+    sessions: Array<Record<string, unknown>>
+    students?: Array<Record<string, unknown>>
+    day_distribution: Array<Record<string, unknown>>
+  }>({
+    queryKey: ['faculty-course-report', courseCode, sectionId],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/api/v1/faculty/reports/course/${courseCode}`)
+      const params = sectionId ? { section_id: sectionId } : {}
+      const { data } = await apiClient.get(`/api/v1/faculty/reports/course/${courseCode}`, { params })
       return data
     },
     enabled: !!courseCode,
@@ -223,26 +230,91 @@ export const useFacultyStudents = () =>
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sync')
       const rosters = data.rosters || {}
+      // attendance_stats[rosterKey][studentId] → per-student attendance summary
+      const statsByCohort = data.attendance_stats || {}
       const students: FacultyStudent[] = []
       for (const [key, roster] of Object.entries(rosters)) {
         const [sectionId, courseCode] = key.split('_')
+        const statsMap: Record<string, any> = (statsByCohort as any)?.[key] || {}
         const studentList = roster as Array<Record<string, unknown>>
         for (const s of studentList) {
+          const sid = String(s.student_id || s.id || '')
+          const stat = statsMap[sid]
           students.push({
-            student_id: String(s.student_id || s.id || ''),
+            student_id: sid,
             name: String(s.name || s.full_name || ''),
             email: String(s.email || ''),
             roll_number: String(s.roll_number || ''),
             section_id: sectionId || '',
             course_code: courseCode || '',
             subject_name: String(s.subject_name || ''),
-            attendance_pct: typeof s.attendance_pct === 'number' ? s.attendance_pct : undefined,
-          })
+            attendance_pct:
+              typeof s.attendance_pct === 'number'
+                ? s.attendance_pct
+                : typeof stat?.attendance_pct === 'number'
+                  ? stat.attendance_pct
+                  : undefined,
+            father_name: s.father_name ? String(s.father_name) : undefined,
+            father_phone: s.father_phone ? String(s.father_phone) : undefined,
+          } as FacultyStudent)
         }
       }
       return students
     },
   })
+
+// ─── Leave Hooks ──────────────────────────────────────────────────────
+
+export interface LeaveRequestItem {
+  id: string
+  leave_type: string
+  from_date: string
+  to_date: string
+  days: number
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  substitute_faculty_id?: string | null
+  review_comment?: string | null
+  reviewer_name?: string | null
+  created_at?: string | null
+}
+
+export const useMyLeaves = () =>
+  useQuery<{ requests: LeaveRequestItem[]; balances: Record<string, { used: number; total: number; remaining: number }> }>({
+    queryKey: ['faculty-leaves'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/leaves/mine')
+      return data
+    },
+  })
+
+export const useApplyLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      leave_type: string
+      from_date: string
+      to_date: string
+      reason: string
+      substitute_faculty_id?: string
+    }) => {
+      const { data } = await apiClient.post('/api/v1/faculty/leaves', payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-leaves'] }),
+  })
+}
+
+export const useCancelLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data } = await apiClient.post(`/api/v1/faculty/leaves/${requestId}/cancel`)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-leaves'] }),
+  })
+}
 
 // ─── Session / OTP Hooks ──────────────────────────────────────────────
 

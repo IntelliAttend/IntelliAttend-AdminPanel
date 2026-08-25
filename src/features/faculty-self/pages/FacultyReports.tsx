@@ -486,7 +486,12 @@ const FacultyReports = () => {
                             <Tooltip title="Send warning email to student">
                               <IconButton
                                 size="small"
-                                onClick={() => setSentName(name)}
+                                onClick={() => {
+                                  const email = s.email
+                                  if (!email) { setSentName(name); return }
+                                  window.location.href = `mailto:${email}?subject=${encodeURIComponent('Attendance Warning')}&body=${encodeURIComponent(`Dear ${name},\n\nYour attendance in ${code} is currently ${pct.toFixed(1)}%, which is below the required 75% threshold. Please attend upcoming classes regularly.\n\nRegards`) }`
+                                  setSentName(name)
+                                }}
                                 sx={{ color: '#EF4444', '&:hover': { bgcolor: alpha('#EF4444', 0.08) } }}
                               >
                                 <Mail size={15} />
@@ -612,7 +617,7 @@ const FacultyReports = () => {
           sx={{ borderRadius: 2.5, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}
           icon={<Mail size={16} />}
         >
-          Warning email sent to <strong>{sentName}</strong>
+          Email draft opened for <strong>{sentName}</strong>
         </Alert>
       </Snackbar>
     </Box>

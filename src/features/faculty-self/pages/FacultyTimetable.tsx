@@ -39,6 +39,22 @@ const FacultyTimetable = () => {
 
   const { data: rawSlots = [], isLoading } = useFacultyTimetable()
 
+  // Teaching periods only, with parsed minutes for time-range matching
+  const TEACHING_PERIODS = useMemo(
+    () =>
+      PERIOD_HEADERS.filter((p) => p.isPeriod).map((p, i) => {
+        const [start, end] = p.time.split('-').map((t) => t.trim())
+        return { key: `p${i + 1}`, label: p.name, start, end }
+      }),
+    []
+  )
+
+  const toMinutes = (hhmm?: string | null) => {
+    if (!hhmm) return null
+    const m = /^(\d{1,2}):(\d{2})/.exec(hhmm)
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null
+  }
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const TIMETABLE_DATA = useMemo(() => {
     const dayMap: Record<string, TimetableRow> = {}
@@ -56,9 +72,21 @@ const FacultyTimetable = () => {
         dayMap[day] = { day: shortDay[day], slots: {} }
       }
 
-      const slotNum = slot.slot_definition_id || slot.period_number
+      // Place by matching the slot's start time against period windows,
+      // falling back to the API-provided period number.
+      const startMin = toMinutes(slot.start_time)
+      let target = TEACHING_PERIODS.find((p) => {
+        const ps = toMinutes(p.start)
+        const pe = toMinutes(p.end)
+        return startMin != null && ps != null && pe != null && startMin >= ps && startMin < pe
+      })
+      if (!target && slot.period_number >= 1 && slot.period_number <= TEACHING_PERIODS.length) {
+        target = TEACHING_PERIODS[slot.period_number - 1]
+      }
+      if (!target) continue
+
       const subText = slot.slot_type === 'lab' ? 'Lab' : undefined
-      const facultyRoom = `${slot.faculty_name || slot.faculty_id || ''} · R: ${slot.room || slot.room_number || 'N/A'}`
+      const facultyRoom = `R: ${slot.room_id || 'N/A'}`
 
       const slotData: SlotData = {
         subject: slot.subject_code || slot.course_code || 'N/A',
@@ -67,17 +95,11 @@ const FacultyTimetable = () => {
         isLab: slot.slot_type === 'lab',
         colSpan: slot.slot_type === 'lab' ? 2 : 1,
       }
-
-      if (slotNum === 1 || slotNum === '1') dayMap[day].slots.p1 = slotData
-      else if (slotNum === 2 || slotNum === '2') dayMap[day].slots.p2 = slotData
-      else if (slotNum === 3 || slotNum === '3') dayMap[day].slots.p3 = slotData
-      else if (slotNum === 4 || slotNum === '4') dayMap[day].slots.p4 = slotData
-      else if (slotNum === 5 || slotNum === '5') dayMap[day].slots.p5 = slotData
-      else if (slotNum === 6 || slotNum === '6') dayMap[day].slots.p6 = slotData
+      dayMap[day].slots[target.key] = slotData
     }
 
     return dayOrder.filter(d => dayMap[d]).map(d => dayMap[d])
-  }, [rawSlots])
+  }, [rawSlots, TEACHING_PERIODS])
 
   const borderClr = isDark ? alpha('#fff', 0.1) : '#e6edf5'
   const breakBg = isDark ? alpha('#fff', 0.02) : '#ffffff'

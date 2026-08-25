@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogContent, DialogActions,
   TextField, MenuItem, Snackbar, Alert, Popover, alpha, useTheme, Chip, Tabs, Tab,
-  LinearProgress, IconButton, Tooltip, Select
+  LinearProgress, IconButton, Tooltip, Select, CircularProgress
 } from '@mui/material'
 import {
   Calendar, Plus, X, Trash2
@@ -12,40 +12,45 @@ import { motion } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import type { DateRange } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
+import { format, isValid } from 'date-fns'
+import { useMyLeaves, useApplyLeave, useCancelLeave, type LeaveRequestItem } from '../hooks/useFaculty'
+import { useFaculty } from '@features/faculty/hooks/useFaculty'
 
-const LEAVE_BALANCES = [
-  { label: 'Casual Leave', code: 'CL', used: 4, total: 12, color: '#0d9488' },
-  { label: 'Sick Leave', code: 'SL', used: 2, total: 10, color: '#0d9488' },
-  { label: 'Earned Leave', code: 'EL', used: 5, total: 15, color: '#0d9488' },
-]
+const LEAVE_TYPE_LABELS: Record<string, string> = {
+  CL: 'Casual Leave',
+  SL: 'Sick Leave',
+  EL: 'Earned Leave',
+}
 
-import { getStoredLeaves, saveStoredLeaves, type LeaveItem } from '@features/leaves/pages/LeaveApprovals'
+const STATUS_COLORS: Record<string, string> = {
+  approved: '#10b981',
+  pending: '#f59e0b',
+  rejected: '#ef4444',
+  cancelled: '#71717a',
+}
+
+const toISODate = (d: Date) => format(d, 'yyyy-MM-dd')
 
 const FacultyLeave = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
-  const [leaves, setLeaves] = useState<LeaveItem[]>(getStoredLeaves)
-  const [tabFilter, setTabFilter] = useState<'all' | 'Approved' | 'Pending' | 'Rejected'>('all')
+  const { data: leaveData, isLoading } = useMyLeaves()
+  const applyLeave = useApplyLeave()
+  const cancelLeave = useCancelLeave()
+  const { faculty: facultyList = [] } = useFaculty()
+
+  const requests: LeaveRequestItem[] = leaveData?.requests || []
+  const balances = leaveData?.balances || {}
+
+  const [tabFilter, setTabFilter] = useState<'all' | 'approved' | 'pending' | 'rejected'>('all')
   const [applyOpen, setApplyOpen] = useState(false)
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setLeaves(getStoredLeaves())
-    }
-    window.addEventListener('ia_leave_updated', handleUpdate)
-    window.addEventListener('storage', handleUpdate)
-    return () => {
-      window.removeEventListener('ia_leave_updated', handleUpdate)
-      window.removeEventListener('storage', handleUpdate)
-    }
-  }, [])
 
   // Apply Form State
   const [leaveType, setLeaveType] = useState<'CL' | 'SL' | 'EL'>('CL')
   const [reason, setReason] = useState('')
-  const [substitute, setSubstitute] = useState('Dr. James Smith')
+  const [substituteId, setSubstituteId] = useState('')
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
     from: new Date(),
     to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -56,53 +61,59 @@ const FacultyLeave = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const filteredLeaves = leaves.filter((l) => {
+  const balanceCards = Object.entries(balances).map(([code, b]) => ({
+    code,
+    label: LEAVE_TYPE_LABELS[code] || code,
+    used: b.used,
+    total: b.total,
+    remaining: b.remaining,
+    color: brandTeal,
+  }))
+
+  const filteredLeaves = requests.filter((l) => {
     if (tabFilter === 'all') return true
     return l.status === tabFilter
   })
+
+  const fmtDay = (d?: string) => {
+    if (!d) return ''
+    const parsed = new Date(d + 'T00:00:00')
+    return isValid(parsed) ? format(parsed, 'MMM d, yyyy') : d
+  }
 
   const handleApply = () => {
     if (!dateRange?.from) {
       setSnack({ msg: 'Please select leave dates.', severity: 'error' })
       return
     }
-
-    const typeNames: Record<string, string> = { CL: 'Casual Leave', SL: 'Sick Leave', EL: 'Earned Leave' }
-    const fromStr = dateRange.from.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    const toStr = dateRange.to ? dateRange.to.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : fromStr
-
-    const diffDays = dateRange.to ? Math.max(1, Math.round((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24)) + 1) : 1
-
-    const newLeave: LeaveItem = {
-      id: `L-${Date.now().toString().slice(-4)}`,
-      facultyName: 'Dr. Alan Turing',
-      facultyId: 'EMP-1001',
-      facultyEmail: 'alan.turing@univ.edu',
-      facultyDept: 'CSE',
-      facultyDesignation: 'Professor & HOD',
-      type: typeNames[leaveType],
-      typeCode: leaveType,
-      dates: fromStr === toStr ? fromStr : `${fromStr} – ${toStr}`,
-      days: diffDays,
-      status: 'Pending',
-      reason: reason || 'Personal reasons',
-      substitute: substitute || 'None',
-      appliedOn: 'Today'
-    }
-
-    const updated = [newLeave, ...leaves]
-    setLeaves(updated)
-    saveStoredLeaves(updated)
-    setApplyOpen(false)
-    setReason('')
-    setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+    applyLeave.mutate(
+      {
+        leave_type: leaveType,
+        from_date: toISODate(dateRange.from),
+        to_date: toISODate(dateRange.to ?? dateRange.from),
+        reason: reason.trim() || 'Personal reasons',
+        substitute_faculty_id: substituteId || undefined,
+      },
+      {
+        onSuccess: () => {
+          setApplyOpen(false)
+          setReason('')
+          setSubstituteId('')
+          setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+        },
+        onError: (err: any) => {
+          setSnack({ msg: err?.response?.data?.detail || 'Failed to submit application', severity: 'error' })
+        },
+      }
+    )
   }
 
   const handleCancelLeave = (id: string) => {
-    const updated = leaves.filter(l => l.id !== id)
-    setLeaves(updated)
-    saveStoredLeaves(updated)
-    setSnack({ msg: 'Leave application cancelled.', severity: 'success' })
+    cancelLeave.mutate(id, {
+      onSuccess: () => setSnack({ msg: 'Leave application cancelled.', severity: 'success' }),
+      onError: (err: any) =>
+        setSnack({ msg: err?.response?.data?.detail || 'Failed to cancel request', severity: 'error' }),
+    })
   }
 
   return (
@@ -145,9 +156,9 @@ const FacultyLeave = () => {
 
       {/* ── Leave Balances Strip ────────────────────────────────────── */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
-        {LEAVE_BALANCES.map((leave) => {
-          const remaining = leave.total - leave.used
-          const usedPct = Math.round((leave.used / leave.total) * 100)
+        {balanceCards.map((leave) => {
+          const remaining = Math.max(leave.total - leave.used, 0)
+          const usedPct = leave.total > 0 ? Math.round((leave.used / leave.total) * 100) : 0
 
           return (
             <Card
@@ -223,18 +234,18 @@ const FacultyLeave = () => {
           >
             <Tab
               value="all"
-              label={`All Requests (${leaves.length})`}
+              label={`All Requests (${requests.length})`}
               sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'all' ? `${brandTeal} !important` : 'text.secondary' }}
             />
             <Tab
-              value="Approved"
-              label={`Approved (${leaves.filter(l => l.status === 'Approved').length})`}
-              sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'Approved' ? `${brandTeal} !important` : 'text.secondary' }}
+              value="approved"
+              label={`Approved (${requests.filter(l => l.status === 'approved').length})`}
+              sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'approved' ? `${brandTeal} !important` : 'text.secondary' }}
             />
             <Tab
-              value="Pending"
-              label={`Pending (${leaves.filter(l => l.status === 'Pending').length})`}
-              sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, color: tabFilter === 'Pending' ? `${brandTeal} !important` : 'text.secondary' }}
+              value="pending"
+              label={`Pending (${requests.filter(l => l.status === 'pending').length})`}
+              sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, color: tabFilter === 'pending' ? `${brandTeal} !important` : 'text.secondary' }}
             />
           </Tabs>
         </Box>
@@ -244,21 +255,11 @@ const FacultyLeave = () => {
           <Table>
             <TableHead sx={{ bgcolor: headerBg }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
-                  Leave Type
-                </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
-                  Dates & Duration
-                </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
-                  Substitute Faculty
-                </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
-                  Reason
-                </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
-                  Status
-                </TableCell>
+                {['Leave Type', 'Dates & Duration', 'Substitute Faculty', 'Reason', 'Status'].map((h) => (
+                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                    {h}
+                  </TableCell>
+                ))}
                 <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
                   Action
                 </TableCell>
@@ -266,10 +267,19 @@ const FacultyLeave = () => {
             </TableHead>
 
             <TableBody>
-              {filteredLeaves.map((req) => {
-                const isApproved = req.status === 'Approved'
-                const isPending = req.status === 'Pending'
-                const statusColor = isApproved ? '#10b981' : isPending ? '#f59e0b' : '#ef4444'
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                    <CircularProgress size={24} />
+                  </TableCell>
+                </TableRow>
+              )}
+
+              {!isLoading && filteredLeaves.map((req) => {
+                const statusColor = STATUS_COLORS[req.status] || '#71717a'
+                const subName = req.substitute_faculty_id
+                  ? facultyList.find((f) => f.id === req.substitute_faculty_id)?.full_name || req.substitute_faculty_id
+                  : 'None'
 
                 return (
                   <TableRow
@@ -284,7 +294,7 @@ const FacultyLeave = () => {
                     <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <Chip
-                          label={req.typeCode}
+                          label={req.leave_type}
                           size="small"
                           sx={{
                             height: 20,
@@ -297,7 +307,7 @@ const FacultyLeave = () => {
                           }}
                         />
                         <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                          {req.type}
+                          {LEAVE_TYPE_LABELS[req.leave_type] || req.leave_type}
                         </Typography>
                       </Box>
                     </TableCell>
@@ -305,7 +315,7 @@ const FacultyLeave = () => {
                     {/* Dates */}
                     <TableCell sx={{ py: 1.5 }}>
                       <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>
-                        {req.dates}
+                        {fmtDay(req.from_date)} – {fmtDay(req.to_date)}
                       </Typography>
                       <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
                         {req.days} {req.days === 1 ? 'day' : 'days'}
@@ -315,7 +325,7 @@ const FacultyLeave = () => {
                     {/* Substitute */}
                     <TableCell sx={{ py: 1.5 }}>
                       <Typography variant="body2" sx={{ fontSize: '0.82rem', color: 'text.primary', fontWeight: 500 }}>
-                        {req.substitute}
+                        {subName}
                       </Typography>
                     </TableCell>
 
@@ -328,20 +338,23 @@ const FacultyLeave = () => {
 
                     {/* Status Dot */}
                     <TableCell sx={{ py: 1.5 }}>
-                      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                        <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: statusColor, flexShrink: 0 }} />
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: statusColor, fontSize: '0.74rem' }}>
-                          {req.status}
-                        </Typography>
-                      </Box>
+                      <Tooltip title={req.review_comment || ''}>
+                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                          <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: statusColor, flexShrink: 0 }} />
+                          <Typography variant="caption" sx={{ fontWeight: 600, color: statusColor, fontSize: '0.74rem', textTransform: 'capitalize' }}>
+                            {req.status}
+                          </Typography>
+                        </Box>
+                      </Tooltip>
                     </TableCell>
 
                     {/* Action */}
                     <TableCell align="right" sx={{ py: 1.5 }}>
-                      {isPending ? (
+                      {req.status === 'pending' ? (
                         <Tooltip title="Cancel Request">
                           <IconButton
                             size="small"
+                            disabled={cancelLeave.isPending}
                             onClick={() => handleCancelLeave(req.id)}
                             sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444', bgcolor: alpha('#ef4444', 0.08) } }}
                           >
@@ -358,7 +371,7 @@ const FacultyLeave = () => {
                 )
               })}
 
-              {filteredLeaves.length === 0 && (
+              {!isLoading && filteredLeaves.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
                     <Typography variant="body2" color="text.secondary">
@@ -402,9 +415,11 @@ const FacultyLeave = () => {
               fullWidth
               sx={{ borderRadius: 1.5, fontSize: '0.85rem' }}
             >
-              <MenuItem value="CL" sx={{ fontSize: '0.85rem' }}>Casual Leave (CL) — 8 days left</MenuItem>
-              <MenuItem value="SL" sx={{ fontSize: '0.85rem' }}>Sick Leave (SL) — 8 days left</MenuItem>
-              <MenuItem value="EL" sx={{ fontSize: '0.85rem' }}>Earned Leave (EL) — 10 days left</MenuItem>
+              {balanceCards.map(({ code, label, remaining }) => (
+                <MenuItem key={code} value={code} sx={{ fontSize: '0.85rem' }}>
+                  {label} ({code}) — {remaining} days left
+                </MenuItem>
+              ))}
             </Select>
           </Box>
 
@@ -509,15 +524,17 @@ const FacultyLeave = () => {
             <TextField
               select
               size="small"
-              value={substitute}
-              onChange={(e) => setSubstitute(e.target.value)}
+              value={substituteId}
+              onChange={(e) => setSubstituteId(e.target.value)}
               fullWidth
               slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
             >
-              <MenuItem value="Dr. James Smith" sx={{ fontSize: '0.85rem' }}>Dr. James Smith (Machine Learning)</MenuItem>
-              <MenuItem value="Prof. Alan Turing" sx={{ fontSize: '0.85rem' }}>Prof. Alan Turing (Data Structures)</MenuItem>
-              <MenuItem value="Dr. Maria Garcia" sx={{ fontSize: '0.85rem' }}>Dr. Maria Garcia (Digital Logic)</MenuItem>
-              <MenuItem value="None" sx={{ fontSize: '0.85rem' }}>None / Self Arranged</MenuItem>
+              <MenuItem value="" sx={{ fontSize: '0.85rem' }}>None / Self Arranged</MenuItem>
+              {(facultyList as any[]).map((f) => (
+                <MenuItem key={f.id} value={f.id} sx={{ fontSize: '0.85rem' }}>
+                  {f.full_name}{f.designation ? ` (${f.designation})` : ''}
+                </MenuItem>
+              ))}
             </TextField>
           </Box>
 
@@ -545,10 +562,12 @@ const FacultyLeave = () => {
           </Button>
           <Button
             variant="contained"
+            disabled={applyLeave.isPending}
+            startIcon={applyLeave.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
             onClick={handleApply}
             sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
           >
-            Submit Application
+            {applyLeave.isPending ? 'Submitting…' : 'Submit Application'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -10,7 +10,7 @@ import {
   ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
 } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession } from '../hooks/useFaculty'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultySessionHistory } from '../hooks/useFaculty'
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
@@ -38,6 +38,7 @@ const FacultyResources = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const { data: privateResources = [] } = useFacultyResources('faculty_private')
+  const { data: sessionHistoryData } = useFacultySessionHistory(10, 0)
   const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
   const deleteMutation = useFacultyDeleteResource()
@@ -56,13 +57,20 @@ const FacultyResources = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
+  // type_label is not part of the API payload — derive it from the file extension
+  const typeLabelOf = (r: any): string =>
+    r?.type_label || (String(r?.file_name || '').split('.').pop() || 'file').toUpperCase()
+
+  const activeSessions = (sessionHistoryData?.sessions || [])
+    .filter((s: any) => s.status === 'ACTIVE' || s.status === 'active')
+
   const filteredResources = useMemo(() => {
     return resources.filter((r) => {
       if (tabFilter !== 'all' && r.scope !== tabFilter) return false
-      if (typeFilter !== 'all' && r.type_label !== typeFilter) return false
+      if (typeFilter !== 'all' && typeLabelOf(r) !== typeFilter) return false
       if (search) {
         const q = search.toLowerCase()
-        return r.file_name.toLowerCase().includes(q) || r.type_label.toLowerCase().includes(q)
+        return r.file_name.toLowerCase().includes(q) || typeLabelOf(r).toLowerCase().includes(q)
       }
       return true
     })
@@ -74,7 +82,12 @@ const FacultyResources = () => {
   const handleCopyUrl = async (id: string) => {
     try {
       const result = await presignedUrlMutation.mutateAsync(id)
-      navigator.clipboard.writeText(result.presigned_url || result.url || `https://docs.intelliattend.com/shared/${id}`)
+      const url = result.presigned_url || result.url
+      if (!url) {
+        setSnack({ msg: 'No shareable URL available for this file', severity: 'error' })
+        return
+      }
+      navigator.clipboard.writeText(url)
       setSnack({ msg: 'Shareable URL copied to clipboard!', severity: 'success' })
     } catch {
       setSnack({ msg: 'Failed to generate shareable URL', severity: 'error' })
@@ -298,14 +311,14 @@ const FacultyResources = () => {
                     <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center' }}>
-                          {getFileIcon(r.type_label)}
+                          {getFileIcon(typeLabelOf(r))}
                         </Box>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }} noWrap>
                             {r.file_name}
                           </Typography>
                           <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                            {r.type_label} · ID: {r.id}
+                            {typeLabelOf(r)} · ID: {r.id}
                           </Typography>
                         </Box>
                       </Box>
@@ -487,23 +500,31 @@ const FacultyResources = () => {
                   {pushOpen.file_name}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {formatSize(pushOpen.file_size)} · {pushOpen.type_label}
+                  {formatSize(pushOpen.file_size)} · {typeLabelOf(pushOpen)}
                 </Typography>
               </Box>
 
-              <TextField
-                select
-                size="small"
-                label="Target SmartBoard Classroom"
-                value={selectedSession}
-                onChange={(e) => setSelectedSession(e.target.value)}
-                fullWidth
-                slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
-              >
-                <MenuItem value="CS401-A" sx={{ fontSize: '0.85rem' }}>Room 402 — Machine Learning (CSE-AIML-A)</MenuItem>
-                <MenuItem value="DS302-A" sx={{ fontSize: '0.85rem' }}>Room 105 — Data Structures (DS-A)</MenuItem>
-                <MenuItem value="EC201-B" sx={{ fontSize: '0.85rem' }}>Room 203 — Digital Logic (ECE-B)</MenuItem>
-              </TextField>
+                <TextField
+                  select
+                  size="small"
+                  label="Target Active Session"
+                  value={selectedSession}
+                  onChange={(e) => setSelectedSession(e.target.value)}
+                  fullWidth
+                  slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
+                >
+                  {activeSessions.length === 0 ? (
+                    <MenuItem value="" disabled sx={{ fontSize: '0.85rem' }}>
+                      No active sessions right now
+                    </MenuItem>
+                  ) : (
+                    activeSessions.map((s: any) => (
+                      <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.85rem' }}>
+                        {s.course_code} — {s.section_id}
+                      </MenuItem>
+                    ))
+                  )}
+                </TextField>
             </>
           )}
         </DialogContent>
