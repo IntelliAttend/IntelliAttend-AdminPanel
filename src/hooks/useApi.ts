@@ -404,7 +404,9 @@ export const useSmartBoards = () =>
   useQuery<SmartBoardRecord[]>({
     queryKey: ['admin', 'smartboards'],
     queryFn: async () => {
+      console.log('[SmartBoards] fetching…');
       const { data } = await apiClient.get('/api/v2/admin/smartboards');
+      console.log('[SmartBoards] response:', Array.isArray(data) ? `array(${data.length})` : `${typeof data}: ${JSON.stringify(data).slice(0, 200)}`);
       return assertArray<SmartBoardRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 60_000,
