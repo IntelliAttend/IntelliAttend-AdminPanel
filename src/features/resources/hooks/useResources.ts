@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 import type { ResourceItem, ResourceUploadResponse, PresignedUrlResponse, ResourceActionResponse, PushResponse } from '../types'
 
 export const useMyResources = () =>
@@ -7,7 +8,7 @@ export const useMyResources = () =>
     queryKey: ['my-resources'],
     queryFn: async () => {
       const { data } = await apiClient.get<ResourceItem[]>('/api/v1/resources/my-resources')
-      return data
+      return assertArray<ResourceItem>(data, 'src/features/resources/hooks/useResources.ts');
     },
   })
 
@@ -16,7 +17,7 @@ export const useCollegeResources = () =>
     queryKey: ['college-resources'],
     queryFn: async () => {
       const { data } = await apiClient.get<ResourceItem[]>('/api/v1/resources/college-resources')
-      return data
+      return assertArray<ResourceItem>(data, 'src/features/resources/hooks/useResources.ts');
     },
   })
 

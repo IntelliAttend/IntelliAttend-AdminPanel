@@ -47,7 +47,7 @@ export const useHodStudents = (limit = 100, offset = 0) =>
     queryKey: ['hod', 'students', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/students', { params: { limit, offset } })
-      return data
+      return assertArray<DepartmentStudent>(data, 'src/features/hod/hooks/useHod.ts');
     },
     staleTime: 120_000,
   })
@@ -57,7 +57,7 @@ export const useHodFaculty = (limit = 100, offset = 0) =>
     queryKey: ['hod', 'faculty', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/faculty', { params: { limit, offset } })
-      return data
+      return assertArray<DepartmentFaculty>(data, 'src/features/hod/hooks/useHod.ts');
     },
     staleTime: 120_000,
   })
@@ -67,7 +67,7 @@ export const useHodAllocations = (filters?: Record<string, unknown>) =>
     queryKey: ['hod', 'allocations', filters],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/allocations', { params: filters })
-      return data
+      return assertArray<DepartmentAllocation>(data, 'src/features/hod/hooks/useHod.ts');
     },
     staleTime: 60_000,
   })
@@ -77,7 +77,7 @@ export const useHodSessions = (limit = 50, offset = 0) =>
     queryKey: ['hod', 'sessions', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/sessions', { params: { limit, offset } })
-      return data
+      return assertArray<DepartmentSession>(data, 'src/features/hod/hooks/useHod.ts');
     },
     refetchInterval: 30_000,
   })
@@ -88,7 +88,7 @@ export const useHodTimetable = (weekStart?: string) =>
     queryFn: async () => {
       const params = weekStart ? { week_start: weekStart } : {}
       const { data } = await apiClient.get('/api/v1/hod/timetable', { params })
-      return data
+      return assertArray<DepartmentTimetableSlot>(data, 'src/features/hod/hooks/useHod.ts');
     },
   })
 

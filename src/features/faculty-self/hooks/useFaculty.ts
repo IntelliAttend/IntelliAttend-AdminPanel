@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 import type {
   AbsentStreak,
   AtRiskStudent,
@@ -65,7 +66,7 @@ export const useFacultyResources = (scope: string = 'faculty_private') =>
     queryKey: ['faculty-resources', scope],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/resources', { params: { scope } })
-      return data
+      return assertArray<ResourceItem>(data, 'src/features/faculty-self/hooks/useFaculty.ts');
     },
   })
 
@@ -74,7 +75,7 @@ export const useFacultyCollegeResources = () =>
     queryKey: ['faculty-college-resources'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/college-resources')
-      return data
+      return assertArray<ResourceItem>(data, 'src/features/faculty-self/hooks/useFaculty.ts');
     },
   })
 

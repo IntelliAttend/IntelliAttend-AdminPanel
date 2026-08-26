@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 import type { ResourceItem, ResourceActionResponse, PresignedUrlResponse } from '../types'
 
 interface AdminListParams {
@@ -21,7 +22,7 @@ export const useAdminAllResources = (params: AdminListParams = {}) =>
       const { data } = await apiClient.get<ResourceItem[]>('/api/v1/resources/admin/all', {
         params: queryParams,
       })
-      return data
+      return assertArray<ResourceItem>(data, 'src/features/resources/hooks/useAdminResources.ts');
     },
   })
 

@@ -173,7 +173,7 @@ export const useStudents = (limit = 100, offset = 0) =>
       const { data } = await apiClient.get('/api/v2/admin/students', {
         params: { limit, offset },
       });
-      return data;
+      return assertArray<StudentRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 120_000,
   });
@@ -198,7 +198,7 @@ export const useFaculty = (limit = 100, offset = 0) =>
       const { data } = await apiClient.get('/api/v2/admin/faculties', {
         params: { limit, offset },
       });
-      return data;
+      return assertArray<FacultyRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 120_000,
   });
@@ -259,7 +259,7 @@ export const useAttendanceTrends = (days = 30) =>
       const { data } = await apiClient.get('/api/v2/admin/dashboard/attendance-trends', {
         params: { days },
       });
-      return data;
+      return assertArray<AttendanceTrend>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 60_000,
   });
@@ -269,7 +269,7 @@ export const useTimetableSlots = () =>
     queryKey: ['admin', 'timetable-slots'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/timetable-slots');
-      return data;
+      return assertArray<TimetableSlot>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
@@ -281,7 +281,7 @@ export const useSecurityEvents = (limit = 50) =>
       const { data } = await apiClient.get('/api/v1/admin/security/events', {
         params: { limit },
       });
-      return data;
+      return assertArray<SecurityEvent>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 30_000,
   });
@@ -324,7 +324,7 @@ export const useRooms = () =>
     queryKey: ['admin', 'rooms'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/rooms');
-      return data;
+      return assertArray<RoomRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
@@ -405,7 +405,7 @@ export const useSmartBoards = () =>
     queryKey: ['admin', 'smartboards'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/smartboards');
-      return data;
+      return assertArray<SmartBoardRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 60_000,
   });
@@ -694,7 +694,7 @@ export const useSections = () =>
     queryKey: ['admin', 'sections'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/sections');
-      return data;
+      return assertArray<SectionRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
@@ -827,7 +827,7 @@ export const useEnrollments = (params?: { section_id?: string; course_code?: str
     queryKey: ['admin', 'enrollments', params],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/enrollments', { params });
-      return data;
+      return assertArray<EnrollmentRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 120_000,
   });
@@ -846,7 +846,7 @@ export const useDepartments = () =>
     queryKey: ['admin', 'departments'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/departments');
-      return data;
+      return assertArray<DepartmentRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
@@ -1071,7 +1071,7 @@ export const useRegulations = () =>
     queryKey: ['syllabus', 'regulations'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/syllabus/regulations');
-      return data;
+      return assertArray<RegulationRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
@@ -1097,7 +1097,7 @@ export const useSemesterSyllabus = (semesterNumber: number, regulation = 'R22') 
       const { data } = await apiClient.get(`/api/v2/syllabus/semester/${semesterNumber}`, {
         params: { regulation },
       });
-      return data;
+      return assertArray<any>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 120_000,
   });
@@ -1110,7 +1110,7 @@ export const useTopicCompletions = (courseCode: string | undefined, sectionId: s
       const { data } = await apiClient.get(`/api/v2/syllabus/subjects/${courseCode}/completion`, {
         params: { section_id: sectionId },
       });
-      return data;
+      return assertArray<TopicCompletionRecord>(data, 'src/hooks/useApi.ts');
     },
     enabled: !!courseCode && !!sectionId,
     refetchInterval: 30_000,
@@ -1253,7 +1253,7 @@ export const useFacultyList = () =>
     queryKey: ['admin', 'faculty', 'list'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/faculties', { params: { limit: 500 } });
-      return data;
+      return assertArray<FacultyRecord>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 300_000,
   });
