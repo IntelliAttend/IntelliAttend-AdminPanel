@@ -18,6 +18,8 @@ import { auth } from './firebase';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
+console.log('[ENV] VITE_API_BASE_URL =', JSON.stringify(import.meta.env.VITE_API_BASE_URL), '→ resolved:', BASE_URL);
+
 const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 15_000,
@@ -36,7 +38,8 @@ apiClient.interceptors.request.use((config) => {
 // ── Response interceptor: handle errors globally ───────────────────────────
 apiClient.interceptors.response.use(
   (response) => {
-    console.log(`[API] ${response.config.method?.toUpperCase()} ${response.config.url} → ${response.status}`, Array.isArray(response.data) ? `array(${response.data.length})` : typeof response.data);
+    const fullUrl = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
+    console.log(`[API] ${response.config.method?.toUpperCase()} ${fullUrl} → ${response.status}`, Array.isArray(response.data) ? `array(${response.data.length})` : typeof response.data, response.headers['content-type'] || '');
     return response;
   },
   (error) => {
