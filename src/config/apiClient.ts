@@ -35,7 +35,10 @@ apiClient.interceptors.request.use((config) => {
 
 // ── Response interceptor: handle errors globally ───────────────────────────
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.log(`[API] ${response.config.method?.toUpperCase()} ${response.config.url} → ${response.status}`, Array.isArray(response.data) ? `array(${response.data.length})` : typeof response.data);
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
@@ -64,7 +67,7 @@ apiClient.interceptors.response.use(
     // a contextual "access denied" message inline.
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default apiClient;
