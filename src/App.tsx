@@ -334,7 +334,7 @@ function App() {
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
                 <Route path="smartboards/media-push" element={<MediaPush />} />
                 <Route path="smartboards/download"  element={<SmartBoardDownload />} />
-                <Route path="updates"              element={<UpdateManagement />} />
+                <Route path="updates"               element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
                 <Route path="rooms"                 element={<RoomManagement />} />
@@ -454,7 +454,7 @@ function App() {
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
                 <Route path="smartboards/media-push" element={<MediaPush />} />
-                <Route path="updates"              element={<UpdateManagement />} />
+                <Route path="updates"               element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
                 <Route path="rooms"                 element={<RoomManagement />} />
