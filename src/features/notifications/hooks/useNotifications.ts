@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 import { useNotificationStore } from '../store/notificationStore'
 import type {
   NotificationMaster,
@@ -147,7 +148,7 @@ export const useNotificationPreferences = () =>
       const { data } = await apiClient.get<NotificationPreference[]>(
         '/api/v1/notifications/preferences',
       )
-      return data
+      return assertArray<NotificationPreference>(data, 'src/features/notifications/hooks/useNotifications.ts');
     },
   })
 

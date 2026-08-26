@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 import type { AttendanceDetail, AttendanceSummary, StudentProfile, StudentResourceItem, StudentTimetableSlot } from '../types'
 
 export const useStudentProfile = () =>
@@ -17,7 +18,7 @@ export const useStudentTimetable = (weekStart?: string) =>
     queryFn: async () => {
       const params = weekStart ? { week_start: weekStart } : {}
       const { data } = await apiClient.get('/api/v1/student/timetable', { params })
-      return data
+      return assertArray<StudentTimetableSlot>(data, 'src/features/student-self/hooks/useStudent.ts');
     },
   })
 
@@ -26,7 +27,7 @@ export const useStudentAttendance = () =>
     queryKey: ['student-attendance'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/student/attendance')
-      return data
+      return assertArray<AttendanceSummary>(data, 'src/features/student-self/hooks/useStudent.ts');
     },
   })
 
@@ -36,7 +37,7 @@ export const useStudentAttendanceDetail = (courseCode?: string) =>
     queryFn: async () => {
       const params = courseCode ? { course_code: courseCode } : {}
       const { data } = await apiClient.get('/api/v1/student/attendance/detail', { params })
-      return data
+      return assertArray<AttendanceDetail>(data, 'src/features/student-self/hooks/useStudent.ts');
     },
   })
 
@@ -45,7 +46,7 @@ export const useStudentResources = () =>
     queryKey: ['student-resources'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/student/resources')
-      return data
+      return assertArray<StudentResourceItem>(data, 'src/features/student-self/hooks/useStudent.ts');
     },
   })
 
