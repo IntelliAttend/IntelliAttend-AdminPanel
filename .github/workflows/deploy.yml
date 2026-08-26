@@ -33,36 +33,15 @@ jobs:
             exit 1
           fi
 
-  resolve-env:
-    name: Resolve environment URLs
-    runs-on: ubuntu-latest
-    outputs:
-      api_base_url: ${{ steps.env.outputs.api_base_url }}
-      ws_url: ${{ steps.env.outputs.ws_url }}
-      environment_label: ${{ steps.env.outputs.environment_label }}
-    steps:
-      - id: env
-        run: |
-          if [ "${{ github.ref_name }}" = "school-main" ]; then
-            echo "api_base_url=${{ secrets.VITE_API_BASE_URL }}"       >> "$GITHUB_OUTPUT"
-            echo "ws_url=${{ secrets.VITE_WS_URL }}"                   >> "$GITHUB_OUTPUT"
-            echo "environment_label=production"                        >> "$GITHUB_OUTPUT"
-          else
-            # school-dev → dev backend (local MacBook stack behind api-dev…)
-            echo "api_base_url=${{ vars.VITE_API_BASE_URL_DEV }}"      >> "$GITHUB_OUTPUT"
-            echo "ws_url=${{ vars.VITE_WS_URL_DEV }}"                  >> "$GITHUB_OUTPUT"
-            echo "environment_label=development"                       >> "$GITHUB_OUTPUT"
-          fi
-
   build-and-deploy:
-    needs: [guard, resolve-env]
+    needs: [guard]
     if: always() && !failure() && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: read
       deployments: write
     environment:
-      name: ${{ needs.resolve-env.outputs.environment_label }}
+      name: ${{ github.ref_name == 'school-main' && 'production' || 'development' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -74,19 +53,35 @@ jobs:
 
       - run: npm ci
 
+      # Secrets are read directly here — GitHub Actions masks them in job
+      # outputs, so the previous resolve-env job lost them.
       - name: Create .env.production (branch-aware)
         run: |
-          cat > .env.production << EOF
-          VITE_API_BASE_URL=${{ needs.resolve-env.outputs.api_base_url }}
-          VITE_WS_URL=${{ needs.resolve-env.outputs.ws_url }}
-          VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
-          EOF
-          echo "Building for environment: ${{ needs.resolve-env.outputs.environment_label }}"
+          if [ "${{ github.ref_name }}" = "school-main" ]; then
+            cat > .env.production << EOF
+            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+            VITE_WS_URL=${{ secrets.VITE_WS_URL }}
+            VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
+            VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+            VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+            VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+            VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+            VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
+            EOF
+            echo "✅ Building PRODUCTION (school-main) → ${{ secrets.VITE_API_BASE_URL }}"
+          else
+            cat > .env.production << EOF
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL_DEV }}
+            VITE_WS_URL=${{ vars.VITE_WS_URL_DEV }}
+            VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
+            VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+            VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+            VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+            VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+            VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
+            EOF
+            echo "✅ Building DEVELOPMENT (school-dev) → ${{ vars.VITE_API_BASE_URL_DEV }}"
+          fi
 
       - run: npm run build
 
