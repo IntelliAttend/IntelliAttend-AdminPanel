@@ -1,6 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
-import type { AttendanceSummaryData, FacultyCohort, ResourceItem, TimetableSlot } from '../types'
+import type {
+  AbsentStreak,
+  AtRiskStudent,
+  AttendanceSummaryData,
+  FacultyCohort,
+  FacultyReportOverview,
+  FacultyStudent,
+  ResourceItem,
+  SessionStartResponse,
+  SessionStateInfo,
+  TimetableSlot,
+  TopStudent,
+} from '../types'
 
 export const useFacultyProfile = () =>
   useQuery({
@@ -20,13 +32,31 @@ export const useFacultyCohorts = () =>
     },
   })
 
+const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+// Normalize day_of_week which may be an integer (1-7), full name, or abbreviation
+const normalizeDay = (d: any): string => {
+  if (typeof d === 'number') return DAY_NAMES[d - 1] || ''
+  if (typeof d === 'string') {
+    const idx = DAY_NAMES.findIndex((n) => n.startsWith(d.toLowerCase()))
+    return idx >= 0 ? DAY_NAMES[idx] : d.toLowerCase()
+  }
+  return ''
+}
+
 export const useFacultyTimetable = (weekStart?: string) =>
   useQuery<TimetableSlot[]>({
     queryKey: ['faculty-timetable', weekStart],
     queryFn: async () => {
       const params = weekStart ? { week_start: weekStart } : {}
       const { data } = await apiClient.get('/api/v1/faculty/timetable', { params })
-      return data
+      const rows = Array.isArray(data) ? data : data?.slots || []
+      return rows.map((s: any) => ({
+        ...s,
+        day_of_week: normalizeDay(s.day_of_week),
+        start_time: typeof s.start_time === 'string' ? s.start_time.slice(0, 5) : s.start_time,
+        end_time: typeof s.end_time === 'string' ? s.end_time.slice(0, 5) : s.end_time,
+      }))
     },
   })
 
@@ -127,3 +157,212 @@ export const useFacultyAttendanceSummary = (sessionId: string) =>
     },
     enabled: !!sessionId,
   })
+
+// ─── Reports Hooks ─────────────────────────────────────────────────────
+
+export const useFacultyReportOverview = (academicYear?: string, semester?: string) =>
+  useQuery<FacultyReportOverview>({
+    queryKey: ['faculty-report-overview', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/overview', { params })
+      return data
+    },
+  })
+
+export const useFacultyCourseReport = (courseCode: string, sectionId?: string) =>
+  useQuery<{
+    course_code: string
+    section_id?: string | null
+    sessions: Array<Record<string, unknown>>
+    students?: Array<Record<string, unknown>>
+    day_distribution: Array<Record<string, unknown>>
+  }>({
+    queryKey: ['faculty-course-report', courseCode, sectionId],
+    queryFn: async () => {
+      const params = sectionId ? { section_id: sectionId } : {}
+      const { data } = await apiClient.get(`/api/v1/faculty/reports/course/${courseCode}`, { params })
+      return data
+    },
+    enabled: !!courseCode,
+  })
+
+export const useFacultyAtRiskStudents = (academicYear?: string, semester?: string) =>
+  useQuery<AtRiskStudent[]>({
+    queryKey: ['faculty-at-risk', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/students/at-risk', { params })
+      return data.students || data || []
+    },
+  })
+
+export const useFacultyTopStudents = (academicYear?: string, semester?: string) =>
+  useQuery<TopStudent[]>({
+    queryKey: ['faculty-top-students', academicYear, semester],
+    queryFn: async () => {
+      const params: Record<string, string> = {}
+      if (academicYear) params.academic_year = academicYear
+      if (semester) params.semester = semester
+      const { data } = await apiClient.get('/api/v1/faculty/reports/students/top', { params })
+      return data.students || data || []
+    },
+  })
+
+export const useFacultyAbsentStreak = (minStreak = 3) =>
+  useQuery<AbsentStreak[]>({
+    queryKey: ['faculty-absent-streak', minStreak],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/reports/streak', { params: { min_streak: minStreak } })
+      return data.students || data || []
+    },
+  })
+
+// ─── Students from Roster (derived from sync) ─────────────────────────
+
+export const useFacultyStudents = () =>
+  useQuery<FacultyStudent[]>({
+    queryKey: ['faculty-students'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/sync')
+      const rosters = data.rosters || {}
+      // attendance_stats[rosterKey][studentId] → per-student attendance summary
+      const statsByCohort = data.attendance_stats || {}
+      const students: FacultyStudent[] = []
+      for (const [key, roster] of Object.entries(rosters)) {
+        const [sectionId, courseCode] = key.split('_')
+        const statsMap: Record<string, any> = (statsByCohort as any)?.[key] || {}
+        const studentList = roster as Array<Record<string, unknown>>
+        for (const s of studentList) {
+          const sid = String(s.student_id || s.id || '')
+          const stat = statsMap[sid]
+          students.push({
+            student_id: sid,
+            name: String(s.name || s.full_name || ''),
+            email: String(s.email || ''),
+            roll_number: String(s.roll_number || ''),
+            section_id: sectionId || '',
+            course_code: courseCode || '',
+            subject_name: String(s.subject_name || ''),
+            attendance_pct:
+              typeof s.attendance_pct === 'number'
+                ? s.attendance_pct
+                : typeof stat?.attendance_pct === 'number'
+                  ? stat.attendance_pct
+                  : undefined,
+            father_name: s.father_name ? String(s.father_name) : undefined,
+            father_phone: s.father_phone ? String(s.father_phone) : undefined,
+          } as FacultyStudent)
+        }
+      }
+      return students
+    },
+  })
+
+// ─── Leave Hooks ──────────────────────────────────────────────────────
+
+export interface LeaveRequestItem {
+  id: string
+  leave_type: string
+  from_date: string
+  to_date: string
+  days: number
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  substitute_faculty_id?: string | null
+  review_comment?: string | null
+  reviewer_name?: string | null
+  created_at?: string | null
+}
+
+export const useMyLeaves = () =>
+  useQuery<{ requests: LeaveRequestItem[]; balances: Record<string, { used: number; total: number; remaining: number }> }>({
+    queryKey: ['faculty-leaves'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/leaves/mine')
+      return data
+    },
+  })
+
+export const useApplyLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      leave_type: string
+      from_date: string
+      to_date: string
+      reason: string
+      substitute_faculty_id?: string
+    }) => {
+      const { data } = await apiClient.post('/api/v1/faculty/leaves', payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-leaves'] }),
+  })
+}
+
+export const useCancelLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data } = await apiClient.post(`/api/v1/faculty/leaves/${requestId}/cancel`)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-leaves'] }),
+  })
+}
+
+// ─── Session / OTP Hooks ──────────────────────────────────────────────
+
+export const useStartSession = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (slotId: string) => {
+      const { data } = await apiClient.post<SessionStartResponse>('/api/v1/faculty/start_session', { slot_id: slotId })
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+    },
+  })
+}
+
+export const useRefreshOtp = () =>
+  useMutation({
+    mutationFn: async (sessionId: string) => {
+      const { data } = await apiClient.post<SessionStartResponse>('/api/v1/faculty/refresh_otp', { session_id: sessionId })
+      return data
+    },
+  })
+
+export const useCurrentSessionState = () =>
+  useQuery<SessionStateInfo>({
+    queryKey: ['faculty-current-session'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<SessionStateInfo>('/api/v1/session/current-state')
+      return data
+    },
+    refetchInterval: (query) => {
+      if (query.state.data?.state === 'idle' || query.state.data?.state === 'closed') return false
+      return 3000
+    },
+    retry: false,
+    throwOnError: false,
+  })
+
+export const useTerminateSession = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const { data } = await apiClient.post('/api/v1/session/terminate', { session_id: sessionId })
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+    },
+  })
+}

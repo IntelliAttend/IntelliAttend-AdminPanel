@@ -109,26 +109,13 @@ export const usePushToSection = () =>
     },
   })
 
-export const useActiveSessions = () =>
+export const useActiveSessionsForPush = () =>
   useQuery<{ id: string; section_id: string; course_code: string; status: string }[]>({
-    queryKey: ['active-sessions'],
+    queryKey: ['active-sessions-for-push'],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/sessions', {
-        params: { status: 'active', limit: 50 },
-      })
-      return data.sessions || data || []
+      const { data } = await apiClient.get('/api/v2/admin/sessions/active')
+      return data || []
     },
-    enabled: false,
-  })
-
-export const useSections = () =>
-  useQuery<{ id: string; name: string }[]>({
-    queryKey: ['sections-list'],
-    queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/classes/sections')
-      return data.sections || data || []
-    },
-    enabled: false,
   })
 
 export const useCourses = () =>

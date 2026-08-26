@@ -1,4 +1,4 @@
-import { useAuthStore } from '@features/auth/store/authStore'
+import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Box, CircularProgress } from '@mui/material'
 
@@ -8,11 +8,17 @@ interface ProtectedRouteProps {
   requiredAxis?: string
 }
 
-export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const { user, loading } = useAuthStore()
+export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) => {
+  // authReady is the critical guard: it's false until onIdTokenChanged fires
+  // for the first time. Without it, ProtectedRoute evaluates claims while they
+  // are still undefined (because Firebase hasn't resolved yet), causing a
+  // spurious redirect to /403 — the root cause of the intermittent lock-out.
+  const { user, loading, authReady, claims, role } = useAuthStore()
   const location = useLocation()
 
-  if (loading && !user) {
+  // Show spinner while Firebase is resolving the session or authReady hasn't
+  // fired yet. Both conditions must be true before we trust any auth state.
+  if (loading || !authReady) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
         <CircularProgress />
@@ -20,8 +26,15 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     )
   }
 
-  if (!loading && !user) {
+  if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  if (requiredAxis) {
+    const userAxis = (claims?.clearance_axis as string) || mapRoleToAxis(role)
+    if (userAxis !== requiredAxis) {
+      return <Navigate to="/403" replace />
+    }
   }
 
   return <>{children}</>

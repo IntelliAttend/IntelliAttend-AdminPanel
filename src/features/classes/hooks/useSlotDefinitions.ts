@@ -2,35 +2,23 @@ import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 
 export interface SlotDef {
-  id: string
-  label: string
+  id: number
+  period_number: number
+  period_name: string
   start: string
   end: string
-  isBreak: boolean
+  is_break: boolean
+  slot_type: string
+  sort_order: number
 }
 
 export const useSlotDefinitions = () => {
   const { data = [], isLoading: loading } = useQuery<SlotDef[]>({
     queryKey: ['admin', 'slot-definitions'],
     queryFn: async () => {
-      // Timetable slots from backend contain time info usable as slot definitions
-      const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
-      const seen = new Set<string>()
-      const slots: SlotDef[] = []
-      ;(data as Record<string, unknown>[]).forEach((item) => {
-        const key = `${item.start_time}-${item.end_time}`
-        if (!seen.has(key)) {
-          seen.add(key)
-          slots.push({
-            id: key,
-            label: `${item.start_time} – ${item.end_time}`,
-            start: item.start_time as string,
-            end: item.end_time as string,
-            isBreak: false,
-          })
-        }
-      })
-      return slots.sort((a, b) => a.start.localeCompare(b.start))
+      const { data } = await apiClient.get('/api/v1/admin/slot-definitions')
+      const slots = data?.slots || []
+      return slots.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
     },
   })
 

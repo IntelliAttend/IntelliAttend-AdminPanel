@@ -2,10 +2,10 @@ name: Deploy to Cloudflare Pages
 
 on:
   push:
-    branches: [school-main]
+    branches: [school-main, school-dev]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,8 +27,9 @@ jobs:
 
       - name: Create .env.production from secrets
         run: |
-          cat > .env.production << 'EOF'
+          cat > .env.production << EOF
           VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+          VITE_WS_URL=${{ secrets.VITE_WS_URL }}
           VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
@@ -42,5 +43,5 @@ jobs:
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: fc8a21dba62ac64063637a1bb41ad974
-        run: npx --yes wrangler@latest pages deploy dist/ --project-name=intelliattend-admin --branch=school-main
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@latest pages deploy dist/ --project-name=intelliattend-admin --branch=${{ github.ref_name }}

@@ -5,29 +5,45 @@ import apiClient from '@config/apiClient'
 export interface ClassData {
   id: string
   department: string
+  departmentName?: string
+  departmentCode?: string
   year?: number
+  studyYear?: number
   section: string
   classTeacher: string
   room: string
   studentCount?: number
   subjectName: string
   subjectCode: string
+  shortName?: string
   startTime: string
   endTime: string
   dayOfWeek: string
+  slotType: string
   slotDefId?: string
   overrideFacultyId?: string
   overrideFacultyName?: string
+  overrideSubjectName?: string
+  overrideSubjectCode?: string
   overrideRoom?: string
   overrideRoomId?: string
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function apiToClassData(item: any): ClassData {
   let parsedDept = item.department || '';
   let parsedSec = item.section || '';
   
   const sectionId = item.section_id || '';
+  let parsedYear: number | undefined = item.year;
+
   if (sectionId) {
+    // Extract year from section_id suffix (e.g., "CSE-AIML-C_2026" -> 2026)
+    const yearMatch = sectionId.match(/_(\d{4})$/);
+    if (yearMatch) {
+      parsedYear = parseInt(yearMatch[1]);
+    }
+
     // Extract part before year (e.g., "CSE-AIML-C_2025" -> "CSE-AIML-C")
     const deptSecPart = sectionId.split('_')[0];
     
@@ -70,9 +86,19 @@ function apiToClassData(item: any): ClassData {
     ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
     : 'N/A';
 
+  // Canonical values from DB (section → program → department chain)
+  const dbDeptName: string = item.department || ''
+  const dbDeptCode: string = item.department_code || ''
+
+  // Study year from section name, e.g. "CSE_AIML_3C" -> 3
+  const studyYearMatch = (item.section || '').match(/_(\d)[A-E]$/i)
+
   return {
     id: item.id || item.slot_id || String(Math.random()),
     department: parsedDept,
+    departmentName: dbDeptName || undefined,
+    departmentCode: dbDeptCode || undefined,
+    studyYear: studyYearMatch ? parseInt(studyYearMatch[1]) : undefined,
     section: parsedSec,
     classTeacher:
       item.faculty_emails?.[0] ||
@@ -83,10 +109,12 @@ function apiToClassData(item: any): ClassData {
     studentCount: item.student_count || item.enrollment || 0,
     subjectName: item.subject_name || item.subjectName || 'N/A',
     subjectCode: item.subject_code || item.subjectCode || 'N/A',
+    shortName: item.short_name || undefined,
     startTime: item.start_time || item.startTime || '--:--',
     endTime: item.end_time || item.endTime || '--:--',
     dayOfWeek: dayOfWeek,
-    year: item.year,
+    year: parsedYear,
+    slotType: item.slot_type || item.slotType || 'regular',
     slotDefId: item.slot_definition_id || item.slotDefId || '',
     overrideFacultyId: item.override_faculty_id || null,
     overrideFacultyName: item.override_faculty_name || null,
@@ -105,7 +133,7 @@ export const useClasses = () => {
     queryKey: ['admin', 'timetable-slots'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
-      return (data as any[]).map(apiToClassData)
+      return (data || []).map(apiToClassData)
     },
   })
 

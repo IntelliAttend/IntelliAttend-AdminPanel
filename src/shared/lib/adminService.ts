@@ -24,11 +24,13 @@ export const AdminService = {
     await apiClient.delete(`/api/v2/admin/timetable-slots/${id}`)
   },
 
-  async overrideTimetableSlot(id: string, date: string, facultyId: string, roomId?: string) {
+  async overrideTimetableSlot(id: string, date: string, facultyId: string, roomId?: string, subjectCode?: string, subjectName?: string) {
     await apiClient.post(`/api/v2/admin/timetable-slots/${id}/override`, {
       date,
       facultyId,
       roomId,
+      subjectCode,
+      subjectName
     })
   },
 

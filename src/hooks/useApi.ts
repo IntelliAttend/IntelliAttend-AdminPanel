@@ -13,8 +13,32 @@ export interface StudentRecord {
   section_id?: string;
   section?: string;
   year?: number;
+  enrollment_year?: number;
   status?: string;
+
+  // Extended profile fields
+  phone?: string;
+  dob?: string;
+  gender?: string;
+  personal_email?: string;
+  father_name?: string;
+  father_phone?: string;
+  permanent_address?: string;
+  admission_type?: string;
+  entrance_rank?: number;
+  ssc_school?: string;
+  ssc_score?: number;
+  ssc_passout_year?: number;
+  inter_college?: string;
+  inter_score?: number;
+  inter_passout_year?: number;
+  diploma_college?: string;
+  diploma_score?: number;
+  diploma_passout_year?: number;
+  btech_cgpa?: number;
+  backlogs_count?: number;
 }
+
 
 export interface FacultyRecord {
   id: string;
@@ -26,6 +50,7 @@ export interface FacultyRecord {
   department_id?: string;
   department?: string;
   status?: string;
+  temporary_password?: string;
 }
 
 export interface SessionRecord {
@@ -40,6 +65,47 @@ export interface SessionRecord {
   started_at?: string;
   created_at?: string;
   present_count?: number;
+  absent_count?: number;
+}
+
+export interface SessionAttendanceRecord {
+  student_id: string;
+  student_name: string;
+  roll_number: string | null;
+  status: string;
+  confidence_score: number | null;
+  scanned_at: string | null;
+}
+
+export interface SessionDetailResponse {
+  id: string;
+  course_code: string;
+  course_name: string;
+  course_credits: number | null;
+  faculty_id: string;
+  faculty_name: string;
+  faculty_email: string;
+  faculty_employee_id: string | null;
+  faculty_designation: string | null;
+  section_id: string;
+  section_name: string;
+  room_id: string;
+  room_number: string | null;
+  room_building: string | null;
+  status: string;
+  session_type: string;
+  academic_year: string | null;
+  semester: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  created_at: string | null;
+  submitted_at: string | null;
+  summary: {
+    total_students: number;
+    present: number;
+    absent: number;
+  };
+  attendance_records: SessionAttendanceRecord[];
 }
 
 export interface DashboardStats {
@@ -111,6 +177,19 @@ export const useStudents = (limit = 100, offset = 0) =>
     staleTime: 120_000,
   });
 
+export const useStudent = (studentId: string | undefined) =>
+  useQuery<StudentRecord>({
+    queryKey: ['admin', 'student', studentId],
+    queryFn: async () => {
+      if (!studentId) throw new Error('Student ID is required');
+      const { data } = await apiClient.get(`/api/v2/admin/students/${studentId}`);
+      return data;
+    },
+    enabled: !!studentId,
+    staleTime: 60_000,
+  });
+
+
 export const useFaculty = (limit = 100, offset = 0) =>
   useQuery<FacultyRecord[]>({
     queryKey: ['admin', 'faculty', limit, offset],
@@ -130,7 +209,7 @@ export const useSessions = (limit = 50, offset = 0) =>
       const { data } = await apiClient.get('/api/v2/admin/sessions', {
         params: { limit, offset },
       });
-      return data;
+      return data.sessions || data || [];
     },
     refetchInterval: 30_000,
   });
@@ -143,6 +222,18 @@ export const useActiveSessions = () =>
       return data;
     },
     refetchInterval: 15_000,
+  });
+
+export const useSessionDetail = (sessionId: string | undefined) =>
+  useQuery<SessionDetailResponse>({
+    queryKey: ['admin', 'session', sessionId],
+    queryFn: async () => {
+      if (!sessionId) throw new Error('Session ID is required');
+      const { data } = await apiClient.get(`/api/v2/admin/sessions/${sessionId}`);
+      return data;
+    },
+    enabled: !!sessionId,
+    staleTime: 30_000,
   });
 
 export const useDashboardStats = () =>
@@ -209,6 +300,19 @@ export const useSettings = () =>
     staleTime: 60_000,
   });
 
+export const useUpdateSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (settings: Record<string, unknown>) => {
+      const { data } = await apiClient.put('/api/v2/admin/settings', settings);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+    },
+  });
+};
+
 export const useRooms = () =>
   useQuery<RoomRecord[]>({
     queryKey: ['admin', 'rooms'],
@@ -237,6 +341,9 @@ export interface SmartBoardRecord {
   last_heartbeat_at: string | null;
   last_telemetry_at: string | null;
   app_version: string | null;
+  last_update_version: string | null;
+  last_update_status: string | null;
+  last_updated_at: string | null;
   screen_state: string | null;
   created_at: string | null;
   /* Hardware */
@@ -268,15 +375,23 @@ export interface SmartBoardRecord {
   storage_free_gb: number | null;
   ram_free_gb: number | null;
   network_latency_ms: number | null;
+  live?: boolean;
 }
 
 export interface SmartBoardNotifyRequest {
   title: string;
   body: string;
   type: string;
+  priority: string;
+  display_mode: string;
   target_type: 'all' | 'building' | 'board_ids';
   target_value?: string | string[];
   duration_seconds?: number | null;
+  requires_acknowledgement?: boolean;
+  location?: string | null;
+  safe_exit?: string | null;
+  assembly_point?: string | null;
+  precautionary_steps?: string[] | null;
 }
 
 export const useSmartBoards = () =>
@@ -294,6 +409,172 @@ export const useSendSmartBoardNotification = () => {
     mutationFn: async (req: SmartBoardNotifyRequest) => {
       const { data } = await apiClient.post('/api/v2/admin/smartboards/notify', req);
       return data;
+    },
+  });
+};
+
+export const useTriggerBoardUpdate = () => {
+  return useMutation({
+    mutationFn: async (boardId: string) => {
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/trigger-update`);
+      return data as { status: string; board_id: string; version: string; triggered: boolean };
+    },
+  });
+};
+
+export interface BoardCommandRequest {
+  command: 'shutdown' | 'restart' | 'cancel_shutdown';
+  delay_seconds?: number;
+  reason?: string;
+}
+
+export interface BoardCommandResponse {
+  status: string;
+  command_id: string;
+  board_id: string;
+  command: string;
+  delay_seconds: number;
+  ws_delivered: boolean;
+}
+
+export const useSendBoardCommand = () => {
+  return useMutation({
+    mutationFn: async ({ boardId, ...payload }: BoardCommandRequest & { boardId: string }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/command`, payload);
+      return data as BoardCommandResponse;
+    },
+  });
+};
+
+export interface PushUpdateAllResponse {
+  status: string;
+  version: string;
+  targeted_count: number;
+  ws_delivered_count: number;
+  rest_fallback_count: number;
+  errors: number;
+}
+
+export const usePushUpdateAll = () => {
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post('/api/v2/admin/smartboards/push-update-all');
+      return data as PushUpdateAllResponse;
+    },
+  });
+};
+
+export interface SmartBoardProvisionRequest {
+  room_id: string;
+  device_name?: string;
+  department: string;
+  year: number;
+  section: string;
+}
+
+export interface SmartBoardProvisionResponse {
+  board_id: string;
+  email: string;
+  temporary_password: string;
+  device_name: string | null;
+  room_id: string | null;
+  room_number: string | null;
+  building: string | null;
+  section_id: string | null;
+  year: number | null;
+}
+
+export const useCreateSmartBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: SmartBoardProvisionRequest) => {
+      const { data } = await apiClient.post('/api/v2/admin/smartboards/provision', payload);
+      return data as SmartBoardProvisionResponse;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useCheckRoomSlots = () => {
+  return useMutation({
+    mutationFn: async ({ roomId, sectionId }: { roomId: string; sectionId: string }) => {
+      const { data } = await apiClient.get('/api/v2/admin/timetable-slots');
+      const slots = (data as any[]) || [];
+      const count = slots.filter(
+        (s: any) => s.room_id === roomId && s.section_id === sectionId,
+      ).length;
+      return { count, sectionId, roomId };
+    },
+  });
+};
+
+export interface OccupiedSection {
+  section_id: string;
+  board_id: string;
+  device_name: string;
+}
+
+export const useRoomSections = (roomId: string | null) => {
+  return useQuery<OccupiedSection[]>({
+    queryKey: ['admin', 'room-sections', roomId],
+    queryFn: async () => {
+      if (!roomId) return [];
+      const { data } = await apiClient.get(`/api/v2/admin/smartboards/room-sections/${roomId}`);
+      return data?.occupied_sections || [];
+    },
+    enabled: !!roomId,
+  });
+};
+
+/* ───── SmartBoard Lifecycle: Delete / Reset / Toggle ───── */
+
+export const useDeleteSmartBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ boardId, hard = false }: { boardId: string; hard?: boolean }) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/smartboards/${boardId}`, {
+        params: { hard },
+      });
+      return data as { success: boolean; board_id: string; hard: boolean };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useResetSmartBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (boardId: string) => {
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset`);
+      return data as {
+        board_id: string;
+        email: string;
+        new_temporary_password: string;
+        device_name: string | null;
+        room_id: string | null;
+      };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+export const useToggleSmartBoardStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ boardId, is_active }: { boardId: string; is_active: boolean }) => {
+      const { data } = await apiClient.patch(`/api/v2/admin/smartboards/${boardId}/status`, {
+        is_active,
+      });
+      return data as { success: boolean; board: SmartBoardRecord };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
     },
   });
 };
@@ -338,3 +619,637 @@ export const useDeleteFaculty = () => {
     },
   });
 };
+
+/* ───── Rooms ───── */
+
+export const useCreateRoom = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      room_number: string;
+      building: string;
+      floor?: string;
+      department_id?: string;
+      campus_id?: string;
+      latitude?: number;
+      longitude?: number;
+      geofence_radius?: number;
+    }) => {
+      const { data } = await apiClient.post('/api/v2/admin/rooms', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
+    },
+  });
+};
+
+export const useUpdateRoom = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: Partial<RoomRecord> & { id: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/rooms/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
+    },
+  });
+};
+
+export const useDeleteRoom = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/rooms/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
+    },
+  });
+};
+
+/* ───── Sections ───── */
+
+export interface SectionRecord {
+  id: string;
+  name: string;
+  program_id?: string;
+  academic_year: string;
+  semester: string;
+  student_count: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const useSections = () =>
+  useQuery<SectionRecord[]>({
+    queryKey: ['admin', 'sections'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/sections');
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+export interface SectionDetailStudent {
+  student_id: string;
+  name: string;
+  course_count: number;
+}
+
+export interface SectionDetailSubject {
+  course_code: string;
+  course_name: string;
+  enrolled_count: number;
+}
+
+export interface SectionDetailSlot {
+  id: number;
+  course_code: string;
+  faculty_id: string;
+  room_id: string | null;
+  day_of_week: string;
+  start_time: string | null;
+  end_time: string | null;
+  slot_type: string;
+}
+
+export interface SectionDetailFaculty {
+  faculty_id: string;
+  name: string;
+}
+
+export interface SectionDetailResponse {
+  id: string;
+  name: string;
+  program_id: string | null;
+  academic_year: string;
+  semester: string;
+  student_count: number;
+  created_at: string | null;
+  updated_at: string | null;
+  students: SectionDetailStudent[];
+  subjects: SectionDetailSubject[];
+  timetable_slots: SectionDetailSlot[];
+  faculty: SectionDetailFaculty[];
+}
+
+export const useSectionDetail = (sectionId: string | undefined) =>
+  useQuery<SectionDetailResponse>({
+    queryKey: ['admin', 'section', sectionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/v2/admin/sections/${sectionId}`);
+      return data;
+    },
+    enabled: !!sectionId,
+    staleTime: 60_000,
+  });
+
+export const useCreateSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { name: string; program_id?: string; academic_year: string; semester: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/sections', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'] });
+    },
+  });
+};
+
+export const useUpdateSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: Partial<SectionRecord> & { id: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/sections/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'] });
+    },
+  });
+};
+
+export const useDeleteSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/sections/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'] });
+    },
+  });
+};
+
+/* ───── Board Reassignment ───── */
+
+export const useReassignBoard = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ boardId, roomId }: { boardId: string; roomId: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/smartboards/${boardId}/room`, { room_id: roomId });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
+    },
+  });
+};
+
+/* ───── Enrollments ───── */
+
+export interface EnrollmentRecord {
+  id: number;
+  student_id: string;
+  student_name?: string;
+  course_code: string;
+  course_name?: string;
+  section_id: string;
+  academic_year: string;
+  semester: string;
+  status: string;
+  enrolled_at?: string;
+}
+
+export const useEnrollments = (params?: { section_id?: string; course_code?: string }) =>
+  useQuery<EnrollmentRecord[]>({
+    queryKey: ['admin', 'enrollments', params],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/enrollments', { params });
+      return data;
+    },
+    staleTime: 120_000,
+  });
+
+/* ───── Departments CRUD ───── */
+
+export interface DepartmentRecord {
+  id: string;
+  institution_id: string;
+  name: string;
+  code: string;
+}
+
+export const useDepartments = () =>
+  useQuery<DepartmentRecord[]>({
+    queryKey: ['admin', 'departments'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/departments');
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+export const useCreateDepartment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { id: string; name: string; code: string; institution_id?: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/departments', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'departments'] });
+    },
+  });
+};
+
+export const useUpdateDepartment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: { id: string; name?: string; code?: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/departments/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'departments'] });
+    },
+  });
+};
+
+export const useDeleteDepartment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/departments/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'departments'] });
+    },
+  });
+};
+
+/* ───── Students CRUD ───── */
+
+export const useCreateStudent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Partial<StudentRecord> & { roll_number: string; name: string; email: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/students', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useUpdateStudent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: Partial<StudentRecord> & { id: string }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/students/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useDeleteStudent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/students/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useResetStudentDevice = () => {
+  return useMutation({
+    mutationFn: async (studentId: string) => {
+      const { data } = await apiClient.post(`/api/v2/admin/students/${studentId}/reset-device`);
+      return data;
+    },
+  });
+};
+
+export const useToggleStudentStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, currentStatus }: { userId: string; currentStatus: string }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/students/${userId}/toggle-status`, {
+        current_status: currentStatus,
+      });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Syllabus & Regulation Types and Hooks
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface RegulationRecord {
+  id: string;
+  code: string;
+  name: string;
+  effective_year: number;
+  total_credits: number;
+  min_attendance_pct: number;
+  condonation_min_pct: number;
+  duration_years: number;
+  max_years: number;
+  grading_scale: Record<string, unknown>;
+  min_cgpa: number;
+  program?: string;
+}
+
+export interface SyllabusUnitRecord {
+  id: string;
+  unit_number: number;
+  title: string;
+  topics: string[];
+  hours?: number;
+}
+
+export interface LabExperimentRecord {
+  id: string;
+  week_number: number;
+  title: string;
+  description?: string;
+}
+
+export interface SubjectTextbookRecord {
+  id: string;
+  book_type: string;
+  serial_number: number;
+  title: string;
+  authors?: string;
+  publisher?: string;
+  edition?: string;
+  url?: string;
+}
+
+export interface CourseOutcomeRecord {
+  id: string;
+  co_number: number;
+  description: string;
+  bloom_level?: string;
+}
+
+export interface SubjectSyllabusRecord {
+  course_code: string;
+  name: string;
+  short_name?: string;
+  credits: number;
+  regulation: {
+    id: string;
+    code: string;
+    name: string;
+  };
+  metadata?: {
+    subject_type: string;
+    year: number;
+    semester: number;
+    semester_number: number;
+    lectures_per_week: number;
+    tutorials_per_week: number;
+    practicals_per_week: number;
+    max_marks_internal: number;
+    max_marks_external: number;
+    is_mandatory_noncredit: boolean;
+    is_elective: boolean;
+    elective_pool?: string;
+    introduction?: string;
+    prerequisites?: string;
+  };
+  units: SyllabusUnitRecord[];
+  lab_experiments: LabExperimentRecord[];
+  textbooks: SubjectTextbookRecord[];
+  course_outcomes: CourseOutcomeRecord[];
+}
+
+export interface TopicCompletionRecord {
+  id: string;
+  syllabus_unit_id: string;
+  topic_index: number;
+  faculty_id: string;
+  completed_at?: string;
+  session_id?: string;
+  notes?: string;
+}
+
+export interface SyllabusProgressRecord {
+  section_id: string;
+  course_code: string;
+  total_topics: number;
+  completed_topics: number;
+  overall_percentage: number;
+  units: {
+    unit_id: string;
+    unit_number: number;
+    title: string;
+    total_topics: number;
+    completed_topics: number;
+    percentage: number;
+  }[];
+}
+
+export const useRegulations = () =>
+  useQuery<RegulationRecord[]>({
+    queryKey: ['syllabus', 'regulations'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/syllabus/regulations');
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+export const useSubjectSyllabus = (courseCode: string | undefined, regulation = 'R22') =>
+  useQuery<SubjectSyllabusRecord>({
+    queryKey: ['syllabus', 'subject', courseCode, regulation],
+    queryFn: async () => {
+      if (!courseCode) throw new Error('Course code is required');
+      const { data } = await apiClient.get(`/api/v2/syllabus/subjects/${courseCode}`, {
+        params: { regulation },
+      });
+      return data;
+    },
+    enabled: !!courseCode,
+    staleTime: 120_000,
+  });
+
+export const useSemesterSyllabus = (semesterNumber: number, regulation = 'R22') =>
+  useQuery<any[]>({
+    queryKey: ['syllabus', 'semester', semesterNumber, regulation],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/v2/syllabus/semester/${semesterNumber}`, {
+        params: { regulation },
+      });
+      return data;
+    },
+    staleTime: 120_000,
+  });
+
+export const useTopicCompletions = (courseCode: string | undefined, sectionId: string | undefined) =>
+  useQuery<TopicCompletionRecord[]>({
+    queryKey: ['syllabus', 'completions', courseCode, sectionId],
+    queryFn: async () => {
+      if (!courseCode || !sectionId) throw new Error('Course code and section ID are required');
+      const { data } = await apiClient.get(`/api/v2/syllabus/subjects/${courseCode}/completion`, {
+        params: { section_id: sectionId },
+      });
+      return data;
+    },
+    enabled: !!courseCode && !!sectionId,
+    refetchInterval: 30_000,
+  });
+
+export const useSyllabusProgress = (courseCode: string | undefined, sectionId: string | undefined) =>
+  useQuery<SyllabusProgressRecord>({
+    queryKey: ['syllabus', 'progress', courseCode, sectionId],
+    queryFn: async () => {
+      if (!courseCode || !sectionId) throw new Error('Course code and section ID are required');
+      const { data } = await apiClient.get(`/api/v2/syllabus/subjects/${courseCode}/progress`, {
+        params: { section_id: sectionId },
+      });
+      return data;
+    },
+    enabled: !!courseCode && !!sectionId,
+    refetchInterval: 30_000,
+  });
+
+export const useMarkTopicCompletion = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      courseCode: string;
+      syllabus_unit_id: string;
+      topic_index: number;
+      faculty_id: string;
+      section_id: string;
+      is_completed?: boolean;
+      session_id?: string;
+      notes?: string;
+    }) => {
+      const { data } = await apiClient.post(`/api/v2/syllabus/subjects/${payload.courseCode}/completion`, {
+        syllabus_unit_id: payload.syllabus_unit_id,
+        topic_index: payload.topic_index,
+        faculty_id: payload.faculty_id,
+        section_id: payload.section_id,
+        is_completed: payload.is_completed ?? true,
+        session_id: payload.session_id,
+        notes: payload.notes,
+      });
+      return data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['syllabus', 'completions', variables.courseCode, variables.section_id] });
+      queryClient.invalidateQueries({ queryKey: ['syllabus', 'progress', variables.courseCode, variables.section_id] });
+    },
+  });
+};
+
+// ─── Faculty Allocations ─────────────────────────────────────────────────────
+
+export interface AllocationRecord {
+  id: string;
+  institution_id: string;
+  faculty_id: string;
+  faculty_name?: string;
+  faculty_email?: string;
+  course_code: string;
+  course_name?: string;
+  section_id: string;
+  section_name?: string;
+  academic_year: string;
+  semester: number;
+  regulation_id: string;
+  regulation_code?: string;
+  is_primary: boolean;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AllocationsResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AllocationRecord[];
+}
+
+export const useAllocations = (filters?: Record<string, any>) =>
+  useQuery<AllocationsResponse>({
+    queryKey: ['admin', 'allocations', filters],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/allocations', { params: filters });
+      return data;
+    },
+    staleTime: 60_000,
+  });
+
+export const useCreateAllocation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Omit<AllocationRecord, 'id' | 'faculty_name' | 'faculty_email' | 'course_name' | 'section_name' | 'regulation_code' | 'created_at' | 'updated_at'>) => {
+      const { data } = await apiClient.post('/api/v2/admin/allocations', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'allocations'] });
+    },
+  });
+};
+
+export const useBulkAllocate = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      institution_id: string;
+      faculty_id: string;
+      course_code: string;
+      section_ids: string[];
+      academic_year: string;
+      semester: number;
+      regulation_id: string;
+      is_primary?: boolean;
+    }) => {
+      const { data } = await apiClient.post('/api/v2/admin/allocations/bulk', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'allocations'] });
+    },
+  });
+};
+
+export const useDeleteAllocation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/allocations/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'allocations'] });
+    },
+  });
+};
+
+export const useFacultyList = () =>
+  useQuery<FacultyRecord[]>({
+    queryKey: ['admin', 'faculty', 'list'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/faculties', { params: { limit: 500 } });
+      return data;
+    },
+    staleTime: 300_000,
+  });
+
+

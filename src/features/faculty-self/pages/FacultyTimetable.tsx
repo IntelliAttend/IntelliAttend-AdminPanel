@@ -1,247 +1,506 @@
 import { useState, useMemo } from 'react'
 import {
-  Box, Typography, Chip, Stack, CircularProgress, Table, TableHead, TableBody,
-  TableRow, TableCell, TableContainer, Paper, Dialog, DialogTitle, DialogContent,
-  DialogActions, Button, alpha, useTheme, IconButton, Tooltip,
+  Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress
 } from '@mui/material'
-import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, BookOpen } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { useFacultyTimetable } from '../hooks/useFaculty'
-import { getSubjectShortName } from '@shared/lib/subjectUtils'
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const DAYS_SHORT: Record<string, string> = { Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU', Friday: 'FRI', Saturday: 'SAT' }
-const DAY_MAP: Record<string, number> = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 }
-
-const getWeekStart = (date: Date) => {
-  const d = new Date(date)
-  const day = d.getDay()
-  const diff = d.getDate() - (day === 0 ? 6 : day - 1)
-  d.setDate(diff)
-  return d.toISOString().split('T')[0]
+interface SlotData {
+  subject: string
+  subText?: string
+  facultyRoom: string
+  isLab?: boolean
+  isSpecial?: boolean
+  colSpan?: number
 }
 
-const formatTime = (t: string) => t?.slice(0, 5) || '--:--'
-
-interface SlotDetail {
-  id: number
-  course_code: string
-  subject_name: string
-  section_id: string
-  room_id: string | null
-  day_of_week: number
-  start_time: string
-  end_time: string
-  slot_type: string
+interface TimetableRow {
+  day: string
+  slots: Record<string, SlotData>
 }
+
+const PERIOD_HEADERS = [
+  { name: 'Period 1', time: '09:30  -  10:20', isPeriod: true },
+  { name: 'Period 2', time: '10:20  -  11:10', isPeriod: true },
+  { name: 'BREAK', time: '11:10  -  11:20', isBreak: true },
+  { name: 'Period 3', time: '11:20  -  12:10', isPeriod: true },
+  { name: 'BREAK', time: '12:10  -  12:50', isBreak: true },
+  { name: 'Period 4', time: '12:50  -  13:50', isPeriod: true },
+  { name: 'Period 5', time: '13:50  -  14:50', isPeriod: true },
+  { name: 'Period 6', time: '14:50  -  15:50', isPeriod: true }
+]
 
 const FacultyTimetable = () => {
   const theme = useTheme()
-  const [weekStart, setWeekStart] = useState(getWeekStart(new Date()))
-  const { data: slots, isLoading } = useFacultyTimetable(weekStart)
-  const [detailSlot, setDetailSlot] = useState<SlotDetail | null>(null)
+  const isDark = theme.palette.mode === 'dark'
+  const [selectedSlot, setSelectedSlot] = useState<SlotData | null>(null)
 
-  const timeSlots = useMemo(() => {
-    if (!slots) return []
-    const map = new Map<string, { start: string; end: string }>()
-    slots.forEach((s) => {
-      const key = `${s.start_time}-${s.end_time}`
-      if (!map.has(key)) map.set(key, { start: s.start_time, end: s.end_time })
-    })
-    return Array.from(map.values()).sort((a, b) => a.start.localeCompare(b.start))
-  }, [slots])
+  const { data: rawSlots = [], isLoading } = useFacultyTimetable()
 
-  const hasData = slots && slots.length > 0
+  // Teaching periods only, with parsed minutes for time-range matching
+  const TEACHING_PERIODS = useMemo(
+    () =>
+      PERIOD_HEADERS.filter((p) => p.isPeriod).map((p, i) => {
+        const [start, end] = p.time.split('-').map((t) => t.trim())
+        return { key: `p${i + 1}`, label: p.name, start, end }
+      }),
+    []
+  )
+
+  const toMinutes = (hhmm?: string | null) => {
+    if (!hhmm) return null
+    const m = /^(\d{1,2}):(\d{2})/.exec(hhmm)
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null
+  }
+
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
+  const TIMETABLE_DATA = useMemo(() => {
+    const dayMap: Record<string, TimetableRow> = {}
+
+    const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    const shortDay: Record<string, string> = {
+      monday: 'MON', tuesday: 'TUE', wednesday: 'WED',
+      thursday: 'THU', friday: 'FRI', saturday: 'SAT',
+    }
+
+    for (const slot of rawSlots as any[]) {
+      const day = slot.day_of_week?.toLowerCase()
+      if (!day || !dayOrder.includes(day)) continue
+      if (!dayMap[day]) {
+        dayMap[day] = { day: shortDay[day], slots: {} }
+      }
+
+      // Place by matching the slot's start time against period windows,
+      // falling back to the API-provided period number.
+      const startMin = toMinutes(slot.start_time)
+      let target = TEACHING_PERIODS.find((p) => {
+        const ps = toMinutes(p.start)
+        const pe = toMinutes(p.end)
+        return startMin != null && ps != null && pe != null && startMin >= ps && startMin < pe
+      })
+      if (!target && slot.period_number >= 1 && slot.period_number <= TEACHING_PERIODS.length) {
+        target = TEACHING_PERIODS[slot.period_number - 1]
+      }
+      if (!target) continue
+
+      const subText = slot.slot_type === 'lab' ? 'Lab' : undefined
+      const facultyRoom = `R: ${slot.room_id || 'N/A'}`
+
+      const slotData: SlotData = {
+        subject: slot.subject_code || slot.course_code || 'N/A',
+        subText,
+        facultyRoom,
+        isLab: slot.slot_type === 'lab',
+        colSpan: slot.slot_type === 'lab' ? 2 : 1,
+      }
+      dayMap[day].slots[target.key] = slotData
+    }
+
+    return dayOrder.filter(d => dayMap[d]).map(d => dayMap[d])
+  }, [rawSlots, TEACHING_PERIODS])
+
+  const borderClr = isDark ? alpha('#fff', 0.1) : '#e6edf5'
+  const breakBg = isDark ? alpha('#fff', 0.02) : '#ffffff'
+  const breakTextColor = isDark ? '#94a3b8' : '#64748b'
+  const tealPrimary = '#0d9488'
+
+  const renderSlotCell = (slot?: SlotData, key?: string) => {
+    if (!slot) return null
+
+    if (slot.isLab) {
+      return (
+        <TableCell
+          key={key}
+          colSpan={slot.colSpan || 1}
+          align="center"
+          onClick={() => setSelectedSlot(slot)}
+          sx={{
+            p: 1.5,
+            borderRight: `1px solid ${borderClr}`,
+            borderBottom: `1px solid ${borderClr}`,
+            bgcolor: isDark ? 'rgba(163, 230, 53, 0.06)' : 'rgba(236, 252, 203, 0.45)',
+            border: `1.5px solid ${isDark ? 'rgba(163, 230, 53, 0.3)' : '#d9f99d'}`,
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+            '&:hover': {
+              bgcolor: isDark ? 'rgba(163, 230, 53, 0.12)' : 'rgba(236, 252, 203, 0.85)',
+              transform: 'scale(0.995)'
+            }
+          }}
+        >
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
+            <Typography sx={{ fontWeight: 800, color: isDark ? '#bef264' : '#65a30d', fontSize: '1rem', letterSpacing: '-0.01em' }}>
+              {slot.subject}
+            </Typography>
+            {slot.subText && (
+              <Typography sx={{ fontSize: '0.72rem', color: isDark ? '#a3e635' : '#84cc16', fontWeight: 600 }}>
+                {slot.subText}
+              </Typography>
+            )}
+            <Box
+              sx={{
+                px: 1.25,
+                py: 0.25,
+                borderRadius: 99,
+                bgcolor: isDark ? 'rgba(255,255,255,0.06)' : '#fff',
+                border: `1px solid ${isDark ? 'rgba(163, 230, 53, 0.3)' : '#d9f99d'}`,
+                display: 'inline-flex',
+                alignItems: 'center'
+              }}
+            >
+              <Typography sx={{ fontSize: '0.68rem', color: isDark ? '#bef264' : '#65a30d', fontWeight: 600 }}>
+                {slot.facultyRoom}
+              </Typography>
+            </Box>
+          </Box>
+        </TableCell>
+      )
+    }
+
+    if (slot.isSpecial) {
+      return (
+        <TableCell
+          key={key}
+          colSpan={slot.colSpan || 1}
+          align="center"
+          onClick={() => setSelectedSlot(slot)}
+          sx={{
+            p: 1.5,
+            borderRight: `1px solid ${borderClr}`,
+            borderBottom: `1px solid ${borderClr}`,
+            bgcolor: isDark ? 'rgba(20, 184, 166, 0.08)' : 'rgba(204, 251, 241, 0.3)',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+            '&:hover': {
+              bgcolor: isDark ? 'rgba(20, 184, 166, 0.15)' : 'rgba(204, 251, 241, 0.6)'
+            }
+          }}
+        >
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
+            <Typography sx={{ fontWeight: 800, color: tealPrimary, fontSize: '0.95rem' }}>
+              {slot.subject}
+            </Typography>
+            <Box
+              sx={{
+                px: 1.2,
+                py: 0.25,
+                borderRadius: 99,
+                bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
+                border: `1px solid ${borderClr}`,
+                display: 'inline-flex',
+                alignItems: 'center'
+              }}
+            >
+              <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600 }}>
+                {slot.facultyRoom}
+              </Typography>
+            </Box>
+          </Box>
+        </TableCell>
+      )
+    }
+
+    return (
+      <TableCell
+        key={key}
+        colSpan={slot.colSpan || 1}
+        align="center"
+        onClick={() => setSelectedSlot(slot)}
+        sx={{
+          p: 1.5,
+          borderRight: `1px solid ${borderClr}`,
+          borderBottom: `1px solid ${borderClr}`,
+          cursor: 'pointer',
+          transition: 'all 0.15s ease',
+          '&:hover': {
+            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'
+          }
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
+          <Typography sx={{ fontWeight: 800, color: tealPrimary, fontSize: '0.95rem' }}>
+            {slot.subject}
+          </Typography>
+          <Box
+            sx={{
+              px: 1.2,
+              py: 0.25,
+              borderRadius: 99,
+              bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
+              border: `1px solid ${borderClr}`,
+              display: 'inline-flex',
+              alignItems: 'center'
+            }}
+          >
+            <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600 }}>
+              {slot.facultyRoom}
+            </Typography>
+          </Box>
+        </Box>
+      </TableCell>
+    )
+  }
 
   return (
-    <Box sx={{ pb: 6 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4, gap: 2 }}>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* ── Page Header ─────────────────────────────────────────────── */}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em' }}>My Timetable</Typography>
-          <Typography variant="body1" color="text.secondary">Weekly schedule of your assigned classes.</Typography>
-        </Box>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Tooltip title="Previous week">
-            <IconButton
-              onClick={() => setWeekStart((prev) => { const d = new Date(prev); d.setDate(d.getDate() - 7); return getWeekStart(d) })}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1 }}
-            >
-              <ChevronLeft size={18} />
-            </IconButton>
-          </Tooltip>
-          <Typography variant="body2" sx={{ fontWeight: 700, minWidth: 140, textAlign: 'center', fontFamily: 'monospace' }}>
-            Week of {weekStart}
+          <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
+            Class Timetable
           </Typography>
-          <Tooltip title="Next week">
-            <IconButton
-              onClick={() => setWeekStart((prev) => { const d = new Date(prev); d.setDate(d.getDate() + 7); return getWeekStart(d) })}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1 }}
-            >
-              <ChevronRight size={18} />
-            </IconButton>
-          </Tooltip>
-        </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Master schedule for all academic lectures, laboratories, and breaks.
+          </Typography>
+        </Box>
       </Box>
 
-      {isLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
-          <CircularProgress />
-        </Box>
-      ) : !hasData ? (
-        <Box sx={{ border: '2px dashed', borderColor: 'divider', borderRadius: 4, p: 8, textAlign: 'center', bgcolor: alpha(theme.palette.text.disabled, 0.01) }}>
-          <Calendar size={48} style={{ color: theme.palette.text.disabled, marginBottom: 16 }} />
-          <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>No classes this week</Typography>
-          <Typography variant="body2" color="text.disabled">You have no scheduled classes for the week of {weekStart}.</Typography>
-        </Box>
-      ) : (
-        <TableContainer
-          component={Paper}
-          sx={{ borderRadius: 4, overflow: 'hidden', border: `1px solid ${theme.palette.divider}`, boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}
-        >
-          <Table sx={{ borderCollapse: 'collapse', minWidth: 700 }}>
-            <TableHead>
+      {/* ── Exact Screenshot Timetable Table ─────────────────────────── */}
+      <TableContainer
+        component={Card}
+        sx={{
+          borderRadius: 4,
+          boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.03)',
+          border: `1px solid ${borderClr}`,
+          overflowX: 'auto',
+          bgcolor: isDark ? '#121212' : '#ffffff'
+        }}
+      >
+        <Table sx={{ minWidth: 950, borderCollapse: 'separate', borderSpacing: 0 }}>
+          {/* Header */}
+          <TableHead>
+            <TableRow>
+              <TableCell
+                align="center"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  color: 'text.secondary',
+                  borderRight: `1px solid ${borderClr}`,
+                  borderBottom: `2px solid ${borderClr}`,
+                  py: 2,
+                  px: 2,
+                  width: 90,
+                  bgcolor: isDark ? alpha('#fff', 0.02) : '#ffffff'
+                }}
+              >
+                DAY / HR
+              </TableCell>
+
+              {PERIOD_HEADERS.map((h, i) => (
+                <TableCell
+                  key={i}
+                  align="center"
+                  sx={{
+                    borderRight: `1px solid ${borderClr}`,
+                    borderBottom: `2px solid ${borderClr}`,
+                    py: 1.75,
+                    px: 1.5,
+                    bgcolor: isDark ? alpha('#fff', 0.02) : '#ffffff',
+                    minWidth: h.isBreak ? 90 : 120
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      color: h.isPeriod ? tealPrimary : 'text.secondary',
+                      textTransform: h.isBreak ? 'uppercase' : 'none',
+                      letterSpacing: h.isBreak ? 0.8 : 0,
+                      mb: 0.25
+                    }}
+                  >
+                    {h.name}
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: '0.75rem',
+                      color: 'text.primary',
+                      letterSpacing: '-0.01em'
+                    }}
+                  >
+                    {h.time}
+                  </Typography>
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+
+          <TableBody>
+            {isLoading ? (
               <TableRow>
+                <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
+                  <CircularProgress size={28} />
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Loading timetable...</Typography>
+                </TableCell>
+              </TableRow>
+            ) : TIMETABLE_DATA.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
+                  <Typography variant="body2" color="text.secondary">No timetable data available</Typography>
+                </TableCell>
+              </TableRow>
+            ) : (
+            TIMETABLE_DATA.map((row: TimetableRow, rIdx: number) => (
+              <TableRow key={row.day}>
+                {/* Day Label */}
                 <TableCell
                   align="center"
-                  sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderBottom: `2px solid ${theme.palette.divider}`, borderRight: `1px solid ${theme.palette.divider}`, color: 'text.secondary', fontSize: '0.75rem' }}
+                  sx={{
+                    fontWeight: 800,
+                    fontSize: '0.82rem',
+                    color: 'text.primary',
+                    borderRight: `1px solid ${borderClr}`,
+                    borderBottom: `1px solid ${borderClr}`,
+                    bgcolor: isDark ? alpha('#fff', 0.015) : '#ffffff',
+                    width: 90
+                  }}
                 >
-                  DAY
+                  {row.day}
                 </TableCell>
-                {timeSlots.map((ts, idx) => (
+
+                {/* Periods 1 & 2 */}
+                {row.slots.p1p2 ? (
+                  renderSlotCell(row.slots.p1p2, 'p1p2')
+                ) : (
+                  <>
+                    {renderSlotCell(row.slots.p1, 'p1')}
+                    {renderSlotCell(row.slots.p2, 'p2')}
+                  </>
+                )}
+
+                {/* BIO BREAK Spanning 6 Rows */}
+                {rIdx === 0 && (
                   <TableCell
-                    key={idx}
+                    rowSpan={6}
                     align="center"
-                    sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderBottom: `2px solid ${theme.palette.divider}`, borderRight: `1px solid ${theme.palette.divider}` }}
+                    sx={{
+                      bgcolor: breakBg,
+                      borderRight: `1px solid ${borderClr}`,
+                      borderBottom: `1px solid ${borderClr}`,
+                      p: 0,
+                      width: 90,
+                      verticalAlign: 'middle',
+                      textAlign: 'center'
+                    }}
                   >
-                    <Typography variant="body2" sx={{ fontWeight: 700, fontFamily: 'monospace', color: 'primary.main' }}>
-                      {formatTime(ts.start)} - {formatTime(ts.end)}
+                    <Typography
+                      sx={{
+                        writingMode: 'vertical-rl',
+                        transform: 'rotate(180deg)',
+                        letterSpacing: 6,
+                        fontWeight: 800,
+                        fontSize: '0.8rem',
+                        color: breakTextColor,
+                        textTransform: 'uppercase',
+                        mx: 'auto'
+                      }}
+                    >
+                      BIO BREAK
                     </Typography>
                   </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {DAYS.map((day) => {
-                const dayNum = DAY_MAP[day]
-                const daySlots = slots?.filter((s) => s.day_of_week === dayNum) || []
+                )}
 
-                return (
-                  <TableRow key={day}>
-                    <TableCell
-                      align="center"
-                      sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.03), borderRight: `2px solid ${theme.palette.divider}`, borderBottom: `1px solid ${theme.palette.divider}`, width: 70, fontSize: '0.85rem', color: 'text.primary' }}
+                {/* Period 3 */}
+                {renderSlotCell(row.slots.p3, 'p3')}
+
+                {/* LUNCH BREAK Spanning 6 Rows */}
+                {rIdx === 0 && (
+                  <TableCell
+                    rowSpan={6}
+                    align="center"
+                    sx={{
+                      bgcolor: breakBg,
+                      borderRight: `1px solid ${borderClr}`,
+                      borderBottom: `1px solid ${borderClr}`,
+                      p: 0,
+                      width: 100,
+                      verticalAlign: 'middle',
+                      textAlign: 'center'
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        writingMode: 'vertical-rl',
+                        transform: 'rotate(180deg)',
+                        letterSpacing: 6,
+                        fontWeight: 800,
+                        fontSize: '0.8rem',
+                        color: breakTextColor,
+                        textTransform: 'uppercase',
+                        mx: 'auto'
+                      }}
                     >
-                      {DAYS_SHORT[day] || day.substring(0, 3).toUpperCase()}
-                    </TableCell>
-                    {timeSlots.map((ts, idx) => {
-                      const slot = daySlots.find((s) => s.start_time === ts.start && s.end_time === ts.end)
-                      const isLab = slot?.course_code?.toLowerCase().includes('lab') || slot?.slot_type === 'LAB'
+                      LUNCH BREAK
+                    </Typography>
+                  </TableCell>
+                )}
 
-                      return (
-                        <TableCell
-                          key={idx}
-                          align="center"
-                          onClick={() => slot && setDetailSlot(slot)}
-                          sx={{
-                            cursor: slot ? 'pointer' : 'default',
-                            borderRight: `1px solid ${theme.palette.divider}`,
-                            borderBottom: `1px solid ${theme.palette.divider}`,
-                            p: 1.5,
-                            height: 80,
-                            transition: 'all 0.2s',
-                            bgcolor: slot ? alpha(isLab ? theme.palette.secondary.main : theme.palette.primary.main, 0.02) : 'transparent',
-                            '&:hover': slot ? { bgcolor: alpha(isLab ? theme.palette.secondary.main : theme.palette.primary.main, 0.08) } : {},
-                          }}
-                        >
-                          {slot ? (
-                            <Box>
-                              <Typography
-                                variant="subtitle2"
-                                sx={{ fontWeight: 800, fontSize: '0.9rem', color: isLab ? 'secondary.main' : 'primary.main', letterSpacing: '0.02em', lineHeight: 1.2 }}
-                              >
-                                {getSubjectShortName(slot.subject_name, slot.course_code)}
-                              </Typography>
-                              <Stack direction="row" spacing={0.5} justifyContent="center" sx={{ mt: 0.5, flexWrap: 'wrap' }}>
-                                <Chip
-                                  size="small"
-                                  label={slot.section_id}
-                                  variant="outlined"
-                                  sx={{ height: 16, fontSize: '0.6rem', fontWeight: 700 }}
-                                />
-                                {slot.room_id && (
-                                  <Chip
-                                    size="small"
-                                    label={slot.room_id}
-                                    variant="filled"
-                                    sx={{ height: 16, fontSize: '0.6rem', fontWeight: 600, bgcolor: alpha(theme.palette.text.secondary, 0.05), color: 'text.secondary' }}
-                                  />
-                                )}
-                              </Stack>
-                            </Box>
-                          ) : (
-                            <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 500, opacity: 0.4 }}>—</Typography>
-                          )}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+                {/* Periods 4, 5, 6 */}
+                {row.slots.p4p5p6 ? (
+                  renderSlotCell(row.slots.p4p5p6, 'p4p5p6')
+                ) : (
+                  <>
+                    {renderSlotCell(row.slots.p4, 'p4')}
+                    {renderSlotCell(row.slots.p5, 'p5')}
+                    {renderSlotCell(row.slots.p6, 'p6')}
+                  </>
+                )}
+              </TableRow>
+            ))
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
-      <Dialog open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4, p: 1 } }}>
-        {detailSlot && (
+      {/* ── Slot Detail Dialog ───────────────────────────────────────── */}
+      <Dialog
+        open={Boolean(selectedSlot)}
+        onClose={() => setSelectedSlot(null)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+      >
+        {selectedSlot && (
           <>
             <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box sx={{ p: 1, borderRadius: 2.5, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
+              <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha(tealPrimary, 0.1), color: tealPrimary, display: 'flex' }}>
                 <BookOpen size={20} />
               </Box>
               <Box>
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>{detailSlot.subject_name}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{detailSlot.course_code}</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 800 }}>
+                  {selectedSlot.subject}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {selectedSlot.subText || 'Theory Lecture'}
+                </Typography>
               </Box>
             </DialogTitle>
             <DialogContent sx={{ py: 2 }}>
-              <Stack spacing={2.5}>
-                <Box>
-                  <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>COURSE</Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 800 }}>{detailSlot.subject_name}</Typography>
-                  <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700 }}>{detailSlot.course_code}</Typography>
-                  <Chip
-                    size="small"
-                    label={detailSlot.slot_type === 'L' ? 'Lecture' : detailSlot.slot_type === 'LAB' ? 'Lab' : detailSlot.slot_type || 'Regular'}
-                    color={detailSlot.slot_type === 'LAB' ? 'secondary' : 'primary'}
-                    variant="outlined"
-                    sx={{ fontWeight: 700, fontSize: '0.7rem', height: 20, mt: 0.5 }}
-                  />
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ p: 2, borderRadius: 2, bgcolor: alpha(theme.palette.text.primary, 0.03), border: `1px solid ${borderClr}` }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 700 }}>
+                    FACULTY & ROOM ASSIGNMENT
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                    {selectedSlot.facultyRoom}
+                  </Typography>
                 </Box>
-                <Box>
-                  <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 700, display: 'block', mb: 1 }}>SCHEDULE</Typography>
-                  <Stack spacing={1.5}>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
-                      <Calendar size={16} color={theme.palette.text.secondary} />
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{DAYS[detailSlot.day_of_week - 1]}</Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
-                      <Clock size={16} color={theme.palette.text.secondary} />
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatTime(detailSlot.start_time)} - {formatTime(detailSlot.end_time)}</Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
-                      <MapPin size={16} color={theme.palette.text.secondary} />
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{detailSlot.room_id || 'N/A'}</Typography>
-                    </Stack>
-                  </Stack>
-                </Box>
-                <Box>
-                  <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>SECTION</Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 700 }}>{detailSlot.section_id}</Typography>
-                </Box>
-              </Stack>
+              </Box>
             </DialogContent>
             <DialogActions sx={{ p: 2 }}>
-              <Button onClick={() => setDetailSlot(null)} variant="contained" sx={{ borderRadius: 2.5, px: 3 }}>Close</Button>
+              <Button onClick={() => setSelectedSlot(null)} variant="contained" sx={{ borderRadius: 2, px: 3, bgcolor: tealPrimary }}>
+                Close
+              </Button>
             </DialogActions>
           </>
         )}

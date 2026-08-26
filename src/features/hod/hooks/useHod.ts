@@ -1,0 +1,102 @@
+import { useQuery } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
+import type {
+  HodProfile,
+  DepartmentStudent,
+  DepartmentFaculty,
+  DepartmentAllocation,
+  DepartmentSession,
+  DepartmentStats,
+  AttendanceTrend,
+  DepartmentTimetableSlot,
+} from '../types'
+
+export const useHodProfile = () =>
+  useQuery<HodProfile>({
+    queryKey: ['hod', 'profile'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/profile')
+      return data
+    },
+    staleTime: 60_000,
+  })
+
+export const useHodDashboardStats = () =>
+  useQuery<DepartmentStats>({
+    queryKey: ['hod', 'dashboard', 'stats'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/dashboard/stats')
+      return data
+    },
+    staleTime: 60_000,
+  })
+
+export const useHodAttendanceTrends = (days = 14) =>
+  useQuery<AttendanceTrend[]>({
+    queryKey: ['hod', 'dashboard', 'attendance-trends', days],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/dashboard/attendance-trends', { params: { days } })
+      return data
+    },
+    staleTime: 60_000,
+  })
+
+export const useHodStudents = (limit = 100, offset = 0) =>
+  useQuery<DepartmentStudent[]>({
+    queryKey: ['hod', 'students', limit, offset],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/students', { params: { limit, offset } })
+      return data
+    },
+    staleTime: 120_000,
+  })
+
+export const useHodFaculty = (limit = 100, offset = 0) =>
+  useQuery<DepartmentFaculty[]>({
+    queryKey: ['hod', 'faculty', limit, offset],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/faculty', { params: { limit, offset } })
+      return data
+    },
+    staleTime: 120_000,
+  })
+
+export const useHodAllocations = (filters?: Record<string, unknown>) =>
+  useQuery<DepartmentAllocation[]>({
+    queryKey: ['hod', 'allocations', filters],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/allocations', { params: filters })
+      return data
+    },
+    staleTime: 60_000,
+  })
+
+export const useHodSessions = (limit = 50, offset = 0) =>
+  useQuery<DepartmentSession[]>({
+    queryKey: ['hod', 'sessions', limit, offset],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/sessions', { params: { limit, offset } })
+      return data
+    },
+    refetchInterval: 30_000,
+  })
+
+export const useHodTimetable = (weekStart?: string) =>
+  useQuery<DepartmentTimetableSlot[]>({
+    queryKey: ['hod', 'timetable', weekStart],
+    queryFn: async () => {
+      const params = weekStart ? { week_start: weekStart } : {}
+      const { data } = await apiClient.get('/api/v1/hod/timetable', { params })
+      return data
+    },
+  })
+
+export const useHodActiveSessions = () =>
+  useQuery<DepartmentSession[]>({
+    queryKey: ['hod', 'sessions', 'active'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/sessions/active')
+      return data
+    },
+    refetchInterval: 15_000,
+  })

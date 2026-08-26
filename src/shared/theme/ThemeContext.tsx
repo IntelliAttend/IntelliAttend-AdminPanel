@@ -60,9 +60,14 @@ export const ThemeContextProvider = ({ children }: { children: React.ReactNode }
                 padding: '8px 20px',
                 fontWeight: 600,
                 boxShadow: 'none',
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                 '&:hover': {
                   boxShadow: 'none',
+                  transform: 'translateY(-1px)',
                 },
+                '&:active': {
+                  transform: 'translateY(1px)',
+                }
               },
             },
           },
@@ -75,11 +80,13 @@ export const ThemeContextProvider = ({ children }: { children: React.ReactNode }
                 border: '1px solid',
                 borderColor: mode === 'light' ? '#E2E8F0' : '#1F2937',
                 transition: 'transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease',
-                '&:hover': {
-                  transform: 'translateY(-2px)',
-                  boxShadow: mode === 'light' ? '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.05)' : '0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.3)',
-                  borderColor: mode === 'light' ? '#CBD5E1' : '#374151',
-                },
+              },
+            },
+          },
+          MuiListItemButton: {
+            styleOverrides: {
+              root: {
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               },
             },
           },

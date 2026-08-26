@@ -25,16 +25,20 @@ import {
   TableContainer,
   Paper,
 } from '@mui/material'
+import { motion, AnimatePresence } from 'framer-motion'
 import apiClient from '@shared/lib/apiClient'
-import { Plus, Edit, Trash2, RefreshCw, Save } from 'lucide-react'
-import React, { useState, useEffect, useCallback } from 'react'
+import { Plus, Edit, Trash2, RefreshCw, Save, Info } from 'lucide-react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 
 interface SlotDef {
-  id: string
-  label: string
+  id: number
+  period_number: number
+  period_name: string
   start: string
   end: string
-  isBreak: boolean
+  is_break: boolean
+  slot_type: string
+  sort_order: number
 }
 
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -47,30 +51,21 @@ const DAYS_SHORT = {
   Saturday: 'SAT',
 }
 
-const DEFAULT_SLOTS: SlotDef[] = [
-  { id: 'P1', label: 'Period 1', start: '09:30', end: '10:20', isBreak: false },
-  { id: 'P2', label: 'Period 2', start: '10:20', end: '11:10', isBreak: false },
-  { id: 'BREAK_1', label: 'BIO BREAK', start: '11:10', end: '11:20', isBreak: true },
-  { id: 'P3', label: 'Period 3', start: '11:20', end: '12:10', isBreak: false },
-  { id: 'BREAK_2', label: 'LUNCH BREAK', start: '12:10', end: '12:50', isBreak: true },
-  { id: 'P4', label: 'Period 4', start: '12:50', end: '13:50', isBreak: false },
-  { id: 'P5', label: 'Period 5', start: '13:50', end: '14:50', isBreak: false },
-  { id: 'P6', label: 'Period 6', start: '14:50', end: '15:50', isBreak: false },
-]
+const MotionBox = motion(Box)
 
 const SlotDefinitions: React.FC = () => {
   const theme = useTheme()
-  const [slots, setSlots] = useState<SlotDef[]>(DEFAULT_SLOTS)
+  const [slots, setSlots] = useState<SlotDef[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<SlotDef | null>(null)
   const [form, setForm] = useState({
-    id: '',
-    label: '',
+    period_number: 1,
+    period_name: '',
     start: '09:00',
     end: '10:00',
-    isBreak: false,
+    is_break: false,
   })
   const [snackbar, setSnackbar] = useState<{
     message: string
@@ -79,23 +74,23 @@ const SlotDefinitions: React.FC = () => {
   const [hasChanges, setHasChanges] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  // Interactive Lab Selection State
+  const [isLabSelectionMode, setIsLabSelectionMode] = useState(false)
+  const [selectedLabCells, setSelectedLabCells] = useState<{day: string, period_number: number}[]>([])
+
   const fetchSlots = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const { data } = await apiClient.get('/api/v1/admin/slot-definitions')
       const existing = data?.slots || []
-      if (existing.length === 0) {
-        setSlots(DEFAULT_SLOTS)
-      } else {
-        existing.sort((a: SlotDef, b: SlotDef) => a.start.localeCompare(b.start))
-        setSlots(existing)
-      }
+      existing.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
+      setSlots(existing)
       setHasChanges(false)
     } catch (err: unknown) {
-      setSlots(DEFAULT_SLOTS)
+      setSlots([])
       setHasChanges(false)
-      console.warn('Backend slot fetch failed, using default slots:', err)
+      console.warn('Backend slot fetch failed:', err)
     } finally {
       setLoading(false)
     }
@@ -108,7 +103,17 @@ const SlotDefinitions: React.FC = () => {
   const handleSaveBlueprint = async () => {
     setSaving(true)
     try {
-      await apiClient.put('/api/v1/admin/slot-definitions', { slots })
+      // Transform slots to match backend API format
+      const slotsPayload = slots.map((slot, index) => ({
+        period_number: slot.period_number,
+        period_name: slot.period_name,
+        start: slot.start,
+        end: slot.end,
+        is_break: slot.is_break,
+        slot_type: slot.slot_type || (slot.is_break ? 'break' : 'regular'),
+        sort_order: index + 1,
+      }))
+      await apiClient.put('/api/v1/admin/slot-definitions', { slots: slotsPayload })
       setHasChanges(false)
       setSnackbar({
         message: 'Timetable blueprint saved to backend successfully',
@@ -125,9 +130,23 @@ const SlotDefinitions: React.FC = () => {
   const handleSave = () => {
     let updated: SlotDef[]
     if (editing) {
-      updated = slots.map((s) => (s.id === editing.id ? { ...form } : s))
+      updated = slots.map((s) =>
+        s.period_number === editing.period_number
+          ? { ...s, ...form, id: s.id, slot_type: form.is_break ? 'break' : (s.slot_type === 'lab' ? 'lab' : 'regular'), sort_order: s.sort_order }
+          : s
+      )
     } else {
-      updated = [...slots, { ...form }]
+      const newSlot: SlotDef = {
+        id: Date.now(), // Temporary ID for local state
+        period_number: form.period_number,
+        period_name: form.period_name,
+        start: form.start,
+        end: form.end,
+        is_break: form.is_break,
+        slot_type: form.period_name.toUpperCase().includes('LAB') ? 'lab' : (form.is_break ? 'break' : 'regular'),
+        sort_order: slots.length + 1,
+      }
+      updated = [...slots, newSlot]
     }
     // Re-sort before saving
     updated.sort((a, b) => a.start.localeCompare(b.start))
@@ -142,8 +161,8 @@ const SlotDefinitions: React.FC = () => {
     })
   }
 
-  const handleDelete = (id: string) => {
-    const updated = slots.filter((s) => s.id !== id)
+  const handleDelete = (periodNumber: number) => {
+    const updated = slots.filter((s) => s.period_number !== periodNumber)
     setSlots(updated)
     setHasChanges(true)
     setSnackbar({
@@ -153,62 +172,192 @@ const SlotDefinitions: React.FC = () => {
   }
 
   const handleEditClick = (slot: SlotDef) => {
-    setForm(slot)
+    setForm({
+      period_number: slot.period_number,
+      period_name: slot.period_name,
+      start: slot.start,
+      end: slot.end,
+      is_break: slot.is_break,
+    })
     setEditing(slot)
     setOpen(true)
   }
 
-  const handleAddClick = (isBreak: boolean) => {
+  const handleAddClick = (type: 'period' | 'break' | 'lab') => {
     setEditing(null)
-    if (isBreak) {
+    if (type === 'lab') {
+      setIsLabSelectionMode(true)
+      setSelectedLabCells([])
+      return
+    }
+
+    const nextPeriodNumber = Math.max(...slots.map((s) => s.period_number), 0) + 1
+    if (type === 'break') {
       setForm({
-        id: `BREAK_${slots.filter((s) => s.isBreak).length + 1}`,
-        label: 'Bio Break',
+        period_number: nextPeriodNumber,
+        period_name: 'Break',
         start: '11:10',
         end: '11:20',
-        isBreak: true,
+        is_break: true,
       })
     } else {
-      const periodCount = slots.filter((s) => !s.isBreak).length + 1
       setForm({
-        id: `P${periodCount}`,
-        label: `Period ${periodCount}`,
+        period_number: nextPeriodNumber,
+        period_name: `Period ${slots.filter((s) => !s.is_break && s.slot_type !== 'lab').length + 1}`,
         start: '09:00',
         end: '10:00',
-        isBreak: false,
+        is_break: false,
       })
     }
     setOpen(true)
   }
 
+  const toggleLabCellSelection = (day: string, periodNumber: number) => {
+    if (!isLabSelectionMode) return
+    setSelectedLabCells((prev) => {
+      const exists = prev.some(c => c.day === day && c.period_number === periodNumber)
+      if (exists) {
+        return prev.filter(c => !(c.day === day && c.period_number === periodNumber))
+      }
+      return [...prev, { day, period_number: periodNumber }]
+    })
+  }
+
+  const handleCreateLabFromSelection = () => {
+    if (selectedLabCells.length < 1) return
+    
+    const newSlots = [...slots]
+    const days = Array.from(new Set(selectedLabCells.map(c => c.day)))
+    
+    for (const day of days) {
+      const dayCells = selectedLabCells.filter(c => c.day === day)
+      const selectedPeriods = Array.from(new Set(dayCells.map(c => c.period_number)))
+      const selectedSlotDefs = slots.filter(s => selectedPeriods.includes(s.period_number))
+      selectedSlotDefs.sort((a, b) => a.start.localeCompare(b.start))
+      
+      const start = selectedSlotDefs[0].start
+      const end = selectedSlotDefs[selectedSlotDefs.length - 1].end
+      const nextPeriodNumber = Math.max(...slots.map((s) => s.period_number), 0) + 1
+      
+      const newSlot: SlotDef = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        period_number: nextPeriodNumber,
+        period_name: 'LAB',
+        start: start,
+        end: end,
+        is_break: false,
+        slot_type: `lab:${day}`,
+        sort_order: 0,
+      }
+      newSlots.push(newSlot)
+    }
+    
+    newSlots.sort((a, b) => a.start.localeCompare(b.start))
+    const updated = newSlots.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
+    
+    setSlots(updated)
+    setHasChanges(true)
+    setSnackbar({
+      message: 'Day-specific Lab blocks added. Click "Save Blueprint" to submit changes.',
+      severity: 'success',
+    })
+    
+    setIsLabSelectionMode(false)
+    setSelectedLabCells([])
+  }
+
+  const baseSlots = useMemo(() => slots.filter(s => !s.slot_type?.startsWith('lab:')), [slots])
+  const dayLabs = useMemo(() => slots.filter(s => s.slot_type?.startsWith('lab:')), [slots])
+
   return (
-    <Box sx={{ pb: 6 }}>
+    <Box 
+      component={motion.div}
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      sx={{ pb: 6 }}
+    >
+      {/* Floating Lab Selection Banner */}
+      <AnimatePresence>
+        {isLabSelectionMode && (
+          <MotionBox
+            initial={{ opacity: 0, y: -50, x: '-50%' }}
+            animate={{ opacity: 1, y: 0, x: '-50%' }}
+            exit={{ opacity: 0, y: -50, x: '-50%' }}
+            sx={{
+              position: 'fixed',
+              top: { xs: 70, sm: 80 },
+              left: '50%',
+              zIndex: 1200,
+              bgcolor: alpha(theme.palette.background.paper, 0.95),
+              backdropFilter: 'blur(10px)',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+              borderRadius: 3,
+              p: { xs: 1.5, sm: 2 },
+              width: { xs: '92%', sm: 'auto' },
+              maxWidth: 600,
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'stretch', sm: 'center' },
+              gap: 1.5,
+              border: `2px solid ${theme.palette.secondary.main}`,
+            }}
+          >
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <Info size={24} color={theme.palette.secondary.main} />
+              <Box>
+                <Typography variant="body1" sx={{ fontWeight: 800, fontSize: { xs: '0.9rem', sm: '1rem' } }}>
+                  Lab Selection Mode
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Click on consecutive periods to combine them into a Lab.
+                </Typography>
+              </Box>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ mt: { xs: 1, sm: 0 }, ml: { sm: 'auto' } }}>
+              <Button variant="outlined" color="inherit" onClick={() => setIsLabSelectionMode(false)} sx={{ borderRadius: 2, flex: 1 }}>
+                Cancel
+              </Button>
+              <Button 
+                variant="contained" 
+                color="secondary" 
+                disabled={selectedLabCells.length < 1}
+                onClick={handleCreateLabFromSelection}
+                sx={{ borderRadius: 2, fontWeight: 700, flex: 1 }}
+              >
+                Create ({selectedLabCells.length})
+              </Button>
+            </Stack>
+          </MotionBox>
+        )}
+      </AnimatePresence>
+
       {/* Header Section */}
       <Box
         sx={{
           display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          alignItems: { xs: 'stretch', md: 'center' },
           justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          mb: 4,
-          flexWrap: 'wrap',
+          mb: 3,
           gap: 2,
         }}
       >
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em', fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
             Timetable Blueprint (Slots)
           </Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 750 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 750 }}>
             Define the weekly structure. Adding or deleting periods/breaks here changes the columns
             in the actual timetable. Click edit or delete on the column headers to customize the
             blueprint.
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1.5} sx={{ alignSelf: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, width: { xs: '100%', md: 'auto' }, justifyContent: { xs: 'stretch', md: 'flex-end' } }}>
           <Tooltip title="Refresh blueprint">
             <IconButton
               onClick={fetchSlots}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 1.5 }}
+              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 1.25 }}
             >
               <RefreshCw size={20} />
             </IconButton>
@@ -216,21 +365,43 @@ const SlotDefinitions: React.FC = () => {
           <Button
             variant="outlined"
             startIcon={<Plus size={16} />}
-            onClick={() => handleAddClick(true)}
-            sx={{ borderRadius: 3, px: 3, py: 1.5, fontWeight: 700 }}
+            onClick={() => handleAddClick('break')}
+            disabled={isLabSelectionMode}
+            sx={{ 
+              borderRadius: 3, px: 2.5, py: 1.25, fontWeight: 700, flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 auto' },
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 14px rgba(0,0,0,0.08)', bgcolor: 'background.paper' }
+            }}
           >
             Add Break
           </Button>
           <Button
+            variant={isLabSelectionMode ? 'contained' : 'outlined'}
+            color="secondary"
+            startIcon={<Plus size={16} />}
+            onClick={() => handleAddClick('lab')}
+            sx={{ 
+              borderRadius: 3, px: 2.5, py: 1.25, fontWeight: 700, flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 auto' },
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 14px rgba(156, 39, 176, 0.15)', bgcolor: 'secondary.50' }
+            }}
+          >
+            {isLabSelectionMode ? 'Selecting...' : 'Add Lab'}
+          </Button>
+          <Button
             variant="contained"
             startIcon={<Plus size={16} />}
-            onClick={() => handleAddClick(false)}
+            onClick={() => handleAddClick('period')}
+            disabled={isLabSelectionMode}
             sx={{
               borderRadius: 3,
-              px: 3,
-              py: 1.5,
+              px: 2.5,
+              py: 1.25,
               fontWeight: 700,
-              boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
+              flex: { xs: '1 1 calc(50% - 6px)', sm: '0 0 auto' },
+              boxShadow: '0 4px 14px rgba(20, 184, 166, 0.2)',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(20, 184, 166, 0.3)' }
             }}
           >
             Add Period
@@ -238,22 +409,25 @@ const SlotDefinitions: React.FC = () => {
           <Button
             variant="contained"
             color="success"
-            disabled={saving || !hasChanges}
+            disabled={saving || !hasChanges || isLabSelectionMode}
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <Save size={16} />}
             onClick={handleSaveBlueprint}
             sx={{
               borderRadius: 3,
-              px: 3,
-              py: 1.5,
+              px: 2.5,
+              py: 1.25,
               fontWeight: 800,
+              flex: { xs: '1 1 100%', sm: '0 0 auto' },
               boxShadow: hasChanges ? '0 4px 14px rgba(46, 125, 50, 0.2)' : 'none',
               bgcolor: hasChanges ? 'success.main' : 'action.disabledBackground',
               color: hasChanges ? 'success.contrastText' : 'text.disabled',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': hasChanges ? { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(46, 125, 50, 0.3)' } : {}
             }}
           >
             Save Blueprint
           </Button>
-        </Stack>
+        </Box>
       </Box>
 
       {error && (
@@ -272,12 +446,16 @@ const SlotDefinitions: React.FC = () => {
           component={Paper}
           sx={{
             borderRadius: 4,
-            overflow: 'hidden',
+            overflowX: 'auto',
+            width: '100%',
+            WebkitOverflowScrolling: 'touch',
             border: `1px solid ${theme.palette.divider}`,
-            boxShadow: '0 4px 24px rgba(0,0,0,0.03)',
+            boxShadow: isLabSelectionMode ? `0 0 0 2px ${theme.palette.secondary.main}, 0 12px 40px rgba(0,0,0,0.06)` : '0 12px 40px rgba(0,0,0,0.06)',
+            transition: 'all 0.3s ease',
+            '&:hover': { boxShadow: isLabSelectionMode ? `0 0 0 2px ${theme.palette.secondary.main}, 0 16px 50px rgba(0,0,0,0.08)` : '0 16px 50px rgba(0,0,0,0.08)' }
           }}
         >
-          <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
+          <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 650, sm: 800 } }}>
             <TableHead>
               <TableRow>
                 <TableCell
@@ -293,7 +471,7 @@ const SlotDefinitions: React.FC = () => {
                 >
                   DAY / HR
                 </TableCell>
-                {slots.map((col, idx) => (
+                {baseSlots.map((col) => (
                   <TableCell
                     key={col.id}
                     align="center"
@@ -320,20 +498,18 @@ const SlotDefinitions: React.FC = () => {
                         sx={{
                           fontWeight: 800,
                           display: 'block',
-                          color: col.isBreak ? 'text.secondary' : 'primary.main',
+                          color: col.is_break ? 'text.secondary' : (col.slot_type === 'lab' ? 'secondary.main' : 'primary.main'),
                           mb: 0.5,
                         }}
                       >
-                        {col.isBreak
-                          ? 'BREAK'
-                          : `PERIOD ${slots.filter((s, i) => !s.isBreak && i <= idx).length}`}
+                        {col.is_break ? 'BREAK' : (col.slot_type === 'lab' ? 'LAB' : `PERIOD ${col.period_number}`)}
                       </Typography>
 
                       <Typography
                         variant="body2"
                         sx={{ fontWeight: 800, color: 'text.primary', mb: 0.5 }}
                       >
-                        {col.label}
+                        {col.period_name}
                       </Typography>
 
                       <Typography
@@ -376,7 +552,7 @@ const SlotDefinitions: React.FC = () => {
                         <IconButton
                           size="small"
                           color="error"
-                          onClick={() => handleDelete(col.id)}
+                          onClick={() => handleDelete(col.period_number)}
                           sx={{
                             bgcolor: 'background.paper',
                             border: '1px solid',
@@ -413,32 +589,51 @@ const SlotDefinitions: React.FC = () => {
                       size="small"
                       variant="outlined"
                       startIcon={<Plus size={12} />}
-                      onClick={() => handleAddClick(false)}
+                      onClick={() => handleAddClick('period')}
                       sx={{
                         borderRadius: 2,
                         fontSize: '0.75rem',
                         py: 0.5,
                         width: '100%',
                         fontWeight: 700,
+                        justifyContent: 'flex-start'
                       }}
                     >
-                      + Period
+                      Period
                     </Button>
                     <Button
                       size="small"
                       variant="outlined"
                       color="inherit"
                       startIcon={<Plus size={12} />}
-                      onClick={() => handleAddClick(true)}
+                      onClick={() => handleAddClick('break')}
                       sx={{
                         borderRadius: 2,
                         fontSize: '0.75rem',
                         py: 0.5,
                         width: '100%',
                         fontWeight: 700,
+                        justifyContent: 'flex-start'
                       }}
                     >
-                      + Break
+                      Break
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="secondary"
+                      startIcon={<Plus size={12} />}
+                      onClick={() => handleAddClick('lab')}
+                      sx={{
+                        borderRadius: 2,
+                        fontSize: '0.75rem',
+                        py: 0.5,
+                        width: '100%',
+                        fontWeight: 700,
+                        justifyContent: 'flex-start'
+                      }}
+                    >
+                      Lab
                     </Button>
                   </Stack>
                 </TableCell>
@@ -463,76 +658,131 @@ const SlotDefinitions: React.FC = () => {
                       day.substring(0, 3).toUpperCase()}
                   </TableCell>
 
-                  {slots.map((col, colIdx) => {
-                    if (col.isBreak) {
-                      // Render break cell with rowSpan={6} ONLY on the first day row
-                      if (dayIdx === 0) {
-                        return (
+                  {(() => {
+                    const cells: React.ReactNode[] = []
+                    let skipCount = 0
+
+                    baseSlots.forEach((col, colIdx) => {
+                      if (skipCount > 0) {
+                        skipCount--
+                        return
+                      }
+
+                      // Check if there is a dayLab starting here for this day
+                      const overlappingLab = dayLabs.find(dl => dl.slot_type === `lab:${day}` && dl.start === col.start)
+
+                      if (overlappingLab) {
+                        // Calculate colspan based on how many baseSlots it covers
+                        const covered = baseSlots.filter(bs => bs.start >= overlappingLab.start && bs.end <= overlappingLab.end)
+                        skipCount = covered.length > 0 ? covered.length - 1 : 0
+
+                        cells.push(
                           <TableCell
-                            key={colIdx}
-                            rowSpan={6}
+                            key={`lab-${colIdx}`}
                             align="center"
+                            colSpan={covered.length || 1}
                             sx={{
-                              fontWeight: 800,
-                              bgcolor: alpha(theme.palette.action.hover, 0.4),
+                              bgcolor: '#f7fee7',
+                              border: '1px solid #84cc16',
                               borderRight: `1px solid ${theme.palette.divider}`,
                               borderBottom: `1px solid ${theme.palette.divider}`,
-                              writingMode: 'vertical-rl',
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.3em',
-                              fontSize: '0.85rem',
-                              color: theme.palette.text.secondary,
-                              verticalAlign: 'middle',
-                              py: 4,
-                              userSelect: 'none',
+                              p: 1.5,
+                              height: 60,
                             }}
                           >
-                            {col.label}
+                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#84cc16', letterSpacing: '0.03em' }}>
+                                LAB
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#65a30d', fontWeight: 700, mt: 0.5 }}>
+                                {overlappingLab.start} - {overlappingLab.end}
+                              </Typography>
+                            </Box>
                           </TableCell>
                         )
+                        return
                       }
-                      return null
-                    }
 
-                    // Period slot cells: Rendered as blueprint indicator blocks showing P1, P2, etc.
-                    const periodIndex = slots.filter((s, i) => !s.isBreak && i <= colIdx).length
-                    const periodCode = `P${periodIndex}`
+                      if (col.is_break) {
+                        if (dayIdx === 0) {
+                          cells.push(
+                            <TableCell
+                              key={`break-${colIdx}`}
+                              rowSpan={6}
+                              align="center"
+                              sx={{
+                                fontWeight: 800,
+                                bgcolor: alpha(theme.palette.divider, 0.04),
+                                border: `1px solid ${theme.palette.divider}`,
+                                borderTop: 'none',
+                                borderBottom: 'none',
+                                writingMode: 'vertical-rl',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.3em',
+                                fontSize: '0.9rem',
+                                color: 'text.secondary',
+                                verticalAlign: 'middle',
+                                py: 4,
+                                userSelect: 'none',
+                              }}
+                            >
+                              {col.period_name}
+                            </TableCell>
+                          )
+                        }
+                        return
+                      }
 
-                    return (
-                      <TableCell
-                        key={colIdx}
-                        align="center"
-                        sx={{
-                          borderRight: `1px solid ${theme.palette.divider}`,
-                          borderBottom: `1px solid ${theme.palette.divider}`,
-                          p: 2,
-                          height: 85,
-                          transition: 'all 0.2s',
-                          bgcolor: alpha(theme.palette.primary.main, 0.01),
-                          '&:hover': {
-                            bgcolor: alpha(theme.palette.primary.main, 0.06),
-                            '& .cell-subject': { transform: 'scale(1.05)' },
-                          },
-                        }}
-                      >
-                        <Box>
+                      const isSelected = selectedLabCells.some(c => c.day === day && c.period_number === col.period_number)
+
+                      cells.push(
+                        <TableCell
+                          key={colIdx}
+                          align="center"
+                          onClick={() => toggleLabCellSelection(day, col.period_number)}
+                          sx={{
+                            borderRight: `1px solid ${theme.palette.divider}`,
+                            borderBottom: `1px solid ${theme.palette.divider}`,
+                            p: 1.5,
+                            height: 60,
+                            cursor: isLabSelectionMode ? 'pointer' : 'default',
+                            transition: 'all 0.2s ease',
+                            bgcolor: isSelected 
+                              ? alpha(theme.palette.secondary.main, 0.1) 
+                              : 'transparent',
+                            ...(isSelected && {
+                              border: `2px solid ${theme.palette.secondary.main}`,
+                              transform: 'scale(1.02)',
+                              boxShadow: `0 8px 24px ${alpha(theme.palette.secondary.main, 0.15)}`,
+                              zIndex: 10,
+                              position: 'relative',
+                            }),
+                            '&:hover': {
+                              bgcolor: isLabSelectionMode 
+                                ? alpha(theme.palette.secondary.main, 0.05) 
+                                : alpha(theme.palette.action.hover, 0.6)
+                            },
+                          }}
+                        >
                           <Typography
-                            className="cell-subject"
                             variant="subtitle2"
                             sx={{
                               fontWeight: 800,
-                              color: 'primary.main',
-                              fontSize: '0.95rem',
+                              color: 'text.secondary',
+                              opacity: 0.5,
                               letterSpacing: '0.03em',
-                              transition: 'transform 0.2s ease-in-out',
                             }}
                           >
-                            {periodCode}
+                            P{col.period_number}
                           </Typography>
-                        </Box>
-                      </TableCell>
-                    )
-                  })}
+                          <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 600, opacity: 0.5 }}>
+                            Empty Slot
+                          </Typography>
+                        </TableCell>
+                      )
+                    })
+                    return cells
+                  })()}
 
                   {/* Actions column cell */}
                   <TableCell
@@ -566,18 +816,19 @@ const SlotDefinitions: React.FC = () => {
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
           <Stack spacing={3} sx={{ mt: 1 }}>
             <TextField
-              label="Block ID (unique)"
-              value={form.id}
-              onChange={(e) => setForm({ ...form, id: e.target.value })}
-              placeholder="e.g. P1, P2, LUNCH, BIO"
+              label="Period Number / ID"
+              type="number"
+              value={form.period_number}
+              onChange={(e) => setForm({ ...form, period_number: parseInt(e.target.value) || 1 })}
+              placeholder="e.g. 1, 2, 3"
               disabled={!!editing}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
             <TextField
-              label="Label / Description"
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-              placeholder="e.g. Period 1, Tea Break"
+              label="Period Name / Label"
+              value={form.period_name}
+              onChange={(e) => setForm({ ...form, period_name: e.target.value })}
+              placeholder="e.g. Period 1, Tea Break, LAB"
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
             <Stack direction="row" spacing={2}>
@@ -603,8 +854,8 @@ const SlotDefinitions: React.FC = () => {
             <FormControlLabel
               control={
                 <Switch
-                  checked={form.isBreak}
-                  onChange={(e) => setForm({ ...form, isBreak: e.target.checked })}
+                  checked={form.is_break}
+                  onChange={(e) => setForm({ ...form, is_break: e.target.checked })}
                 />
               }
               label={
@@ -627,7 +878,7 @@ const SlotDefinitions: React.FC = () => {
           <Button
             onClick={handleSave}
             variant="contained"
-            disabled={!form.id || !form.label}
+            disabled={!form.period_name}
             sx={{ borderRadius: 3, px: 3 }}
           >
             Save Block

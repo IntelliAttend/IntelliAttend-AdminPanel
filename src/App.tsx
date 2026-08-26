@@ -1,13 +1,13 @@
-import { useAuthStore } from '@features/auth/store/authStore'
+import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
 import { CssBaseline, Box, LinearProgress, alpha, useTheme } from '@mui/material'
-import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404 } from '@shared/components'
+import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 
 const queryClient = new QueryClient({
@@ -31,30 +31,64 @@ import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
 import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
+import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
+import SessionDetail from '@features/sessions/pages/SessionDetail'
 import Security from '@features/security/pages/Security'
 import Settings from '@features/settings/pages/Settings'
-import Profile from '@pages/Profile'
+import Profile from '@features/profile/pages/Profile'
 import NotificationsList from '@features/notifications/pages/NotificationsList'
 import NotificationCreate from '@features/notifications/pages/NotificationCreate'
 import NotificationPreferences from '@features/notifications/pages/NotificationPreferences'
 import SmartBoards from '@features/smartboards/pages/SmartBoards'
 import SmartBoardDetail from '@features/smartboards/pages/SmartBoardDetail'
 import SmartBoardNotify from '@features/smartboards/pages/SmartBoardNotify'
+import SmartBoardDownload from '@features/smartboards/pages/SmartBoardDownload'
 import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
+import MediaPush from '@features/media-push/pages/MediaPush'
+import UpdateManagement from '@features/updates/pages/UpdateManagement'
 import Resources from '@features/resources/pages/FacultyResources'
 import Storage from '@features/resources/pages/Storage'
-import UpdateManagement from '@features/updates/pages/UpdateManagement'
+import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
+import RoomManagement from '@features/infrastructure/pages/RoomManagement'
+import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
+import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
+import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
+import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseReport'
+import FacultyReports from '@features/faculty-self/pages/FacultyReports'
+import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
+import FacultyActivities from '@features/faculty-self/pages/FacultyActivities'
+import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
 import StudentAttendance from '@features/student-self/pages/StudentAttendance'
+import Curriculum from '@features/curriculum/pages/Curriculum'
+import Allocation from '@features/allocation/pages/Allocation'
+import Reports from '@features/reports/pages/Reports'
+import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
+import type { SmartBoardRecord } from '@hooks/useApi'
+
+// ─── HOD feature imports ───────────────────────────────────────────────────
+import HodDashboard from '@features/hod/pages/HodDashboard'
+import DepartmentStudents from '@features/hod/pages/DepartmentStudents'
+import DepartmentFaculty from '@features/hod/pages/DepartmentFaculty'
+import DepartmentAllocation from '@features/hod/pages/DepartmentAllocation'
+import DepartmentSessions from '@features/hod/pages/DepartmentSessions'
+import DepartmentTimetable from '@features/hod/pages/DepartmentTimetable'
+
+// ─── Principal feature imports ─────────────────────────────────────────────
+import PrincipalDashboard from '@features/principal/pages/PrincipalDashboard'
+import AllDepartments from '@features/principal/pages/AllDepartments'
+import AllFaculty from '@features/principal/pages/AllFaculty'
+import AllStudents from '@features/principal/pages/AllStudents'
+import CollegeReports from '@features/principal/pages/CollegeReports'
 
 // ─── Full-screen loader — used ONLY for login page ────────────────────────────
 const GlobalLoader = () => {
@@ -74,73 +108,146 @@ const GlobalLoader = () => {
 
 // ─── Auth bootstrapper ────────────────────────────────────────────────────────
 const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
-  const { setUser, setToken, setRole, setClaims, setLoading, logout } = useAuthStore()
+  const { setUser, setToken, setRole, setClaims, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const locationRef = useRef(location.pathname)
+
+  useEffect(() => {
+    locationRef.current = location.pathname
+  }, [location.pathname])
 
   useEffect(() => {
     setLoading(true)
+
+    // DEV BYPASS
+    if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+      setTimeout(() => {
+        setLoading(false)
+        setAuthReady(true)
+        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+          logout()
+          navigate('/login')
+        }
+      }, 100)
+      return;
+    }
+
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       if (user) {
         try {
-          const tokenResult = await getIdTokenResult(user, false)
+          const tokenResult = await getIdTokenResult(user)
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
-          if (claims.role) setRole(claims.role as never)
-          if (typeof claims === 'object') setClaims(claims)
-          if (location.pathname === '/login') {
-            const axis = (claims.clearance_axis as string) || mapRoleToAxis(claims.role as string)
+
+          // Try to get role from Firebase claims first
+          let role = (claims.role as string) || ''
+
+          // If no role in claims, fetch from backend
+          if (!role) {
+            try {
+              const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: tokenResult.token }),
+              })
+              if (res.ok) {
+                const data = await res.json()
+                role = data.role || ''
+              }
+            } catch {
+              // Backend unreachable, role stays empty
+            }
+          }
+
+          if (role) setRole(role as never)
+          setClaims({ ...claims, role })
+
+          const currentPath = locationRef.current
+          if (currentPath === '/login' || currentPath === '/') {
+            const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
-            else navigate('/')
+            else if (axis === 'hod') navigate('/dashboard/hod')
+            else if (axis === 'oversight') navigate('/dashboard/oversight')
+            else if (role) navigate('/dashboard/academic')
           }
         } catch (error) {
           console.error('Token resolution failed', error)
-          logout()
-          if (location.pathname !== '/login') navigate('/login')
         }
       } else {
-        logout()
-        if (location.pathname !== '/login') navigate('/login')
+        if (locationRef.current !== '/login') {
+          logout()
+          navigate('/login')
+        }
       }
+      // CRITICAL: setLoading(false) + setAuthReady(true) must both fire whether
+      // the user was found or not. ProtectedRoute blocks all route evaluation
+      // until authReady === true, preventing the race condition where claims are
+      // still undefined but loading has already flipped to false.
       setLoading(false)
+      setAuthReady(true)
     })
     return () => unsubscribe()
-  }, [navigate])
+  }, [navigate, logout, setClaims, setLoading, setAuthReady, setRole, setToken, setUser])
 
   return <>{children}</>
 }
 
-function mapRoleToAxis(role: string): string {
-  switch (role) {
-    case 'admin':       return 'academic'
-    case 'super_admin': return 'infra'
-    case 'faculty':     return 'faculty'
-    case 'student':     return 'student'
-    default:            return 'unknown'
-  }
-}
 
 // ─── WebSocket Initializer ───────────────────────────────────────────────────
 const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
   const { token } = useAuthStore()
+  const wsServiceRef = useRef<WebSocketService | null>(null)
+  const unsubRef = useRef<(() => void) | null>(null)
 
+  // Connect when token becomes available; reconnect if Firebase refreshes it
+  // while the WS was disconnected (e.g. after network blip).
   useEffect(() => {
     if (!token) return
 
     const wsService = WebSocketService.getInstance()
-    wsService.connect()
 
-    // Request notification permission
-    WebSocketService.requestNotificationPermission()
+    // Always push the fresh token so _doConnect reads it on reconnect
+    wsService.updateToken(token)
 
-    return () => {
-      wsService.disconnect()
+    // Connect if not already connected
+    if (!wsServiceRef.current) {
+      wsService.connect(token)
+      wsServiceRef.current = wsService
+      unsubRef.current = wsService.subscribe((data) => {
+        if (data.type === 'SMARTBOARD_UPDATE_VERIFIED') {
+          queryClient.setQueryData<SmartBoardRecord[]>(['admin', 'smartboards'], (boards) => {
+            if (!boards) return boards
+            return boards.map((board) => board.board_id === data.board_id
+              ? {
+                  ...board,
+                  app_version: String(data.current_version ?? board.app_version ?? ''),
+                  last_update_version: String(data.current_version ?? board.last_update_version ?? ''),
+                  last_update_status: 'verified',
+                  last_updated_at: String(data.verified_at ?? new Date().toISOString()),
+                }
+              : board)
+          })
+          queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] })
+        }
+      })
+      WebSocketService.requestNotificationPermission()
     }
   }, [token])
+
+  // Disconnect only on real unmount
+  useEffect(() => {
+    return () => {
+      unsubRef.current?.()
+      wsServiceRef.current?.disconnect()
+      wsServiceRef.current = null
+      unsubRef.current = null
+    }
+  }, [])
 
   return <>{children}</>
 }
@@ -154,6 +261,9 @@ const RootRedirector = () => {
     else if (axis === 'infra') navigate('/dashboard/infrastructure', { replace: true })
     else if (axis === 'faculty') navigate('/dashboard/faculty', { replace: true })
     else if (axis === 'student') navigate('/dashboard/student', { replace: true })
+    else if (axis === 'hod') navigate('/dashboard/hod', { replace: true })
+    else if (axis === 'oversight') navigate('/dashboard/oversight', { replace: true })
+    else if (role) navigate('/dashboard/academic', { replace: true })
     else navigate('/login', { replace: true })
   }, [claims, role, navigate])
   return <GlobalLoader />
@@ -174,14 +284,19 @@ const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
   </ErrorBoundary>
 )
 
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
+
 // ─── App ──────────────────────────────────────────────────────────────────────
 function App() {
   return (
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
     <QueryClientProvider client={queryClient}>
       <ThemeContextProvider>
         <CssBaseline />
-        <Box sx={{ width: '100vw', height: '100vh', overflow: 'auto' }}>
+        <Box sx={{ width: '100%', height: '100vh', overflow: 'auto' }}>
           <AuthBootloader>
+            <SessionExpiredGuard>
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
@@ -203,9 +318,11 @@ function App() {
                 <Route path="faculty"               element={<Faculty />} />
                 <Route path="faculty/:facultyId"    element={<FacultyDetail />} />
                 <Route path="classes"               element={<Classes />} />
+                <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
+                <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
                 <Route path="notifications"         element={<NotificationsList />} />
@@ -215,38 +332,117 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="smartboards/media-push" element={<MediaPush />} />
+                <Route path="smartboards/download"  element={<SmartBoardDownload />} />
                 <Route path="updates"               element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
+                <Route path="rooms"                 element={<RoomManagement />} />
+                <Route path="boards"                element={<BoardAssignment />} />
+                <Route path="curriculum"            element={<Curriculum />} />
+                <Route path="allocation"            element={<Allocation />} />
+                <Route path="reports"               element={<Reports />} />
+                <Route path="leave"                element={<LeaveApprovals />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
-                <Route path="resources"          element={<FacultyResourcesSelf />} />
-                <Route path="timetable"          element={<FacultyTimetable />} />
-                <Route path="sessions"           element={<FacultySessions />} />
+                <Route path="students"          element={<FacultyStudents />} />
+                <Route path="attendance"        element={<FacultyAttendance />} />
+                <Route path="attendance/:courseId/:sectionId" element={<FacultyCourseReport />} />
+                <Route path="sessions"          element={<FacultySessions />} />
+                <Route path="reports"           element={<FacultyReports />} />
+                <Route path="timetable"         element={<FacultyTimetable />} />
+                <Route path="curriculum"        element={<Curriculum />} />
+                <Route path="resources"         element={<FacultyResourcesSelf />} />
+                <Route path="notifications"     element={<FacultyNotifications />} />
+                <Route path="leave"             element={<FacultyLeave />} />
+                <Route path="activities"        element={<FacultyActivities />} />
+                <Route path="settings"          element={<Settings />} />
+                <Route path="profile"           element={<Profile />} />
+                {/*
+                  ── SKELETON ROUTES (Faculty Person: build these) ────────────
+                  Uncomment and replace placeholder as you build each page:
+                */}
+                {/* <Route path="academics"          element={<FacultyAcademics />} /> */}
+                {/* <Route path="analytics"          element={<FacultyAnalytics />} /> */}
+                {/* <Route path="schedule"           element={<FacultySchedule />} /> */}
+                {/* <Route path="announcements"      element={<FacultyAnnouncements />} /> */}
               </Route>
 
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
-                <Route path="resources"          element={<StudentResourcesSelf />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
+                <Route path="resources"          element={<StudentResourcesSelf />} />
+                <Route path="curriculum"         element={<Curriculum />} />
+                {/*
+                  ── SKELETON ROUTES (Student Person: build these) ────────────
+                  Uncomment and replace placeholder as you build each page:
+                */}
+                {/* <Route path="phr"               element={<PHRList />} /> */}
+                {/* <Route path="phr/:recordId"      element={<PHRDetail />} /> */}
+                {/* <Route path="notifications"       element={<StudentNotifications />} /> */}
+                {/* <Route path="faculty-info"        element={<FacultyInfo />} /> */}
+                {/* <Route path="academic-progress"   element={<AcademicProgress />} /> */}
+                {/* <Route path="reminders"           element={<Reminders />} /> */}
+                {/* <Route path="settings"            element={<Settings />} /> */}
+              </Route>
+
+              {/* ── HOD (Head of Department) ─────────────────────────────── */}
+              <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
+                <Route index                          element={<HodDashboard />} />
+                <Route path="students"                element={<DepartmentStudents />} />
+                <Route path="faculty"                 element={<DepartmentFaculty />} />
+                <Route path="allocation"              element={<DepartmentAllocation />} />
+                <Route path="sessions"                element={<DepartmentSessions />} />
+                <Route path="timetable"               element={<DepartmentTimetable />} />
+                <Route path="curriculum"              element={<Curriculum />} />
+                <Route path="leave"                   element={<LeaveApprovals />} />
+                <Route path="notifications"           element={<NotificationsList />} />
+                <Route path="notifications/create"    element={<NotificationCreate />} />
+                <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
+                <Route path="settings"                element={<Settings />} />
+                <Route path="profile"                 element={<Profile />} />
+              </Route>
+
+              {/* ── Principal / Oversight ─────────────────────────────────── */}
+              <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
+                <Route index                          element={<PrincipalDashboard />} />
+                <Route path="departments"             element={<AllDepartments />} />
+                <Route path="faculty"                 element={<AllFaculty />} />
+                <Route path="students"                element={<AllStudents />} />
+                <Route path="sessions"                element={<Sessions />} />
+                <Route path="sessions/:sessionId"     element={<SessionDetail />} />
+                <Route path="reports"                 element={<CollegeReports />} />
+                <Route path="leave"                   element={<LeaveApprovals />} />
+                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
+                <Route path="smartboards/emergency"   element={<EmergencyDispatch />} />
+                <Route path="notifications"           element={<NotificationsList />} />
+                <Route path="notifications/create"    element={<NotificationCreate />} />
+                <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="settings"                element={<Settings />} />
+                <Route path="profile"                 element={<Profile />} />
               </Route>
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
-                <Route index                        element={<Dashboard />} />
+                <Route index                        element={<InfrastructureDashboard />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
                 <Route path="faculty/:facultyId"    element={<FacultyDetail />} />
                 <Route path="classes"               element={<Classes />} />
+                <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
+                <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="security"              element={<Security />} />
                 <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
@@ -257,18 +453,24 @@ function App() {
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
+                <Route path="smartboards/media-push" element={<MediaPush />} />
                 <Route path="updates"               element={<UpdateManagement />} />
                 <Route path="resources"             element={<Resources />} />
                 <Route path="storage"               element={<Storage />} />
+                <Route path="rooms"                 element={<RoomManagement />} />
+                <Route path="boards"                element={<BoardAssignment />} />
+                <Route path="allocation"            element={<Allocation />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
             </WebSocketInitializer>
+            </SessionExpiredGuard>
           </AuthBootloader>
         </Box>
       </ThemeContextProvider>
     </QueryClientProvider>
+    </LocalizationProvider>
   )
 }
 

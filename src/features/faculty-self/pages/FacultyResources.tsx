@@ -1,209 +1,561 @@
-import { useState } from 'react'
-import { Box, Typography, Card, Button, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, Tooltip, TextField, MenuItem, Snackbar, Alert, LinearProgress } from '@mui/material'
-import { Upload, Trash2, FileText, Copy, Smartphone, CheckCircle2, XCircle } from 'lucide-react'
-import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultyPushToSection } from '../hooks/useFaculty'
-import type { ResourceItem } from '../types'
+import { useState, useRef, useMemo } from 'react'
+import {
+  Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, Dialog, DialogContent, DialogActions, IconButton,
+  Tooltip, TextField, MenuItem, Snackbar, Alert, alpha, useTheme, Chip, Tabs, Tab,
+  InputAdornment, LinearProgress
+} from '@mui/material'
+import {
+  UploadCloud, Trash2, FileText, Copy, Smartphone, FolderSync,
+  ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
+} from 'lucide-react'
+import { motion } from 'framer-motion'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultySessionHistory } from '../hooks/useFaculty'
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
-interface ResourceTableProps {
-  data?: ResourceItem[]
-  loading: boolean
-  title: string
-  onCopyUrl: (id: string) => void
-  onPush: (id: string) => void
-  onDelete: (id: string) => void
+const getFileIcon = (type: string) => {
+  if (type === 'Presentation') return <PlayCircle size={16} color="#F59E0B" />
+  if (type === 'Archive') return <HardDrive size={16} color="#0284C7" />
+  if (type === 'Template') return <FileCode size={16} color="#8B5CF6" />
+  return <FileText size={16} color="#EF4444" />
 }
 
-const ResourceTable = ({ data, loading, title, onCopyUrl, onPush, onDelete }: ResourceTableProps) => (
-  <Card sx={{ mb: 3 }}>
-    <Typography variant="h6" sx={{ fontWeight: 700, p: 2 }}>{title}</Typography>
-    <TableContainer>
-      <Table>
-        <TableHead>
-          <TableRow><TableCell sx={{ fontWeight: 700 }}>File</TableCell><TableCell sx={{ fontWeight: 700 }}>Type</TableCell><TableCell sx={{ fontWeight: 700 }}>Size</TableCell><TableCell sx={{ fontWeight: 700 }}>Date</TableCell><TableCell sx={{ fontWeight: 700 }} align="right">Actions</TableCell></TableRow>
-        </TableHead>
-        <TableBody>
-          {loading && <TableRow><TableCell colSpan={5}><LinearProgress /></TableCell></TableRow>}
-          {!loading && (!data || data.length === 0) && <TableRow><TableCell colSpan={5} align="center"><Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>No resources yet</Typography></TableCell></TableRow>}
-          {data?.map((r) => (
-            <TableRow key={r.id} hover>
-              <TableCell><Stack direction="row" spacing={1} alignItems="center"><FileText size={16} /><Typography variant="body2" sx={{ fontWeight: 600 }}>{r.file_name}</Typography></Stack></TableCell>
-              <TableCell><Typography variant="caption">{r.mime_type}</Typography></TableCell>
-              <TableCell><Typography variant="caption">{formatSize(r.file_size)}</Typography></TableCell>
-              <TableCell><Typography variant="caption">{r.created_at ? new Date(r.created_at).toLocaleDateString() : '-'}</Typography></TableCell>
-              <TableCell align="right">
-                <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                  <Tooltip title="Copy URL"><IconButton size="small" onClick={() => onCopyUrl(r.id)}><Copy size={16} /></IconButton></Tooltip>
-                  <Tooltip title="Push to Board"><IconButton size="small" color="primary" onClick={() => onPush(r.id)}><Smartphone size={16} /></IconButton></Tooltip>
-                  <Tooltip title="Delete"><IconButton size="small" color="error" onClick={() => onDelete(r.id)}><Trash2 size={16} /></IconButton></Tooltip>
-                </Stack>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  </Card>
-)
-
 const FacultyResources = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
+  const [tabFilter, setTabFilter] = useState<'all' | 'private' | 'college'>('all')
+  const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState('all')
+
   const [uploadOpen, setUploadOpen] = useState(false)
-  const [pushOpen, setPushOpen] = useState<string | null>(null)
-  const [pushTargetId, setPushTargetId] = useState('')
-  const [pushToSession, setPushToSession] = useState(true)
+  const [pushOpen, setPushOpen] = useState<any | null>(null)
+  const [selectedSession, setSelectedSession] = useState('')
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
 
-  const { data: myResources, isLoading: myLoading } = useFacultyResources('faculty_private')
-  const { data: collegeResources, isLoading: collegeLoading } = useFacultyCollegeResources()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+  const { data: privateResources = [] } = useFacultyResources('faculty_private')
+  const { data: sessionHistoryData } = useFacultySessionHistory(10, 0)
+  const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
   const deleteMutation = useFacultyDeleteResource()
-  const presignedMutation = useFacultyPresignedUrl()
-  const pushSessionMutation = useFacultyPushToSession()
-  const pushSectionMutation = useFacultyPushToSection()
+  const presignedUrlMutation = useFacultyPresignedUrl()
+  const pushToSessionMutation = useFacultyPushToSession()
+
+  const resources = useMemo(() => {
+    const all = [
+      ...privateResources.map((r: any) => ({ ...r, scope: 'private' })),
+      ...collegeResources.map((r: any) => ({ ...r, scope: 'college' })),
+    ]
+    return all
+  }, [privateResources, collegeResources])
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
+  const brandTeal = '#0d9488'
+
+  // type_label is not part of the API payload — derive it from the file extension
+  const typeLabelOf = (r: any): string =>
+    r?.type_label || (String(r?.file_name || '').split('.').pop() || 'file').toUpperCase()
+
+  const activeSessions = (sessionHistoryData?.sessions || [])
+    .filter((s: any) => s.status === 'ACTIVE' || s.status === 'active')
+
+  const filteredResources = useMemo(() => {
+    return resources.filter((r) => {
+      if (tabFilter !== 'all' && r.scope !== tabFilter) return false
+      if (typeFilter !== 'all' && typeLabelOf(r) !== typeFilter) return false
+      if (search) {
+        const q = search.toLowerCase()
+        return r.file_name.toLowerCase().includes(q) || typeLabelOf(r).toLowerCase().includes(q)
+      }
+      return true
+    })
+  }, [resources, tabFilter, typeFilter, search])
+
+  const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
+  const storagePct = Math.min(100, Math.round((totalBytes / (5 * 1024 * 1024 * 1024)) * 100))
 
   const handleCopyUrl = async (id: string) => {
-    const r = await presignedMutation.mutateAsync(id)
-    if (r.success && r.url) { await navigator.clipboard.writeText(r.url); setSnack({ msg: 'URL copied', severity: 'success' }) }
-    else setSnack({ msg: r.error || 'Failed', severity: 'error' })
+    try {
+      const result = await presignedUrlMutation.mutateAsync(id)
+      const url = result.presigned_url || result.url
+      if (!url) {
+        setSnack({ msg: 'No shareable URL available for this file', severity: 'error' })
+        return
+      }
+      navigator.clipboard.writeText(url)
+      setSnack({ msg: 'Shareable URL copied to clipboard!', severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Failed to generate shareable URL', severity: 'error' })
+    }
   }
 
-  const handlePush = async (resourceId: string) => {
-    if (!pushTargetId) return
-    const r = pushToSession
-      ? await pushSessionMutation.mutateAsync({ resourceId, sessionId: pushTargetId })
-      : await pushSectionMutation.mutateAsync({ resourceId, sectionId: pushTargetId })
-    if (r.success) { setSnack({ msg: `Pushed to ${r.broadcast_count} device(s)`, severity: 'success' }); setPushOpen(null); setPushTargetId('') }
-    else setSnack({ msg: r.error || 'Push failed', severity: 'error' })
+  const confirmPush = async () => {
+    if (pushOpen && selectedSession) {
+      try {
+        await pushToSessionMutation.mutateAsync({ resourceId: pushOpen.id, sessionId: selectedSession })
+        setSnack({ msg: `"${pushOpen.file_name}" pushed to SmartBoard`, severity: 'success' })
+        setPushOpen(null)
+      } catch {
+        setSnack({ msg: 'Failed to push to SmartBoard', severity: 'error' })
+      }
+    }
   }
 
   const handleDelete = async (id: string) => {
-    const d = await deleteMutation.mutateAsync(id)
-    setSnack({ msg: d.success ? 'Deleted' : d.error || 'Failed', severity: d.success ? 'success' : 'error' })
+    try {
+      await deleteMutation.mutateAsync(id)
+      setSnack({ msg: 'File removed from your private cloud.', severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Failed to delete file', severity: 'error' })
+    }
   }
 
-  return (
-    <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>My Resources</Typography>
-          <Typography variant="body1" color="text.secondary">Upload materials and push them to your SmartBoard.</Typography>
-        </Box>
-        <Button variant="contained" startIcon={<Upload size={18} />} onClick={() => setUploadOpen(true)}>Upload</Button>
-      </Box>
-
-      <ResourceTable data={myResources} loading={myLoading} title="My Private Resources" onCopyUrl={handleCopyUrl} onPush={(id) => setPushOpen(id)} onDelete={handleDelete} />
-      <ResourceTable data={collegeResources} loading={collegeLoading} title="College Shared Resources" onCopyUrl={handleCopyUrl} onPush={(id) => setPushOpen(id)} onDelete={handleDelete} />
-
-      <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Upload Resource</DialogTitle>
-        <UploadForm onClose={() => setUploadOpen(false)} onSnack={setSnack} uploadMutation={uploadMutation} />
-      </Dialog>
-
-      <Dialog open={Boolean(pushOpen)} onClose={() => { setPushOpen(null); setPushTargetId('') }} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Push to SmartBoard</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField select label="Target" size="small" value={pushToSession ? 'session' : 'section'} onChange={(e) => setPushToSession(e.target.value === 'session')}>
-              <MenuItem value="session">Active Session</MenuItem>
-              <MenuItem value="section">Section</MenuItem>
-            </TextField>
-            <TextField label={pushToSession ? 'Session ID' : 'Section ID'} size="small" value={pushTargetId} onChange={(e) => setPushTargetId(e.target.value)} placeholder={pushToSession ? 'e.g. 550e8400-...' : 'e.g. SEC-A1'} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => { setPushOpen(null); setPushTargetId('') }}>Cancel</Button>
-          <Button variant="contained" onClick={() => pushOpen && handlePush(pushOpen)} disabled={!pushTargetId}>Push</Button>
-        </DialogActions>
-      </Dialog>
-
-      <Snackbar open={Boolean(snack)} autoHideDuration={4000} onClose={() => setSnack(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
-        <Alert severity={snack?.severity || 'info'} variant="filled" sx={{ borderRadius: 2 }}>{snack?.msg}</Alert>
-      </Snackbar>
-    </Box>
-  )
-}
-
-const UploadForm = ({ onClose, onSnack, uploadMutation }: { onClose: () => void; onSnack: (s: { msg: string; severity: 'success' | 'error' } | null) => void; uploadMutation: ReturnType<typeof useFacultyUploadResource> }) => {
-  const [file, setFile] = useState<File | null>(null)
-  const [scope, setScope] = useState('college_shared')
-  const [allowedSections, setAllowedSections] = useState('')
-  const [progress, setProgress] = useState(0)
-  const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle')
-  const [errorMsg, setErrorMsg] = useState('')
-
-  const handleUpload = async () => {
-    if (!file) return
-    setProgress(0)
-    setStatus('uploading')
-    const r = await uploadMutation.mutateAsync({
-      file,
-      scope,
-      allowedSections: scope === 'college_shared' ? allowedSections : undefined,
-      onProgress: setProgress,
-    })
-    if (r.success) {
-      setStatus('success')
-      onSnack({ msg: `Uploaded${r.dedup ? ' (dedup)' : ''}`, severity: 'success' })
-      setTimeout(() => onClose(), 1500)
-    } else {
-      setStatus('error')
-      setErrorMsg(r.error || 'Upload failed')
+  const handleFileUpload = async () => {
+    if (!selectedFile) return
+    try {
+      await uploadMutation.mutateAsync({ file: selectedFile, scope: 'faculty_private' })
+      setUploadOpen(false)
+      setSelectedFile(null)
+      setSnack({ msg: `"${selectedFile.name}" uploaded successfully!`, severity: 'success' })
+    } catch {
+      setSnack({ msg: 'Upload failed', severity: 'error' })
     }
   }
 
   return (
-    <>
-      <DialogContent dividers>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          {status === 'success' ? (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-              <CheckCircle2 size={48} color="#22c55e" />
-              <Typography variant="h6" sx={{ fontWeight: 700, mt: 2 }}>Uploaded Successfully</Typography>
-              <Typography variant="body2" color="text.secondary">{file?.name}</Typography>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
+      {/* ── Header ──────────────────────────────────────────────────── */}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
+            Course Materials & Resources
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Access academic materials, reference handouts, and push slides to classroom SmartBoards.
+          </Typography>
+        </Box>
+
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<UploadCloud size={15} />}
+          onClick={() => setUploadOpen(true)}
+          sx={{
+            borderRadius: 2,
+            fontWeight: 600,
+            fontSize: '0.8rem',
+            px: 2.25,
+            py: 0.85,
+            bgcolor: brandTeal,
+            '&:hover': { bgcolor: '#0f766e' }
+          }}
+        >
+          Upload Material
+        </Button>
+      </Box>
+
+      {/* ── Storage Strip ───────────────────────────────────────────── */}
+      <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.1), color: brandTeal }}>
+              <FolderSync size={18} />
             </Box>
-          ) : status === 'error' ? (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-              <XCircle size={48} color="#ef4444" />
-              <Typography variant="h6" sx={{ fontWeight: 700, mt: 2, color: 'error.main' }}>Upload Failed</Typography>
-              <Typography variant="body2" color="text.secondary">{errorMsg}</Typography>
+            <Box>
+              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Total Resources
+              </Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.1 }}>
+                {resources.length} files
+              </Typography>
             </Box>
-          ) : (
-            <>
-              <Button variant="outlined" component="label" sx={{ py: 3, borderStyle: 'dashed' }} disabled={status === 'uploading'}>
-                <Stack alignItems="center" spacing={1}><Upload size={32} /><Typography variant="body2">{file ? file.name : 'Select file'}</Typography></Stack>
-                <input type="file" hidden accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.csv" onChange={(e) => setFile(e.target.files?.[0] || null)} disabled={status === 'uploading'} />
-              </Button>
-              <TextField select label="Scope" size="small" value={scope} onChange={(e) => setScope(e.target.value)} disabled={status === 'uploading'}>
-                <MenuItem value="faculty_private">Faculty Private</MenuItem>
-                <MenuItem value="college_shared">College Shared</MenuItem>
-              </TextField>
-              {scope === 'college_shared' && <TextField label="Allowed Sections" size="small" value={allowedSections} onChange={(e) => setAllowedSections(e.target.value)} disabled={status === 'uploading'} helperText="Comma-separated section IDs" />}
-              {status === 'uploading' && (
-                <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                    <Typography variant="caption" color="text.secondary">Uploading...</Typography>
-                    <Typography variant="caption" fontWeight={700}>{progress}%</Typography>
-                  </Box>
-                  <LinearProgress variant="determinate" value={progress} sx={{ borderRadius: 1, height: 8 }} />
-                </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 260, flex: { xs: 1, sm: 'none' } }}>
+            <Box sx={{ flex: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
+                  Cloud Storage ({formatSize(totalBytes)} of 5 GB)
+                </Typography>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.72rem' }}>
+                  {storagePct}%
+                </Typography>
+              </Box>
+              <LinearProgress
+                variant="determinate"
+                value={Math.max(3, storagePct)}
+                sx={{
+                  height: 4,
+                  borderRadius: 99,
+                  bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0',
+                  '& .MuiLinearProgress-bar': { bgcolor: brandTeal, borderRadius: 99 }
+                }}
+              />
+            </Box>
+          </Box>
+        </Box>
+      </Card>
+
+      {/* ── Filters & Tabs ──────────────────────────────────────────── */}
+      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, px: 2, py: 1.25, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
+          {/* Tabs */}
+          <Tabs
+            value={tabFilter}
+            onChange={(_, v) => setTabFilter(v)}
+            TabIndicatorProps={{ style: { backgroundColor: brandTeal, height: 2 } }}
+            sx={{ minHeight: 36 }}
+          >
+            <Tab
+              value="all"
+              label={`All Files (${resources.length})`}
+              sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'all' ? `${brandTeal} !important` : 'text.secondary' }}
+            />
+            <Tab
+              value="private"
+              label={`My Uploads (${resources.filter(r => r.scope === 'private').length})`}
+              sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'private' ? `${brandTeal} !important` : 'text.secondary' }}
+            />
+            <Tab
+              value="college"
+              label={`Institutional Shared (${resources.filter(r => r.scope === 'college').length})`}
+              sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, color: tabFilter === 'college' ? `${brandTeal} !important` : 'text.secondary' }}
+            />
+          </Tabs>
+
+          {/* Search & Type Filter */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexGrow: { xs: 1, sm: 'initial' } }}>
+            <TextField
+              size="small"
+              placeholder="Search files..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: 200, flexGrow: 1 }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search size={14} color={theme.palette.text.disabled} />
+                    </InputAdornment>
+                  ),
+                  sx: { borderRadius: 1.5, fontSize: '0.8rem', height: 32 }
+                }
+              }}
+            />
+
+            <TextField
+              select
+              size="small"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              sx={{ minWidth: 130 }}
+              slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.8rem', height: 32 } } }}
+            >
+              <MenuItem value="all" sx={{ fontSize: '0.8rem' }}>All Formats</MenuItem>
+              <MenuItem value="Document" sx={{ fontSize: '0.8rem' }}>Documents (PDF)</MenuItem>
+              <MenuItem value="Presentation" sx={{ fontSize: '0.8rem' }}>Slides (PPTX)</MenuItem>
+              <MenuItem value="Template" sx={{ fontSize: '0.8rem' }}>Templates (DOCX)</MenuItem>
+              <MenuItem value="Archive" sx={{ fontSize: '0.8rem' }}>Archives (ZIP)</MenuItem>
+            </TextField>
+          </Box>
+        </Box>
+
+        {/* ── Table ─────────────────────────────────────────────────── */}
+        <TableContainer>
+          <Table>
+            <TableHead sx={{ bgcolor: headerBg }}>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                  File Name
+                </TableCell>
+                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                  Source
+                </TableCell>
+                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                  Size
+                </TableCell>
+                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                  Date Added
+                </TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                  Actions
+                </TableCell>
+              </TableRow>
+            </TableHead>
+
+            <TableBody>
+              {filteredResources.map((r) => {
+                const isCollege = r.scope === 'college'
+
+                return (
+                  <TableRow
+                    key={r.id}
+                    hover
+                    sx={{
+                      '&:last-child td': { borderBottom: 'none' },
+                      transition: 'background 0.12s ease'
+                    }}
+                  >
+                    {/* Name + Format */}
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center' }}>
+                          {getFileIcon(typeLabelOf(r))}
+                        </Box>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }} noWrap>
+                            {r.file_name}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                            {typeLabelOf(r)} · ID: {r.id}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </TableCell>
+
+                    {/* Source scope */}
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Chip
+                        size="small"
+                        icon={isCollege ? <ShieldCheck size={12} color="#0284c7" /> : <FolderSync size={12} color={brandTeal} />}
+                        label={isCollege ? 'Institutional' : 'Private Upload'}
+                        sx={{
+                          height: 22,
+                          fontSize: '0.68rem',
+                          fontWeight: 500,
+                          borderRadius: 1,
+                          bgcolor: isCollege ? alpha('#0284c7', 0.08) : alpha(brandTeal, 0.08),
+                          color: isCollege ? '#0284c7' : brandTeal,
+                          border: 'none'
+                        }}
+                      />
+                    </TableCell>
+
+                    {/* Size */}
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.primary', fontSize: '0.75rem' }}>
+                        {formatSize(r.file_size)}
+                      </Typography>
+                    </TableCell>
+
+                    {/* Date */}
+                    <TableCell sx={{ py: 1.5 }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+                        {new Date(r.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </Typography>
+                    </TableCell>
+
+                    {/* Actions */}
+                    <TableCell align="right" sx={{ py: 1.5 }}>
+                      <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
+                        <Tooltip title="Copy Shareable Link">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleCopyUrl(r.id)}
+                            sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
+                          >
+                            <Copy size={15} />
+                          </IconButton>
+                        </Tooltip>
+
+                        <Tooltip title="Push to SmartBoard">
+                          <IconButton
+                            size="small"
+                            onClick={() => setPushOpen(r)}
+                            sx={{ color: brandTeal, bgcolor: alpha(brandTeal, 0.08), '&:hover': { bgcolor: alpha(brandTeal, 0.16) } }}
+                          >
+                            <Smartphone size={15} />
+                          </IconButton>
+                        </Tooltip>
+
+                        {!isCollege && (
+                          <Tooltip title="Delete file">
+                            <IconButton
+                              size="small"
+                              onClick={() => handleDelete(r.id)}
+                              sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}
+                            >
+                              <Trash2 size={15} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+
+              {filteredResources.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      No files matching the selected filters.
+                    </Typography>
+                  </TableCell>
+                </TableRow>
               )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Card>
+
+      {/* ── Upload Modal ────────────────────────────────────────────── */}
+      <Dialog
+        open={uploadOpen}
+        onClose={() => { setUploadOpen(false); setSelectedFile(null); }}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, borderBottom: '1px solid', borderColor: border }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            Upload Resource
+          </Typography>
+          <IconButton onClick={() => { setUploadOpen(false); setSelectedFile(null); }} size="small">
+            <X size={16} />
+          </IconButton>
+        </Box>
+
+        <DialogContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box
+            onClick={() => fileInputRef.current?.click()}
+            sx={{
+              border: '1.5px dashed',
+              borderColor: border,
+              borderRadius: 2,
+              p: 4,
+              textAlign: 'center',
+              cursor: 'pointer',
+              bgcolor: headerBg,
+              transition: 'all 0.15s ease',
+              '&:hover': { borderColor: brandTeal, bgcolor: alpha(brandTeal, 0.03) }
+            }}
+          >
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) setSelectedFile(e.target.files[0])
+              }}
+            />
+            <UploadCloud size={36} color={theme.palette.text.secondary} style={{ marginBottom: 12 }} />
+            <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
+              {selectedFile ? selectedFile.name : 'Click to select file'}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {selectedFile ? formatSize(selectedFile.size) : 'Supported: PDF, PPTX, DOCX, ZIP (Max 50MB)'}
+            </Typography>
+          </Box>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button onClick={() => { setUploadOpen(false); setSelectedFile(null); }} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            disabled={!selectedFile}
+            onClick={handleFileUpload}
+            sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
+          >
+            Upload File
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Push to SmartBoard Modal ─────────────────────────────────── */}
+      <Dialog
+        open={Boolean(pushOpen)}
+        onClose={() => setPushOpen(null)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, borderBottom: '1px solid', borderColor: border }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            Push to Classroom SmartBoard
+          </Typography>
+          <IconButton onClick={() => setPushOpen(null)} size="small">
+            <X size={16} />
+          </IconButton>
+        </Box>
+
+        <DialogContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {pushOpen && (
+            <>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }} noWrap>
+                  {pushOpen.file_name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {formatSize(pushOpen.file_size)} · {typeLabelOf(pushOpen)}
+                </Typography>
+              </Box>
+
+                <TextField
+                  select
+                  size="small"
+                  label="Target Active Session"
+                  value={selectedSession}
+                  onChange={(e) => setSelectedSession(e.target.value)}
+                  fullWidth
+                  slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
+                >
+                  {activeSessions.length === 0 ? (
+                    <MenuItem value="" disabled sx={{ fontSize: '0.85rem' }}>
+                      No active sessions right now
+                    </MenuItem>
+                  ) : (
+                    activeSessions.map((s: any) => (
+                      <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.85rem' }}>
+                        {s.course_code} — {s.section_id}
+                      </MenuItem>
+                    ))
+                  )}
+                </TextField>
             </>
           )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        {status === 'error' ? (
-          <Button variant="contained" onClick={() => setStatus('idle')}>Try Again</Button>
-        ) : status === 'success' ? null : (
-          <>
-            <Button onClick={onClose} disabled={status === 'uploading'}>Cancel</Button>
-            <Button variant="contained" onClick={handleUpload} disabled={!file || status === 'uploading'}>{status === 'uploading' ? `${progress}%` : 'Upload'}</Button>
-          </>
-        )}
-        <Button onClick={onClose} sx={status === 'success' ? { mx: 'auto' } : undefined}>Close</Button>
-      </DialogActions>
-    </>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button onClick={() => setPushOpen(null)} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            endIcon={<Send size={13} />}
+            onClick={confirmPush}
+            sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
+          >
+            Push to Screen
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Snackbar Notifications ───────────────────────────────────── */}
+      <Snackbar
+        open={Boolean(snack)}
+        autoHideDuration={3500}
+        onClose={() => setSnack(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={() => setSnack(null)} severity={snack?.severity || 'info'} sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
+          {snack?.msg}
+        </Alert>
+      </Snackbar>
+    </Box>
   )
 }
 

@@ -3,7 +3,6 @@ import {
   Typography,
   Card,
   CircularProgress,
-  Alert,
   Button,
   IconButton,
   Dialog,
@@ -47,9 +46,14 @@ import {
   List,
   BookOpen,
   Info,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  X,
 } from 'lucide-react'
-import React, { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { motion, AnimatePresence } from 'framer-motion'
 
 import { AdminService } from '../../../shared/lib/adminService'
 import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
@@ -69,34 +73,28 @@ const DAYS_SHORT = {
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
 
-interface SlotDef {
-  id: string
-  label: string
-  start: string
-  end: string
-  isBreak: boolean
+// Study-year digit -> ordinal label, derived from Section.name (e.g. CSE_AIML_3C -> 3rd Year)
+const ORDINALS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' }
+const yearLabel = (batchYear: string, studyYear?: number) => {
+  if (studyYear && ORDINALS[studyYear]) return `${ORDINALS[studyYear]} Year (${batchYear} Batch)`
+  return `${batchYear} Batch`
 }
 
-const getSubjectShortName = (name: string, code: string) => {
+interface SlotDef {
+  id: number
+  period_number: number
+  period_name: string
+  start: string
+  end: string
+  is_break: boolean
+  slot_type: string
+  sort_order: number
+}
+
+const getSubjectShortName = (name: string, code: string, dbShortName?: string) => {
+  // Prefer the canonical short name stored in DB (courses.short_name)
+  if (dbShortName && dbShortName !== 'N/A') return dbShortName;
   if (!name || name === 'N/A') return code;
-  
-  const customMap: Record<string, string> = {
-    'Knowledge Representation and Reasoning': 'KRR',
-    'Full Stack Development': 'FSD',
-    'Big Data Analytics': 'BDA',
-    'Scripting Languages': 'SL',
-    'Software Engineering': 'SE',
-    'Professional Skill Development-II': 'PSD-II',
-    'Professional Skill Development': 'PSD',
-    'Application Development-II': 'AD-II',
-    'Application Development': 'AD',
-    'IoT and Its Applications': 'IoT',
-    'Big Data Analytics Lab': 'BDA Lab',
-    'Full Stack Development Lab': 'FSD Lab',
-  }
-  
-  const matched = Object.keys(customMap).find(k => k.toLowerCase() === name.toLowerCase().trim());
-  if (matched) return customMap[matched];
 
   const ignoreWords = ['and', 'its', 'of', 'to', 'in', 'for', 'with', 'the', 'a', 'an'];
   const words = name.split(/[\s_-]+/);
@@ -109,13 +107,14 @@ const getSubjectShortName = (name: string, code: string) => {
       return word[0].toUpperCase();
     })
     .join('');
-    
+
   return acronym || code;
 }
 
 const Timetable: React.FC = () => {
   const theme = useTheme()
-  const { classes, loading, error, refetch } = useClasses()
+  const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
+  const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
   const [open, setOpen] = useState(false)
@@ -126,6 +125,68 @@ const Timetable: React.FC = () => {
     severity: 'success' | 'error'
   } | null>(null)
   const [editingSlot, setEditingSlot] = useState<ClassData | null>(null)
+  const [draggedFaculty, setDraggedFaculty] = useState<any>(null)
+  const [selectedFacultyForAssign, setSelectedFacultyForAssign] = useState<any | null>(null)
+  const [draggedOverSlotId, setDraggedOverSlotId] = useState<string | null>(null)
+  const dragOverlayRef = useRef<HTMLDivElement | null>(null)
+  const [isConfirmPermanentOpen, setIsConfirmPermanentOpen] = useState(false)
+  const [selectedFacultyDetails, setSelectedFacultyDetails] = useState<any>(null)
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
+
+  const handleNextSection = () => {
+    const currentIndex = sections.indexOf(selectedSec)
+    if (currentIndex < sections.length - 1 && currentIndex !== -1) {
+      setSlideDirection('left')
+      setSelectedSec(sections[currentIndex + 1])
+    }
+  }
+
+  const handlePrevSection = () => {
+    const currentIndex = sections.indexOf(selectedSec)
+    if (currentIndex > 0) {
+      setSlideDirection('right')
+      setSelectedSec(sections[currentIndex - 1])
+    }
+  }
+
+  useEffect(() => {
+    if (!draggedFaculty) return;
+    let frameId: number;
+    const handleDragOver = (e: DragEvent) => {
+      if (dragOverlayRef.current) {
+        cancelAnimationFrame(frameId);
+        frameId = requestAnimationFrame(() => {
+          if (dragOverlayRef.current) {
+            dragOverlayRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+          }
+        });
+      }
+
+      // Auto-scroll main layout container when dragging near top or bottom edges of viewport
+      const edgeThreshold = 140;
+      const baseSpeed = 18;
+      const mainElem = document.querySelector('main') || document.documentElement || document.body;
+
+      if (e.clientY > 0 && e.clientY < edgeThreshold) {
+        const intensity = Math.min(1, (edgeThreshold - e.clientY) / edgeThreshold);
+        mainElem.scrollBy(0, -Math.round(baseSpeed * intensity + 6));
+        window.scrollBy(0, -Math.round(baseSpeed * intensity + 6));
+      } else if (e.clientY > window.innerHeight - edgeThreshold && e.clientY < window.innerHeight) {
+        const intensity = Math.min(1, (e.clientY - (window.innerHeight - edgeThreshold)) / edgeThreshold);
+        mainElem.scrollBy(0, Math.round(baseSpeed * intensity + 6));
+        window.scrollBy(0, Math.round(baseSpeed * intensity + 6));
+      }
+    };
+
+    window.addEventListener('dragover', handleDragOver, { passive: true });
+    return () => {
+      window.removeEventListener('dragover', handleDragOver);
+      cancelAnimationFrame(frameId);
+    };
+  }, [draggedFaculty]);
+  const [dropSlot, setDropSlot] = useState<{slot: ClassData | null, day: string, col: any} | null>(null)
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
+  const [isConfirmTodayOpen, setIsConfirmTodayOpen] = useState(false)
 
   // Slot Definitions / Blueprint State
   const [slotDefinitions, setSlotDefinitions] = useState<SlotDef[]>([])
@@ -133,13 +194,14 @@ const Timetable: React.FC = () => {
 
   // Views & Filters
   const [currentTab, setCurrentTab] = useState<'weekly' | 'list'>('weekly')
-  const [selectedDept, setSelectedDept] = useState<string>('All')
-  const [selectedSec, setSelectedSec] = useState<string>('All')
+  const [selectedDept, setSelectedDept] = useState<string>('')
+  const [selectedYear, setSelectedYear] = useState<string>('')
+  const [selectedSec, setSelectedSec] = useState<string>('')
 
   const [formData, setFormData] = useState<Partial<ClassData>>({
     subjectName: '',
     subjectCode: '',
-    department: 'CSE',
+    department: '',
     section: 'A',
     classTeacher: '',
     room: '',
@@ -165,65 +227,84 @@ const Timetable: React.FC = () => {
     fetchSlotDefinitions()
   }, [fetchSlotDefinitions])
 
-  // Automatically default to the first valid department and section once classes load
-  useEffect(() => {
-    if (classes.length > 0 && selectedDept === 'All' && selectedSec === 'All') {
-      const firstWithDept = classes.find(
-        (c) => c.department && c.department !== 'N/A' && c.section && c.section !== 'N/A',
-      )
-      if (firstWithDept) {
-        setSelectedDept(firstWithDept.department)
-        setSelectedSec(firstWithDept.section)
-      }
-    }
-  }, [classes, selectedDept, selectedSec])
-
   // Unique departments from classes
+  // value = section-id prefix (kept for filtering + slot creation, e.g. "CSE-AIML")
+  // label = canonical DB name (department code from section→program→department chain)
   const departments = React.useMemo(() => {
-    const depts = new Set<string>()
+    const map = new Map<string, string>()
     classes.forEach((c) => {
-      if (c.department && c.department !== 'N/A') depts.add(c.department)
+      if (!c.department || c.department === 'N/A') return
+      if (!map.has(c.department)) {
+        map.set(c.department, c.departmentCode || c.departmentName || c.department)
+      }
     })
-    return ['All', ...Array.from(depts)].sort()
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
   }, [classes])
 
-  // Unique sections from classes
-  const sections = React.useMemo(() => {
-    const secs = new Set<string>()
+  // Batch year -> study year lookup for dynamic labels (e.g. "2029" -> "2nd Year")
+  const batchStudyYear = React.useMemo(() => {
+    const map: Record<string, number | undefined> = {}
     classes.forEach((c) => {
-      if (c.section && c.section !== 'N/A') secs.add(c.section)
+      if (c.year) map[String(c.year)] = c.studyYear ?? map[String(c.year)]
     })
-    return ['All', ...Array.from(secs)].sort()
+    return map
   }, [classes])
+
+  // Unique years from classes
+  const years = React.useMemo(() => {
+    const yearSet = new Set<string>()
+    classes.forEach((c) => {
+      if (c.year) yearSet.add(String(c.year))
+    })
+    return Array.from(yearSet).sort()
+  }, [classes])
+
+  // Unique sections from classes — filtered by selected year
+  const sections = React.useMemo(() => {
+    const secMap = new Map<string, string>() // section letter -> display label
+    classes.forEach((c) => {
+      if (c.section && c.section !== 'N/A') {
+        const yearMatch = selectedYear !== '' ? c.year === Number(selectedYear) : true
+        if (yearMatch && !secMap.has(c.section)) {
+          secMap.set(c.section, `Section ${c.section}`)
+        }
+      }
+    })
+    return Array.from(secMap.keys()).sort()
+  }, [classes, selectedYear])
 
   // Filtered classes
   const filteredClasses = React.useMemo(() => {
+    if (!selectedDept || !selectedYear || !selectedSec) return [];
+    
     return classes.filter((c) => {
-      const matchDept = selectedDept === 'All' || c.department === selectedDept
-      const matchSec = selectedSec === 'All' || c.section === selectedSec
-      return matchDept && matchSec
+      const matchDept = c.department === selectedDept
+      const matchYear = c.year === Number(selectedYear)
+      const matchSec = c.section === selectedSec
+      return matchDept && matchYear && matchSec
     })
-  }, [classes, selectedDept, selectedSec])
+  }, [classes, selectedDept, selectedYear, selectedSec])
 
   // Construct table columns (from Slot Definitions blueprint, with fallback to class timings)
   const gridColumns = React.useMemo(() => {
     if (slotDefinitions.length > 0) {
       return slotDefinitions
+        .filter((s) => !s.slot_type?.startsWith('lab:'))
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
         .map((s) => ({
-          type: s.isBreak ? ('break' as const) : ('slot' as const),
-          label: s.label,
+          type: s.is_break ? ('break' as const) : ('slot' as const),
+          label: s.period_name,
           timeRange: `${s.start} - ${s.end}`,
           slotDefId: s.id,
           startTime: s.start,
           endTime: s.end,
         }))
-        .sort((a, b) => a.startTime.localeCompare(b.startTime))
     }
 
     // Fallback: extract unique slots from classes
     const uniqueSlots = new Set<string>()
     filteredClasses.forEach((c) => {
-      if (c.startTime && c.endTime) {
+      if (c.startTime && c.endTime && c.slotType !== 'lab') {
         uniqueSlots.add(`${c.startTime}-${c.endTime}`)
       }
     })
@@ -277,6 +358,104 @@ const Timetable: React.FC = () => {
     return cols
   }, [slotDefinitions, filteredClasses])
 
+  // Pre-compute render plan per day: identifies lab groups for colspan merge
+  // Output always has exactly gridColumns.length entries (one per column)
+  const renderPlan = React.useMemo(() => {
+    type PlanEntry = {
+      type: 'break' | 'single' | 'lab-start' | 'lab-skip'
+      colIdx: number
+      slot?: ClassData
+      col?: typeof gridColumns[0]
+      span?: number
+    }
+    const plan: Record<string, PlanEntry[]> = {}
+
+    for (const day of DAYS_LIST) {
+      const dayPlan: PlanEntry[] = []
+      const labCovered = new Set<number>() // columns already absorbed by a lab group
+
+      for (let colIdx = 0; colIdx < gridColumns.length; colIdx++) {
+        const col = gridColumns[colIdx]
+
+        // Already absorbed by a lab group — insert a skip entry so column count stays correct
+        if (labCovered.has(colIdx)) {
+          dayPlan.push({ type: 'lab-skip', colIdx })
+          continue
+        }
+
+        if (col.type === 'break') {
+          dayPlan.push({ type: 'break', colIdx, col })
+          continue
+        }
+
+        // Find classes matching this day+column (across all filtered sections)
+        // Match if: slotDefId matches, OR class time range covers this period
+        const matching = filteredClasses.filter((c) => {
+          if (c.dayOfWeek !== day) return false
+          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) return true
+          return c.startTime <= col.startTime && c.endTime >= col.endTime
+        })
+
+        if (matching.length === 0) {
+          dayPlan.push({ type: 'single', colIdx, col })
+          continue
+        }
+
+        // Detect multi-hour lab group: consecutive slot columns with same subject
+        let labSpan = 1
+        const firstSubj = matching[0].subjectCode || matching[0].subjectName
+        if (matching[0].slotType === 'lab') {
+          for (let next = colIdx + 1; next < gridColumns.length; next++) {
+            const nextCol = gridColumns[next]
+            if (nextCol.type === 'break') break
+            const nextMatch = filteredClasses.find((c) => {
+              if (c.dayOfWeek !== day) return false
+              if (c.slotDefId && nextCol.slotDefId && c.slotDefId === nextCol.slotDefId) return true
+              return c.startTime <= nextCol.startTime && c.endTime >= nextCol.endTime
+            })
+            if (nextMatch && nextMatch.slotType === 'lab' &&
+                (nextMatch.subjectCode || nextMatch.subjectName) === firstSubj) {
+              labSpan++
+            } else {
+              break
+            }
+          }
+        }
+
+        if (labSpan > 1) {
+          dayPlan.push({ type: 'lab-start', colIdx, slot: matching[0], col, span: labSpan })
+          // Mark absorbed columns so they produce lab-skip entries
+          for (let s = 1; s < labSpan; s++) {
+            labCovered.add(colIdx + s)
+          }
+        } else {
+          dayPlan.push({ type: 'single', colIdx, slot: matching[0], col })
+        }
+      }
+
+      plan[day] = dayPlan
+    }
+
+    return plan
+  }, [gridColumns, filteredClasses])
+
+  // Extract unique teaching faculties and courses for the selected section
+  const courseMapping = React.useMemo(() => {
+    const mapping = new Map<string, { code: string; name: string; faculty: string }>()
+    filteredClasses.forEach((c) => {
+      if (c.subjectCode && c.classTeacher) {
+        if (!mapping.has(c.subjectCode)) {
+          mapping.set(c.subjectCode, {
+            code: c.subjectCode,
+            name: c.subjectName,
+            faculty: c.classTeacher,
+          })
+        }
+      }
+    })
+    return Array.from(mapping.values())
+  }, [filteredClasses])
+
   const handleOpen = (slot?: ClassData) => {
     if (slot) {
       setEditingSlot(slot)
@@ -286,8 +465,8 @@ const Timetable: React.FC = () => {
       setFormData({
         subjectName: '',
         subjectCode: '',
-        department: selectedDept !== 'All' ? selectedDept : 'CSE',
-        section: selectedSec !== 'All' ? selectedSec : 'A',
+        department: selectedDept && selectedDept !== 'All' ? selectedDept : departments[0]?.[0] || '',
+        section: selectedSec && selectedSec !== 'All' ? selectedSec : 'A',
         classTeacher: '',
         room: '',
         startTime: '09:00',
@@ -306,20 +485,20 @@ const Timetable: React.FC = () => {
 
   const handleOpenWithPreFill = (
     day: string,
-    col: { slotDefId?: string; startTime: string; endTime: string },
+    col: { slotDefId?: string | number; startTime: string; endTime: string },
   ) => {
     setEditingSlot(null)
     setFormData({
       subjectName: '',
       subjectCode: '',
-      department: selectedDept !== 'All' ? selectedDept : 'CSE',
-      section: selectedSec !== 'All' ? selectedSec : 'A',
+      department: selectedDept && selectedDept !== 'All' ? selectedDept : departments[0]?.[0] || '',
+      section: selectedSec && selectedSec !== 'All' ? selectedSec : 'A',
       classTeacher: '',
       room: '',
       startTime: col.startTime,
       endTime: col.endTime,
       dayOfWeek: day,
-      slotDefId: col.slotDefId || '',
+      slotDefId: col.slotDefId?.toString() || '',
     })
     setOpen(true)
   }
@@ -367,7 +546,9 @@ const Timetable: React.FC = () => {
         editingSlot.id,
         todayStr,
         formData.classTeacher ?? '',
-        formData.room
+        formData.room,
+        formData.subjectCode,
+        formData.subjectName
       )
       setSnackbar({ message: 'Ad-hoc override saved successfully for today', severity: 'success' })
       handleClose()
@@ -375,6 +556,67 @@ const Timetable: React.FC = () => {
     } catch (err) {
       console.error('Failed to save ad-hoc override:', err)
       setSnackbar({ message: 'Failed to save ad-hoc override', severity: 'error' })
+    }
+  }
+
+  const queryClient = useQueryClient();
+
+  const handleAssignDrop = async (isPermanent: boolean) => {
+    setIsAssignDialogOpen(false)
+    if (!dropSlot?.slot || !draggedFaculty) return
+
+    try {
+      if (isPermanent) {
+        const payload = {
+          ...dropSlot.slot,
+          classTeacher: draggedFaculty.faculty,
+          subjectCode: draggedFaculty.code,
+          subjectName: draggedFaculty.name,
+          faculty_emails: [draggedFaculty.faculty],
+          classroom_id: dropSlot.slot.room,
+          section_id: `${dropSlot.slot.department}-${dropSlot.slot.section}`,
+        }
+        await AdminService.updateTimetableSlot(dropSlot.slot.id, payload)
+        
+        // Optimistic update for mock data
+        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
+          if (!oldData) return oldData;
+          return oldData.map((cls: ClassData) => 
+            cls.id === dropSlot.slot!.id ? { ...cls, classTeacher: draggedFaculty.faculty, subjectCode: draggedFaculty.code, subjectName: draggedFaculty.name } : cls
+          );
+        });
+
+        setSnackbar({ message: 'Faculty and class assigned permanently', severity: 'success' })
+      } else {
+        const todayStr = new Date().toLocaleDateString('en-CA')
+        await AdminService.overrideTimetableSlot(
+          dropSlot.slot.id,
+          todayStr,
+          draggedFaculty.faculty,
+          dropSlot.slot.room,
+          draggedFaculty.code,
+          draggedFaculty.name
+        )
+        
+        // Optimistic update for override
+        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
+          if (!oldData) return oldData;
+          return oldData.map((cls: ClassData) => 
+            cls.id === dropSlot.slot!.id ? { 
+              ...cls, 
+              overrideFacultyName: draggedFaculty.faculty,
+              overrideSubjectCode: draggedFaculty.code,
+              overrideSubjectName: draggedFaculty.name
+            } : cls
+          );
+        });
+
+        setSnackbar({ message: 'Faculty assigned for today only', severity: 'success' })
+      }
+      // Removed refetch() to prevent overwriting optimistic updates with stateless mock data
+    } catch (err) {
+      console.error('Failed to assign faculty:', err)
+      setSnackbar({ message: 'Failed to assign faculty', severity: 'error' })
     }
   }
 
@@ -425,7 +667,7 @@ const Timetable: React.FC = () => {
       headerName: 'Subject',
       width: 220,
       renderCell: (params: GridRenderCellParams) => {
-        const isLab = params.value?.toLowerCase().includes('lab')
+        const isLab = params.row?.slotType === 'lab'
         return (
           <Box sx={{ py: 1 }}>
             <Stack direction="row" spacing={1} alignItems="center">
@@ -477,7 +719,7 @@ const Timetable: React.FC = () => {
       width: 120,
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant="body2">
-          {params.row.department} / {params.row.section}
+          {params.row.departmentCode || params.row.department} / {params.row.section}
         </Typography>
       ),
     },
@@ -503,7 +745,7 @@ const Timetable: React.FC = () => {
     },
   ]
 
-  const hasSpecificFilter = selectedDept !== 'All' && selectedSec !== 'All'
+  const hasSpecificFilter = selectedDept !== '' && selectedYear !== '' && selectedSec !== ''
 
   if (loading || slotDefsLoading) {
     return (
@@ -514,81 +756,30 @@ const Timetable: React.FC = () => {
   }
 
   return (
-    <Box sx={{ pb: 6 }}>
-      {/* Header Section */}
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          mb: 4,
-          gap: 2,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em' }}>
-            Timetable Management
-          </Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700 }}>
-            Configure weekly schedules, room assignments, and faculty mapping. Changes trigger
-            automatic manifest rebuilds for affected faculty.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={2} sx={{ alignSelf: { xs: 'stretch', sm: 'center' } }}>
-          <Tooltip title="Refresh data">
-            <IconButton
-              onClick={() => refetch()}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 1.5 }}
-            >
-              <RefreshCw size={20} />
-            </IconButton>
-          </Tooltip>
-          <Button
-            variant="contained"
-            startIcon={<Plus size={18} />}
-            onClick={() => handleOpen()}
-            sx={{
-              borderRadius: 3,
-              px: 4,
-              py: 1.5,
-              fontWeight: 700,
-              boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
-            }}
-          >
-            Add Slot
-          </Button>
-        </Stack>
-      </Box>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 4, borderRadius: 3 }}>
-          Failed to load timetable: {error.message}
-        </Alert>
-      )}
-
-      <Alert severity="info" icon={<Info size={20} />} sx={{ mb: 4, borderRadius: 3 }}>
-        This weekly matrix is structured by the{' '}
-        <Link
-          to="/dashboard/infrastructure/slot-definitions"
-          style={{
-            fontWeight: 700,
-            color: theme.palette.primary.main,
-            textDecoration: 'underline',
-          }}
-        >
-          Slot Definitions Blueprint
-        </Link>
-        . Managing periods, breaks, and hours there automatically shapes this grid.
-      </Alert>
-
+    <Box sx={{ pb: 2 }}>
       {/* Control Bar: Tabs & Filters */}
-      <Card sx={{ p: 2, mb: 4, borderRadius: 4, boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
-        <Grid container spacing={2} alignItems="center" justifyContent="space-between">
-          <Grid size={{ xs: 12, md: 'auto' }}>
+      <Box sx={{ mb: 3 }}>
+        <Box sx={{ 
+          p: { xs: 2, sm: 2.5 }, 
+          borderRadius: 4, 
+          bgcolor: 'background.paper', 
+          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+          border: '1px solid',
+          borderColor: 'divider',
+          display: 'flex',
+          flexDirection: { xs: 'column', lg: 'row' },
+          alignItems: { xs: 'stretch', lg: 'center' },
+          justifyContent: 'space-between',
+          gap: 2
+        }}>
+          {/* Tabs: Weekly Matrix vs Batch List */}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
             <Tabs
               value={currentTab}
               onChange={(_, val) => setCurrentTab(val)}
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
               sx={{
                 minHeight: 44,
                 '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' },
@@ -598,42 +789,61 @@ const Timetable: React.FC = () => {
                 value="weekly"
                 label={
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <LayoutGrid size={16} />
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      Weekly Matrix
+                    <LayoutGrid size={18} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: 0.5 }}>
+                      WEEKLY MATRIX
                     </Typography>
                   </Stack>
                 }
-                sx={{ minHeight: 44, px: 3 }}
+                sx={{ minHeight: 44, px: 2.5, color: 'text.secondary', '&.Mui-selected': { color: '#14B8A6' } }}
               />
               <Tab
                 value="list"
                 label={
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <List size={16} />
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      Batch List
+                    <List size={18} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: 0.5 }}>
+                      BATCH LIST
                     </Typography>
                   </Stack>
                 }
-                sx={{ minHeight: 44, px: 3 }}
+                sx={{ minHeight: 44, px: 2.5, color: 'text.secondary', '&.Mui-selected': { color: '#14B8A6' } }}
               />
             </Tabs>
-          </Grid>
+          </Box>
 
-          <Grid size={{ xs: 12, md: 'auto' }}>
-            <Stack direction="row" spacing={2} sx={{ width: '100%' }}>
+          {/* Filters & Actions */}
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flexGrow: 1 }}>
               <TextField
                 select
                 size="small"
                 label="Department"
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                sx={{ minWidth: 150, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+                sx={{ minWidth: { xs: '100%', sm: 140 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
               >
-                {departments.map((dept) => (
-                  <MenuItem key={dept} value={dept}>
-                    {dept === 'All' ? 'All Departments' : dept}
+                <MenuItem value="" disabled>Select Department</MenuItem>
+                {departments.map(([prefix, label]) => (
+                  <MenuItem key={prefix} value={prefix}>{label}</MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                select
+                size="small"
+                label="Year"
+                value={selectedYear}
+                onChange={(e) => {
+                  setSelectedYear(e.target.value)
+                  setSelectedSec('')
+                }}
+                sx={{ minWidth: { xs: '48%', sm: 160 }, flex: { xs: '1 1 45%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
+              >
+                <MenuItem value="" disabled>Select Year</MenuItem>
+                {years.map((year) => (
+                  <MenuItem key={year} value={year}>
+                    {yearLabel(year, batchStudyYear[year])}
                   </MenuItem>
                 ))}
               </TextField>
@@ -644,33 +854,108 @@ const Timetable: React.FC = () => {
                 label="Section"
                 value={selectedSec}
                 onChange={(e) => setSelectedSec(e.target.value)}
-                sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+                sx={{ minWidth: { xs: '48%', sm: 110 }, flex: { xs: '1 1 45%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
               >
+                <MenuItem value="" disabled>Select Section</MenuItem>
                 {sections.map((sec) => (
-                  <MenuItem key={sec} value={sec}>
-                    {sec === 'All' ? 'All Sections' : `Section ${sec}`}
-                  </MenuItem>
+                  <MenuItem key={sec} value={sec}>{sec}</MenuItem>
                 ))}
               </TextField>
+            </Box>
+
+            <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="flex-end">
+              <Tooltip title="Refresh data">
+                <IconButton
+                  onClick={() => refetch()}
+                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5, p: 1 }}
+                >
+                  <RefreshCw size={18} />
+                </IconButton>
+              </Tooltip>
+              <Button
+                variant="contained"
+                startIcon={<Plus size={18} />}
+                onClick={() => handleOpen()}
+                sx={{
+                  borderRadius: 2.5,
+                  px: 2.5,
+                  py: 1,
+                  fontWeight: 700,
+                  boxShadow: '0 4px 14px rgba(20, 184, 166, 0.25)',
+                  textTransform: 'none',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                Add Slot
+              </Button>
             </Stack>
-          </Grid>
-        </Grid>
-      </Card>
+          </Box>
+        </Box>
+      </Box>
 
       {/* Main Content Area */}
       {currentTab === 'weekly' ? (
         hasSpecificFilter ? (
           filteredClasses.length > 0 || gridColumns.length > 0 ? (
-            <TableContainer
-              component={Paper}
-              sx={{
-                borderRadius: 4,
-                overflow: 'hidden',
-                border: `1px solid ${theme.palette.divider}`,
-                boxShadow: '0 4px 24px rgba(0,0,0,0.03)',
-              }}
-            >
-              <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
+            <Box>
+              <Grid container spacing={3}>
+                <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5 }}>
+                  <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)' }}>
+                    <IconButton 
+                      onClick={handlePrevSection} 
+                      disabled={sections.filter(s => s !== 'All').indexOf(selectedSec) <= 0}
+                      size="small"
+                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                    >
+                      <ChevronLeft size={20} />
+                    </IconButton>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, mx: 2, minWidth: 100, textAlign: 'center', color: 'text.primary', letterSpacing: 1 }}>
+                      SECTION {selectedSec}
+                    </Typography>
+                    <IconButton 
+                      onClick={handleNextSection} 
+                      disabled={sections.filter(s => s !== 'All').indexOf(selectedSec) >= sections.filter(s => s !== 'All').length - 1}
+                      size="small"
+                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                    >
+                      <ChevronRight size={20} />
+                    </IconButton>
+                  </Box>
+              </Box>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={selectedSec}
+                initial={{ opacity: 0, x: slideDirection === 'left' ? 30 : -30 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: slideDirection === 'left' ? -30 : 30, transition: { duration: 0.15 } }}
+                transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
+              >
+                {/* Fullscreen Action */}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5, px: 0.5 }}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="primary"
+                    onClick={() => setFullMatrixOpen(true)}
+                    startIcon={<Maximize2 size={14} />}
+                    sx={{ borderRadius: 2, fontSize: '0.75rem', py: 0.4, px: 1.5, textTransform: 'none', fontWeight: 700, boxShadow: '0 4px 12px rgba(20, 184, 166, 0.25)' }}
+                  >
+                    Full Screen View
+                  </Button>
+                </Box>
+
+                <TableContainer
+                  component={Paper}
+                  sx={{
+                    borderRadius: 4,
+                    overflowX: 'auto',
+                    border: `1px solid ${theme.palette.divider}`,
+                    boxShadow: '0 4px 24px rgba(0,0,0,0.03)',
+                    WebkitOverflowScrolling: 'touch',
+                  }}
+                >
+              <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 650, sm: 800 } }}>
                 <TableHead>
                   <TableRow>
                     <TableCell
@@ -704,7 +989,7 @@ const Timetable: React.FC = () => {
                               sx={{
                                 fontWeight: 800,
                                 display: 'block',
-                                color: 'primary.main',
+                                color: '#14B8A6',
                                 mb: 0.5,
                               }}
                             >
@@ -712,7 +997,7 @@ const Timetable: React.FC = () => {
                             </Typography>
                             <Typography
                               variant="body2"
-                              sx={{ fontWeight: 700, fontFamily: 'monospace' }}
+                              sx={{ fontWeight: 800, fontSize: '0.75rem', color: 'text.secondary' }}
                             >
                               {col.timeRange}
                             </Typography>
@@ -733,8 +1018,8 @@ const Timetable: React.FC = () => {
                             <Typography
                               variant="body2"
                               sx={{
-                                fontWeight: 700,
-                                fontFamily: 'monospace',
+                                fontWeight: 800,
+                                fontSize: '0.75rem',
                                 color: 'text.secondary',
                               }}
                             >
@@ -766,68 +1051,114 @@ const Timetable: React.FC = () => {
                           day.substring(0, 3).toUpperCase()}
                       </TableCell>
 
-                      {gridColumns.map((col, colIdx) => {
-                        if (col.type === 'break') {
-                          // Render break cell with rowSpan={6} ONLY on the first day row
+                      {(renderPlan[day] || []).map((entry) => {
+                        if (entry.type === 'break') {
                           if (dayIdx === 0) {
                             return (
                               <TableCell
-                                key={colIdx}
+                                key={`break-${entry.colIdx}`}
                                 rowSpan={6}
                                 align="center"
                                 sx={{
                                   fontWeight: 800,
-                                  bgcolor: alpha(theme.palette.action.hover, 0.4),
-                                  borderRight: `1px solid ${theme.palette.divider}`,
-                                  borderBottom: `1px solid ${theme.palette.divider}`,
+                                  bgcolor: alpha(theme.palette.divider, 0.04),
+                                  border: `1px solid ${theme.palette.divider}`,
+                                  borderTop: 'none',
+                                  borderBottom: 'none',
                                   writingMode: 'vertical-rl',
                                   textTransform: 'uppercase',
                                   letterSpacing: '0.3em',
-                                  fontSize: '0.85rem',
-                                  color: theme.palette.text.secondary,
+                                  fontSize: '0.9rem',
+                                  color: 'text.secondary',
                                   verticalAlign: 'middle',
-                                  py: 4,
+                                  py: 2,
                                   userSelect: 'none',
                                 }}
                               >
-                                {col.label}
+                                {entry.col?.label?.toUpperCase() || 'BREAK'}
                               </TableCell>
                             )
                           }
                           return null
                         }
 
-                        // Slot cell: Match on slotDefId or timing
-                        const slot = filteredClasses.find((c) => {
-                          const dayMatch = c.dayOfWeek === day
-                          if (!dayMatch) return false
-                          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) {
-                            return true
-                          }
-                          return c.startTime === col.startTime && c.endTime === col.endTime
-                        })
+                        if (entry.type === 'lab-skip') {
+                          return null
+                        }
+
+                        const slot = entry.slot || null
+                        const col = entry.col || gridColumns[entry.colIdx]
+                        const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1
 
                         return (
                           <TableCell
-                            key={colIdx}
+                            key={`cell-${entry.colIdx}`}
                             align="center"
+                            colSpan={isLabGroup ? entry.span : 1}
                             onClick={() => {
-                              if (slot) {
+                              if (selectedFacultyForAssign) {
+                                setDropSlot({ slot, day, col });
+                                setIsAssignDialogOpen(true);
+                                setSelectedFacultyForAssign(null);
+                                setDraggedFaculty(null);
+                              } else if (slot) {
                                 handleDetailOpen(slot)
                               } else {
                                 handleOpenWithPreFill(day, col)
+                              }
+                            }}
+                            onDragEnter={() => {
+                              if (slot) {
+                                setDraggedOverSlotId(`cell-${entry.colIdx}-${day}`)
+                              }
+                            }}
+                            onDragOver={(e) => {
+                              if (slot) {
+                                e.preventDefault()
+                              }
+                            }}
+                            onDragLeave={(e) => {
+                              if (slot) {
+                                // Only clear if leaving the actual cell, not entering a child
+                                const related = e.relatedTarget as Node
+                                if (!e.currentTarget.contains(related)) {
+                                  setDraggedOverSlotId(null)
+                                }
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (slot) {
+                                e.preventDefault();
+                                setDraggedOverSlotId(null)
+                                if (draggedFaculty) {
+                                  setDropSlot({ slot, day, col });
+                                  setIsAssignDialogOpen(true);
+                                }
                               }
                             }}
                             sx={{
                               cursor: 'pointer',
                               borderRight: `1px solid ${theme.palette.divider}`,
                               borderBottom: `1px solid ${theme.palette.divider}`,
-                              p: 2,
-                              height: 85,
-                              transition: 'all 0.2s',
+                              p: 1.5,
+                              height: 75,
+                              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                               bgcolor: slot
                                 ? alpha(theme.palette.primary.main, 0.01)
                                 : 'transparent',
+                              ...(isLabGroup && {
+                                bgcolor: '#f7fee7',
+                                border: `1px solid #84cc16`,
+                                borderRadius: 0,
+                              }),
+                              ...(draggedOverSlotId === `cell-${entry.colIdx}-${day}` && {
+                                bgcolor: alpha(theme.palette.primary.main, 0.1),
+                                border: `2px dashed ${theme.palette.primary.main}`,
+                                transform: 'scale(1.02)',
+                                boxShadow: `0 8px 24px ${alpha(theme.palette.primary.main, 0.15)}`,
+                                zIndex: 10,
+                                position: 'relative',
+                              }),
                               '&:hover': {
                                 bgcolor: slot
                                   ? alpha(theme.palette.primary.main, 0.06)
@@ -837,7 +1168,13 @@ const Timetable: React.FC = () => {
                             }}
                           >
                             {slot ? (() => {
-                              const isLab = slot.subjectName.toLowerCase().includes('lab')
+                              const isLab = slot.slotType === 'lab'
+                              const effectiveFaculty = slot.overrideFacultyName || slot.classTeacher
+                              const effectiveSubjectName = slot.overrideSubjectName || slot.subjectName
+                              const effectiveSubjectCode = slot.overrideSubjectCode || slot.subjectCode
+                              const facultyShort = effectiveFaculty
+                                ? effectiveFaculty.replace(/@.*$/, '').replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).split(' ').map(w => w[0]).join('').substring(0, 3).toUpperCase()
+                                : ''
                               return (
                                 <Box>
                                   <Typography
@@ -845,46 +1182,47 @@ const Timetable: React.FC = () => {
                                     variant="subtitle2"
                                     sx={{
                                       fontWeight: 800,
-                                      color: isLab ? 'secondary.main' : 'primary.main',
-                                      fontSize: '0.9rem',
+                                      color: isLab ? '#84cc16' : '#14B8A6',
+                                      fontSize: isLabGroup ? '1.1rem' : '1rem',
                                       letterSpacing: '0.03em',
                                       transition: 'transform 0.2s ease-in-out',
                                     }}
                                   >
-                                    {getSubjectShortName(slot.subjectName, slot.subjectCode)}
+                                    {getSubjectShortName(effectiveSubjectName, effectiveSubjectCode, slot.shortName)}
                                   </Typography>
-                                  {slot.overrideFacultyId ? (
-                                    <Chip
-                                      size="small"
-                                      label={`R: ${slot.overrideRoom || slot.room} (Sub)`}
-                                      color="warning"
-                                      sx={{
-                                        mt: 1,
-                                        height: 18,
-                                        fontSize: '0.65rem',
-                                        fontWeight: 700,
-                                      }}
-                                    />
-                                  ) : (
-                                    slot.room && slot.room !== 'N/A' && (
-                                      <Chip
-                                        size="small"
-                                        label={`R: ${slot.room}`}
-                                        color={isLab ? 'secondary' : 'default'}
-                                        variant={isLab ? 'outlined' : 'filled'}
-                                        sx={{
-                                          mt: 1,
-                                          height: 18,
-                                          fontSize: '0.65rem',
-                                          fontWeight: 600,
-                                          ...(!isLab && {
-                                            bgcolor: alpha(theme.palette.text.secondary, 0.05),
-                                            color: 'text.secondary',
-                                          })
-                                        }}
-                                      />
-                                    )
+                                  {isLabGroup && (
+                                    <Typography
+                                      variant="caption"
+                                      sx={{ display: 'block', color: '#84cc16', fontWeight: 700, fontSize: '0.7rem', mt: 0.3 }}
+                                    >
+                                      {entry.span}h Lab
+                                    </Typography>
                                   )}
+                                  <Box
+                                    sx={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      bgcolor: isLab ? '#ecfccb' : '#F3F4F6',
+                                      color: isLab ? '#65a30d' : '#6B7280',
+                                      borderRadius: '12px',
+                                      px: 1,
+                                      py: 0.25,
+                                      mt: 0.75,
+                                    }}
+                                  >
+                                    <Typography
+                                      variant="caption"
+                                      sx={{
+                                        fontWeight: 800,
+                                        fontSize: '0.6rem',
+                                        textTransform: 'uppercase',
+                                        letterSpacing: 0.2,
+                                      }}
+                                    >
+                                      {facultyShort}{slot.room && slot.room !== 'N/A' ? ` • R: ${slot.room}` : ''}
+                                    </Typography>
+                                  </Box>
                                 </Box>
                               )
                             })() : (
@@ -903,6 +1241,150 @@ const Timetable: React.FC = () => {
                 </TableBody>
               </Table>
             </TableContainer>
+              </motion.div>
+            </AnimatePresence>
+            </Grid>
+            
+            {/* Teaching Faculty Legend */}
+            {courseMapping.length > 0 && (
+              <Grid size={{ xs: 12, lg: 3.5, xl: 3 }}>
+                <Box sx={{ 
+                  p: 2.5, 
+                  borderRadius: 4, 
+                  bgcolor: alpha(theme.palette.divider, 0.03), 
+                  border: `1px solid ${theme.palette.divider}`, 
+                  display: 'flex', 
+                  flexDirection: 'column',
+                  position: { lg: 'sticky' },
+                  top: { lg: 85 },
+                  maxHeight: { xs: 450, lg: 'calc(100vh - 120px)' },
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.02)'
+                }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Instructors ({courseMapping.length})
+                    </Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'primary.main', display: { xs: 'block', lg: 'none' } }}>
+                      Tap to assign
+                    </Typography>
+                  </Box>
+
+                  <Stack 
+                    spacing={1.2} 
+                    sx={{ 
+                      overflowY: 'auto', 
+                      flex: 1,
+                      pr: 0.5,
+                      '&::-webkit-scrollbar': { width: '4px' },
+                      '&::-webkit-scrollbar-thumb': { background: alpha(theme.palette.text.primary, 0.1), borderRadius: '4px' },
+                    }}
+                  >
+                    {courseMapping.map((course) => {
+                      const isSelectedForAssign = selectedFacultyForAssign?.code === course.code;
+                      return (
+                        <Box 
+                          key={course.code}
+                          draggable
+                          onClick={() => {
+                            if (isSelectedForAssign) {
+                              setSelectedFacultyForAssign(null);
+                              setDraggedFaculty(null);
+                            } else {
+                              setSelectedFacultyForAssign(course);
+                              setDraggedFaculty(course);
+                              const mainElem = document.querySelector('main');
+                              if (mainElem) {
+                                mainElem.scrollTo({ top: 120, behavior: 'smooth' });
+                              } else {
+                                window.scrollTo({ top: 120, behavior: 'smooth' });
+                              }
+                            }
+                          }}
+                          onDragStart={(e) => {
+                            setDraggedFaculty(course);
+                            setSelectedFacultyForAssign(course);
+                            const emptyImage = new Image();
+                            emptyImage.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+                            e.dataTransfer.setDragImage(emptyImage, 0, 0);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedFaculty(null);
+                          }}
+                          onTouchStart={(e) => {
+                            const touch = e.touches[0];
+                            setDraggedFaculty(course);
+                            setSelectedFacultyForAssign(course);
+                            if (dragOverlayRef.current) {
+                              dragOverlayRef.current.style.transform = `translate3d(${touch.clientX}px, ${touch.clientY}px, 0) translate(-50%, -50%)`;
+                            }
+                          }}
+                          onTouchMove={(e) => {
+                            const touch = e.touches[0];
+                            if (dragOverlayRef.current) {
+                              dragOverlayRef.current.style.transform = `translate3d(${touch.clientX}px, ${touch.clientY}px, 0) translate(-50%, -50%)`;
+                            }
+                            const edgeThreshold = 140;
+                            const mainElem = document.querySelector('main') || document.documentElement || document.body;
+                            if (touch.clientY > 0 && touch.clientY < edgeThreshold) {
+                              mainElem.scrollBy(0, -22);
+                              window.scrollBy(0, -22);
+                            } else if (touch.clientY > window.innerHeight - edgeThreshold) {
+                              mainElem.scrollBy(0, 22);
+                              window.scrollBy(0, 22);
+                            }
+                          }}
+                          onTouchEnd={(e) => {
+                            const touch = e.changedTouches[0];
+                            const targetElem = document.elementFromPoint(touch.clientX, touch.clientY);
+                            const cellElem = targetElem?.closest('td');
+                            if (cellElem) {
+                              (cellElem as HTMLElement).click();
+                            }
+                            setTimeout(() => setDraggedFaculty(null), 300);
+                          }}
+                          sx={{ 
+                            cursor: 'grab', 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            gap: 1.5, 
+                            p: 1.25, 
+                            bgcolor: isSelectedForAssign ? alpha(theme.palette.primary.main, 0.08) : 'background.paper', 
+                            borderRadius: 3, 
+                            border: '1.5px solid',
+                            borderColor: isSelectedForAssign ? 'primary.main' : 'divider', 
+                            boxShadow: isSelectedForAssign ? `0 4px 14px ${alpha(theme.palette.primary.main, 0.25)}` : '0 2px 10px rgba(0,0,0,0.02)',
+                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                            transform: draggedFaculty?.code === course.code ? 'scale(0.97)' : 'scale(1)',
+                            '&:active': {
+                              cursor: 'grabbing',
+                            },
+                            '&:hover': {
+                              borderColor: 'primary.main',
+                              boxShadow: '0 6px 16px rgba(0,0,0,0.06)',
+                              transform: 'translateY(-2px)'
+                            }
+                          }}
+                        >
+                          <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#14B8A6', 0.1), color: '#0f766e', fontWeight: 800, fontSize: '0.75rem', minWidth: 44, textAlign: 'center', flexShrink: 0 }}>
+                            {course.code}
+                          </Box>
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="body2" noWrap sx={{ fontWeight: 700, lineHeight: 1.2, mb: 0.3 }}>
+                              {course.name}
+                            </Typography>
+                            <Typography variant="caption" noWrap sx={{ fontWeight: 600, color: 'text.secondary', display: 'block' }}>
+                              Instructor: {course.faculty}
+                            </Typography>
+                          </Box>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                </Box>
+              </Grid>
+            )}
+            </Grid>
+            </Box>
           ) : (
             <Box
               sx={{
@@ -949,10 +1431,10 @@ const Timetable: React.FC = () => {
           >
             <Info size={48} style={{ color: theme.palette.text.disabled, marginBottom: 16 }} />
             <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>
-              Select Department & Section
+              Select Department, Year & Section
             </Typography>
             <Typography variant="body2" color="text.disabled">
-              Please choose a specific Department and Section from the dropdowns above to view the
+              Please choose a specific Department, Year, and Section from the dropdowns above to view the
               dynamic Weekly Matrix.
             </Typography>
           </Box>
@@ -1018,7 +1500,7 @@ const Timetable: React.FC = () => {
                   Slot details
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {selectedSlot.department} - Section {selectedSlot.section}
+                  {selectedSlot.departmentCode || selectedSlot.department} — Section {selectedSlot.section}
                 </Typography>
               </Box>
             </DialogTitle>
@@ -1033,13 +1515,18 @@ const Timetable: React.FC = () => {
                   >
                     SUBJECT
                   </Typography>
-                  <Typography variant="body1" sx={{ fontWeight: 800 }}>
-                    {selectedSlot.subjectName}
+                  <Typography variant="body1" sx={{ fontWeight: 800, color: selectedSlot.overrideSubjectName ? 'warning.main' : 'inherit' }}>
+                    {selectedSlot.overrideSubjectName || selectedSlot.subjectName}
                   </Typography>
-                  <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700, mb: 1 }}>
-                    {selectedSlot.subjectCode}
+                  <Typography variant="body2" sx={{ fontWeight: 700, mb: 1, color: selectedSlot.overrideSubjectCode ? 'warning.main' : 'primary.main' }}>
+                    {selectedSlot.overrideSubjectCode || selectedSlot.subjectCode}
                   </Typography>
-                  {selectedSlot.subjectName.toLowerCase().includes('lab') ? (
+                  {selectedSlot.overrideSubjectName && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                      Original: {selectedSlot.subjectName} ({selectedSlot.subjectCode})
+                    </Typography>
+                  )}
+                  {selectedSlot.slotType === 'lab' ? (
                     <Chip
                       size="small"
                       label="Practical / Lab Class"
@@ -1107,7 +1594,7 @@ const Timetable: React.FC = () => {
                   >
                     ASSIGNED FACULTY
                   </Typography>
-                  {selectedSlot.overrideFacultyId ? (
+                  {selectedSlot.overrideFacultyId || selectedSlot.overrideFacultyName ? (
                     <Stack spacing={1}>
                       <Stack direction="row" spacing={1.5} alignItems="center">
                         <Avatar
@@ -1120,7 +1607,7 @@ const Timetable: React.FC = () => {
                             color: theme.palette.warning.contrastText,
                           }}
                         >
-                          {(selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId).charAt(0).toUpperCase()}
+                          {(selectedSlot.overrideFacultyName || selectedSlot.overrideFacultyId)?.charAt(0)?.toUpperCase() || ''}
                         </Avatar>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: 'warning.main' }}>
@@ -1234,11 +1721,11 @@ const Timetable: React.FC = () => {
                   if (val === 'custom') {
                     setFormData({ ...formData, slotDefId: '' })
                   } else {
-                    const selected = slotDefinitions.find((s) => s.id === val)
+                    const selected = slotDefinitions.find((s) => s.id.toString() === val)
                     if (selected) {
                       setFormData({
                         ...formData,
-                        slotDefId: selected.id,
+                        slotDefId: selected.id.toString(),
                         startTime: selected.start,
                         endTime: selected.end,
                       })
@@ -1249,10 +1736,10 @@ const Timetable: React.FC = () => {
               >
                 <MenuItem value="custom">Custom Time Slot</MenuItem>
                 {slotDefinitions
-                  .filter((s) => !s.isBreak)
+                  .filter((s) => !s.is_break)
                   .map((slot) => (
                     <MenuItem key={slot.id} value={slot.id}>
-                      {slot.label} ({slot.start} - {slot.end})
+                      {slot.period_name} ({slot.start} - {slot.end})
                     </MenuItem>
                   ))}
               </TextField>
@@ -1412,7 +1899,7 @@ const Timetable: React.FC = () => {
                 )
               })()}
 
-            <Stack direction="row" spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField
                 select
                 fullWidth
@@ -1438,7 +1925,7 @@ const Timetable: React.FC = () => {
               />
             </Stack>
 
-            <Stack direction="row" spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField
                 fullWidth
                 label="Start Time"
@@ -1461,7 +1948,7 @@ const Timetable: React.FC = () => {
               />
             </Stack>
 
-            <Stack direction="row" spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField
                 select
                 fullWidth
@@ -1478,11 +1965,16 @@ const Timetable: React.FC = () => {
               </TextField>
               <TextField
                 fullWidth
+                select
                 label="Department"
                 value={formData.department}
                 onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
-              />
+              >
+                {departments.map(([prefix, label]) => (
+                  <MenuItem key={prefix} value={prefix}>{label}</MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </Stack>
         </DialogContent>
@@ -1513,6 +2005,240 @@ const Timetable: React.FC = () => {
           </Stack>
         </DialogActions>
       </Dialog>
+
+      <Dialog open={isAssignDialogOpen} onClose={() => setIsAssignDialogOpen(false)}>
+        <DialogTitle sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
+        <DialogContent dividers>
+          <Typography>
+            Do you want to assign <strong>{draggedFaculty?.faculty}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for today only, or permanently?
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmTodayOpen(true); }} variant="outlined" color="primary">
+            Today Only
+          </Button>
+          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmPermanentOpen(true); }} variant="contained" color="primary">
+            Permanently
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={isConfirmTodayOpen} onClose={() => setIsConfirmTodayOpen(false)}>
+        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
+        <DialogContent dividers>
+          <Typography>
+            Are you sure you want to assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for <strong>today only</strong>?
+            This will only affect the schedule for the current date.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setIsConfirmTodayOpen(false)} color="inherit">
+            Cancel
+          </Button>
+          <Button onClick={() => {
+            setIsConfirmTodayOpen(false);
+            handleAssignDrop(false);
+          }} variant="contained" color="primary">
+            Yes, Assign for Today
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={isConfirmPermanentOpen} onClose={() => setIsConfirmPermanentOpen(false)}>
+        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
+        <DialogContent dividers>
+          <Typography>
+            Are you absolutely sure you want to permanently assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'})?
+            This will update the core timetable blueprint for all future weeks.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setIsConfirmPermanentOpen(false)} color="inherit">
+            Cancel
+          </Button>
+          <Button onClick={() => {
+            setIsConfirmPermanentOpen(false);
+            handleAssignDrop(true);
+          }} variant="contained" color="error">
+            Yes, Assign Permanently
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)}>
+        <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <User size={24} />
+          Faculty Details
+        </DialogTitle>
+        <DialogContent dividers sx={{ minWidth: 320 }}>
+          {selectedFacultyDetails && (() => {
+            const matchedFaculty = facultyList.find(f => f.email === selectedFacultyDetails.faculty || f.full_name === selectedFacultyDetails.faculty);
+            return (
+              <Stack spacing={2.5} sx={{ py: 1 }}>
+                <Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>Instructor Name / Email</Typography>
+                  <Typography variant="body1" fontWeight={600} sx={{ mt: 0.5 }}>{selectedFacultyDetails.faculty}</Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>Assigned Course</Typography>
+                  <Typography variant="body1" fontWeight={600} sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    {selectedFacultyDetails.name}
+                    <Chip size="small" label={selectedFacultyDetails.code} sx={{ fontWeight: 700, borderRadius: 2 }} color="primary" variant="outlined" />
+                  </Typography>
+                </Box>
+                {matchedFaculty && (
+                  <>
+                    {matchedFaculty.full_name && (
+                      <Box>
+                        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>Full Name</Typography>
+                        <Typography variant="body1" fontWeight={600} sx={{ mt: 0.5 }}>{matchedFaculty.full_name}</Typography>
+                      </Box>
+                    )}
+                    {matchedFaculty.department_id && (
+                      <Box>
+                        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>Department</Typography>
+                        <Typography variant="body1" fontWeight={600} sx={{ mt: 0.5 }}>{matchedFaculty.department_id}</Typography>
+                      </Box>
+                    )}
+                    {matchedFaculty.designation && (
+                      <Box>
+                        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>Designation</Typography>
+                        <Typography variant="body1" fontWeight={600} sx={{ mt: 0.5 }}>{matchedFaculty.designation}</Typography>
+                      </Box>
+                    )}
+                  </>
+                )}
+              </Stack>
+            );
+          })()}
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setSelectedFacultyDetails(null)} variant="outlined">
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {draggedFaculty && (
+        <Box
+          ref={dragOverlayRef}
+          sx={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            pointerEvents: 'none',
+            zIndex: 9999,
+            willChange: 'transform',
+            backfaceVisibility: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            p: 1.5,
+            bgcolor: 'background.paper',
+            borderRadius: 3,
+            border: `1px solid ${theme.palette.divider}`,
+            boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
+            minWidth: 200,
+          }}
+        >
+          <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#14B8A6', 0.1), color: '#0f766e', fontWeight: 800, fontSize: '0.75rem', minWidth: 44, textAlign: 'center' }}>
+            {draggedFaculty.code}
+          </Box>
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.2, mb: 0.5 }}>
+              {draggedFaculty.name}
+            </Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+              Instructor: {draggedFaculty.faculty}
+            </Typography>
+          </Box>
+        </Box>
+      )}
+
+      {/* Full Screen Matrix Dialog */}
+      <Dialog
+        fullScreen
+        open={fullMatrixOpen}
+        onClose={() => setFullMatrixOpen(false)}
+        PaperProps={{ sx: { bgcolor: 'background.default', m: 0, width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: 0 } }}
+      >
+        <Box sx={{ px: 2.5, py: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', flexShrink: 0 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>
+              Full Weekly Timetable — Section {selectedSec}
+            </Typography>
+            <Chip label={`${selectedDept} (${selectedYear} Batch)`} size="small" color="primary" sx={{ fontWeight: 700 }} />
+          </Stack>
+          <IconButton onClick={() => setFullMatrixOpen(false)} aria-label="Close full screen view">
+            <X size={24} />
+          </IconButton>
+        </Box>
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', height: 'calc(100vh - 54px)', overflow: 'hidden', p: 0 }}>
+          <TableContainer component={Paper} sx={{ borderRadius: 0, border: 'none', flex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <Table sx={{ borderCollapse: 'collapse', width: '100%', height: '100%', tableLayout: 'fixed' }}>
+              <TableHead>
+                <TableRow sx={{ height: '40px' }}>
+                  <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5 }}>
+                    DAY / HR
+                  </TableCell>
+                  {gridColumns.map((col, idx) => (
+                    <TableCell key={idx} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `1px solid ${theme.palette.divider}`, p: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#14B8A6', fontSize: '0.75rem' }}>
+                        {col.label}
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.68rem', color: 'text.secondary', display: 'block' }}>
+                        {col.timeRange}
+                      </Typography>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody sx={{ flex: 1 }}>
+                {DAYS_LIST.map((day, dayIdx) => (
+                  <TableRow key={day} sx={{ height: 'calc((100vh - 95px) / 6)' }}>
+                    <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.03), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5, fontSize: '0.8rem' }}>
+                      {DAYS_SHORT[day as keyof typeof DAYS_SHORT] || day.substring(0, 3).toUpperCase()}
+                    </TableCell>
+                    {(renderPlan[day] || []).map((entry) => {
+                      if (entry.type === 'break') {
+                        if (dayIdx === 0) {
+                          return (
+                            <TableCell key={`fs-break-${entry.colIdx}`} rowSpan={6} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.04), border: `1px solid ${theme.palette.divider}`, writingMode: 'vertical-rl', letterSpacing: '0.3em', color: 'text.secondary', p: 0.5, fontSize: '0.8rem' }}>
+                              {entry.col?.label?.toUpperCase() || 'BREAK'}
+                            </TableCell>
+                          );
+                        }
+                        return null;
+                      }
+                      if (entry.type === 'lab-skip') return null;
+                      const slot = entry.slot || null;
+                      const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1;
+                      return (
+                        <TableCell key={`fs-cell-${entry.colIdx}`} align="center" colSpan={isLabGroup ? entry.span : 1} sx={{ p: 0.75, borderRight: `1px solid ${theme.palette.divider}`, borderBottom: `1px solid ${theme.palette.divider}`, verticalAlign: 'middle' }}>
+                          {slot ? (
+                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isLabGroup ? '#84cc16' : '#14B8A6', fontSize: '0.85rem', lineHeight: 1.2 }}>
+                                {getSubjectShortName(slot.overrideSubjectName || slot.subjectName, slot.overrideSubjectCode || slot.subjectCode, slot.shortName)}
+                              </Typography>
+                              <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600, mt: 0.3 }}>
+                                R: {slot.room || 'N/A'}
+                              </Typography>
+                            </Box>
+                          ) : (
+                            <Typography variant="caption" color="text.disabled" sx={{ opacity: 0.4 }}>-</Typography>
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+      </Dialog>
+
+
 
       {snackbar && (
         <Snackbar

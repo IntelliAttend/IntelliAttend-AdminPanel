@@ -1,0 +1,30 @@
+* @BalaSeethaRamanjaneyulu
+
+# UI/Styling files - friend can work here (still needs PR review)
+/src/features/*/pages/ @BalaSeethaRamanjaneyulu
+/src/shared/theme/ @BalaSeethaRamanjaneyulu
+/src/components/ @BalaSeethaRamanjaneyulu
+/src/assets/ @BalaSeethaRamanjaneyulu
+/src/index.css @BalaSeethaRamanjaneyulu
+/src/App.css @BalaSeethaRamanjaneyulu
+
+# Critical files - DO NOT TOUCH
+/src/config/ @BalaSeethaRamanjaneyulu
+/src/store/ @BalaSeethaRamanjaneyulu
+/src/shared/services/ @BalaSeethaRamanjaneyulu
+/src/shared/components/ @BalaSeethaRamanjaneyulu
+/src/shared/hooks/ @BalaSeethaRamanjaneyulu
+/src/shared/layouts/ @BalaSeethaRamanjaneyulu
+/src/shared/lib/ @BalaSeethaRamanjaneyulu
+/src/hooks/ @BalaSeethaRamanjaneyulu
+/src/features/*/hooks/ @BalaSeethaRamanjaneyulu
+/src/features/*/store/ @BalaSeethaRamanjaneyulu
+/src/features/*/types.ts @BalaSeethaRamanjaneyulu
+/src/main.tsx @BalaSeethaRamanjaneyulu
+/src/App.tsx @BalaSeethaRamanjaneyulu
+/vite.config.ts @BalaSeethaRamanjaneyulu
+/package.json @BalaSeethaRamanjaneyulu
+/tsconfig*.json @BalaSeethaRamanjaneyulu
+/wrangler.toml @BalaSeethaRamanjaneyulu
+/.env @BalaSeethaRamanjaneyulu
+/.env.example @BalaSeethaRamanjaneyulu
