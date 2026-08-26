@@ -9,11 +9,60 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  guard:
+    name: Guard — PR discipline check
+    runs-on: ubuntu-latest
+    if: github.ref_name == 'school-main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Verify school-main push discipline
+        run: |
+          if [ "${{ github.event.forced }}" = "true" ]; then
+            echo "::error::Force pushes to school-main are not allowed. Use a PR from school-dev."
+            exit 1
+          fi
+          MSG="${{ github.event.head_commit.message }}"
+          PARENTS=$(git rev-list --parents -n 1 "${{ github.sha }}" | wc -w | tr -d ' ')
+          if [ "$PARENTS" -gt 2 ] || [[ "$MSG" == *"(#"* ]]; then
+            echo "Push discipline OK (merge-style commit)."
+          else
+            echo "::error::Direct push to school-main rejected. Open a PR (feature → school-dev → school-main). For genuine emergencies, add (#hotfix) to the commit message."
+            exit 1
+          fi
+
+  resolve-env:
+    name: Resolve environment URLs
+    runs-on: ubuntu-latest
+    outputs:
+      api_base_url: ${{ steps.env.outputs.api_base_url }}
+      ws_url: ${{ steps.env.outputs.ws_url }}
+      environment_label: ${{ steps.env.outputs.environment_label }}
+    steps:
+      - id: env
+        run: |
+          if [ "${{ github.ref_name }}" = "school-main" ]; then
+            echo "api_base_url=${{ secrets.VITE_API_BASE_URL }}"       >> "$GITHUB_OUTPUT"
+            echo "ws_url=${{ secrets.VITE_WS_URL }}"                   >> "$GITHUB_OUTPUT"
+            echo "environment_label=production"                        >> "$GITHUB_OUTPUT"
+          else
+            # school-dev → dev backend (local MacBook stack behind api-dev…)
+            echo "api_base_url=${{ vars.VITE_API_BASE_URL_DEV }}"      >> "$GITHUB_OUTPUT"
+            echo "ws_url=${{ vars.VITE_WS_URL_DEV }}"                  >> "$GITHUB_OUTPUT"
+            echo "environment_label=development"                       >> "$GITHUB_OUTPUT"
+          fi
+
   build-and-deploy:
+    needs: [guard, resolve-env]
+    if: always() && !failure() && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: read
       deployments: write
+    environment:
+      name: ${{ needs.resolve-env.outputs.environment_label }}
 
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +74,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Create .env.production from secrets
+      - name: Create .env.production (branch-aware)
         run: |
           cat > .env.production << EOF
-          VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
-          VITE_WS_URL=${{ secrets.VITE_WS_URL }}
+          VITE_API_BASE_URL=${{ needs.resolve-env.outputs.api_base_url }}
+          VITE_WS_URL=${{ needs.resolve-env.outputs.ws_url }}
           VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
@@ -37,6 +86,7 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
           EOF
+          echo "Building for environment: ${{ needs.resolve-env.outputs.environment_label }}"
 
       - run: npm run build
 
