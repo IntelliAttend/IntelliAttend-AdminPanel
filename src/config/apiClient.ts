@@ -38,7 +38,7 @@ apiClient.interceptors.request.use((config) => {
 // ── Response interceptor: handle errors globally ───────────────────────────
 apiClient.interceptors.response.use(
   (response) => {
-    const fullUrl = response.config.baseURL + response.config.url;
+    const fullUrl = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
     console.log(`[API] ${response.config.method?.toUpperCase()} ${fullUrl} → ${response.status}`, Array.isArray(response.data) ? `array(${response.data.length})` : typeof response.data, response.headers['content-type'] || '');
     return response;
   },
