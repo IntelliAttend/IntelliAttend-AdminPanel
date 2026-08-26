@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '../config/apiClient';
+import { assertArray } from '@shared/lib/responseGuards';
 
 export interface Session {
   id: string;
@@ -19,7 +20,7 @@ export const useSessions = (maxResults = 50) => {
       const { data } = await apiClient.get('/api/v2/admin/sessions', {
         params: { limit: maxResults },
       });
-      return (data as Record<string, unknown>[]).map((s) => ({
+      return assertArray<Record<string, unknown>>(data, '/api/v2/admin/sessions').map((s) => ({
         id: s.id as string,
         facultyName: (s.faculty_name as string) || 'Unknown',
         courseName: (s.subject_name as string) || (s.course_code as string) || 'N/A',

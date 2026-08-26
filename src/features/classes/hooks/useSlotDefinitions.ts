@@ -17,7 +17,7 @@ export const useSlotDefinitions = () => {
     queryKey: ['admin', 'slot-definitions'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/admin/slot-definitions')
-      const slots = data?.slots || []
+      const slots = Array.isArray(data?.slots) ? data!.slots : []
       return slots.sort((a: SlotDef, b: SlotDef) => a.sort_order - b.sort_order)
     },
   })
