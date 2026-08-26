@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '../config/apiClient';
+import { assertArray } from '@shared/lib/responseGuards';
 
 export interface FacultyMember {
   id: string;
@@ -18,7 +19,7 @@ export const useFaculty = () => {
       const { data } = await apiClient.get('/api/v2/admin/faculties', {
         params: { limit: 200 },
       });
-      return (data as Record<string, unknown>[]).map((f) => ({
+      return assertArray<Record<string, unknown>>(data, '/api/v2/admin/faculties').map((f) => ({
         id: f.id as string,
         name: (f.name as string) || (f.full_name as string),
         email: f.email as string,
