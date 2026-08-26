@@ -8,9 +8,25 @@
  * state instead of crashing a `.map()` three components deep.
  */
 
+function describe(data: unknown): string {
+  if (typeof data === 'string') {
+    const head = data.trimStart().slice(0, 40).replace(/\s+/g, ' ')
+    return data.trimStart().startsWith('<')
+      ? `an HTML page (gateway/proxy error?) starting "${head}"`
+      : `text starting "${head}"`
+  }
+  if (typeof data === 'object' && data !== null) {
+    return `an object with keys [${Object.keys(data).slice(0, 6).join(', ')}]`
+  }
+  return typeof data
+}
+
 export function assertArray<T = unknown>(data: unknown, endpoint: string): T[] {
   if (!Array.isArray(data)) {
-    throw new Error(`Malformed response from ${endpoint}: expected array`)
+    throw new Error(
+      `${endpoint} returned ${describe(data)} instead of an array. ` +
+        `If this persists you may be pointed at the wrong environment.`,
+    )
   }
   return data as T[]
 }
@@ -27,7 +43,9 @@ export function assertShape<T extends object>(
     requiredKeys.every((k) => k in (data as Record<string, unknown>))
 
   if (!ok) {
-    throw new Error(`Malformed response from ${endpoint}: missing ${requiredKeys.join(', ')}`)
+    throw new Error(
+      `${endpoint} returned ${describe(data)} — missing ${requiredKeys.join(', ')}`,
+    )
   }
   return data as T
 }
