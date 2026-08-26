@@ -115,7 +115,7 @@ export const useActiveSessionsForPush = () =>
     queryKey: ['active-sessions-for-push'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/sessions/active')
-      return data || []
+      return assertArray(data, '/api/v2/admin/sessions/active')
     },
   })
 
@@ -124,6 +124,6 @@ export const useCourses = () =>
     queryKey: ['courses-list'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/subjects')
-      return data.subjects || data || []
+      return assertArray(data?.subjects ?? data, '/api/v2/admin/subjects')
     },
   })

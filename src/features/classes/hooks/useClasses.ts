@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useQuery } from '@tanstack/react-query'
+import { assertArray } from '@shared/lib/responseGuards';
 import apiClient from '@config/apiClient'
 
 export interface ClassData {
@@ -133,7 +134,7 @@ export const useClasses = () => {
     queryKey: ['admin', 'timetable-slots'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/timetable-slots')
-      return (data || []).map(apiToClassData)
+      return assertArray(data, '/api/v2/admin/timetable-slots').map(apiToClassData)
     },
   })
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 
 export interface AdminLeaveRow {
   id: string
@@ -23,7 +24,7 @@ export const useAdminLeaves = () =>
     queryKey: ['admin', 'leaves'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/leaves')
-      return data || []
+      return assertArray<AdminLeaveRow>(data, '/api/v2/admin/leaves')
     },
   })
 

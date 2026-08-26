@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards';
 
 export interface Subject {
   id: string
@@ -13,7 +14,7 @@ export const useSubjects = () => {
     queryKey: ['admin', 'subjects'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/subjects')
-      return data as Subject[]
+      return assertArray<Subject>(data, '/api/v2/admin/subjects')
     },
   })
 

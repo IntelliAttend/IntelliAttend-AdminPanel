@@ -29,11 +29,20 @@ export const useFacultyCohorts = () =>
     queryKey: ['faculty-cohorts'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/cohorts')
-      return data.cohorts || data || []
+      return asList<FacultyCohort>(data, 'cohorts')
     },
   })
 
 const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+/** Unwrap list payloads that may nest under a key; reject non-array garbage. */
+const asList = <T,>(data: unknown, key?: string): T[] => {
+  const candidate =
+    key && typeof data === 'object' && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>)[key]
+      : data
+  return Array.isArray(candidate) ? (candidate as T[]) : []
+}
 
 // Normalize day_of_week which may be an integer (1-7), full name, or abbreviation
 const normalizeDay = (d: any): string => {
@@ -198,7 +207,7 @@ export const useFacultyAtRiskStudents = (academicYear?: string, semester?: strin
       if (academicYear) params.academic_year = academicYear
       if (semester) params.semester = semester
       const { data } = await apiClient.get('/api/v1/faculty/reports/students/at-risk', { params })
-      return data.students || data || []
+      return asList<AtRiskStudent>(data, 'students')
     },
   })
 
@@ -210,7 +219,7 @@ export const useFacultyTopStudents = (academicYear?: string, semester?: string) 
       if (academicYear) params.academic_year = academicYear
       if (semester) params.semester = semester
       const { data } = await apiClient.get('/api/v1/faculty/reports/students/top', { params })
-      return data.students || data || []
+      return asList<TopStudent>(data, 'students')
     },
   })
 
@@ -219,7 +228,7 @@ export const useFacultyAbsentStreak = (minStreak = 3) =>
     queryKey: ['faculty-absent-streak', minStreak],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/reports/streak', { params: { min_streak: minStreak } })
-      return data.students || data || []
+      return asList<AbsentStreak>(data, 'students')
     },
   })
 
