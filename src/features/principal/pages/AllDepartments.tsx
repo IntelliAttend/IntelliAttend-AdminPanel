@@ -57,7 +57,7 @@ const AllDepartments = () => {
                         <Typography variant="body2">Avg Attendance</Typography>
                       </Stack>
                       <Chip
-                        label={`${dept.avg_attendance.toFixed(1)}%`}
+                        label={`${Number(dept.avg_attendance ?? 0).toFixed(1)}%`}
                         size="small"
                         color={dept.avg_attendance >= 75 ? 'success' : dept.avg_attendance >= 50 ? 'warning' : 'error'}
                       />

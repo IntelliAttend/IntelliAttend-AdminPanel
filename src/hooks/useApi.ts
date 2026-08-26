@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assertArray, assertShape } from '@shared/lib/responseGuards';
 import apiClient from '../config/apiClient';
 
 export interface StudentRecord {
@@ -209,7 +210,8 @@ export const useSessions = (limit = 50, offset = 0) =>
       const { data } = await apiClient.get('/api/v2/admin/sessions', {
         params: { limit, offset },
       });
-      return data.sessions || data || [];
+      const rows = data?.sessions ?? data;
+      return Array.isArray(rows) ? rows : [];
     },
     refetchInterval: 30_000,
   });
@@ -219,7 +221,7 @@ export const useActiveSessions = () =>
     queryKey: ['admin', 'sessions', 'active'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/sessions/active');
-      return data;
+      return assertArray<SessionRecord>(data, '/api/v2/admin/sessions/active');
     },
     refetchInterval: 15_000,
   });
@@ -241,7 +243,11 @@ export const useDashboardStats = () =>
     queryKey: ['admin', 'dashboard', 'stats'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/dashboard/stats');
-      return data;
+      return assertShape<DashboardStats>(
+        data,
+        ['total_students', 'avg_attendance', 'active_sessions'],
+        '/api/v2/admin/dashboard/stats',
+      );
     },
     staleTime: 60_000,
   });
