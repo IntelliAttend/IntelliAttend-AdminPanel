@@ -57,7 +57,7 @@ export const usePrincipalStudents = (limit = 100, offset = 0) =>
     queryKey: ['principal', 'students', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/students', { params: { limit, offset } })
-      return data
+      return assertArray<CollegeStudent>(data, 'src/features/principal/hooks/usePrincipal.ts');
     },
     staleTime: 120_000,
   })
@@ -67,7 +67,7 @@ export const usePrincipalFaculty = (limit = 100, offset = 0) =>
     queryKey: ['principal', 'faculty', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/faculty', { params: { limit, offset } })
-      return data
+      return assertArray<CollegeFaculty>(data, 'src/features/principal/hooks/usePrincipal.ts');
     },
     staleTime: 120_000,
   })
@@ -77,7 +77,7 @@ export const usePrincipalSessions = (limit = 50, offset = 0) =>
     queryKey: ['principal', 'sessions', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/sessions', { params: { limit, offset } })
-      return data
+      return assertArray<CollegeSession>(data, 'src/features/principal/hooks/usePrincipal.ts');
     },
     refetchInterval: 30_000,
   })
@@ -97,7 +97,7 @@ export const usePrincipalSecurityEvents = (limit = 50) =>
     queryKey: ['principal', 'security-events', limit],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/security/events', { params: { limit } })
-      return data
+      return assertArray<SecurityEvent>(data, 'src/features/principal/hooks/usePrincipal.ts');
     },
     staleTime: 30_000,
   })
