@@ -9,7 +9,7 @@ const CollegeReports = () => {
 
   const deptData = (departments || []).map((d) => ({
     name: d.code || d.name.slice(0, 6),
-    attendance: parseFloat(d.avg_attendance.toFixed(1)),
+    attendance: Number(d.avg_attendance ?? 0),
     students: d.total_students,
     faculty: d.total_faculty,
   }))
@@ -61,7 +61,7 @@ const CollegeReports = () => {
                       <Typography variant="caption" color="text.secondary">{dept.total_students} students • {dept.total_faculty} faculty</Typography>
                     </Box>
                     <Typography variant="body2" sx={{ fontWeight: 700, color: dept.avg_attendance >= 75 ? 'success.main' : 'error.main' }}>
-                      {dept.avg_attendance.toFixed(1)}%
+                      {Number(dept.avg_attendance ?? 0).toFixed(1)}%
                     </Typography>
                   </Box>
                 ))}

@@ -27,7 +27,7 @@ const PrincipalDashboard = () => {
     if (!departments) return []
     return departments.map((d) => ({
       name: d.code || d.name.slice(0, 6),
-      attendance: parseFloat(d.avg_attendance.toFixed(1)),
+      attendance: Number(d.avg_attendance ?? 0),
       students: d.total_students,
     }))
   }, [departments])

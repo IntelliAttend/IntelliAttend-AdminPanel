@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray, assertShape } from '@shared/lib/responseGuards'
 import type {
   HodProfile,
   DepartmentStudent,
@@ -26,7 +27,7 @@ export const useHodDashboardStats = () =>
     queryKey: ['hod', 'dashboard', 'stats'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/dashboard/stats')
-      return data
+      return assertShape<DepartmentStats>(data, ['avg_attendance'], '/api/v1/hod/dashboard/stats')
     },
     staleTime: 60_000,
   })
@@ -36,7 +37,7 @@ export const useHodAttendanceTrends = (days = 14) =>
     queryKey: ['hod', 'dashboard', 'attendance-trends', days],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/dashboard/attendance-trends', { params: { days } })
-      return data
+      return assertArray<AttendanceTrend>(data, 'hod/attendance-trends')
     },
     staleTime: 60_000,
   })
@@ -96,7 +97,7 @@ export const useHodActiveSessions = () =>
     queryKey: ['hod', 'sessions', 'active'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/hod/sessions/active')
-      return data
+      return assertArray<DepartmentSession>(data, 'hod/sessions/active')
     },
     refetchInterval: 15_000,
   })

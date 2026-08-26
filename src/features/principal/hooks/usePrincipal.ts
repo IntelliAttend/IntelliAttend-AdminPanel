@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { assertArray, assertShape } from '@shared/lib/responseGuards'
 import type {
   PrincipalProfile,
   DepartmentOverview,
@@ -26,7 +27,7 @@ export const usePrincipalDashboardStats = () =>
     queryKey: ['principal', 'dashboard', 'stats'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/dashboard/stats')
-      return data
+      return assertShape<CollegeStats>(data, ['avg_attendance'], '/api/v1/principal/dashboard/stats')
     },
     staleTime: 60_000,
   })
@@ -36,7 +37,7 @@ export const usePrincipalAttendanceTrends = (days = 14) =>
     queryKey: ['principal', 'dashboard', 'attendance-trends', days],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/dashboard/attendance-trends', { params: { days } })
-      return data
+      return assertArray<AttendanceTrend>(data, 'principal/attendance-trends')
     },
     staleTime: 60_000,
   })
@@ -46,7 +47,7 @@ export const usePrincipalDepartments = () =>
     queryKey: ['principal', 'departments'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/departments')
-      return data
+      return assertArray<DepartmentOverview>(data, 'principal/departments')
     },
     staleTime: 120_000,
   })
@@ -86,7 +87,7 @@ export const usePrincipalActiveSessions = () =>
     queryKey: ['principal', 'sessions', 'active'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/principal/sessions/active')
-      return data
+      return assertArray<CollegeSession>(data, 'principal/sessions/active')
     },
     refetchInterval: 15_000,
   })
