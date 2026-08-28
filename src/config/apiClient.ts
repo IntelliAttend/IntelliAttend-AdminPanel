@@ -16,9 +16,20 @@ import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
 import { auth } from './firebase';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
-
-console.log('[ENV] VITE_API_BASE_URL =', JSON.stringify(import.meta.env.VITE_API_BASE_URL), '→ resolved:', BASE_URL);
+// ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
+// In CI/CD, secrets are written to .env.production before `npm run build`.
+// If the env var is missing or empty, the panel cannot function — every API
+// call would hit the SPA's own domain and silently return index.html.
+// This assertion catches misconfigured deploys at build time, not runtime.
+const RAW_URL = import.meta.env.VITE_API_BASE_URL;
+if (!RAW_URL || RAW_URL.trim() === '') {
+  throw new Error(
+    '[FATAL] VITE_API_BASE_URL is not set. ' +
+    'The admin panel cannot function without a backend URL. ' +
+    'Check your .env.production or CI secrets.',
+  );
+}
+const BASE_URL = RAW_URL;
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -37,11 +48,7 @@ apiClient.interceptors.request.use((config) => {
 
 // ── Response interceptor: handle errors globally ───────────────────────────
 apiClient.interceptors.response.use(
-  (response) => {
-    const fullUrl = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
-    console.log(`[API] ${response.config.method?.toUpperCase()} ${fullUrl} → ${response.status}`, Array.isArray(response.data) ? `array(${response.data.length})` : typeof response.data, response.headers['content-type'] || '');
-    return response;
-  },
+  (response) => response,
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
@@ -54,7 +61,7 @@ apiClient.interceptors.response.use(
       const store = useAuthStore.getState();
       if (!store.sessionExpired) {
         // Signal expiry via store flag — SessionExpiredGuard reacts to this
-        // and shows a modal asking the user to sign in again. We do NOT call
+        // and shows a modal asking the user to sign in again. We DO NOT call
         // window.location.href here, which would destroy React state and cause
         // the 403-loop bug.
         store.setSessionExpired(true);
