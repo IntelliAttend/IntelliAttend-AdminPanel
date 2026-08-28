@@ -40,7 +40,7 @@ export function Can({
   fallback = null,
   children,
 }: CanProps): React.ReactElement | null {
-  const permissions = useAuthStore((s) => (s as any).permissions as string[] | undefined)
+  const permissions = useAuthStore((s) => s.permissions)
 
   if (!permissions) return fallback as React.ReactElement | null
 

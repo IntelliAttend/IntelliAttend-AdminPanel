@@ -125,6 +125,30 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       setTimeout(() => {
         setLoading(false)
         setAuthReady(true)
+        // Set mock permissions for dev bypass
+        const existingPerms = JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]')
+        if (existingPerms.length === 0) {
+          setPermissions([
+            'tenant:view', 'tenant:create', 'tenant:update',
+            'config:view', 'config:update',
+            'audit:view',
+            'department:view', 'department:create', 'department:update',
+            'user:view', 'user:create', 'user:update', 'user:delete',
+            'student:view', 'student:create', 'student:update',
+            'faculty:view', 'faculty:create', 'faculty:update',
+            'room:provision', 'room:lock', 'room:view',
+            'course:create', 'course:view',
+            'curriculum:view', 'curriculum:update',
+            'session:create', 'session:view',
+            'attendance:override', 'attendance:view',
+            'report:view', 'report:department', 'report:institution',
+            'notification:send', 'notification:view',
+            'gatepass:issue',
+            'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
+            'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
+            'leave:approve', 'leave:view',
+          ])
+        }
         if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
           logout()
           navigate('/login')

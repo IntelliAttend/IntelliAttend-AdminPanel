@@ -15,7 +15,7 @@ import { type PermissionValue, hasPermission, hasAllPermissions, hasAnyPermissio
  *   if (canCreateSession) { ... }
  */
 export function useCan(permission: PermissionValue): boolean {
-  const permissions = useAuthStore((s) => (s as any).permissions as string[] | undefined)
+  const permissions = useAuthStore((s) => s.permissions)
   if (!permissions) return false
   return hasPermission(permissions, permission)
 }
@@ -24,7 +24,7 @@ export function useCan(permission: PermissionValue): boolean {
  * useCanAll — Check if user has ALL of the given permissions.
  */
 export function useCanAll(required: PermissionValue[]): boolean {
-  const permissions = useAuthStore((s) => (s as any).permissions as string[] | undefined)
+  const permissions = useAuthStore((s) => s.permissions)
   if (!permissions) return false
   return hasAllPermissions(permissions, required)
 }
@@ -33,7 +33,7 @@ export function useCanAll(required: PermissionValue[]): boolean {
  * useCanAny — Check if user has ANY of the given permissions.
  */
 export function useCanAny(required: PermissionValue[]): boolean {
-  const permissions = useAuthStore((s) => (s as any).permissions as string[] | undefined)
+  const permissions = useAuthStore((s) => s.permissions)
   if (!permissions) return false
   return hasAnyPermission(permissions, required)
 }

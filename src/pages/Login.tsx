@@ -37,21 +37,24 @@ const Login: React.FC = () => {
         setRole(mockRole as any);
         setClaims({ role: mockRole });
         setPermissions([
-          'dashboard:view', 'student:view', 'student:create', 'student:update',
-          'faculty:view', 'faculty:create', 'faculty:update',
-          'session:view', 'session:create', 'session:end',
-          'attendance:view', 'attendance:mark', 'attendance:override',
-          'notification:view', 'notification:create',
-          'smartboard:view', 'smartboard:control',
-          'settings:view', 'settings:update',
-          'report:view', 'report:export',
-          'leave:view', 'leave:approve',
-          'resource:view', 'resource:create', 'resource:delete',
-          'timetable:view', 'timetable:manage',
-          'user:view', 'user:create', 'user:update', 'user:delete',
+          'tenant:view', 'tenant:create', 'tenant:update',
+          'config:view', 'config:update',
+          'audit:view',
           'department:view', 'department:create', 'department:update',
-          'room:view', 'room:create', 'room:update',
-          'role:assign',
+          'user:view', 'user:create', 'user:update', 'user:delete',
+          'student:view', 'student:create', 'student:update',
+          'faculty:view', 'faculty:create', 'faculty:update',
+          'room:provision', 'room:lock', 'room:view',
+          'course:create', 'course:view',
+          'curriculum:view', 'curriculum:update',
+          'session:create', 'session:view',
+          'attendance:override', 'attendance:view',
+          'report:view', 'report:department', 'report:institution',
+          'notification:send', 'notification:view',
+          'gatepass:issue',
+          'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
+          'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
+          'leave:approve', 'leave:view',
         ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');
