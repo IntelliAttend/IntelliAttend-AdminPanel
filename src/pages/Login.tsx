@@ -10,7 +10,7 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-  const { setUser, setRole, setToken, setClaims } = useAuthStore();
+  const { setUser, setRole, setToken, setClaims, setPermissions } = useAuthStore();
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -36,6 +36,23 @@ const Login: React.FC = () => {
         setToken('mock-token');
         setRole(mockRole as any);
         setClaims({ role: mockRole });
+        setPermissions([
+          'dashboard:view', 'student:view', 'student:create', 'student:update',
+          'faculty:view', 'faculty:create', 'faculty:update',
+          'session:view', 'session:create', 'session:end',
+          'attendance:view', 'attendance:mark', 'attendance:override',
+          'notification:view', 'notification:create',
+          'smartboard:view', 'smartboard:control',
+          'settings:view', 'settings:update',
+          'report:view', 'report:export',
+          'leave:view', 'leave:approve',
+          'resource:view', 'resource:create', 'resource:delete',
+          'timetable:view', 'timetable:manage',
+          'user:view', 'user:create', 'user:update', 'user:delete',
+          'department:view', 'department:create', 'department:update',
+          'room:view', 'room:create', 'room:update',
+          'role:assign',
+        ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');
         else if (mockRole === 'student') navigate('/dashboard/student');
@@ -90,6 +107,20 @@ const Login: React.FC = () => {
       setToken(idToken);
       setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
       setClaims({ role: backendRole });
+
+      // Step 5b: Fetch granular permissions
+      try {
+        const permRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/permissions`, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (permRes.ok) {
+          const permData = await permRes.json();
+          setPermissions(permData.permissions || []);
+        }
+      } catch {
+        // Permissions fetch failed — will be retried on next token refresh
+      }
 
       // Step 6: Redirect based on role
       if (backendRole === 'faculty') navigate('/dashboard/faculty');

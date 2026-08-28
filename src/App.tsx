@@ -108,7 +108,7 @@ const GlobalLoader = () => {
 
 // ─── Auth bootstrapper ────────────────────────────────────────────────────────
 const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
-  const { setUser, setToken, setRole, setClaims, setLoading, setAuthReady, logout } = useAuthStore()
+  const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
   const locationRef = useRef(location.pathname)
@@ -164,6 +164,20 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
+          // Fetch granular permissions from the backend
+          try {
+            const permRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/permissions`, {
+              method: 'GET',
+              headers: { Authorization: `Bearer ${tokenResult.token}` },
+            })
+            if (permRes.ok) {
+              const permData = await permRes.json()
+              setPermissions(permData.permissions || [])
+            }
+          } catch {
+            // Permissions fetch failed — keep existing permissions from localStorage
+          }
+
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
             const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
@@ -192,7 +206,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       setAuthReady(true)
     })
     return () => unsubscribe()
-  }, [navigate, logout, setClaims, setLoading, setAuthReady, setRole, setToken, setUser])
+  }, [navigate, logout, setClaims, setPermissions, setLoading, setAuthReady, setRole, setToken, setUser])
 
   return <>{children}</>
 }
