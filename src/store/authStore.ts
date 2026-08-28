@@ -25,6 +25,8 @@ export interface AuthState {
   sessionExpired: boolean
   claims?: Record<string, unknown>
   avatarUrl: string | null
+  /** Granular permissions from /api/v1/auth/permissions */
+  permissions: string[]
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
@@ -33,6 +35,7 @@ export interface AuthState {
   setSessionExpired: (expired: boolean) => void
   setClaims: (claims: Record<string, unknown>) => void
   setAvatarUrl: (url: string | null) => void
+  setPermissions: (permissions: string[]) => void
   logout: () => void
 }
 
@@ -51,6 +54,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   sessionExpired: false,
   claims: undefined,
   avatarUrl: localStorage.getItem('ia_admin_avatar') || null,
+  permissions: JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]'),
   setUser: (user) => {
     localStorage.setItem('ia_admin_user', JSON.stringify(user))
     set({ user })
@@ -74,11 +78,16 @@ export const useAuthStore = create<AuthState>((set) => ({
     else localStorage.removeItem('ia_admin_avatar')
     set({ avatarUrl: url })
   },
+  setPermissions: (permissions) => {
+    localStorage.setItem('ia_admin_permissions', JSON.stringify(permissions))
+    set({ permissions })
+  },
   logout: () => {
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')
     localStorage.removeItem('ia_admin_avatar')
+    localStorage.removeItem('ia_admin_permissions')
     set({
       user: null,
       role: null,
@@ -88,6 +97,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       sessionExpired: false,
       claims: undefined,
       avatarUrl: null,
+      permissions: [],
     })
   },
 }))
