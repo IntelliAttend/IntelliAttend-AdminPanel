@@ -40,6 +40,24 @@ export interface StudentResourceItem {
   created_at: string | null
 }
 
+export interface StudentLeaveRequest {
+  id: string
+  leave_type: string
+  from_date: string
+  to_date: string
+  days: number
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  review_comment?: string | null
+  created_at?: string | null
+}
+
+export interface StudentLeaveBalance {
+  total: number
+  used: number
+  remaining: number
+}
+
 export interface StudentProfile {
   id: string
   email: string

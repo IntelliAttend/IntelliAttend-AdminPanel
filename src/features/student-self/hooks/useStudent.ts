@@ -1,7 +1,7 @@
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray } from '@shared/lib/responseGuards';
-import type { AttendanceDetail, AttendanceSummary, StudentProfile, StudentResourceItem, StudentTimetableSlot } from '../types'
+import type { AttendanceDetail, AttendanceSummary, StudentLeaveBalance, StudentLeaveRequest, StudentProfile, StudentResourceItem, StudentTimetableSlot } from '../types'
 
 export const useStudentProfile = () =>
   useQuery<StudentProfile>({
@@ -57,3 +57,41 @@ export const useStudentPresignedUrl = () =>
       return data
     },
   })
+
+// ─── Leave Hooks ──────────────────────────────────────────────────────
+
+export const useStudentLeaves = () =>
+  useQuery<{ requests: StudentLeaveRequest[]; balances: Record<string, StudentLeaveBalance> }>({
+    queryKey: ['student-leaves'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/student/leaves/mine')
+      return data
+    },
+  })
+
+export const useApplyStudentLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      leave_type: string
+      from_date: string
+      to_date: string
+      reason: string
+    }) => {
+      const { data } = await apiClient.post('/api/v1/student/leaves', payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['student-leaves'] }),
+  })
+}
+
+export const useCancelStudentLeave = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data } = await apiClient.post(`/api/v1/student/leaves/${requestId}/cancel`)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['student-leaves'] }),
+  })
+}

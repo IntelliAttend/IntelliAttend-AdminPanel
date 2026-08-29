@@ -118,6 +118,9 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/student/resources',                     allowedAxes: ['student'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/student/timetable',                     allowedAxes: ['student'] },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,           path: '/dashboard/student/attendance',                    allowedAxes: ['student'] },
+  { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/student/leave',                         allowedAxes: ['student'] },
+  { text: 'Notifications',      icon: <Bell size={20} />,               path: '/dashboard/student/notifications',                  allowedAxes: ['student'] },
+  { text: 'Progress',           icon: <BarChart3 size={20} />,           path: '/dashboard/student/progress',                      allowedAxes: ['student'] },
 
   // --- HOD (Head of Department) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'] },

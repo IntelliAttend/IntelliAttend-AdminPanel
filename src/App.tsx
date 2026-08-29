@@ -69,6 +69,9 @@ import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
 import StudentAttendance from '@features/student-self/pages/StudentAttendance'
+import StudentLeave from '@features/student-self/pages/StudentLeave'
+import StudentNotifications from '@features/student-self/pages/StudentNotifications'
+import StudentProgress from '@features/student-self/pages/StudentProgress'
 import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
@@ -416,17 +419,9 @@ function App() {
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
                 <Route path="curriculum"         element={<Curriculum />} />
-                {/*
-                  ── SKELETON ROUTES (Student Person: build these) ────────────
-                  Uncomment and replace placeholder as you build each page:
-                */}
-                {/* <Route path="phr"               element={<PHRList />} /> */}
-                {/* <Route path="phr/:recordId"      element={<PHRDetail />} /> */}
-                {/* <Route path="notifications"       element={<StudentNotifications />} /> */}
-                {/* <Route path="faculty-info"        element={<FacultyInfo />} /> */}
-                {/* <Route path="academic-progress"   element={<AcademicProgress />} /> */}
-                {/* <Route path="reminders"           element={<Reminders />} /> */}
-                {/* <Route path="settings"            element={<Settings />} /> */}
+                <Route path="leave"              element={<StudentLeave />} />
+                <Route path="notifications"      element={<StudentNotifications />} />
+                <Route path="progress"           element={<StudentProgress />} />
               </Route>
 
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
