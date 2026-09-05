@@ -1,14 +1,22 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Stack, Grid, Chip, alpha, useTheme,
   Button, Dialog, DialogContent, DialogActions, IconButton,
 } from '@mui/material'
 import {
-  BookOpen, CalendarCheck, BarChart3, Mail, X,
+  BookOpen, CalendarCheck, BarChart3, Mail, X, ChevronDown,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { useStudentProfile, useStudentAttendance, useStudentTimetable } from '../hooks/useStudent'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useStudentProfile, useStudentAttendance, useStudentTimetable, useStudentAttendanceDetail } from '../hooks/useStudent'
 import { useInbox } from '../../notifications/hooks/useNotifications'
+
+const getWeekStart = (d: Date) => {
+  const date = new Date(d)
+  const day = date.getDay()
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1)
+  date.setDate(diff)
+  return date.toISOString().split('T')[0]
+}
 
 const StudentDashboard = () => {
   const theme = useTheme()
@@ -16,14 +24,59 @@ const StudentDashboard = () => {
 
   const { data: profile } = useStudentProfile()
   const { data: attendance } = useStudentAttendance()
-  const { data: timetable } = useStudentTimetable()
+  const { data: timetable } = useStudentTimetable(getWeekStart(new Date()))
+  const { data: allDetails } = useStudentAttendanceDetail()
   const { data: inboxData } = useInbox()
 
   const [selectedNotice, setSelectedNotice] = useState<any | null>(null)
+  const [noticesExpanded, setNoticesExpanded] = useState(false)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
+
+  const courseDetailsMap = useMemo(() => {
+    const map: Record<string, Map<string, { session_id: string; status: string; scanned_at: string | null }>> = {}
+    if (allDetails) {
+      for (const d of allDetails) {
+        if (!map[d.course_code]) map[d.course_code] = new Map()
+        map[d.course_code].set(d.session_id, { session_id: d.session_id, status: d.status, scanned_at: d.scanned_at })
+      }
+    }
+    const result: Record<string, { session_id: string; status: string; scanned_at: string | null }[]> = {}
+    for (const [code, sessionMap] of Object.entries(map)) {
+      result[code] = Array.from(sessionMap.values())
+    }
+    return result
+  }, [allDetails])
+
+  const courseNameMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    if (timetable) {
+      for (const slot of timetable) {
+        if (slot.course_code && slot.subject_name) {
+          map[slot.course_code] = slot.subject_name
+        }
+      }
+    }
+    return map
+  }, [timetable])
+
+  const overallStats = useMemo(() => {
+    const subjectSummaries = attendance?.filter((s) => s.course_code !== 'OVERALL') ?? []
+    if (subjectSummaries.length === 0) {
+      return { totalSessions: 0, attendedSessions: 0, overallPercentage: 0 }
+    }
+    let totalSessions = 0
+    let attendedSessions = 0
+    for (const s of subjectSummaries) {
+      const records = courseDetailsMap[s.course_code] ?? []
+      totalSessions += records.length
+      attendedSessions += records.filter((r) => r.status.toLowerCase() === 'present').length
+    }
+    const overallPercentage = totalSessions > 0 ? (attendedSessions / totalSessions) * 100 : 0
+    return { totalSessions, attendedSessions, overallPercentage }
+  }, [attendance, courseDetailsMap])
 
   const notices = (inboxData?.notifications || []).map((n: any) => ({
     id: n.id,
@@ -45,9 +98,23 @@ const StudentDashboard = () => {
 
   const today = new Date().getDay() || 7
   const todaySlots = timetable?.filter((s) => s.day_of_week === today) || []
-  const overallPct = attendance?.length
-    ? (attendance.reduce((s, a) => s + a.attendance_percentage, 0) / attendance.length).toFixed(1)
-    : '84.2'
+
+  const enrolledCourseCount = useMemo(() => {
+    if (!attendance) return 0
+    const unique = new Set(attendance.filter((s) => s.course_code !== 'OVERALL').map((s) => s.course_code))
+    return unique.size
+  }, [attendance])
+
+  const nextClass = useMemo(() => {
+    if (todaySlots.length === 0) return null
+    const now = new Date()
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+    for (const slot of todaySlots) {
+      const [h, m] = slot.start_time.split(':').map(Number)
+      if (h * 60 + m > currentMinutes) return slot
+    }
+    return null
+  }, [todaySlots])
 
   const unreadCount = notices.filter((n: any) => !n.read).length
 
@@ -66,7 +133,7 @@ const StudentDashboard = () => {
             Student Academic Dashboard
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
-            Welcome, {profile?.name || 'Emily Davis'} (CSE — Section A) · Academic Year 2026–27
+            Welcome, {profile?.name || 'Student'} ({profile?.enrollments?.[0]?.section_id || 'N/A'}) · {profile?.enrollments?.[0]?.academic_year || ''}
           </Typography>
         </Box>
       </Box>
@@ -79,13 +146,13 @@ const StudentDashboard = () => {
           </Box>
           <Box>
             <Typography sx={{ fontWeight: 700, fontSize: '1.4rem', color: brandTeal, lineHeight: 1, mb: 0.25 }}>
-              {profile?.enrollments?.length || 5}
+              {enrolledCourseCount}
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.8rem', color: 'text.primary' }}>
               Enrolled Courses
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.68rem' }}>
-              Odd Semester R23
+              {profile?.enrollments?.[0]?.semester || ''}
             </Typography>
           </Box>
         </Card>
@@ -96,13 +163,17 @@ const StudentDashboard = () => {
           </Box>
           <Box>
             <Typography sx={{ fontWeight: 700, fontSize: '1.4rem', color: '#0284c7', lineHeight: 1, mb: 0.25 }}>
-              {todaySlots.length || 4}
+              {todaySlots.length}
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.8rem', color: 'text.primary' }}>
               Today's Scheduled Slots
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.68rem' }}>
-              Next: NLP Lab (Block 4)
+              {nextClass
+                ? `Next: ${nextClass.subject_name} (${nextClass.start_time.slice(0, 5)})`
+                : todaySlots.length > 0
+                  ? 'No more classes today'
+                  : 'No upcoming class'}
             </Typography>
           </Box>
         </Card>
@@ -113,13 +184,13 @@ const StudentDashboard = () => {
           </Box>
           <Box>
             <Typography sx={{ fontWeight: 700, fontSize: '1.4rem', color: '#10b981', lineHeight: 1, mb: 0.25 }}>
-              {overallPct}%
+              {overallStats.overallPercentage.toFixed(1)}%
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.8rem', color: 'text.primary' }}>
               Aggregate Attendance
             </Typography>
             <Typography variant="caption" sx={{ color: '#10b981', fontSize: '0.68rem', fontWeight: 500 }}>
-              Above 75% Safe Threshold
+              {overallStats.attendedSessions} / {overallStats.totalSessions} sessions
             </Typography>
           </Box>
         </Card>
@@ -127,7 +198,10 @@ const StudentDashboard = () => {
 
       {/* ── Faculty Communication & Notices Inbox ────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: unreadCount > 0 ? alpha(brandTeal, 0.4) : border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
-        <Box sx={{ px: 2.5, py: 1.75, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Box
+          onClick={() => setNoticesExpanded((prev) => !prev)}
+          sx={{ px: 2.5, py: 1.75, borderBottom: noticesExpanded ? '1px solid' : 'none', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, cursor: 'pointer' }}
+        >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
             <Mail size={16} color={brandTeal} />
             <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
@@ -141,64 +215,87 @@ const StudentDashboard = () => {
               />
             )}
           </Box>
-          <Typography variant="caption" color="text.secondary">
-            Received from course instructors & advisors
-          </Typography>
-        </Box>
-
-        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-          {notices.map((notice: any) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="caption" color="text.secondary">
+              Received from course instructors & advisors
+            </Typography>
             <Box
-              key={notice.id}
-              onClick={() => handleOpenNotice(notice)}
-              sx={{
-                p: 2,
-                borderRadius: 2,
-                border: '1px solid',
-                borderColor: notice.read ? border : alpha(brandTeal, 0.5),
-                bgcolor: notice.read ? (isDark ? '#18181b' : '#fafafa') : (isDark ? alpha(brandTeal, 0.08) : alpha(brandTeal, 0.03)),
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: 2,
-                '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
-              }}
+              component={motion.div}
+              animate={{ rotate: noticesExpanded ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+              sx={{ display: 'flex', color: 'text.secondary' }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0, flex: 1 }}>
-                <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: notice.read ? 'transparent' : brandTeal, mt: 0.75, flexShrink: 0 }} />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.25 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: notice.read ? 500 : 600, fontSize: '0.86rem', color: 'text.primary' }}>
-                      {notice.subject}
-                    </Typography>
-                    <Chip
-                      label={notice.course_code}
-                      size="small"
-                      sx={{ height: 18, fontSize: '0.66rem', fontWeight: 600, bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0', color: 'text.secondary' }}
-                    />
-                  </Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.74rem', mb: 0.5 }}>
-                    From: <strong>{notice.sender_name}</strong> &lt;{notice.sender_email}&gt;
-                  </Typography>
-                  <Typography variant="body2" noWrap sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>
-                    {notice.message.split('\n')[0]}
-                  </Typography>
-                </Box>
-              </Box>
-
-              <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'block', mb: 0.5 }}>
-                  {notice.sent_at}
-                </Typography>
-                <Button size="small" sx={{ p: 0, fontSize: '0.72rem', color: brandTeal, fontWeight: 500 }}>
-                  Read Notice →
-                </Button>
-              </Box>
+              <ChevronDown size={18} />
             </Box>
-          ))}
+          </Box>
         </Box>
+
+        <AnimatePresence initial={false}>
+          {noticesExpanded && (
+            <motion.div
+              key="notices-list"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25, ease: 'easeInOut' }}
+              style={{ overflow: 'hidden' }}
+            >
+              <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                {notices.map((notice: any) => (
+                  <Box
+                    key={notice.id}
+                    onClick={() => handleOpenNotice(notice)}
+                    sx={{
+                      p: 2,
+                      borderRadius: 2,
+                      border: '1px solid',
+                      borderColor: notice.read ? border : alpha(brandTeal, 0.5),
+                      bgcolor: notice.read ? (isDark ? '#18181b' : '#fafafa') : (isDark ? alpha(brandTeal, 0.08) : alpha(brandTeal, 0.03)),
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 2,
+                      '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0, flex: 1 }}>
+                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: notice.read ? 'transparent' : brandTeal, mt: 0.75, flexShrink: 0 }} />
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.25 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: notice.read ? 500 : 600, fontSize: '0.86rem', color: 'text.primary' }}>
+                            {notice.subject}
+                          </Typography>
+                          <Chip
+                            label={notice.course_code}
+                            size="small"
+                            sx={{ height: 18, fontSize: '0.66rem', fontWeight: 600, bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0', color: 'text.secondary' }}
+                          />
+                        </Box>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.74rem', mb: 0.5 }}>
+                          From: <strong>{notice.sender_name}</strong> &lt;{notice.sender_email}&gt;
+                        </Typography>
+                        <Typography variant="body2" noWrap sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>
+                          {notice.message.split('\n')[0]}
+                        </Typography>
+                      </Box>
+                    </Box>
+
+                    <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'block', mb: 0.5 }}>
+                        {notice.sent_at}
+                      </Typography>
+                      <Button size="small" sx={{ p: 0, fontSize: '0.72rem', color: brandTeal, fontWeight: 500 }}>
+                        Read Notice →
+                      </Button>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </Card>
 
       {/* ── Schedule & Attendance Breakdown ──────────────────────────── */}
@@ -210,19 +307,19 @@ const StudentDashboard = () => {
               Today's Lecture Schedule
             </Typography>
             <Stack spacing={1.25}>
-              {[
-                { course: 'CS401 — Advanced Algorithms', time: '09:00 – 10:00 AM', room: 'Room 301', faculty: 'Dr. M. Sai Krishna' },
-                { course: 'DS302 — Machine Learning Lab', time: '10:15 – 12:15 PM', room: 'Lab 4 (Block 2)', faculty: 'Dr. James Smith' },
-                { course: 'EC201 — Digital Electronics', time: '01:00 – 02:00 PM', room: 'Room 204', faculty: 'Dr. Maria Garcia' },
-              ].map((slot) => (
-                <Box key={slot.course} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: headerBg, borderRadius: 2, border: `1px solid ${border}` }}>
+              {todaySlots.length > 0 ? todaySlots.map((slot) => (
+                <Box key={slot.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: headerBg, borderRadius: 2, border: `1px solid ${border}` }}>
                   <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>{slot.course}</Typography>
-                    <Typography variant="caption" color="text.secondary">{slot.faculty} · {slot.room}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>{slot.course_code} — {slot.subject_name}</Typography>
+                    <Typography variant="caption" color="text.secondary">{slot.faculty_id} · {slot.room_id}</Typography>
                   </Box>
-                  <Chip label={slot.time} size="small" sx={{ fontSize: '0.7rem', fontWeight: 500, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9' }} />
+                  <Chip label={`${slot.start_time.slice(0,5)} – ${slot.end_time.slice(0,5)}`} size="small" sx={{ fontSize: '0.7rem', fontWeight: 500, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9' }} />
                 </Box>
-              ))}
+              )) : (
+                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.84rem', p: 2, textAlign: 'center' }}>
+                  No classes scheduled for today
+                </Typography>
+              )}
             </Stack>
           </Card>
         </Grid>
@@ -234,27 +331,37 @@ const StudentDashboard = () => {
               Course Attendance Breakdown
             </Typography>
             <Stack spacing={1.25}>
-              {[
-                { code: 'CS401 — Advanced Algorithms', pct: 92.6 },
-                { code: 'DS302 — Data Structures & ML', pct: 81.4 },
-                { code: 'EC201 — Digital Electronics', pct: 87.1 },
-                { code: 'HS101 — Professional Ethics', pct: 76.0 },
-              ].map((a) => (
-                <Box key={a.code} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: headerBg, borderRadius: 2, border: `1px solid ${border}` }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>{a.code}</Typography>
-                  <Chip
-                    label={`${a.pct}%`}
-                    size="small"
-                    sx={{
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      bgcolor: alpha(a.pct >= 75 ? '#10b981' : '#f59e0b', 0.12),
-                      color: a.pct >= 75 ? '#10b981' : '#f59e0b',
-                      border: 'none'
-                    }}
-                  />
-                </Box>
-              ))}
+              {attendance && attendance.length > 0 ? attendance.filter(a => a.course_code !== 'OVERALL').map((a) => {
+                const records = courseDetailsMap[a.course_code] ?? []
+                const totalFromRecords = records.length
+                const attendedFromRecords = records.filter((r) => r.status.toLowerCase() === 'present').length
+                const computedPct = totalFromRecords > 0 ? (attendedFromRecords / totalFromRecords) * 100 : 0
+                return (
+                  <Box key={a.course_code} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: headerBg, borderRadius: 2, border: `1px solid ${border}` }}>
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>{courseNameMap[a.course_code] || a.course_code}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                        {attendedFromRecords} / {totalFromRecords} sessions
+                      </Typography>
+                    </Box>
+                    <Chip
+                      label={`${computedPct.toFixed(1)}%`}
+                      size="small"
+                      sx={{
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        bgcolor: alpha(computedPct >= 75 ? '#10b981' : '#f59e0b', 0.12),
+                        color: computedPct >= 75 ? '#10b981' : '#f59e0b',
+                        border: 'none'
+                      }}
+                    />
+                  </Box>
+                )
+              }) : (
+                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.84rem', p: 2, textAlign: 'center' }}>
+                  No attendance data available
+                </Typography>
+              )}
             </Stack>
           </Card>
         </Grid>

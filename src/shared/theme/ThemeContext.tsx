@@ -14,10 +14,19 @@ const ThemeCtx = createContext<ThemeContextValue>({ mode: 'light', toggleTheme: 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useThemeMode = () => useContext(ThemeCtx)
 
-export const ThemeContextProvider = ({ children }: { children: React.ReactNode }) => {
-  const [mode, setMode] = useState<ThemeMode>('light')
+const STORAGE_KEY = 'intelliattend-theme'
 
-  const toggleTheme = () => setMode((prev) => (prev === 'light' ? 'dark' : 'light'))
+export const ThemeContextProvider = ({ children }: { children: React.ReactNode }) => {
+  const [mode, setMode] = useState<ThemeMode>(
+    () => (localStorage.getItem(STORAGE_KEY) as ThemeMode) || 'light',
+  )
+
+  const toggleTheme = () =>
+    setMode((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light'
+      localStorage.setItem(STORAGE_KEY, next)
+      return next
+    })
 
   const theme = useMemo(
     () =>
