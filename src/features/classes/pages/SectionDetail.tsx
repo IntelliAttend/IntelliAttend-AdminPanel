@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Box, Typography, Card, CardContent, Alert, CircularProgress, Chip, Avatar,
   Stack, Button, Tabs, Tab, Paper, Grid, LinearProgress,
 } from '@mui/material';
 import {
-  ArrowLeft, Users, BookOpen, Clock, UserSquare2, Layers,
+  ArrowLeft, Users, BookOpen, Clock, UserSquare2, Layers, Calendar,
 } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useSectionDetail } from '../../../hooks/useApi';
+import { useSectionDetail, useSectionSessions, useFaculty as useAllFaculty } from '../../../hooks/useApi';
 import { useTheme } from '@mui/material/styles';
+import { alpha } from '@mui/material/styles';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import type { Dayjs } from 'dayjs';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -23,6 +28,22 @@ const SectionDetail: React.FC = () => {
   const theme = useTheme();
   const { data: section, isLoading, error } = useSectionDetail(sectionId);
   const [activeTab, setActiveTab] = useState(0);
+  const [dateFrom, setDateFrom] = useState<Dayjs | null>(null);
+  const [dateTo, setDateTo] = useState<Dayjs | null>(null);
+
+  const { data: sectionSessions, isLoading: sessionsLoading } = useSectionSessions(
+    sectionId,
+    dateFrom?.format('YYYY-MM-DD'),
+    dateTo?.format('YYYY-MM-DD')
+  );
+  const { data: allFaculty } = useAllFaculty(200);
+
+  const facultyMap = useMemo(() => {
+    if (!allFaculty) return new Map<string, string>()
+    const map = new Map<string, string>()
+    for (const f of allFaculty) map.set(f.id, f.name)
+    return map
+  }, [allFaculty])
 
   const basePath = location.pathname.replace(/\/classes\/[^/]+\/?$/, '');
 
@@ -59,6 +80,7 @@ const SectionDetail: React.FC = () => {
     { label: `Subjects (${section.subjects.length})`, icon: <BookOpen size={16} /> },
     { label: `Timetable (${section.timetable_slots.length})`, icon: <Clock size={16} /> },
     { label: `Faculty (${section.faculty.length})`, icon: <UserSquare2 size={16} /> },
+    { label: `Sessions (${sectionSessions?.length ?? 0})`, icon: <Calendar size={16} /> },
   ];
 
   return (
@@ -396,6 +418,123 @@ const SectionDetail: React.FC = () => {
             </Box>
           )}
         </Paper>
+      </TabPanel>
+
+      {/* ═══ SESSIONS TAB ═══ */}
+      <TabPanel value={activeTab} index={5}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <Paper variant="outlined" sx={{ borderRadius: 2, mb: 2, p: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'text.secondary' }}>
+                Filter by date range:
+              </Typography>
+              <DatePicker
+                label="From"
+                value={dateFrom}
+                onChange={(v) => setDateFrom(v)}
+                slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+              />
+              <DatePicker
+                label="To"
+                value={dateTo}
+                onChange={(v) => setDateTo(v)}
+                slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+              />
+              {(dateFrom || dateTo) && (
+                <Button size="small" onClick={() => { setDateFrom(null); setDateTo(null) }} sx={{ textTransform: 'none', fontSize: '0.78rem' }}>
+                  Clear
+                </Button>
+              )}
+            </Box>
+          </Paper>
+        </LocalizationProvider>
+
+        {sessionsLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : !sectionSessions || sectionSessions.length === 0 ? (
+          <Box sx={{ py: 8, textAlign: 'center' }}>
+            <Calendar size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+            <Typography variant="body2" color="text.secondary">
+              {dateFrom || dateTo ? 'No sessions found for the selected date range' : 'No sessions recorded for this section yet'}
+            </Typography>
+          </Box>
+        ) : (
+          <Stack spacing={1.5}>
+            {sectionSessions.map((session) => {
+              const status = (session.status || '').toLowerCase()
+              const isActive = status === 'active' || status === 'in_progress'
+              const isCompleted = status === 'completed' || status === 'ended' || status === 'closed'
+              const total = (session.present_count ?? 0) + (session.absent_count ?? 0)
+              const pct = total > 0 ? Math.round(((session.present_count ?? 0) / total) * 100) : 0
+
+              return (
+                <Card
+                  key={session.id}
+                  variant="outlined"
+                  sx={{
+                    borderRadius: 2,
+                    borderLeft: `3px solid ${isActive ? '#10b981' : isCompleted ? '#94a3b8' : '#f59e0b'}`,
+                    transition: 'all 0.12s',
+                    cursor: 'pointer',
+                    '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
+                  }}
+                  onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
+                >
+                  <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }} noWrap>
+                          {session.subject_name || 'Session'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 1, mt: 0.25 }}>
+                          {session.course_code && <span>{session.course_code}</span>}
+                          {session.faculty_id && facultyMap.get(session.faculty_id) && (
+                            <span>&bull; {facultyMap.get(session.faculty_id)}</span>
+                          )}
+                          {session.started_at && (
+                            <span>&bull; {new Date(session.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                          )}
+                          {session.started_at && (
+                            <span>&bull; {new Date(session.started_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
+                          )}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                        {total > 0 && (
+                          <Chip
+                            label={`${session.present_count ?? 0}/${total} (${pct}%)`}
+                            size="small"
+                            sx={{
+                              height: 22,
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              bgcolor: pct >= 85 ? alpha('#10b981', 0.12) : pct >= 75 ? alpha('#f59e0b', 0.12) : alpha('#ef4444', 0.12),
+                              color: pct >= 85 ? '#10b981' : pct >= 75 ? '#f59e0b' : '#ef4444',
+                            }}
+                          />
+                        )}
+                        <Chip
+                          label={status}
+                          size="small"
+                          sx={{
+                            height: 22,
+                            fontSize: '0.65rem',
+                            fontWeight: 600,
+                            textTransform: 'capitalize',
+                            bgcolor: isActive ? alpha('#10b981', 0.12) : isCompleted ? alpha('#71717a', 0.1) : alpha('#f59e0b', 0.12),
+                            color: isActive ? '#10b981' : isCompleted ? '#71717a' : '#f59e0b',
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </Stack>
+        )}
       </TabPanel>
     </Box>
   );

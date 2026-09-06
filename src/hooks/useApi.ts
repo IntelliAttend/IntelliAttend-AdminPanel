@@ -238,6 +238,22 @@ export const useSessionDetail = (sessionId: string | undefined) =>
     staleTime: 30_000,
   });
 
+export const useSectionSessions = (sectionId: string | undefined, dateFrom?: string, dateTo?: string) =>
+  useQuery<SessionRecord[]>({
+    queryKey: ['admin', 'section-sessions', sectionId, dateFrom, dateTo],
+    queryFn: async () => {
+      if (!sectionId) throw new Error('Section ID is required');
+      const params: Record<string, string> = { section_id: sectionId };
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
+      const { data } = await apiClient.get('/api/v2/admin/sessions', { params });
+      const rows = data?.sessions ?? data;
+      return Array.isArray(rows) ? rows : [];
+    },
+    enabled: !!sectionId,
+    staleTime: 30_000,
+  });
+
 export const useDashboardStats = () =>
   useQuery<DashboardStats>({
     queryKey: ['admin', 'dashboard', 'stats'],
