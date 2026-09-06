@@ -78,7 +78,7 @@ const Login: React.FC = () => {
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/status`, {
+        const response = await fetch(`/api/v1/auth/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
@@ -113,13 +113,34 @@ const Login: React.FC = () => {
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/permissions`, {
+        const permRes = await fetch(`/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });
         if (permRes.ok) {
           const permData = await permRes.json();
           setPermissions(permData.permissions || []);
+        } else if (permRes.status === 404 && (backendRole === 'admin' || backendRole === 'super_admin')) {
+          setPermissions([
+            'tenant:view', 'tenant:create', 'tenant:update',
+            'config:view', 'config:update',
+            'audit:view',
+            'department:view', 'department:create', 'department:update',
+            'user:view', 'user:create', 'user:update', 'user:delete',
+            'student:view', 'student:create', 'student:update',
+            'faculty:view', 'faculty:create', 'faculty:update',
+            'room:provision', 'room:lock', 'room:view',
+            'course:create', 'course:view',
+            'curriculum:view', 'curriculum:update',
+            'session:create', 'session:view',
+            'attendance:override', 'attendance:view',
+            'report:view', 'report:department', 'report:institution',
+            'notification:send', 'notification:view',
+            'gatepass:issue',
+            'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
+            'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
+            'leave:approve', 'leave:view',
+          ]);
         }
       } catch {
         // Permissions fetch failed — will be retried on next token refresh

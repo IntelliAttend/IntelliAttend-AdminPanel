@@ -174,7 +174,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // If no role in claims, fetch from backend
           if (!role) {
             try {
-              const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/status`, {
+              const res = await fetch(`/api/v1/auth/status`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: tokenResult.token }),
@@ -193,13 +193,35 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           // Fetch granular permissions from the backend
           try {
-            const permRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/v1/auth/permissions`, {
+            const permRes = await fetch(`/api/v1/auth/permissions`, {
               method: 'GET',
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
             if (permRes.ok) {
               const permData = await permRes.json()
               setPermissions(permData.permissions || [])
+            } else if (permRes.status === 404 && (role === 'admin' || role === 'super_admin')) {
+              // Server doesn't have permissions endpoint — grant all permissions to admins
+              setPermissions([
+                'tenant:view', 'tenant:create', 'tenant:update',
+                'config:view', 'config:update',
+                'audit:view',
+                'department:view', 'department:create', 'department:update',
+                'user:view', 'user:create', 'user:update', 'user:delete',
+                'student:view', 'student:create', 'student:update',
+                'faculty:view', 'faculty:create', 'faculty:update',
+                'room:provision', 'room:lock', 'room:view',
+                'course:create', 'course:view',
+                'curriculum:view', 'curriculum:update',
+                'session:create', 'session:view',
+                'attendance:override', 'attendance:view',
+                'report:view', 'report:department', 'report:institution',
+                'notification:send', 'notification:view',
+                'gatepass:issue',
+                'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
+                'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
+                'leave:approve', 'leave:view',
+              ])
             }
           } catch {
             // Permissions fetch failed — keep existing permissions from localStorage

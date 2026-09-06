@@ -182,10 +182,15 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const permissions = useAuthStore((s) => s.permissions)
+  // If the server doesn't have a /permissions endpoint, admins see everything
+  const isAdminRole = role === 'admin' || role === 'super_admin'
+  const hasPermissions = permissions.length > 0
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
     if (r.requiredPermissions && r.requiredPermissions.length > 0) {
-      return r.requiredPermissions.every((p) => permissions.includes(p))
+      if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
+      if (isAdminRole) return true
+      return false
     }
     return true
   })
