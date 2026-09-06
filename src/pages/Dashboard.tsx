@@ -11,6 +11,7 @@ import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
+import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
 
 const SECTION_COLORS = [
@@ -64,6 +65,7 @@ const Dashboard: React.FC = () => {
   const { data: sections } = useSections()
   const { data: attendanceTrends } = useAttendanceTrends(7)
   const { data: allFaculty } = useFaculty(200)
+  const user = useAuthStore((s) => s.user)
 
   const isLoading = statsLoading || sessionsLoading
 
@@ -385,7 +387,7 @@ const Dashboard: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            {getGreeting()}, Admin
+            {getGreeting()}, {user?.displayName || user?.email?.split('@')[0] || 'Admin'}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -448,7 +450,7 @@ const Dashboard: React.FC = () => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(5, 1fr)' },
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' },
           gap: 2
         }}
       >
@@ -476,14 +478,6 @@ const Dashboard: React.FC = () => {
           color="#10b981"
           loading={isLoading}
           chart={attendanceTrends ? <AttendanceTrendChart color="#10b981" data={attendanceTrends} /> : undefined}
-        />
-        <StatsCard
-          title="Today's Sessions"
-          value={stats?.today_sessions ?? 0}
-          icon={<Calendar size={20} />}
-          color="#f59e0b"
-          loading={isLoading}
-          onClick={() => navigate('sessions')}
         />
         <StatsCard
           title="Defaulters (<75%)"
