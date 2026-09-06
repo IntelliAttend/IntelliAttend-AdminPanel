@@ -219,13 +219,6 @@ const Reports: React.FC = () => {
 
   useEffect(() => { setGenerated(false) }, [dateFrom, dateTo, selectedSections, studentFilter, reportType])
 
-  // Summary mode = single day only
-  useEffect(() => {
-    if (reportType === 'summary' && dateFrom !== dateTo) {
-      setDateTo(dateFrom)
-    }
-  }, [reportType, dateFrom, dateTo])
-
   const departmentGroups = useMemo(() => {
     const groups: Record<string, SectionRecord[]> = {}
     ;(sections || []).forEach((s) => {
@@ -605,20 +598,31 @@ const Reports: React.FC = () => {
                         }
                       }}
                     >
-                      <DayPicker
-                        mode="range"
-                        selected={dateRange}
-                        onSelect={(range) => {
-                          if (!range) return
-                          if (range.from && !range.to) {
-                            setDateRange({ from: range.from })
-                          } else {
-                            setDateRange(range)
-                          }
-                        }}
-                        disabled={{ after: new Date() }}
-                        max={180}
-                      />
+                      {reportType === 'summary' ? (
+                        <DayPicker
+                          mode="single"
+                          selected={dateRange.from}
+                          onSelect={(day) => {
+                            if (day) setDateRange({ from: day })
+                          }}
+                          disabled={{ after: new Date() }}
+                        />
+                      ) : (
+                        <DayPicker
+                          mode="range"
+                          selected={dateRange}
+                          onSelect={(range) => {
+                            if (!range) return
+                            if (range.from && !range.to) {
+                              setDateRange({ from: range.from })
+                            } else {
+                              setDateRange(range)
+                            }
+                          }}
+                          disabled={{ after: new Date() }}
+                          max={180}
+                        />
+                      )}
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
