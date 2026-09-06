@@ -432,8 +432,11 @@ const Reports: React.FC = () => {
   const filteredTotal = useMemo(() => {
     const present = filteredSections.reduce((s, x) => s + x.present, 0)
     const total = filteredSections.reduce((s, x) => s + x.total_students, 0)
-    return { present, total, pct: total > 0 ? ((present / total) * 100).toFixed(1) : '0' }
-  }, [filteredSections])
+    const days = Math.max(individualSummaries.length, 1)
+    // Average daily attendance rate
+    const pct = total > 0 ? ((present / total / days) * 100).toFixed(1) : '0'
+    return { present, total, pct, days }
+  }, [filteredSections, individualSummaries.length])
 
   const formatDateDisplay = (d: string) => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -784,7 +787,10 @@ const Reports: React.FC = () => {
                                 <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
                               </Box>
                               <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                                {sec.present}/{sec.total_students}
+                                {individualSummaries.length > 1
+                                  ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
+                                  : `${sec.present}/${sec.total_students}`
+                                }
                               </Typography>
                             </Box>
                           </Box>
@@ -797,7 +803,10 @@ const Reports: React.FC = () => {
                       <Box>
                         <Typography variant="caption" sx={{ color: brandTeal, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.6rem' }}>Aggregate</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem', mt: 0.1 }}>
-                          {filteredTotal.present} of {filteredTotal.total} Present
+                          {filteredTotal.days > 1
+                            ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day of ${filteredTotal.total}`
+                            : `${filteredTotal.present} of ${filteredTotal.total} Present`
+                          }
                         </Typography>
                       </Box>
                       <Typography sx={{ fontWeight: 800, fontSize: '1.3rem', color: getPctColor(parseFloat(filteredTotal.pct)) }}>
