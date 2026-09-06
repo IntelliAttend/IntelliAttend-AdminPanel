@@ -317,6 +317,17 @@ const Dashboard: React.FC = () => {
     return 'Good evening'
   }
 
+  const [currentTime, setCurrentTime] = useState(() =>
+    new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  )
+
+  React.useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }))
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
   const todayFormatted = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
@@ -342,6 +353,9 @@ const Dashboard: React.FC = () => {
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <Calendar size={13} />
               {todayFormatted}
+            </span>
+            <span style={{ color: isDark ? '#5eead4' : '#0d9488', fontWeight: 600, fontSize: '0.82rem' }}>
+              {currentTime}
             </span>
             {stats && stats.today_sessions > 0 && (
               <Chip
