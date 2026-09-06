@@ -3,13 +3,13 @@ import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Paper, LinearProgress, Avatar, IconButton, Tooltip, Snackbar,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField,
-  useTheme
+  useTheme, useMediaQuery, Menu, MenuItem, ListItemIcon, ListItemText,
 } from '@mui/material';
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
   XCircle, Clock, Upload, Power, RotateCcw, Trash2, KeyRound,
-  Eye, EyeOff, Copy, Check, ShieldOff, ShieldCheck,
+  Eye, EyeOff, Copy, Check, ShieldOff, ShieldCheck, MoreVertical,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,6 +20,7 @@ import {
 
 const SmartBoardDetail: React.FC = () => {
   const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { boardId } = useParams<{ boardId: string }>();
   const navigate = useNavigate();
   const { data: boards, isLoading: boardLoading, error, refetch } = useSmartBoards();
@@ -44,6 +45,7 @@ const SmartBoardDetail: React.FC = () => {
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [resetCopied, setResetCopied] = useState(false);
   const [disableDialog, setDisableDialog] = useState(false);
+  const [moreAnchorEl, setMoreAnchorEl] = useState<null | HTMLElement>(null);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -98,7 +100,7 @@ const SmartBoardDetail: React.FC = () => {
 
   if (error || (!isLoading && !board)) {
     return (
-      <Box sx={{ p: 4 }}>
+      <Box sx={{ p: { xs: 2, sm: 4 } }}>
         <Button
           variant="text"
           startIcon={<ArrowLeft size={18} />}
@@ -116,24 +118,6 @@ const SmartBoardDetail: React.FC = () => {
 
   const online = board ? isOnline(board) : false;
   const health = board ? getHealthScore(board) : 0;
-
-  if (error || (!isLoading && !board)) {
-    return (
-      <Box sx={{ p: 4 }}>
-        <Button
-          variant="text"
-          startIcon={<ArrowLeft size={18} />}
-          onClick={() => navigate(-1)}
-          sx={{ mb: 3 }}
-        >
-          Back to SmartBoards
-        </Button>
-        <Alert severity="error">
-          {error ? `Failed to load board: ${(error as Error).message}` : 'Board not found'}
-        </Alert>
-      </Box>
-    );
-  }
 
   const handlePushUpdate = () => {
     if (!board) return;
@@ -241,116 +225,216 @@ const SmartBoardDetail: React.FC = () => {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
-      <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
-              <ArrowLeft size={24} />
+      <Box sx={{ p: { xs: 1.5, sm: 3 }, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{ maxWidth: { xs: '100%', lg: 1400 }, mx: 'auto' }}>
+          {/* Row 1: Back + Avatar + Title + Refresh */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, mb: isMobile ? 1.5 : 0 }}>
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back" size={isMobile ? 'small' : 'medium'}>
+              <ArrowLeft size={isMobile ? 20 : 24} />
             </IconButton>
             {isLoading ? (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <CircularProgress size={24} />
-                <Typography variant="body2" color="text.secondary">Loading SmartBoard details...</Typography>
+                <Typography variant="body2" color="text.secondary">Loading...</Typography>
               </Box>
             ) : board ? (
               <>
-                <Avatar sx={{ width: 48, height: 48, bgcolor: online ? '#2e7d32' : '#757575' }}>
-                  <Monitor size={24} />
+                <Avatar sx={{ width: { xs: 36, sm: 48 }, height: { xs: 36, sm: 48 }, bgcolor: online ? '#2e7d32' : '#757575' }}>
+                  <Monitor size={isMobile ? 18 : 24} />
                 </Avatar>
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant={isMobile ? 'subtitle1' : 'h5'} sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {board.device_name || board.board_id}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.72rem', sm: '0.875rem' } }}>
                     {board.building} • Room {board.room_number || 'N/A'}
                   </Typography>
                 </Box>
               </>
             ) : null}
-          </Stack>
-
-          {!isLoading && board && (
-            <Stack direction="row" spacing={1}>
-              <Chip
-                icon={online ? <CheckCircle size={16} /> : <XCircle size={16} />}
-                label={online ? 'Online' : 'Offline'}
-                color={online ? 'success' : 'default'}
-                size="medium"
-              />
-              <Chip label={board.status} size="medium" />
-              <Chip label={`v${board.app_version || '?'}`} size="medium" />
+            {!isLoading && board && (
               <Tooltip title="Refresh data">
-                <IconButton onClick={() => refetch()}>
-                  <RefreshCw size={20} />
+                <IconButton onClick={() => refetch()} size={isMobile ? 'small' : 'medium'}>
+                  <RefreshCw size={isMobile ? 18 : 20} />
                 </IconButton>
               </Tooltip>
-              <Button
-                variant="contained"
-                startIcon={<SendHorizonal size={18} />}
-                onClick={() => navigate('../smartboards/notify', { state: { board_id: board.board_id } })}
-              >
-                Send Alert
-              </Button>
-              <Button
-                variant="outlined"
-                color="warning"
-                startIcon={<Upload size={18} />}
-                onClick={handlePushUpdate}
-                disabled={triggerUpdateMutation.isPending}
-              >
-                {triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}
-              </Button>
-              <Button
-                variant="outlined"
-                color="warning"
-                startIcon={<RotateCcw size={18} />}
-                onClick={() => setPowerDialog({ open: true, command: 'restart' })}
-                disabled={sendCommandMutation.isPending}
-              >
-                Restart
-              </Button>
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={<Power size={18} />}
-                onClick={() => setPowerDialog({ open: true, command: 'shutdown' })}
-                disabled={sendCommandMutation.isPending}
-              >
-                Shutdown
-              </Button>
-              <Button
-                variant="outlined"
-                color={board.is_active ? 'warning' : 'success'}
-                startIcon={board.is_active ? <ShieldOff size={18} /> : <ShieldCheck size={18} />}
-                onClick={() => board.is_active ? setDisableDialog(true) : handleToggleStatus()}
-                disabled={toggleStatusMutation.isPending}
-              >
-                {board.is_active ? 'Disable' : 'Enable'}
-              </Button>
-              <Button
-                variant="outlined"
-                color="warning"
-                startIcon={<KeyRound size={18} />}
-                onClick={() => setResetDialog(true)}
-                disabled={resetBoardMutation.isPending}
-              >
-                Reset Credentials
-              </Button>
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={<Trash2 size={18} />}
-                onClick={() => setDeleteDialog(true)}
-              >
-                Delete
-              </Button>
-            </Stack>
+            )}
+          </Box>
+
+          {/* Row 2: Status chips */}
+          {!isLoading && board && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', ml: { xs: 0.5, sm: 0.5 }, mb: isMobile ? 1 : 0 }}>
+              <Chip
+                icon={online ? <CheckCircle size={14} /> : <XCircle size={14} />}
+                label={online ? 'Online' : 'Offline'}
+                color={online ? 'success' : 'default'}
+                size="small"
+                sx={{ fontWeight: 600 }}
+              />
+              <Chip label={board.status} size="small" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
+              <Chip label={`v${board.app_version || '?'}`} size="small" sx={{ fontWeight: 600 }} />
+            </Box>
+          )}
+
+          {/* Row 3: Action buttons */}
+          {!isLoading && board && (
+            isMobile ? (
+              /* Mobile: Primary buttons + overflow menu */
+              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<SendHorizonal size={15} />}
+                  onClick={() => navigate('../smartboards/notify', { state: { board_id: board.board_id } })}
+                  sx={{ flex: '1 1 auto', minWidth: 0, fontSize: '0.72rem' }}
+                >
+                  Alert
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  size="small"
+                  startIcon={<RotateCcw size={15} />}
+                  onClick={() => setPowerDialog({ open: true, command: 'restart' })}
+                  disabled={sendCommandMutation.isPending}
+                  sx={{ flex: '1 1 auto', minWidth: 0, fontSize: '0.72rem' }}
+                >
+                  Restart
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<Power size={15} />}
+                  onClick={() => setPowerDialog({ open: true, command: 'shutdown' })}
+                  disabled={sendCommandMutation.isPending}
+                  sx={{ flex: '1 1 auto', minWidth: 0, fontSize: '0.72rem' }}
+                >
+                  Shutdown
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<Trash2 size={15} />}
+                  onClick={() => setDeleteDialog(true)}
+                  sx={{ flex: '1 1 auto', minWidth: 0, fontSize: '0.72rem' }}
+                >
+                  Delete
+                </Button>
+                <IconButton
+                  size="small"
+                  onClick={(e) => setMoreAnchorEl(e.currentTarget)}
+                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+                >
+                  <MoreVertical size={18} />
+                </IconButton>
+                <Menu
+                  anchorEl={moreAnchorEl}
+                  open={Boolean(moreAnchorEl)}
+                  onClose={() => setMoreAnchorEl(null)}
+                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                >
+                  <MenuItem onClick={() => { setMoreAnchorEl(null); handlePushUpdate(); }} disabled={triggerUpdateMutation.isPending}>
+                    <ListItemIcon><Upload size={16} /></ListItemIcon>
+                    <ListItemText>{triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}</ListItemText>
+                  </MenuItem>
+                  <MenuItem onClick={() => { setMoreAnchorEl(null); board.is_active ? setDisableDialog(true) : handleToggleStatus(); }} disabled={toggleStatusMutation.isPending}>
+                    <ListItemIcon>{board.is_active ? <ShieldOff size={16} /> : <ShieldCheck size={16} />}</ListItemIcon>
+                    <ListItemText>{board.is_active ? 'Disable' : 'Enable'}</ListItemText>
+                  </MenuItem>
+                  <MenuItem onClick={() => { setMoreAnchorEl(null); setResetDialog(true); }} disabled={resetBoardMutation.isPending}>
+                    <ListItemIcon><KeyRound size={16} /></ListItemIcon>
+                    <ListItemText>Reset Credentials</ListItemText>
+                  </MenuItem>
+                </Menu>
+              </Box>
+            ) : (
+              /* Tablet/Desktop: All buttons in a wrapping row */
+              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<SendHorizonal size={16} />}
+                  onClick={() => navigate('../smartboards/notify', { state: { board_id: board.board_id } })}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  Send Alert
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  size="small"
+                  startIcon={<Upload size={16} />}
+                  onClick={handlePushUpdate}
+                  disabled={triggerUpdateMutation.isPending}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  {triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  size="small"
+                  startIcon={<RotateCcw size={16} />}
+                  onClick={() => setPowerDialog({ open: true, command: 'restart' })}
+                  disabled={sendCommandMutation.isPending}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  Restart
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<Power size={16} />}
+                  onClick={() => setPowerDialog({ open: true, command: 'shutdown' })}
+                  disabled={sendCommandMutation.isPending}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  Shutdown
+                </Button>
+                <Button
+                  variant="outlined"
+                  color={board.is_active ? 'warning' : 'success'}
+                  size="small"
+                  startIcon={board.is_active ? <ShieldOff size={16} /> : <ShieldCheck size={16} />}
+                  onClick={() => board.is_active ? setDisableDialog(true) : handleToggleStatus()}
+                  disabled={toggleStatusMutation.isPending}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  {board.is_active ? 'Disable' : 'Enable'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  size="small"
+                  startIcon={<KeyRound size={16} />}
+                  onClick={() => setResetDialog(true)}
+                  disabled={resetBoardMutation.isPending}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  Reset Credentials
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<Trash2 size={16} />}
+                  onClick={() => setDeleteDialog(true)}
+                  sx={{ fontSize: '0.78rem' }}
+                >
+                  Delete
+                </Button>
+              </Box>
+            )
           )}
         </Box>
       </Box>
 
       {/* Content */}
-      <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+      <Box sx={{ p: { xs: 1.5, sm: 3 }, maxWidth: { xs: '100%', lg: 1400 }, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
             <CircularProgress />
@@ -358,14 +442,14 @@ const SmartBoardDetail: React.FC = () => {
         ) : board ? (
           <>
             {/* Health Overview */}
-            <Card sx={{ p: 3, mb: 3, borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Card sx={{ p: { xs: 2, sm: 3 }, mb: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                 <Activity size={20} /> Health Overview
               </Typography>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h2" sx={{ fontWeight: 800, color: getHealthColor(health) }}>
+                    <Typography variant="h2" sx={{ fontWeight: 800, color: getHealthColor(health), fontSize: { xs: '2rem', sm: '3rem' } }}>
                       {health}%
                     </Typography>
                     <Typography variant="body2" color="text.secondary">Health Score</Typography>
@@ -429,106 +513,140 @@ const SmartBoardDetail: React.FC = () => {
             <Grid container spacing={3}>
               {/* Board Info */}
               <Grid size={{ xs: 12, md: 6 }}>
-                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Card sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     <Package size={20} /> Board Information
                   </Typography>
                   <InfoTable>
-                    <InfoRow label="Board ID" value={board.board_id} />
-                    <InfoRow label="Device Name" value={board.device_name || '-'} />
-                    <InfoRow label="Room" value={`${board.room_number || '-'}`} />
-                    <InfoRow label="Building" value={board.building || '-'} />
-                    <InfoRow label="Floor" value={board.floor || '-'} />
-                    <InfoRow label="Assigned To" value={board.name || '-'} />
-                    <InfoRow label="Registered" value={board.created_at ? new Date(board.created_at).toLocaleDateString() : '-'} />
-                    <InfoRow label="Last Heartbeat" value={board.last_heartbeat_at ? new Date(board.last_heartbeat_at).toLocaleString() : 'Never'} />
+                    <InfoRow label="Board ID" value={board.board_id} isMobile={isMobile} />
+                    <InfoRow label="Device Name" value={board.device_name || '-'} isMobile={isMobile} />
+                    <InfoRow label="Room" value={`${board.room_number || '-'}`} isMobile={isMobile} />
+                    <InfoRow label="Building" value={board.building || '-'} isMobile={isMobile} />
+                    <InfoRow label="Floor" value={board.floor || '-'} isMobile={isMobile} />
+                    <InfoRow label="Assigned To" value={board.name || '-'} isMobile={isMobile} />
+                    <InfoRow label="Registered" value={board.created_at ? new Date(board.created_at).toLocaleDateString() : '-'} isMobile={isMobile} />
+                    <InfoRow label="Last Heartbeat" value={board.last_heartbeat_at ? new Date(board.last_heartbeat_at).toLocaleString() : 'Never'} isMobile={isMobile} />
                   </InfoTable>
                 </Card>
               </Grid>
 
               {/* System Info */}
               <Grid size={{ xs: 12, md: 6 }}>
-                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Card sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     <Cpu size={20} /> System Information
                   </Typography>
                   <InfoTable>
-                    <InfoRow label="OS" value={`${board.os_name || '-'} ${board.os_version || ''}`} />
-                    <InfoRow label="Firmware" value={board.firmware_version || '-'} />
-                    <InfoRow label="CPU Model" value={board.cpu_model || '-'} />
-                    <InfoRow label="CPU Cores" value={board.cpu_cores || '-'} />
-                    <InfoRow label="RAM Total" value={`${board.ram_gb || board.ram_total_gb || '-'} GB`} />
-                    <InfoRow label="RAM Free" value={board.ram_free_gb != null ? `${board.ram_free_gb} GB` : '-'} />
-                    <InfoRow label="Storage Type" value={board.storage_type || '-'} />
-                    <InfoRow label="Storage Total" value={board.storage_total_gb != null ? `${board.storage_total_gb} GB` : '-'} />
-                    <InfoRow label="Storage Free" value={board.storage_free_gb != null ? `${board.storage_free_gb} GB` : '-'} />
+                    <InfoRow label="OS" value={`${board.os_name || '-'} ${board.os_version || ''}`} isMobile={isMobile} />
+                    <InfoRow label="Firmware" value={board.firmware_version || '-'} isMobile={isMobile} />
+                    <InfoRow label="CPU Model" value={board.cpu_model || '-'} isMobile={isMobile} />
+                    <InfoRow label="CPU Cores" value={board.cpu_cores || '-'} isMobile={isMobile} />
+                    <InfoRow label="RAM Total" value={`${board.ram_gb || board.ram_total_gb || '-'} GB`} isMobile={isMobile} />
+                    <InfoRow label="RAM Free" value={board.ram_free_gb != null ? `${board.ram_free_gb} GB` : '-'} isMobile={isMobile} />
+                    <InfoRow label="Storage Type" value={board.storage_type || '-'} isMobile={isMobile} />
+                    <InfoRow label="Storage Total" value={board.storage_total_gb != null ? `${board.storage_total_gb} GB` : '-'} isMobile={isMobile} />
+                    <InfoRow label="Storage Free" value={board.storage_free_gb != null ? `${board.storage_free_gb} GB` : '-'} isMobile={isMobile} />
                   </InfoTable>
                 </Card>
               </Grid>
 
               {/* Display Info */}
               <Grid size={{ xs: 12, md: 6 }}>
-                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Card sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     <MonitorIcon size={20} /> Display Information
                   </Typography>
                   <InfoTable>
-                    <InfoRow label="Resolution" value={board.screen_resolution || '-'} />
-                    <InfoRow label="Screen Size" value={board.screen_size_inch ? `${board.screen_size_inch}"` : '-'} />
-                    <InfoRow label="Touch Capable" value={board.touch_capable != null ? (board.touch_capable ? 'Yes' : 'No') : '-'} />
-                    <InfoRow label="Screen State" value={board.screen_state || '-'} />
+                    <InfoRow label="Resolution" value={board.screen_resolution || '-'} isMobile={isMobile} />
+                    <InfoRow label="Screen Size" value={board.screen_size_inch ? `${board.screen_size_inch}"` : '-'} isMobile={isMobile} />
+                    <InfoRow label="Touch Capable" value={board.touch_capable != null ? (board.touch_capable ? 'Yes' : 'No') : '-'} isMobile={isMobile} />
+                    <InfoRow label="Screen State" value={board.screen_state || '-'} isMobile={isMobile} />
                   </InfoTable>
                 </Card>
               </Grid>
 
               {/* Network Info */}
               <Grid size={{ xs: 12, md: 6 }}>
-                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Card sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     <Wifi size={20} /> Network Information
                   </Typography>
                   <InfoTable>
-                    <InfoRow label="IP Address" value={board.network_ip || '-'} />
-                    <InfoRow label="MAC Address" value={board.mac_address || '-'} />
-                    <InfoRow label="WiFi MAC" value={board.network_wifi_mac || '-'} />
-                    <InfoRow label="Latency" value={board.network_latency_ms != null ? `${board.network_latency_ms} ms` : '-'} />
+                    <InfoRow label="IP Address" value={board.network_ip || '-'} isMobile={isMobile} />
+                    <InfoRow label="MAC Address" value={board.mac_address || '-'} isMobile={isMobile} />
+                    <InfoRow label="WiFi MAC" value={board.network_wifi_mac || '-'} isMobile={isMobile} />
+                    <InfoRow label="Latency" value={board.network_latency_ms != null ? `${board.network_latency_ms} ms` : '-'} isMobile={isMobile} />
                   </InfoTable>
                 </Card>
               </Grid>
             </Grid>
 
             {/* Live Telemetry */}
-            <Card sx={{ p: 3, mt: 3, borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Card sx={{ p: { xs: 2, sm: 3 }, mt: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                 <Activity size={20} /> Live Telemetry
               </Typography>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <InfoTable>
-                    <InfoRow label="CPU Load" value={board.cpu_load_percent != null ? `${board.cpu_load_percent}%` : '-'} />
-                    <InfoRow label="Memory Usage" value={board.memory_usage_mb != null ? `${(board.memory_usage_mb / 1024).toFixed(1)} GB` : '-'} />
-                    <InfoRow label="RAM Free" value={board.ram_free_gb != null ? `${board.ram_free_gb} GB` : '-'} />
+                    <InfoRow label="CPU Load" value={board.cpu_load_percent != null ? `${board.cpu_load_percent}%` : '-'} isMobile={isMobile} />
+                    <InfoRow label="Memory Usage" value={board.memory_usage_mb != null ? `${(board.memory_usage_mb / 1024).toFixed(1)} GB` : '-'} isMobile={isMobile} />
+                    <InfoRow label="RAM Free" value={board.ram_free_gb != null ? `${board.ram_free_gb} GB` : '-'} isMobile={isMobile} />
                   </InfoTable>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <InfoTable>
-                    <InfoRow label="Storage Free" value={board.storage_free_gb != null ? `${board.storage_free_gb} GB` : '-'} />
-                    <InfoRow label="Last Telemetry" value={board.last_telemetry_at ? new Date(board.last_telemetry_at).toLocaleString() : '-'} />
+                    <InfoRow label="Storage Free" value={board.storage_free_gb != null ? `${board.storage_free_gb} GB` : '-'} isMobile={isMobile} />
+                    <InfoRow label="Last Telemetry" value={board.last_telemetry_at ? new Date(board.last_telemetry_at).toLocaleString() : '-'} isMobile={isMobile} />
                   </InfoTable>
                 </Grid>
               </Grid>
             </Card>
 
             {/* Attendance Sessions */}
-            <Card sx={{ p: 3, mt: 3, borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Card sx={{ p: { xs: 2, sm: 3 }, mt: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                 <Clock size={20} color={theme.palette.primary.main} /> Attendance Sessions
               </Typography>
               {boardSessions.length === 0 ? (
                 <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
                   No active or past attendance sessions hosted on this SmartBoard.
                 </Typography>
+              ) : isMobile ? (
+                /* Mobile: Card-based list view */
+                <Stack spacing={1.5}>
+                  {boardSessions.map((s: SessionRecord) => (
+                    <Paper key={s.id} elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 0.5 }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                          {s.subject_name || s.course_code || '-'}
+                        </Typography>
+                        <Chip
+                          label={s.status}
+                          size="small"
+                          color={s.status === 'active' ? 'success' : s.status === 'completed' ? 'default' : 'info'}
+                          sx={{ fontWeight: 700, textTransform: 'capitalize', fontSize: '0.65rem', height: 20 }}
+                        />
+                      </Box>
+                      <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                          Section: {s.section_id || '-'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                          Faculty: {s.faculty_id || '-'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                          Present: {s.present_count ?? 0}
+                        </Typography>
+                      </Box>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, fontSize: '0.65rem' }}>
+                        {s.created_at ? new Date(s.created_at).toLocaleString() : '-'}
+                      </Typography>
+                    </Paper>
+                  ))}
+                </Stack>
               ) : (
+                /* Desktop: Table view */
                 <Box sx={{ overflowX: 'auto' }}>
                   <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
@@ -550,9 +668,9 @@ const SmartBoardDetail: React.FC = () => {
                           <td style={{ padding: '12px 8px', fontSize: '0.85rem' }}>{s.faculty_id || '-'}</td>
                           <td style={{ padding: '12px 8px', fontSize: '0.85rem', textTransform: 'capitalize' }}>{s.session_type || '-'}</td>
                           <td style={{ padding: '12px 8px' }}>
-                            <Chip 
-                              label={s.status} 
-                              size="small" 
+                            <Chip
+                              label={s.status}
+                              size="small"
                               color={s.status === 'active' ? 'success' : s.status === 'completed' ? 'default' : 'info'}
                               sx={{ fontWeight: 700, textTransform: 'capitalize', fontSize: '0.7rem' }}
                             />
@@ -571,6 +689,7 @@ const SmartBoardDetail: React.FC = () => {
           </>
         ) : null}
       </Box>
+
       {/* Power Command Confirmation Dialog */}
       <Dialog
         open={powerDialog.open}
@@ -761,7 +880,7 @@ const SmartBoardDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* Snackbar feedback for push update */}
+      {/* Snackbar feedback */}
       <Snackbar
         open={!!snackbar}
         autoHideDuration={4000}
@@ -778,14 +897,15 @@ const SmartBoardDetail: React.FC = () => {
   );
 };
 
-// Helper Components
+// ─── Helper Components ───────────────────────────────────────────────────────
+
 const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
     {children}
   </Box>
 );
 
-const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, value }) => (
+const InfoRow: React.FC<{ label: string; value: string | number; isMobile?: boolean }> = ({ label, value, isMobile }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
     <Box
       component="td"
@@ -794,7 +914,8 @@ const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, v
         pr: 2,
         fontWeight: 600,
         color: 'text.secondary',
-        width: 140,
+        width: isMobile ? 100 : 140,
+        fontSize: isMobile ? '0.78rem' : '0.875rem',
         verticalAlign: 'top',
       }}
     >
@@ -805,6 +926,8 @@ const InfoRow: React.FC<{ label: string; value: string | number }> = ({ label, v
       sx={{
         py: 1.5,
         color: 'text.primary',
+        fontSize: isMobile ? '0.78rem' : '0.875rem',
+        wordBreak: 'break-word',
       }}
     >
       {value}
