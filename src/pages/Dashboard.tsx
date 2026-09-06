@@ -354,9 +354,6 @@ const Dashboard: React.FC = () => {
               <Calendar size={13} />
               {todayFormatted}
             </span>
-            <span style={{ color: isDark ? '#5eead4' : '#0d9488', fontWeight: 600, fontSize: '0.82rem' }}>
-              {currentTime}
-            </span>
             {stats && stats.today_sessions > 0 && (
               <Chip
                 label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
@@ -371,6 +368,24 @@ const Dashboard: React.FC = () => {
                 }}
               />
             )}
+          </Typography>
+        </Box>
+
+        <Box sx={{ textAlign: 'right', minWidth: 180 }}>
+          <Typography
+            variant="h3"
+            sx={{
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: isDark ? '#5eead4' : '#0d9488',
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {currentTime}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem', fontWeight: 500 }}>
+            {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
           </Typography>
         </Box>
       </Box>
