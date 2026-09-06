@@ -103,6 +103,8 @@ export interface SessionDetailResponse {
   ended_at: string | null;
   created_at: string | null;
   submitted_at: string | null;
+  slot_start_time: string | null;
+  slot_end_time: string | null;
   summary: {
     total_students: number;
     present: number;

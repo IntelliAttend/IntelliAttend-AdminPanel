@@ -191,8 +191,24 @@ const SessionDetail: React.FC = () => {
                 <InfoTable>
                   <InfoRow label="Room" value={session.room_number || '-'} />
                   <InfoRow label="Building" value={session.room_building || '-'} />
-                  <InfoRow label="Started At" value={session.started_at ? new Date(session.started_at).toLocaleString() : '-'} />
-                  <InfoRow label="Ended At" value={session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'} />
+                  <InfoRow label="Started At" value={
+                    session.slot_start_time
+                      ? (() => {
+                          const [h, m] = session.slot_start_time.split(':')
+                          const hr = parseInt(h, 10)
+                          return `${session.started_at ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}, ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
+                        })()
+                      : session.started_at ? new Date(session.started_at).toLocaleString() : '-'
+                  } />
+                  <InfoRow label="Ended At" value={
+                    session.slot_end_time
+                      ? (() => {
+                          const [h, m] = session.slot_end_time.split(':')
+                          const hr = parseInt(h, 10)
+                          return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
+                        })()
+                      : session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'
+                  } />
                 </InfoTable>
               </Card>
             </Grid>
