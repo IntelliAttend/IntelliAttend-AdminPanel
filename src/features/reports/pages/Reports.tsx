@@ -102,6 +102,7 @@ const Reports: React.FC = () => {
   const [studentFilter, setStudentFilter] = useState<'active' | 'detained' | 'all'>('active')
 
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null)
+  const [individualSummaries, setIndividualSummaries] = useState<DailySummary[]>([])
   const [studentDetails, setStudentDetails] = useState<StudentDetailsResponse | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -193,8 +194,8 @@ const Reports: React.FC = () => {
 
   const clearDates = () => setSelectedDates(new Set())
 
-  // Fetch daily-summary for each date in range and merge by section
-  const fetchAndMergeDailySummaries = async (dates: string[], filter: string): Promise<DailySummary> => {
+  // Fetch daily-summary for each date and return both individual + merged
+  const fetchAndMergeDailySummaries = async (dates: string[], filter: string): Promise<{ merged: DailySummary; individual: DailySummary[] }> => {
     const results = await Promise.all(
       dates.map((d) =>
         apiClient.get('/api/v2/admin/reports/daily-summary', {
@@ -203,14 +204,20 @@ const Reports: React.FC = () => {
       )
     )
 
-    // Merge all dates into one summary using the last date's metadata
+    // Filter to only selected sections for each individual result
+    const individual = results.map((res) => ({
+      ...res,
+      sections: res.sections.filter((s) => selectedSections.includes(s.section_id)),
+    }))
+
+    // Merge all dates into one summary
     const merged = { ...results[results.length - 1] }
     merged.date = `${dates[0]}_to_${dates[dates.length - 1]}`
 
-    // Aggregate sections across all dates
     const sectionMap = new Map<string, DailySummary['sections'][0]>()
     for (const res of results) {
       for (const sec of res.sections) {
+        if (!selectedSections.includes(sec.section_id)) continue
         const existing = sectionMap.get(sec.section_id)
         if (existing) {
           existing.total_students = Math.max(existing.total_students, sec.total_students)
@@ -235,7 +242,7 @@ const Reports: React.FC = () => {
       ? (merged.total_present / merged.total_students) * 100
       : 0
 
-    return merged
+    return { merged, individual }
   }
 
   useEffect(() => { setGenerated(false) }, [selectedDates, selectedSections, studentFilter, reportType])
@@ -303,8 +310,9 @@ const Reports: React.FC = () => {
         setLoadingPreview(false)
         return
       }
-      const summary = await fetchAndMergeDailySummaries(allSelectedDates, studentFilter)
-      setDailySummary(summary)
+      const { merged, individual } = await fetchAndMergeDailySummaries(allSelectedDates, studentFilter)
+      setDailySummary(merged)
+      setIndividualSummaries(individual)
       setGenerated(true)
       if (reportType === 'detail') {
         loadStudentDetailsFor(selectedSections[0])
@@ -760,11 +768,7 @@ const Reports: React.FC = () => {
                       </Tooltip>
                       {reportType === 'summary' ? (
                         <Button variant="contained" size="small" onClick={() => {
-                          const filteredData = {
-                            ...dailySummary,
-                            sections: dailySummary.sections.filter(s => selectedSections.includes(s.section_id))
-                          }
-                          generateAttendancePdf(filteredData).catch(console.error)
+                          generateAttendancePdf(individualSummaries).catch(console.error)
                         }}
                           sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
                           PDF Report
