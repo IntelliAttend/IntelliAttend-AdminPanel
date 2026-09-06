@@ -13,9 +13,8 @@ import {
   FileText, Table2
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { DayPicker, type DateRange } from 'react-day-picker'
+import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import dayjs from 'dayjs'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
@@ -98,8 +97,7 @@ const Reports: React.FC = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const [dateFrom, setDateFrom] = useState(today())
-  const [dateTo, setDateTo] = useState(today())
+  const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set([today()]))
   const [selectedSections, setSelectedSections] = useState<string[]>([])
   const [studentFilter, setStudentFilter] = useState<'active' | 'detained' | 'all'>('active')
 
@@ -117,60 +115,83 @@ const Reports: React.FC = () => {
   const [reportType, setReportType] = useState<'summary' | 'detail'>('summary')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
-  const [dateRange, setDateRange] = useState<DateRange>({
-    from: new Date(),
-  })
+
+  // Convert selectedDates Set to sorted array of Date objects for DayPicker
+  const selectedDatesArray = useMemo(() => {
+    return Array.from(selectedDates).sort().map((d) => new Date(d + 'T00:00:00'))
+  }, [selectedDates])
+
+  // Group consecutive dates into ranges for display and API calls
+  const groupedRanges = useMemo(() => {
+    const sorted = Array.from(selectedDates).sort()
+    if (sorted.length === 0) return []
+    const ranges: { start: string; end: string; dates: string[] }[] = []
+    let current = { start: sorted[0], end: sorted[0], dates: [sorted[0]] }
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = new Date(sorted[i - 1] + 'T00:00:00')
+      const curr = new Date(sorted[i] + 'T00:00:00')
+      const diffDays = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24)
+      if (diffDays === 1) {
+        current.end = sorted[i]
+        current.dates.push(sorted[i])
+      } else {
+        ranges.push(current)
+        current = { start: sorted[i], end: sorted[i], dates: [sorted[i]] }
+      }
+    }
+    ranges.push(current)
+    return ranges
+  }, [selectedDates])
+
+  // Format grouped ranges for display
+  const formatDateRanges = () => {
+    if (groupedRanges.length === 0) return 'No dates selected'
+    return groupedRanges.map((r) => {
+      if (r.start === r.end) {
+        return formatDateDisplay(r.start)
+      }
+      return `${formatDateDisplay(r.start)} — ${formatDateDisplay(r.end)}`
+    }).join(', ')
+  }
+
+  // Flatten all selected dates into a single sorted array for API calls
+  const allSelectedDates = useMemo(() => {
+    return Array.from(selectedDates).sort()
+  }, [selectedDates])
 
   const handleOpenDatePicker = (e: React.MouseEvent<HTMLElement>) => {
-    setDateRange({
-      from: new Date(dateFrom),
-      to: dateTo !== dateFrom ? new Date(dateTo) : undefined,
-    })
     setDateAnchorEl(e.currentTarget)
   }
 
   const handleCloseDatePicker = () => {
     setDateAnchorEl(null)
-    if (dateRange?.from) {
-      setDateFrom(dayjs(dateRange.from).format('YYYY-MM-DD'))
-    }
-    if (dateRange?.to) {
-      setDateTo(dayjs(dateRange.to).format('YYYY-MM-DD'))
-    } else if (dateRange?.from) {
-      setDateTo(dayjs(dateRange.from).format('YYYY-MM-DD'))
-    }
   }
 
   const applyPreset = (daysBackStart: number, daysBackEnd: number) => {
     const now = new Date()
-    const start = new Date(now)
-    start.setDate(now.getDate() - daysBackStart)
-    const end = new Date(now)
-    end.setDate(now.getDate() - daysBackEnd)
-    setDateRange({ from: start, to: end })
+    const dates = new Set<string>()
+    for (let i = daysBackStart; i >= daysBackEnd; i--) {
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
+      dates.add(toLocalDate(d))
+    }
+    setSelectedDates(dates)
   }
 
   const applyMonthPreset = (monthsBack: number) => {
     const now = new Date()
-    const targetMonth = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1)
-    const endOfTargetMonth = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0)
-    setDateRange({ from: targetMonth, to: endOfTargetMonth })
-  }
-
-  const exportStart = dateFrom
-  const exportEnd = dateTo
-
-  // Generate all dates in a range (inclusive)
-  const getDateRange = (start: string, end: string): string[] => {
-    const dates: string[] = []
-    const cur = new Date(start + 'T00:00:00')
-    const last = new Date(end + 'T00:00:00')
-    while (cur <= last) {
-      dates.push(toLocalDate(cur))
+    const start = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1)
+    const end = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0)
+    const dates = new Set<string>()
+    const cur = new Date(start)
+    while (cur <= end) {
+      dates.add(toLocalDate(cur))
       cur.setDate(cur.getDate() + 1)
     }
-    return dates
+    setSelectedDates(dates)
   }
+
+  const clearDates = () => setSelectedDates(new Set())
 
   // Fetch daily-summary for each date in range and merge by section
   const fetchAndMergeDailySummaries = async (dates: string[], filter: string): Promise<DailySummary> => {
@@ -217,7 +238,7 @@ const Reports: React.FC = () => {
     return merged
   }
 
-  useEffect(() => { setGenerated(false) }, [dateFrom, dateTo, selectedSections, studentFilter, reportType])
+  useEffect(() => { setGenerated(false) }, [selectedDates, selectedSections, studentFilter, reportType])
 
   const departmentGroups = useMemo(() => {
     const groups: Record<string, SectionRecord[]> = {}
@@ -253,8 +274,12 @@ const Reports: React.FC = () => {
     setPreviewSection(sectionId)
     setLoadingDetails(true)
     try {
+      // Use the full range of selected dates for student details
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
       const res = await apiClient.get('/api/v2/admin/reports/student-details', {
-        params: { section_id: sectionId, start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
+        params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
       })
       setStudentDetails(res.data)
     } catch (err: any) {
@@ -266,29 +291,19 @@ const Reports: React.FC = () => {
 
   const loadPreview = useCallback(async () => {
     if (selectedSections.length === 0) { setError('Select at least one section'); return }
+    if (allSelectedDates.length === 0) { setError('Select at least one date'); return }
     setLoadingPreview(true)
     setError('')
     setStudentDetails(null)
     setPreviewSection('')
     try {
-      const isRange = dateFrom !== dateTo
-      let summary: DailySummary
-
-      if (isRange) {
-        const dates = getDateRange(dateFrom, dateTo)
-        if (dates.length > 30) {
-          setError('Date range too large. Maximum 30 days for summary reports.')
-          setLoadingPreview(false)
-          return
-        }
-        summary = await fetchAndMergeDailySummaries(dates, studentFilter)
-      } else {
-        const summaryRes = await apiClient.get('/api/v2/admin/reports/daily-summary', {
-          params: { target_date: dateFrom, student_filter: studentFilter },
-        })
-        summary = summaryRes.data
+      // Fetch daily-summary for each selected date and merge
+      if (allSelectedDates.length > 30) {
+        setError('Maximum 30 dates allowed for summary reports.')
+        setLoadingPreview(false)
+        return
       }
-
+      const summary = await fetchAndMergeDailySummaries(allSelectedDates, studentFilter)
       setDailySummary(summary)
       setGenerated(true)
       if (reportType === 'detail') {
@@ -299,14 +314,19 @@ const Reports: React.FC = () => {
     } finally {
       setLoadingPreview(false)
     }
-  }, [selectedSections, dateFrom, dateTo, studentFilter, reportType])
+  }, [selectedSections, allSelectedDates, studentFilter, reportType])
 
   const handleDownload = async () => {
+    if (groupedRanges.length === 0) { setError('Select at least one date'); return }
     setDownloading(true)
     setError('')
     try {
+      // Excel export uses the full range (first start to last end)
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
       const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
-        params: { section_ids: selectedSections.join(','), start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
+        params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
         responseType: 'blob',
       })
       const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
@@ -314,8 +334,8 @@ const Reports: React.FC = () => {
       const a = document.createElement('a')
       a.href = url
       a.download = selectedSections.length === 1
-        ? `attendance_${selectedSections[0]}_${exportStart}_${exportEnd}.xlsx`
-        : `attendance_${selectedSections.length}_sections_${exportStart}_${exportEnd}.xlsx`
+        ? `attendance_${selectedSections[0]}_${startDate}_${endDate}.xlsx`
+        : `attendance_${selectedSections.length}_sections_${startDate}_${endDate}.xlsx`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -334,9 +354,7 @@ const Reports: React.FC = () => {
     if (filtered.length === 0) return ''
     const years = new Set(filtered.map((s) => getYearConfig(s.section_name).label))
     const title = years.size === 1 ? `${Array.from(years)[0]} Attendance` : 'Attendance Summary'
-    const dateStr = dateFrom === dateTo
-      ? new Date(dateFrom + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-      : `${formatDateDisplay(dateFrom)} — ${formatDateDisplay(dateTo)}`
+    const dateStr = formatDateRanges()
     const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students}`)
     const tp = filtered.reduce((s, x) => s + x.present, 0)
     const ts = filtered.reduce((s, x) => s + x.total_students, 0)
@@ -419,7 +437,7 @@ const Reports: React.FC = () => {
             <Stack spacing={2.5}>
               <Box>
                 <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 1, fontSize: '0.72rem', letterSpacing: '0.04em' }}>
-                  {reportType === 'summary' ? 'DATE' : 'DATE RANGE'}
+                  SELECT DATES
                 </Typography>
                 <Box
                   onClick={handleOpenDatePicker}
@@ -438,17 +456,11 @@ const Reports: React.FC = () => {
                   }}
                 >
                   <Calendar size={15} color={brandTeal} />
-                  <Typography sx={{ ml: 1, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {formatDateDisplay(dateFrom)}
+                  <Typography sx={{ ml: 1, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {selectedDates.size === 0 ? 'Select dates...' : `${selectedDates.size} day${selectedDates.size > 1 ? 's' : ''} selected`}
                   </Typography>
-                  {reportType === 'detail' && (
-                    <>
-                      <Box sx={{ width: 1, height: 16, bgcolor: border, mx: 1 }} />
-                      <Typography sx={{ mr: 0.5, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        {formatDateDisplay(dateTo)}
-                      </Typography>
-                    </>
-                  )}
+                  <Chip label={selectedDates.size} size="small"
+                    sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
                 </Box>
 
                 <Dialog
@@ -480,20 +492,13 @@ const Reports: React.FC = () => {
                         bgcolor: headerBg
                       }}
                     >
-                      <Button variant="text" size="small" onClick={() => applyPreset(0, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
+                      <Button variant="text" size="small" onClick={() => setSelectedDates(new Set([today()]))} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
-                      {reportType === 'detail' && (
-                        <>
-                          <Button variant="text" size="small" onClick={() => applyPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
-                          <Button variant="text" size="small" onClick={() => applyPreset(29, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 30 days</Button>
-                          <Button variant="text" size="small" onClick={() => {
-                            const now = new Date()
-                            setDateRange({ from: new Date(now.getFullYear(), now.getMonth(), 1), to: now })
-                          }} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Month to date</Button>
-                          <Button variant="text" size="small" onClick={() => applyMonthPreset(1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last month</Button>
-                          <Button variant="text" size="small" onClick={() => applyPreset(180, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Full Semester</Button>
-                        </>
-                      )}
+                      <Button variant="text" size="small" onClick={() => applyPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
+                      <Button variant="text" size="small" onClick={() => applyPreset(29, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 30 days</Button>
+                      <Button variant="text" size="small" onClick={() => applyMonthPreset(0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>This month</Button>
+                      <Button variant="text" size="small" onClick={() => applyMonthPreset(1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last month</Button>
+                      <Button variant="text" size="small" onClick={clearDates} sx={{ justifyContent: 'flex-start', color: '#ef4444', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Clear All</Button>
                     </Box>
 
                     {/* Calendar */}
@@ -598,36 +603,23 @@ const Reports: React.FC = () => {
                         }
                       }}
                     >
-                      {reportType === 'summary' ? (
-                        <DayPicker
-                          mode="single"
-                          selected={dateRange.from}
-                          onSelect={(day) => {
-                            if (day) setDateRange({ from: day })
-                          }}
-                          disabled={{ after: new Date() }}
-                        />
-                      ) : (
-                        <DayPicker
-                          mode="range"
-                          selected={dateRange}
-                          onSelect={(range) => {
-                            if (!range) return
-                            if (range.from && !range.to) {
-                              setDateRange({ from: range.from })
-                            } else {
-                              setDateRange(range)
-                            }
-                          }}
-                          disabled={{ after: new Date() }}
-                          max={180}
-                        />
-                      )}
+                      <DayPicker
+                        mode="multiple"
+                        selected={selectedDatesArray}
+                        onSelect={(days) => {
+                          if (!days) {
+                            setSelectedDates(new Set())
+                          } else {
+                            setSelectedDates(new Set(days.map((d) => toLocalDate(d))))
+                          }
+                        }}
+                        disabled={{ after: new Date() }}
+                      />
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
                     <Button onClick={handleCloseDatePicker} variant="contained" size="small" sx={{ borderRadius: 2, fontWeight: 500, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}>
-                      Apply Range
+                      Done ({selectedDates.size} day{selectedDates.size !== 1 ? 's' : ''})
                     </Button>
                   </Box>
                 </Dialog>
@@ -685,8 +677,7 @@ const Reports: React.FC = () => {
                   <Box>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Attendance Summary</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                      {formatDateDisplay(dateFrom)}
-                      {dateFrom !== dateTo && <>{' — '}{formatDateDisplay(dateTo)}</>}
+                      {formatDateRanges()}
                     </Typography>
                   </Box>
                 </Box>
@@ -698,7 +689,7 @@ const Reports: React.FC = () => {
               <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 {/* Filter pills */}
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                  <Chip size="small" label={`${formatDateDisplay(dateFrom)}${dateFrom !== dateTo ? ' — ' + formatDateDisplay(dateTo) : ''}`}
+                  <Chip size="small" label={formatDateRanges()}
                     sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.08), color: brandTeal, '& .MuiChip-label': { px: 0.75 } }} />
                   <Chip size="small" label={studentFilter === 'active' ? 'Active' : studentFilter === 'detained' ? 'Detained' : 'All'}
                     sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.08), color: '#6366f1', '& .MuiChip-label': { px: 0.75 } }} />
@@ -1025,7 +1016,7 @@ const Reports: React.FC = () => {
                                   </TableCell>
                                 ))}
                                 <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
-                                {dateFrom !== dateTo && <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>}
+                                {allSelectedDates.length > 1 && <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>}
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1042,7 +1033,7 @@ const Reports: React.FC = () => {
                                     </TableCell>
                                   ))}
                                   <TableCell sx={{ fontWeight: 700, fontSize: '0.76rem', textAlign: 'center', py: 1 }}>{s.present_days}</TableCell>
-                                  {dateFrom !== dateTo && <TableCell sx={{ fontWeight: 700, fontSize: '0.76rem', textAlign: 'center', color: getPctColor(s.percentage), py: 1 }}>{s.percentage}%</TableCell>}
+                                  {allSelectedDates.length > 1 && <TableCell sx={{ fontWeight: 700, fontSize: '0.76rem', textAlign: 'center', color: getPctColor(s.percentage), py: 1 }}>{s.percentage}%</TableCell>}
                                 </TableRow>
                               ))}
                             </TableBody>
