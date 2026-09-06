@@ -65,6 +65,8 @@ export interface SessionRecord {
   session_type?: string;
   started_at?: string;
   created_at?: string;
+  slot_start_time?: string;
+  slot_end_time?: string;
   present_count?: number;
   absent_count?: number;
 }

@@ -196,11 +196,15 @@ const Dashboard: React.FC = () => {
     const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
     const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
 
-    const formatTime = (iso: string | null | undefined) => {
-      if (!iso) return ''
-      try {
-        return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-      } catch { return '' }
+    const formatScheduledTime = (slotTime: string | null | undefined) => {
+      if (!slotTime) return ''
+      const parts = slotTime.split(':')
+      if (parts.length < 2) return slotTime
+      let hours = parseInt(parts[0], 10)
+      const minutes = parts[1]
+      const ampm = hours >= 12 ? 'PM' : 'AM'
+      hours = hours % 12 || 12
+      return `${hours}:${minutes} ${ampm}`
     }
 
     return (
@@ -322,9 +326,9 @@ const Dashboard: React.FC = () => {
                   {session.faculty_id && facultyMap.get(session.faculty_id) && (
                     <span> · {facultyMap.get(session.faculty_id)}</span>
                   )}
-                  {formatTime(session.started_at) && (
+                  {formatScheduledTime(session.slot_start_time) && (
                     <span style={{ color: isActive ? '#10b981' : 'text.secondary', fontWeight: 500 }}>
-                      {' '}{formatTime(session.started_at)}
+                      {' '}{formatScheduledTime(session.slot_start_time)}
                     </span>
                   )}
                 </Typography>

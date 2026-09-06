@@ -496,7 +496,13 @@ const SectionDetail: React.FC = () => {
                           {session.started_at && (
                             <span>&bull; {new Date(session.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                           )}
-                          {session.started_at && (
+                          {session.slot_start_time ? (
+                            <span>&bull; {(() => {
+                              const [h, m] = session.slot_start_time!.split(':')
+                              const hr = parseInt(h, 10)
+                              return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`
+                            })()}</span>
+                          ) : session.started_at && (
                             <span>&bull; {new Date(session.started_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
                           )}
                         </Typography>
