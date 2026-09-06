@@ -5,17 +5,13 @@ import {
 } from '@mui/material'
 import {
   Users, AlertCircle, TrendingUp,
-  Clock, CheckCircle2, CircleDot
+  Clock, CheckCircle2, CircleDot, Calendar
 } from 'lucide-react'
-import { LineChart, Line } from 'recharts'
+import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useDashboardStats, useSessions, useSections } from '../hooks/useApi'
+import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
 import { StatsCard } from '../components/StatsCard'
-
-const DUMMY_TREND = [
-  { value: 40 }, { value: 65 }, { value: 45 }, { value: 80 }, { value: 55 }, { value: 90 }, { value: 85 }
-]
 
 const SECTION_COLORS = [
   '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
@@ -44,10 +40,18 @@ function shortSectionName(name: string) {
   return num ? `${num}${last}` : last
 }
 
-const MiniLineChart: React.FC<{ color: string }> = React.memo(({ color }) => (
-  <LineChart width={68} height={36} data={DUMMY_TREND}>
-    <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
-  </LineChart>
+const AttendanceTrendChart: React.FC<{ color: string; data: { avg_pct: number }[] }> = React.memo(({ color, data }) => (
+  <ResponsiveContainer width={72} height={36}>
+    <AreaChart data={data}>
+      <defs>
+        <linearGradient id={`grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <Area type="monotone" dataKey="avg_pct" stroke={color} strokeWidth={2} fill={`url(#grad-${color.replace('#', '')})`} dot={false} isAnimationActive={false} />
+    </AreaChart>
+  </ResponsiveContainer>
 ))
 
 const Dashboard: React.FC = () => {
@@ -58,8 +62,19 @@ const Dashboard: React.FC = () => {
   const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats()
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(200)
   const { data: sections } = useSections()
+  const { data: attendanceTrends } = useAttendanceTrends(7)
+  const { data: allFaculty } = useFaculty(200)
 
   const isLoading = statsLoading || sessionsLoading
+
+  const facultyMap = useMemo(() => {
+    if (!allFaculty) return new Map<string, string>()
+    const map = new Map<string, string>()
+    for (const f of allFaculty) {
+      map.set(f.id, f.name)
+    }
+    return map
+  }, [allFaculty])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -165,6 +180,13 @@ const Dashboard: React.FC = () => {
     const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
     const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
 
+    const formatTime = (iso: string | null | undefined) => {
+      if (!iso) return ''
+      try {
+        return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+      } catch { return '' }
+    }
+
     return (
       <Box key={`${isActive ? 'active' : 'completed'}-${sectionId}`} ref={isActive ? registerSessionRef(sectionId) : undefined}>
         <Box sx={{ mb: 0.5, px: 0.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -255,10 +277,16 @@ const Dashboard: React.FC = () => {
                 <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
                   {session.subject_name || 'Session'}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-                  {session.course_code || ''}
-                  {session.course_code && session.faculty_id ? ' · ' : ''}
-                  {session.faculty_id || ''}
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  {session.course_code && <span>{session.course_code}</span>}
+                  {session.faculty_id && facultyMap.get(session.faculty_id) && (
+                    <span> · {facultyMap.get(session.faculty_id)}</span>
+                  )}
+                  {formatTime(session.started_at) && (
+                    <span style={{ color: isActive ? '#10b981' : 'text.secondary', fontWeight: 500 }}>
+                      {' '}{formatTime(session.started_at)}
+                    </span>
+                  )}
                 </Typography>
               </Box>
 
@@ -282,6 +310,20 @@ const Dashboard: React.FC = () => {
     )
   }
 
+  const getGreeting = () => {
+    const hour = new Date().getHours()
+    if (hour < 12) return 'Good morning'
+    if (hour < 17) return 'Good afternoon'
+    return 'Good evening'
+  }
+
+  const todayFormatted = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  })
+
   return (
     <Box
       component={motion.div}
@@ -294,10 +336,27 @@ const Dashboard: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Academic Operations Dashboard
+            {getGreeting()}, Admin
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
-            Institutional overview — sections, live sessions, and student enrollment.
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Calendar size={13} />
+              {todayFormatted}
+            </span>
+            {stats && stats.today_sessions > 0 && (
+              <Chip
+                label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
+                size="small"
+                sx={{
+                  height: 18,
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  bgcolor: alpha('#f59e0b', 0.12),
+                  color: '#f59e0b',
+                  border: 'none',
+                }}
+              />
+            )}
           </Typography>
         </Box>
       </Box>
@@ -318,11 +377,11 @@ const Dashboard: React.FC = () => {
         </Box>
       )}
 
-      {/* ── KPI Metrics (4 cards) ──────────────────────────────────── */}
+      {/* ── KPI Metrics ──────────────────────────────────────── */}
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' },
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(5, 1fr)' },
           gap: 2
         }}
       >
@@ -333,7 +392,7 @@ const Dashboard: React.FC = () => {
           color="#0d9488"
           loading={isLoading}
           onClick={() => navigate('students')}
-          chart={<MiniLineChart color="#0d9488" />}
+          chart={attendanceTrends ? <AttendanceTrendChart color="#0d9488" data={attendanceTrends} /> : undefined}
         />
         <StatsCard
           title="Total Faculty"
@@ -342,7 +401,6 @@ const Dashboard: React.FC = () => {
           color="#6366f1"
           loading={isLoading}
           onClick={() => navigate('faculty')}
-          chart={<MiniLineChart color="#6366f1" />}
         />
         <StatsCard
           title="Avg Attendance"
@@ -350,7 +408,15 @@ const Dashboard: React.FC = () => {
           icon={<TrendingUp size={20} />}
           color="#10b981"
           loading={isLoading}
-          chart={<MiniLineChart color="#10b981" />}
+          chart={attendanceTrends ? <AttendanceTrendChart color="#10b981" data={attendanceTrends} /> : undefined}
+        />
+        <StatsCard
+          title="Today's Sessions"
+          value={stats?.today_sessions ?? 0}
+          icon={<Calendar size={20} />}
+          color="#f59e0b"
+          loading={isLoading}
+          onClick={() => navigate('sessions')}
         />
         <StatsCard
           title="Defaulters (<75%)"
@@ -358,7 +424,6 @@ const Dashboard: React.FC = () => {
           icon={<AlertCircle size={20} />}
           color="#ef4444"
           loading={isLoading}
-          chart={<MiniLineChart color="#ef4444" />}
         />
       </Box>
 
