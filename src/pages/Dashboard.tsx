@@ -5,7 +5,7 @@ import {
 } from '@mui/material'
 import {
   Users, AlertCircle, TrendingUp,
-  Clock, CheckCircle2, CircleDot, Calendar
+  Clock, CheckCircle2, CircleDot, Calendar, Pin, ArrowRight
 } from 'lucide-react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
@@ -81,6 +81,8 @@ const Dashboard: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null)
+  const [lockedSectionId, setLockedSectionId] = useState<string | null>(null)
+  const activeSectionId = lockedSectionId || hoveredSectionId
   const sessionsListRef = useRef<HTMLDivElement>(null)
   const sessionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
 
@@ -144,20 +146,24 @@ const Dashboard: React.FC = () => {
   }, [completedSessions])
 
   const displayedSessions = useMemo(() => {
-    if (hoveredSectionId) {
-      const a = activeBySection.get(hoveredSectionId) || []
-      const c = completedBySection.get(hoveredSectionId) || []
-      return { active: a, completed: c, other: otherSessions.filter((s) => s.section_id === hoveredSectionId) }
+    if (activeSectionId) {
+      const a = activeBySection.get(activeSectionId) || []
+      const c = completedBySection.get(activeSectionId) || []
+      return { active: a, completed: c, other: otherSessions.filter((s) => s.section_id === activeSectionId) }
     }
     return { active: activeSessions, completed: completedSessions, other: otherSessions }
-  }, [hoveredSectionId, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
+  }, [activeSectionId, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
 
   const handleSectionHover = useCallback((sectionId: string | null) => {
     setHoveredSectionId(sectionId)
-    if (sectionId) {
+    if (sectionId && !lockedSectionId) {
       const el = sessionRefs.current.get(sectionId)
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
+  }, [lockedSectionId])
+
+  const handleSectionClick = useCallback((sectionId: string) => {
+    setLockedSectionId((prev) => prev === sectionId ? null : sectionId)
   }, [])
 
   const registerSessionRef = useCallback((sectionId: string) => (el: HTMLDivElement | null) => {
@@ -175,7 +181,7 @@ const Dashboard: React.FC = () => {
     const sectionParts = (sectionId || '').split('-')
     const deptCode = sectionParts[0] || ''
     const sectionLetter = sectionParts[sectionParts.length - 1] || ''
-    const isHighlighted = hoveredSectionId === sectionId
+    const isHighlighted = activeSectionId === sectionId
     const sectionColor = getSectionColor(sectionId)
     const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
     const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
@@ -217,6 +223,27 @@ const Dashboard: React.FC = () => {
               border: 'none',
             }}
           />
+          <Box
+            onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${sectionId}`) }}
+            sx={{
+              ml: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.25,
+              px: 0.75,
+              py: 0.25,
+              borderRadius: 1,
+              cursor: 'pointer',
+              color: sectionColor,
+              fontSize: '0.62rem',
+              fontWeight: 600,
+              opacity: isHighlighted ? 1 : 0.5,
+              transition: 'all 0.15s',
+              '&:hover': { opacity: 1, bgcolor: alpha(sectionColor, 0.1) },
+            }}
+          >
+            View class <ArrowRight size={9} />
+          </Box>
         </Box>
 
         <Stack spacing={0.75}>
@@ -510,6 +537,8 @@ const Dashboard: React.FC = () => {
                         const sectionSessions = activeBySection.get(section.id) || []
                         const hasActive = sectionSessions.length > 0
                         const isHovered = hoveredSectionId === section.id
+                        const isLocked = lockedSectionId === section.id
+                        const isActive = isHovered || isLocked
                         const sectionColor = getSectionColor(section.id)
                         const totalPresent = sectionSessions.reduce((sum, s) => sum + (s.present_count ?? 0), 0)
                         const totalStudents = sectionSessions.reduce((sum, s) => {
@@ -525,13 +554,13 @@ const Dashboard: React.FC = () => {
                             key={section.id}
                             onMouseEnter={() => handleSectionHover(section.id)}
                             onMouseLeave={() => handleSectionHover(null)}
-                            onClick={() => navigate(`/dashboard/academic/classes/${section.id}`)}
+                            onClick={() => handleSectionClick(section.id)}
                             sx={{
                               p: 1,
                               borderRadius: 2,
-                              bgcolor: isHovered ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
+                              bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
                               border: '1px solid',
-                              borderColor: isHovered ? sectionColor : border,
+                              borderColor: isActive ? sectionColor : border,
                               borderLeft: `3px solid ${hasActive ? atColor : alpha(sectionColor, 0.3)}`,
                               cursor: 'pointer',
                               transition: 'all 0.15s ease',
@@ -539,15 +568,39 @@ const Dashboard: React.FC = () => {
                               '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
                             }}
                           >
-                            {hasActive && (
+                            {isLocked && (
+                              <Box sx={{ position: 'absolute', top: 4, right: 4, color: sectionColor }}>
+                                <Pin size={10} />
+                              </Box>
+                            )}
+                            {hasActive && !isLocked && (
                               <Box sx={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981', boxShadow: `0 0 6px ${alpha('#10b981', 0.5)}` }} />
                             )}
 
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
-                              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isHovered ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
-                                {shortSectionName(section.name)}
-                              </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
+                                <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
+                                  {shortSectionName(section.name)}
+                                </Typography>
+                              </Box>
+                              <Box
+                                onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${section.id}`) }}
+                                sx={{
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: 1,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: isActive ? sectionColor : 'text.secondary',
+                                  opacity: isActive ? 1 : 0,
+                                  transition: 'all 0.15s',
+                                  '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
+                                }}
+                              >
+                                <ArrowRight size={12} />
+                              </Box>
                             </Box>
 
                             <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
@@ -582,7 +635,7 @@ const Dashboard: React.FC = () => {
             borderRadius: 2.5,
             boxShadow: 'none',
             border: '1px solid',
-            borderColor: hoveredSectionId ? brandTeal : border,
+            borderColor: activeSectionId ? brandTeal : border,
             bgcolor: isDark ? '#121212' : '#ffffff',
             display: 'flex',
             flexDirection: 'column',
@@ -625,11 +678,11 @@ const Dashboard: React.FC = () => {
             </Box>
           </Box>
 
-          {hoveredSectionId && (
-            <Box sx={{ px: 2, py: 0.75, borderBottom: '1px solid', borderColor: border, bgcolor: alpha(getSectionColor(hoveredSectionId), 0.06), display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: getSectionColor(hoveredSectionId) }} />
-              <Typography variant="caption" sx={{ fontSize: '0.72rem', color: getSectionColor(hoveredSectionId), fontWeight: 600 }}>
-                Filtered to hovered section
+          {activeSectionId && (
+            <Box sx={{ px: 2, py: 0.75, borderBottom: '1px solid', borderColor: border, bgcolor: alpha(getSectionColor(activeSectionId), 0.06), display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: getSectionColor(activeSectionId) }} />
+              <Typography variant="caption" sx={{ fontSize: '0.72rem', color: getSectionColor(activeSectionId), fontWeight: 600 }}>
+                {lockedSectionId ? 'Locked to section' : 'Filtered to hovered section'}
               </Typography>
             </Box>
           )}
@@ -655,10 +708,10 @@ const Dashboard: React.FC = () => {
                   <Clock size={24} color="#71717a" />
                 </Box>
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                  {hoveredSectionId ? 'No sessions for this section' : 'No sessions available'}
+                  {activeSectionId ? 'No sessions for this section' : 'No sessions available'}
                 </Typography>
                 <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem', textAlign: 'center', maxWidth: 240 }}>
-                  {hoveredSectionId ? 'Hover a different section to see its sessions.' : 'Sessions will appear here when faculty start or schedule lectures.'}
+                  {activeSectionId ? 'Try a different section to see its sessions.' : 'Sessions will appear here when faculty start or schedule lectures.'}
                 </Typography>
               </Stack>
             ) : (
