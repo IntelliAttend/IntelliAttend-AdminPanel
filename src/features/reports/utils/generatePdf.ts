@@ -540,7 +540,6 @@ export async function generateAttendancePdf(summaries: DailySummaryData[]) {
   const forceOnePage = contentForPage1 <= page1Available
 
   // ─── PHASE 2: Render ─────────────────────────────────────────────────────
-  let pageNum = 1
   drawWatermark(doc, logoBase64)
   let y = drawPageHeader(doc, logoBase64, dateLabel, filterLbl, true)
 
@@ -553,7 +552,6 @@ export async function generateAttendancePdf(summaries: DailySummaryData[]) {
       const pw = doc.internal.pageSize.getWidth()
       if (y > PAGE_H - MARGIN.bottom - 40) {
         doc.addPage()
-        pageNum++
         drawWatermark(doc, logoBase64)
         y = drawPageHeader(doc, logoBase64, dateLabel, filterLbl, false)
       }
@@ -594,7 +592,6 @@ export async function generateAttendancePdf(summaries: DailySummaryData[]) {
   if (keepTogetherH > remainingSpace && !forceOnePage) {
     // Move entire block to next page
     doc.addPage()
-    pageNum++
     drawWatermark(doc, logoBase64)
     y = drawPageHeader(doc, logoBase64, dateLabel, filterLbl, false)
   }
