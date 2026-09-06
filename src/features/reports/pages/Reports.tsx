@@ -17,6 +17,7 @@ import 'react-day-picker/dist/style.css'
 import dayjs from 'dayjs'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
+import { generateAttendancePdf } from '../utils/generatePdf'
 
 interface DailySummary {
   date: string
@@ -671,8 +672,12 @@ const Reports: React.FC = () => {
                           {copiedId ? <Check size={14} color={brandTeal} /> : <Copy size={14} />}
                         </IconButton>
                       </Tooltip>
+                      <Button variant="outlined" size="small" onClick={() => generateAttendancePdf(dailySummary)}
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) } }}>
+                        PDF Summary
+                      </Button>
                       <Button variant="contained" size="small" startIcon={downloading ? <CircularProgress size={13} color="inherit" /> : <Download size={13} />} onClick={handleDownload} disabled={downloading}
-                        fullWidth sx={{ borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
                         {isMobile ? 'Export' : 'Export Excel'}
                       </Button>
                     </Box>
