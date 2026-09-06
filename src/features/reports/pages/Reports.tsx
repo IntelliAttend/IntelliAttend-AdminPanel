@@ -61,16 +61,16 @@ const getDepartmentConfig = (name: string) => {
   return { label: dept }
 }
 
-const getYearConfig = (name: string) => {
-  const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-  const year = m ? m[2] : '1'
-  return { label: `Year ${year}`, year }
-}
-
 const getShortSectionName = (name: string) => {
-  const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-  if (!m) return name
-  return `${m[1]}-${m[3]}`
+  // Strip year suffix (e.g., _2029, _2026)
+  const stripped = name.replace(/_\d{4}$/, '')
+  // Match: department Semester-Year (e.g., CSE-AIML II-A)
+  const m = stripped.match(/([A-Z][A-Z0-9-]+)\s+(\d+)([A-E])$/i)
+  if (m) return `${m[1]} ${m[2]}-${m[3].toUpperCase()}`
+  // Fallback: department + last letter
+  const m2 = stripped.match(/([A-Z][A-Z0-9_-]+)[_-]([A-E])$/i)
+  if (m2) return `${m2[1]} ${m2[2].toUpperCase()}`
+  return name
 }
 
 const getPctColor = (pct: number) => {
@@ -214,32 +214,40 @@ const Reports: React.FC = () => {
     const merged = { ...results[results.length - 1] }
     merged.date = `${dates[0]}_to_${dates[dates.length - 1]}`
 
-    const sectionMap = new Map<string, DailySummary['sections'][0]>()
+    const sectionMap = new Map<string, DailySummary['sections'][0] & { days_counted: number }>()
     for (const res of results) {
       for (const sec of res.sections) {
         if (!selectedSections.includes(sec.section_id)) continue
         const existing = sectionMap.get(sec.section_id)
         if (existing) {
+          // total_students is class size — keep it constant (take max)
           existing.total_students = Math.max(existing.total_students, sec.total_students)
           existing.present += sec.present
           existing.absent += sec.absent
           existing.sessions_count += sec.sessions_count
+          existing.days_counted += 1
         } else {
-          sectionMap.set(sec.section_id, { ...sec })
+          sectionMap.set(sec.section_id, { ...sec, days_counted: 1 })
         }
       }
     }
 
-    merged.sections = Array.from(sectionMap.values()).map((sec) => ({
-      ...sec,
-      percentage: sec.total_students > 0 ? (sec.present / sec.total_students) * 100 : 0,
-    }))
+    // Calculate percentage as average daily attendance rate
+    merged.sections = Array.from(sectionMap.values()).map((sec) => {
+      const { days_counted, ...sectionData } = sec
+      return {
+        ...sectionData,
+        percentage: sec.total_students > 0
+          ? (sec.present / sec.total_students / days_counted) * 100
+          : 0,
+      }
+    })
 
     merged.total_students = merged.sections.reduce((s, x) => s + x.total_students, 0)
     merged.total_present = merged.sections.reduce((s, x) => s + x.present, 0)
     merged.total_absent = merged.sections.reduce((s, x) => s + x.absent, 0)
     merged.overall_percentage = merged.total_students > 0
-      ? (merged.total_present / merged.total_students) * 100
+      ? (merged.total_present / merged.total_students / dates.length) * 100
       : 0
 
     return { merged, individual }
@@ -357,17 +365,56 @@ const Reports: React.FC = () => {
   }
 
   const getCopyText = () => {
-    if (!dailySummary) return ''
-    const filtered = dailySummary.sections.filter((s) => selectedSections.includes(s.section_id))
-    if (filtered.length === 0) return ''
-    const years = new Set(filtered.map((s) => getYearConfig(s.section_name).label))
-    const title = years.size === 1 ? `${Array.from(years)[0]} Attendance` : 'Attendance Summary'
+    if (individualSummaries.length === 0) return ''
     const dateStr = formatDateRanges()
-    const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students}`)
-    const tp = filtered.reduce((s, x) => s + x.present, 0)
-    const ts = filtered.reduce((s, x) => s + x.total_students, 0)
-    const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0'
-    return `${title}\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total Count : ${tp}/${ts} (${pct})*`
+
+    if (individualSummaries.length === 1) {
+      // Single date — simple format
+      const day = individualSummaries[0]
+      const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
+      if (filtered.length === 0) return ''
+      const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`)
+      const tp = filtered.reduce((s, x) => s + x.present, 0)
+      const ts = filtered.reduce((s, x) => s + x.total_students, 0)
+      const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0'
+      return `Attendance Report\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total: ${tp}/${ts} (${pct}%)*`
+    }
+
+    // Multiple dates — per-day breakdown
+    const lines: string[] = []
+    lines.push(`Attendance Report (${individualSummaries.length} days)`)
+    lines.push('')
+    lines.push(`*Date Range: ${dateStr}*`)
+    lines.push('')
+
+    let grandPresent = 0
+    let grandTotal = 0
+
+    for (const day of individualSummaries) {
+      const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
+      const dayPresent = filtered.reduce((s, x) => s + x.present, 0)
+      const dayTotal = filtered.reduce((s, x) => s + x.total_students, 0)
+      grandPresent += dayPresent
+      grandTotal += dayTotal
+
+      const dayDate = formatDateDisplay(day.date)
+      lines.push(`📅 *${dayDate}*`)
+      for (const s of filtered) {
+        const notRec = s.sessions_count === 0 && s.present === 0 && s.absent === 0
+        if (notRec) {
+          lines.push(`  ${getShortSectionName(s.section_name)} - Not Recorded`)
+        } else {
+          lines.push(`  ${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`)
+        }
+      }
+      const dayPct = dayTotal > 0 ? ((dayPresent / dayTotal) * 100).toFixed(1) : '0'
+      lines.push(`  *Day Total: ${dayPresent}/${dayTotal} (${dayPct}%)*`)
+      lines.push('')
+    }
+
+    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal / individualSummaries.length) * 100).toFixed(1) : '0'
+    lines.push(`*Overall Average: ${avgPct}% (across ${individualSummaries.length} days)*`)
+    return lines.join('\n')
   }
 
   const handleCopy = () => {

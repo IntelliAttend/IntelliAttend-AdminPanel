@@ -40,10 +40,12 @@ const formatDateLong = (dateStr: string): string => {
 }
 
 const getShortSectionName = (name: string) => {
-  const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-  if (!m) return name
-  const yearMap: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '5': 'V' }
-  return `${yearMap[m[2]] || m[2]}-${m[3]}`
+  const stripped = name.replace(/_\d{4}$/, '')
+  const m = stripped.match(/([A-Z][A-Z0-9-]+)\s+(\d+)([A-E])$/i)
+  if (m) return `${m[1]} ${m[2]}-${m[3].toUpperCase()}`
+  const m2 = stripped.match(/([A-Z][A-Z0-9_-]+)[_-]([A-E])$/i)
+  if (m2) return `${m2[1]} ${m2[2].toUpperCase()}`
+  return name
 }
 
 const isNotRecorded = (sec: SectionSummary) => sec.sessions_count === 0 && sec.present === 0 && sec.absent === 0
@@ -160,10 +162,12 @@ function drawDateTable(doc: jsPDF, logoBase64: string, data: DailySummaryData, y
   doc.setTextColor(0, 0, 0)
   y += 6
 
-  // Sort sections
+  // Sort sections by year then letter
   const sorted = [...data.sections].sort((a, b) => {
-    const aMatch = a.section_name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-    const bMatch = b.section_name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
+    const aStripped = a.section_name.replace(/_\d{4}$/, '')
+    const bStripped = b.section_name.replace(/_\d{4}$/, '')
+    const aMatch = aStripped.match(/([A-Z][A-Z0-9-]+)\s+(\d+)([A-E])$/i)
+    const bMatch = bStripped.match(/([A-Z][A-Z0-9-]+)\s+(\d+)([A-E])$/i)
     if (aMatch && bMatch) {
       const yearDiff = parseInt(aMatch[2]) - parseInt(bMatch[2])
       if (yearDiff !== 0) return yearDiff
@@ -283,9 +287,13 @@ export async function generateAttendancePdf(summaries: DailySummaryData[]) {
   // Grand total (if multiple dates)
   if (summaries.length > 1) {
     const grandPresent = summaries.reduce((s, d) => s + d.total_present, 0)
-    const grandTotal = summaries.reduce((s, d) => s + d.total_students, 0)
+    // Use per-date total_students (class size is constant across dates)
+    const grandTotalStudents = summaries[0].total_students
     const grandAbsent = summaries.reduce((s, d) => s + d.total_absent, 0)
-    const grandPct = grandTotal > 0 ? ((grandPresent / grandTotal) * 100).toFixed(1) : '0.0'
+    // Average daily attendance rate
+    const grandPct = grandTotalStudents > 0
+      ? ((grandPresent / grandTotalStudents / summaries.length) * 100).toFixed(1)
+      : '0.0'
 
     const pageWidth = doc.internal.pageSize.getWidth()
     const pageHeight = doc.internal.pageSize.getHeight()
@@ -308,10 +316,10 @@ export async function generateAttendancePdf(summaries: DailySummaryData[]) {
     y += 7
 
     const totalData = [
-      ['Total Students', grandTotal.toLocaleString('en-IN')],
-      ['Total Present', grandPresent.toLocaleString('en-IN')],
-      ['Total Absent', grandAbsent.toLocaleString('en-IN')],
-      ['Overall Attendance', `${grandPct}%`],
+      ['Class Size (per day)', grandTotalStudents.toLocaleString('en-IN')],
+      ['Total Present (sum)', grandPresent.toLocaleString('en-IN')],
+      ['Total Absent (sum)', grandAbsent.toLocaleString('en-IN')],
+      ['Avg Daily Attendance', `${grandPct}%`],
     ]
 
     autoTable(doc, {
