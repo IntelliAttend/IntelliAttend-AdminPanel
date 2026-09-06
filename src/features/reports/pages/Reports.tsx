@@ -204,11 +204,20 @@ const Reports: React.FC = () => {
       )
     )
 
-    // Filter to only selected sections for each individual result
-    const individual = results.map((res) => ({
-      ...res,
-      sections: res.sections.filter((s) => selectedSections.includes(s.section_id)),
-    }))
+    // Filter to only selected sections for each individual result and recalculate totals
+    const individual = results.map((res) => {
+      const filteredSections = res.sections.filter((s) => selectedSections.includes(s.section_id))
+      const totalStudents = filteredSections.reduce((s, x) => s + x.total_students, 0)
+      const totalPresent = filteredSections.reduce((s, x) => s + x.present, 0)
+      return {
+        ...res,
+        sections: filteredSections,
+        total_students: totalStudents,
+        total_present: totalPresent,
+        total_absent: totalStudents - totalPresent,
+        overall_percentage: totalStudents > 0 ? (totalPresent / totalStudents) * 100 : 0,
+      }
+    })
 
     // Merge all dates into one summary
     const merged = { ...results[results.length - 1] }
