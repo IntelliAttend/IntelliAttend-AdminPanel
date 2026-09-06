@@ -672,7 +672,7 @@ const Reports: React.FC = () => {
                           {copiedId ? <Check size={14} color={brandTeal} /> : <Copy size={14} />}
                         </IconButton>
                       </Tooltip>
-                      <Button variant="outlined" size="small" onClick={() => generateAttendancePdf(dailySummary)}
+                      <Button variant="outlined" size="small" onClick={() => generateAttendancePdf(dailySummary).catch(console.error)}
                         sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) } }}>
                         PDF Summary
                       </Button>
