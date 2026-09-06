@@ -26,7 +26,12 @@ const INSTITUTION_NAME = 'MALLA REDDY COLLEGE OF ENGINEERING AND TECHNOLOGY'
 const INSTITUTION_SUBTITLE = '(An UGC Autonomous Institution)'
 const DEPARTMENT = 'DEPARTMENT OF ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING'
 
-const formatDate = (dateStr: string) => {
+const formatDate = (dateStr: string): string => {
+  // Handle composite range dates (e.g., "2026-09-01_to_2026-09-05")
+  if (dateStr.includes('_to_')) {
+    const [start, end] = dateStr.split('_to_')
+    return `${formatDate(start)} to ${formatDate(end)}`
+  }
   const d = new Date(dateStr + 'T00:00:00')
   const day = String(d.getDate()).padStart(2, '0')
   const month = String(d.getMonth() + 1).padStart(2, '0')

@@ -157,9 +157,65 @@ const Reports: React.FC = () => {
     setDateRange({ from: targetMonth, to: endOfTargetMonth })
   }
 
-  const summaryDate = dateFrom
   const exportStart = dateFrom
   const exportEnd = dateTo
+
+  // Generate all dates in a range (inclusive)
+  const getDateRange = (start: string, end: string): string[] => {
+    const dates: string[] = []
+    const cur = new Date(start + 'T00:00:00')
+    const last = new Date(end + 'T00:00:00')
+    while (cur <= last) {
+      dates.push(toLocalDate(cur))
+      cur.setDate(cur.getDate() + 1)
+    }
+    return dates
+  }
+
+  // Fetch daily-summary for each date in range and merge by section
+  const fetchAndMergeDailySummaries = async (dates: string[], filter: string): Promise<DailySummary> => {
+    const results = await Promise.all(
+      dates.map((d) =>
+        apiClient.get('/api/v2/admin/reports/daily-summary', {
+          params: { target_date: d, student_filter: filter },
+        }).then((r) => r.data as DailySummary)
+      )
+    )
+
+    // Merge all dates into one summary using the last date's metadata
+    const merged = { ...results[results.length - 1] }
+    merged.date = `${dates[0]}_to_${dates[dates.length - 1]}`
+
+    // Aggregate sections across all dates
+    const sectionMap = new Map<string, DailySummary['sections'][0]>()
+    for (const res of results) {
+      for (const sec of res.sections) {
+        const existing = sectionMap.get(sec.section_id)
+        if (existing) {
+          existing.total_students = Math.max(existing.total_students, sec.total_students)
+          existing.present += sec.present
+          existing.absent += sec.absent
+          existing.sessions_count += sec.sessions_count
+        } else {
+          sectionMap.set(sec.section_id, { ...sec })
+        }
+      }
+    }
+
+    merged.sections = Array.from(sectionMap.values()).map((sec) => ({
+      ...sec,
+      percentage: sec.total_students > 0 ? (sec.present / sec.total_students) * 100 : 0,
+    }))
+
+    merged.total_students = merged.sections.reduce((s, x) => s + x.total_students, 0)
+    merged.total_present = merged.sections.reduce((s, x) => s + x.present, 0)
+    merged.total_absent = merged.sections.reduce((s, x) => s + x.absent, 0)
+    merged.overall_percentage = merged.total_students > 0
+      ? (merged.total_present / merged.total_students) * 100
+      : 0
+
+    return merged
+  }
 
   useEffect(() => { setGenerated(false) }, [dateFrom, dateTo, selectedSections, studentFilter, reportType])
 
@@ -222,10 +278,25 @@ const Reports: React.FC = () => {
     setStudentDetails(null)
     setPreviewSection('')
     try {
-      const summaryRes = await apiClient.get('/api/v2/admin/reports/daily-summary', {
-        params: { target_date: summaryDate, student_filter: studentFilter },
-      })
-      setDailySummary(summaryRes.data)
+      const isRange = dateFrom !== dateTo
+      let summary: DailySummary
+
+      if (isRange) {
+        const dates = getDateRange(dateFrom, dateTo)
+        if (dates.length > 30) {
+          setError('Date range too large. Maximum 30 days for summary reports.')
+          setLoadingPreview(false)
+          return
+        }
+        summary = await fetchAndMergeDailySummaries(dates, studentFilter)
+      } else {
+        const summaryRes = await apiClient.get('/api/v2/admin/reports/daily-summary', {
+          params: { target_date: dateFrom, student_filter: studentFilter },
+        })
+        summary = summaryRes.data
+      }
+
+      setDailySummary(summary)
       setGenerated(true)
       if (reportType === 'detail') {
         loadStudentDetailsFor(selectedSections[0])
@@ -235,7 +306,7 @@ const Reports: React.FC = () => {
     } finally {
       setLoadingPreview(false)
     }
-  }, [selectedSections, summaryDate, exportStart, exportEnd, studentFilter, reportType])
+  }, [selectedSections, dateFrom, dateTo, studentFilter, reportType])
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -270,7 +341,9 @@ const Reports: React.FC = () => {
     if (filtered.length === 0) return ''
     const years = new Set(filtered.map((s) => getYearConfig(s.section_name).label))
     const title = years.size === 1 ? `${Array.from(years)[0]} Attendance` : 'Attendance Summary'
-    const dateStr = new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    const dateStr = dateFrom === dateTo
+      ? new Date(dateFrom + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : `${formatDateDisplay(dateFrom)} — ${formatDateDisplay(dateTo)}`
     const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students}`)
     const tp = filtered.reduce((s, x) => s + x.present, 0)
     const ts = filtered.reduce((s, x) => s + x.total_students, 0)
@@ -608,8 +681,8 @@ const Reports: React.FC = () => {
                   <Box>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Attendance Summary</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                      {new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-                      {dateFrom !== dateTo && <>{' — '}{new Date(dateTo + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</>}
+                      {formatDateDisplay(dateFrom)}
+                      {dateFrom !== dateTo && <>{' — '}{formatDateDisplay(dateTo)}</>}
                     </Typography>
                   </Box>
                 </Box>
