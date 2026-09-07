@@ -494,7 +494,14 @@ export const Sessions: React.FC = () => {
                         <Box sx={{ textAlign: 'right' }}>
                           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>TIME</Typography>
                           <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', display: 'block', mt: 0.25 }}>
-                            {getRelativeTime(session.started_at || session.created_at)}
+                            {session.slot_start_time
+                              ? (() => {
+                                  const [h, m] = session.slot_start_time.split(':')
+                                  const hr = parseInt(h, 10)
+                                  return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`
+                                })()
+                              : getRelativeTime(session.started_at || session.created_at)
+                            }
                           </Typography>
                         </Box>
                       </Box>

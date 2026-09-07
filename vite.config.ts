@@ -22,12 +22,12 @@ export default defineConfig({
       '/api': {
         target: 'https://api.intelliattend.app',
         changeOrigin: true,
-        secure: false,
+        secure: true,
       },
       '/ws': {
         target: 'wss://api.intelliattend.app',
         ws: true,
-        secure: false,
+        secure: true,
       },
     },
   },

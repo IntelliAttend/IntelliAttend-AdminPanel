@@ -65,6 +65,8 @@ export interface SessionRecord {
   session_type?: string;
   started_at?: string;
   created_at?: string;
+  slot_start_time?: string;
+  slot_end_time?: string;
   present_count?: number;
   absent_count?: number;
 }
@@ -101,6 +103,8 @@ export interface SessionDetailResponse {
   ended_at: string | null;
   created_at: string | null;
   submitted_at: string | null;
+  slot_start_time: string | null;
+  slot_end_time: string | null;
   summary: {
     total_students: number;
     present: number;
@@ -235,6 +239,22 @@ export const useSessionDetail = (sessionId: string | undefined) =>
       return data;
     },
     enabled: !!sessionId,
+    staleTime: 30_000,
+  });
+
+export const useSectionSessions = (sectionId: string | undefined, dateFrom?: string, dateTo?: string) =>
+  useQuery<SessionRecord[]>({
+    queryKey: ['admin', 'section-sessions', sectionId, dateFrom, dateTo],
+    queryFn: async () => {
+      if (!sectionId) throw new Error('Section ID is required');
+      const params: Record<string, string> = { section_id: sectionId };
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
+      const { data } = await apiClient.get('/api/v2/admin/sessions', { params });
+      const rows = data?.sessions ?? data;
+      return Array.isArray(rows) ? rows : [];
+    },
+    enabled: !!sectionId,
     staleTime: 30_000,
   });
 

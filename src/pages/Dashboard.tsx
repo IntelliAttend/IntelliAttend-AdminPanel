@@ -1,17 +1,59 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useRef, useCallback, useState } from 'react'
 import {
-  Box, Typography, Card, Stack, Alert,
-  useTheme, alpha, Chip
+  Box, Typography, Card, Stack, Chip,
+  useTheme, alpha, Badge
 } from '@mui/material'
 import {
-  Users, BookOpen, AlertCircle, School, Building2,
-  TrendingUp, CalendarDays, CalendarOff
+  Users, AlertCircle, TrendingUp,
+  Clock, CheckCircle2, CircleDot, Calendar, ArrowRight
 } from 'lucide-react'
-import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useDashboardStats, useActiveSessions } from '../hooks/useApi'
+import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
+import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
+
+const SECTION_COLORS = [
+  '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
+  '#8b5cf6', '#0ea5e9', '#10b981', '#f97316', '#14b8a6',
+  '#a855f7', '#e11d48', '#0284c7', '#84cc16', '#d946ef',
+]
+
+function getSectionColor(sectionId: string): string {
+  let hash = 0
+  for (let i = 0; i < sectionId.length; i++) {
+    hash = sectionId.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return SECTION_COLORS[Math.abs(hash) % SECTION_COLORS.length]
+}
+
+function getAttendanceColor(pct: number) {
+  if (pct >= 85) return '#10b981'
+  if (pct >= 75) return '#f59e0b'
+  return '#ef4444'
+}
+
+function shortSectionName(name: string) {
+  const parts = name.split('_')
+  const last = parts[parts.length - 1] || name
+  const num = parts.find((p) => /^\d+$/.test(p)) || ''
+  return num ? `${num}${last}` : last
+}
+
+const AttendanceTrendChart: React.FC<{ color: string; data: { avg_pct: number }[] }> = React.memo(({ color, data }) => (
+  <ResponsiveContainer width={72} height={36}>
+    <AreaChart data={data}>
+      <defs>
+        <linearGradient id={`grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <Area type="monotone" dataKey="avg_pct" stroke={color} strokeWidth={2} fill={`url(#grad-${color.replace('#', '')})`} dot={false} isAnimationActive={false} />
+    </AreaChart>
+  </ResponsiveContainer>
+))
 
 const Dashboard: React.FC = () => {
   const theme = useTheme()
@@ -19,56 +61,323 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate()
 
   const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats()
-  const { data: sessions, isLoading: sessionsLoading } = useActiveSessions()
+  const { data: allSessions, isLoading: sessionsLoading } = useSessions(200)
+  const { data: sections } = useSections()
+  const { data: attendanceTrends } = useAttendanceTrends(7)
+  const { data: allFaculty } = useFaculty(200)
+  const user = useAuthStore((s) => s.user)
 
   const isLoading = statsLoading || sessionsLoading
+
+  const facultyMap = useMemo(() => {
+    if (!allFaculty) return new Map<string, string>()
+    const map = new Map<string, string>()
+    for (const f of allFaculty) {
+      map.set(f.id, f.name)
+    }
+    return map
+  }, [allFaculty])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const dummyTrendData = useMemo(() => [
-    { value: 40 }, { value: 65 }, { value: 45 }, { value: 80 }, { value: 55 }, { value: 90 }, { value: 85 }
-  ], [])
+  const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null)
+  const [lockedSectionIds, setLockedSectionIds] = useState<string[]>([])
+  const activeSectionIds = lockedSectionIds.length > 0 ? lockedSectionIds : hoveredSectionId ? [hoveredSectionId] : []
+  const sessionsListRef = useRef<HTMLDivElement>(null)
+  const sessionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
 
-  const renderLineChart = (color: string) => (
-    <Box sx={{ width: '100%', height: '100%' }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={dummyTrendData}>
-          <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </Box>
+  const activeSessions = useMemo(
+    () => allSessions?.filter((s) => {
+      const st = (s.status || '').toLowerCase()
+      return st === 'active' || st === 'in_progress'
+    }) ?? [],
+    [allSessions]
+  )
+  const completedSessions = useMemo(
+    () => allSessions?.filter((s) => {
+      const st = (s.status || '').toLowerCase()
+      return st === 'completed' || st === 'ended' || st === 'closed'
+    }) ?? [],
+    [allSessions]
+  )
+  const otherSessions = useMemo(
+    () => allSessions?.filter((s) => {
+      const st = (s.status || '').toLowerCase()
+      return st !== 'active' && st !== 'in_progress' && st !== 'completed' && st !== 'ended' && st !== 'closed'
+    }) ?? [],
+    [allSessions]
   )
 
-  const renderPieChart = (color: string, value: number, total: number) => {
-    const data = [
-      { name: 'Value', value: value },
-      { name: 'Remaining', value: Math.max(0, total - value) }
-    ]
+  const sectionsByYear = useMemo(() => {
+    if (!sections) return []
+    const grouped = new Map<number, typeof sections>()
+    for (const s of sections) {
+      const year = parseInt(s.academic_year) || 1
+      if (!grouped.has(year)) grouped.set(year, [])
+      grouped.get(year)!.push(s)
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([year, secs]) => ({
+        year,
+        label: `Year ${year}`,
+        sections: secs.sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+  }, [sections])
+
+  const activeBySection = useMemo(() => {
+    const map = new Map<string, typeof activeSessions>()
+    for (const s of activeSessions) {
+      const sid = s.section_id || ''
+      if (!map.has(sid)) map.set(sid, [])
+      map.get(sid)!.push(s)
+    }
+    return map
+  }, [activeSessions])
+
+  const completedBySection = useMemo(() => {
+    const map = new Map<string, typeof completedSessions>()
+    for (const s of completedSessions) {
+      const sid = s.section_id || ''
+      if (!map.has(sid)) map.set(sid, [])
+      map.get(sid)!.push(s)
+    }
+    return map
+  }, [completedSessions])
+
+  const displayedSessions = useMemo(() => {
+    if (activeSectionIds.length > 0) {
+      const a: typeof activeSessions = []
+      const c: typeof completedSessions = []
+      const o: typeof otherSessions = []
+      for (const sid of activeSectionIds) {
+        a.push(...(activeBySection.get(sid) || []))
+        c.push(...(completedBySection.get(sid) || []))
+        o.push(...otherSessions.filter((s) => s.section_id === sid))
+      }
+      return { active: a, completed: c, other: o }
+    }
+    return { active: activeSessions, completed: completedSessions, other: otherSessions }
+  }, [activeSectionIds, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
+
+  const handleSectionHover = useCallback((sectionId: string | null) => {
+    setHoveredSectionId(sectionId)
+    if (sectionId && lockedSectionIds.length === 0) {
+      const el = sessionRefs.current.get(sectionId)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [lockedSectionIds])
+
+  const handleSectionClick = useCallback((sectionId: string) => {
+    setLockedSectionIds((prev) =>
+      prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : [...prev, sectionId]
+    )
+  }, [])
+
+  const registerSessionRef = useCallback((sectionId: string) => (el: HTMLDivElement | null) => {
+    if (el) sessionRefs.current.set(sectionId, el)
+    else sessionRefs.current.delete(sectionId)
+  }, [])
+
+  const renderSessionGroup = (
+    sectionId: string,
+    sectionSessions: typeof activeSessions,
+    isActive: boolean,
+    isScheduled = false
+  ) => {
+    if (sectionSessions.length === 0) return null
+    const sectionParts = (sectionId || '').split('-')
+    const deptCode = sectionParts[0] || ''
+    const sectionLetter = sectionParts[sectionParts.length - 1] || ''
+    const isHighlighted = activeSectionIds.includes(sectionId)
+    const sectionColor = getSectionColor(sectionId)
+    const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
+    const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
+
+    const formatScheduledTime = (slotTime: string | null | undefined) => {
+      if (!slotTime) return ''
+      const parts = slotTime.split(':')
+      if (parts.length < 2) return slotTime
+      let hours = parseInt(parts[0], 10)
+      const minutes = parts[1]
+      const ampm = hours >= 12 ? 'PM' : 'AM'
+      hours = hours % 12 || 12
+      return `${hours}:${minutes} ${ampm}`
+    }
+
     return (
-      <Box sx={{ width: '100%', height: '100%' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius={12}
-              outerRadius={18}
-              paddingAngle={0}
-              dataKey="value"
-              stroke="none"
-              isAnimationActive={false}
+      <Box key={`${isActive ? 'active' : 'completed'}-${sectionId}`} ref={isActive ? registerSessionRef(sectionId) : undefined}>
+        {isHighlighted && (
+          <Box sx={{ height: 2, borderRadius: 1, bgcolor: sectionColor, mb: 1, opacity: 0.6 }} />
+        )}
+        <Box sx={{ mb: 0.5, px: 0.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0, boxShadow: isHighlighted ? `0 0 6px ${alpha(sectionColor, 0.5)}` : 'none' }} />
+          <Typography
+            variant="caption"
+            sx={{
+              fontSize: '0.68rem',
+              fontWeight: 700,
+              color: isHighlighted ? sectionColor : 'text.secondary',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              transition: 'color 0.15s',
+            }}
+          >
+            {label}
+          </Typography>
+          <Chip
+            label={sectionSessions.length}
+            size="small"
+            sx={{
+              height: 16,
+              fontSize: '0.6rem',
+              fontWeight: 600,
+              minWidth: 20,
+              bgcolor: isHighlighted ? alpha(sectionColor, 0.15) : alpha('#71717a', 0.1),
+              color: isHighlighted ? sectionColor : 'text.secondary',
+              border: 'none',
+            }}
+          />
+          <Box
+            onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${sectionId}`) }}
+            sx={{
+              ml: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.25,
+              px: 0.75,
+              py: 0.25,
+              borderRadius: 1,
+              cursor: 'pointer',
+              color: sectionColor,
+              fontSize: '0.62rem',
+              fontWeight: 600,
+              opacity: isHighlighted ? 1 : 0.5,
+              transition: 'all 0.15s',
+              '&:hover': { opacity: 1, bgcolor: alpha(sectionColor, 0.1) },
+            }}
+          >
+            View class <ArrowRight size={9} />
+          </Box>
+        </Box>
+
+        <Stack spacing={0.75}>
+          {sectionSessions.map((session) => (
+            <Box
+              key={session.id}
+              onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                p: 1.25,
+                px: 1.5,
+                borderRadius: 2,
+                bgcolor: isHighlighted ? alpha(sectionColor, 0.04) : (isDark ? '#18181b' : '#fafafa'),
+                border: '1px solid',
+                borderLeft: `3px solid ${accentColor}`,
+                borderColor: isHighlighted ? alpha(sectionColor, 0.3) : border,
+                cursor: 'pointer',
+                transition: 'all 0.12s',
+                '&:hover': {
+                  borderColor: sectionColor,
+                  borderLeftColor: accentColor,
+                  bgcolor: isHighlighted ? alpha(sectionColor, 0.08) : (isDark ? '#202024' : '#f1f5f9'),
+                  transform: 'translateX(2px)',
+                }
+              }}
             >
-              <Cell key="cell-0" fill={color} />
-              <Cell key="cell-1" fill={alpha(color, 0.15)} />
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
+              <Badge
+                variant="dot"
+                sx={{
+                  '& .MuiBadge-badge': {
+                    bgcolor: isActive ? '#10b981' : '#71717a',
+                    boxShadow: isActive ? `0 0 6px ${alpha('#10b981', 0.5)}` : 'none',
+                  }
+                }}
+              >
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 1.5,
+                    bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
+                    color: isActive ? brandTeal : 'text.secondary',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 600,
+                    fontSize: '0.78rem',
+                    flexShrink: 0
+                  }}
+                >
+                  {session.subject_name?.[0] || 'S'}
+                </Box>
+              </Badge>
+
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
+                  {session.subject_name || 'Session'}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  {session.course_code && <span>{session.course_code}</span>}
+                  {session.faculty_id && facultyMap.get(session.faculty_id) && (
+                    <span> · {facultyMap.get(session.faculty_id)}</span>
+                  )}
+                  {formatScheduledTime(session.slot_start_time) && (
+                    <span style={{ color: isActive ? '#10b981' : 'text.secondary', fontWeight: 500 }}>
+                      {' '}{formatScheduledTime(session.slot_start_time)}
+                    </span>
+                  )}
+                </Typography>
+              </Box>
+
+              <Chip
+                label={isActive ? `${session.present_count ?? 0} present` : `${session.present_count ?? 0}/${(session.present_count ?? 0) + (session.absent_count ?? 0)}`}
+                size="small"
+                sx={{
+                  height: 20,
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  bgcolor: isActive ? alpha('#10b981', 0.12) : alpha('#71717a', 0.08),
+                  color: isActive ? '#10b981' : 'text.secondary',
+                  border: 'none',
+                  flexShrink: 0
+                }}
+              />
+            </Box>
+          ))}
+        </Stack>
       </Box>
     )
   }
 
+  const getGreeting = () => {
+    const hour = new Date().getHours()
+    if (hour < 12) return 'Good morning'
+    if (hour < 17) return 'Good afternoon'
+    return 'Good evening'
+  }
 
+  const [currentTime, setCurrentTime] = useState(() =>
+    new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  )
+
+  React.useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }))
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const todayFormatted = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  })
 
   return (
     <Box
@@ -82,101 +391,108 @@ const Dashboard: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Academic Operations Dashboard
+            {getGreeting()}, {user?.displayName || user?.email?.split('@')[0] || 'Admin'}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
-            Institutional overview of live sessions, student enrollment, and department-wise attendance.
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Calendar size={13} />
+              {todayFormatted}
+            </span>
+            {stats && stats.today_sessions > 0 && (
+              <Chip
+                label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
+                size="small"
+                sx={{
+                  height: 18,
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  bgcolor: alpha('#f59e0b', 0.12),
+                  color: '#f59e0b',
+                  border: 'none',
+                }}
+              />
+            )}
+          </Typography>
+        </Box>
+
+        <Box sx={{ textAlign: 'right', minWidth: 180 }}>
+          <Typography
+            variant="h3"
+            sx={{
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: isDark ? '#5eead4' : '#0d9488',
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {currentTime}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem', fontWeight: 500 }}>
+            {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
           </Typography>
         </Box>
       </Box>
 
       {statsError && (
-        <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
+        <Box
+          sx={{
+            p: 1.5,
+            borderRadius: 2,
+            fontSize: '0.82rem',
+            bgcolor: alpha('#0d9488', 0.08),
+            color: isDark ? '#5eead4' : '#0d9488',
+            border: '1px solid',
+            borderColor: alpha('#0d9488', 0.2),
+          }}
+        >
           Sign in to view live statistics.
-        </Alert>
+        </Box>
       )}
 
-      {/* ── 8 KPI Metrics Grid ────────────────────────────────────────── */}
+      {/* ── KPI Metrics ──────────────────────────────────────── */}
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)', xl: 'repeat(4, 1fr)', xxl: 'repeat(8, 1fr)' },
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' },
           gap: 2
         }}
       >
         <StatsCard
           title="Total Students"
-          value={stats?.total_students ?? 2450}
+          value={stats?.total_students ?? 0}
           icon={<Users size={20} />}
           color="#0d9488"
           loading={isLoading}
           onClick={() => navigate('students')}
-          chart={renderLineChart('#0d9488')}
+          chart={attendanceTrends ? <AttendanceTrendChart color="#0d9488" data={attendanceTrends} /> : undefined}
         />
         <StatsCard
           title="Total Faculty"
-          value={stats?.total_faculty ?? 142}
-          icon={<School size={20} />}
+          value={stats?.total_faculty ?? 0}
+          icon={<Users size={20} />}
           color="#6366f1"
           loading={isLoading}
           onClick={() => navigate('faculty')}
-          chart={renderPieChart('#6366f1', stats?.total_faculty ?? 142, 200)}
         />
         <StatsCard
           title="Avg Attendance"
-          value={stats ? `${stats.avg_attendance.toFixed(1)}%` : '86.4%'}
+          value={stats ? `${stats.avg_attendance.toFixed(1)}%` : '0%'}
           icon={<TrendingUp size={20} />}
           color="#10b981"
           loading={isLoading}
-          chart={renderLineChart('#10b981')}
-        />
-        <StatsCard
-          title="Active Sessions"
-          value={sessions?.length ?? stats?.active_sessions ?? 18}
-          icon={<BookOpen size={20} />}
-          color="#f59e0b"
-          loading={isLoading}
-          onClick={() => navigate('sessions')}
-          chart={renderPieChart('#f59e0b', sessions?.length ?? stats?.active_sessions ?? 18, 30)}
+          chart={attendanceTrends ? <AttendanceTrendChart color="#10b981" data={attendanceTrends} /> : undefined}
         />
         <StatsCard
           title="Defaulters (<75%)"
-          value={stats?.defaulters_count ?? 64}
+          value={stats?.defaulters_count ?? 0}
           icon={<AlertCircle size={20} />}
           color="#ef4444"
           loading={isLoading}
-          chart={renderLineChart('#ef4444')}
-        />
-        <StatsCard
-          title="Today's Sessions"
-          value={stats?.today_sessions ?? 156}
-          icon={<CalendarDays size={20} />}
-          color="#0284c7"
-          loading={isLoading}
-          onClick={() => navigate('sessions')}
-          chart={renderPieChart('#0284c7', stats?.today_sessions ?? 156, 200)}
-        />
-        <StatsCard
-          title="Departments"
-          value={stats?.total_departments ?? 8}
-          icon={<Building2 size={20} />}
-          color="#8b5cf6"
-          loading={isLoading}
-          onClick={() => navigate('rooms?tab=departments')}
-          chart={renderLineChart('#8b5cf6')}
-        />
-        <StatsCard
-          title="Sections"
-          value={stats?.total_sections ?? 32}
-          icon={<Users size={20} />}
-          color="#ec4899"
-          loading={isLoading}
-          onClick={() => navigate('classes')}
-          chart={renderPieChart('#ec4899', stats?.total_sections ?? 32, 50)}
         />
       </Box>
 
-      {/* ── Lower Section: Live Attendance & Active Sessions ──────────── */}
+      {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
       <Box
         sx={{
           display: 'grid',
@@ -184,60 +500,7 @@ const Dashboard: React.FC = () => {
           gap: 2.5
         }}
       >
-        {/* Department Attendance */}
-        <Card
-          sx={{
-            borderRadius: 2.5,
-            boxShadow: 'none',
-            border: '1px solid',
-            borderColor: border,
-            bgcolor: isDark ? '#121212' : '#ffffff',
-            display: 'flex',
-            flexDirection: 'column',
-            height: { xs: 'auto', sm: 460 }
-          }}
-        >
-          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-              Department Attendance
-            </Typography>
-          </Box>
-
-          <Box
-            sx={{
-              p: 2,
-              flexGrow: 1,
-              overflowY: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
-              <Box
-                sx={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 2,
-                  bgcolor: alpha('#71717a', 0.08),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <CalendarOff size={24} color="#71717a" />
-              </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                No attendance data available
-              </Typography>
-              <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem', textAlign: 'center', maxWidth: 240 }}>
-                Department attendance will appear here once sessions are active.
-              </Typography>
-            </Stack>
-          </Box>
-        </Card>
-
-        {/* Active Sessions */}
+        {/* ── Sections Overview ────────────────────────────────────── */}
         <Card
           sx={{
             borderRadius: 2.5,
@@ -251,22 +514,194 @@ const Dashboard: React.FC = () => {
           }}
         >
           <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                Active Sessions
-              </Typography>
-            </Box>
-            {sessions && sessions.length > 0 && (
-              <Chip
-                label={`${sessions.length} live`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
-              />
-            )}
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+              Sections Overview
+            </Typography>
+            <Chip
+              label={`${sections?.length ?? 0} sections`}
+              size="small"
+              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
+            />
           </Box>
 
           <Box sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
+            {!sections || sections.length === 0 ? (
+              <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
+                <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Users size={24} color="#71717a" />
+                </Box>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
+                  No sections configured
+                </Typography>
+              </Stack>
+            ) : (
+              <Stack spacing={2.5}>
+                {sectionsByYear.map(({ year, label, sections: yearSections }) => (
+                  <Box key={year}>
+                    <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary', mb: 1, display: 'block' }}>
+                      {label}
+                    </Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
+                      {yearSections.map((section) => {
+                        const sectionSessions = activeBySection.get(section.id) || []
+                        const hasActive = sectionSessions.length > 0
+                        const isHovered = hoveredSectionId === section.id
+                        const isLocked = lockedSectionIds.includes(section.id)
+                        const isActive = isHovered || isLocked
+                        const sectionColor = getSectionColor(section.id)
+                        const totalPresent = sectionSessions.reduce((sum, s) => sum + (s.present_count ?? 0), 0)
+                        const totalStudents = sectionSessions.reduce((sum, s) => {
+                          const present = s.present_count ?? 0
+                          const absent = s.absent_count ?? 0
+                          return sum + present + absent
+                        }, 0)
+                        const attendancePct = totalStudents > 0 ? Math.round((totalPresent / totalStudents) * 100) : 0
+                        const atColor = getAttendanceColor(attendancePct)
+
+                        return (
+                          <Box
+                            key={section.id}
+                            onMouseEnter={() => handleSectionHover(section.id)}
+                            onMouseLeave={() => handleSectionHover(null)}
+                            onClick={() => handleSectionClick(section.id)}
+                            sx={{
+                              p: 1,
+                              borderRadius: 2,
+                              bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
+                              border: '1px solid',
+                              borderColor: isActive ? sectionColor : border,
+                              borderLeft: `3px solid ${hasActive ? atColor : alpha(sectionColor, 0.3)}`,
+                              cursor: 'pointer',
+                              transition: 'all 0.15s ease',
+                              position: 'relative',
+                              '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
+                            }}
+                          >
+                            {hasActive && (
+                              <Box sx={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981', boxShadow: `0 0 6px ${alpha('#10b981', 0.5)}` }} />
+                            )}
+
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
+                                <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
+                                  {shortSectionName(section.name)}
+                                </Typography>
+                              </Box>
+                              <Box
+                                onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${section.id}`) }}
+                                sx={{
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: 1,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: isActive ? sectionColor : 'text.secondary',
+                                  transition: 'all 0.15s',
+                                  '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
+                                }}
+                              >
+                                <ArrowRight size={12} />
+                              </Box>
+                            </Box>
+
+                            <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
+                              <Users size={9} />
+                              {section.student_count}
+                            </Typography>
+
+                            {hasActive && totalStudents > 0 && (
+                              <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', ml: '13px' }}>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
+                                  {totalPresent}/{totalStudents}
+                                </Typography>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
+                                  {attendancePct}%
+                                </Typography>
+                              </Box>
+                            )}
+                          </Box>
+                        )
+                      })}
+                    </Box>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+          </Box>
+        </Card>
+
+        {/* ── Sessions (Active + Completed) ─────────────────────────── */}
+        <Card
+          sx={{
+            borderRadius: 2.5,
+            boxShadow: 'none',
+            border: '1px solid',
+            borderColor: activeSectionIds.length > 0 ? brandTeal : border,
+            bgcolor: isDark ? '#121212' : '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            height: { xs: 'auto', sm: 460 },
+            transition: 'border-color 0.2s ease',
+          }}
+        >
+          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <CircleDot size={14} color="#10b981" />
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                Sessions
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+              {activeSessions.length > 0 && (
+                <Chip
+                  label={`${activeSessions.length} live`}
+                  size="small"
+                  icon={<CircleDot style={{ width: 8, height: 8 }} />}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                />
+              )}
+              {completedSessions.length > 0 && (
+                <Chip
+                  label={`${completedSessions.length} done`}
+                  size="small"
+                  icon={<CheckCircle2 style={{ width: 8, height: 8 }} />}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#71717a', 0.1), color: 'text.secondary', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                />
+              )}
+              {otherSessions.length > 0 && (
+                <Chip
+                  label={`${otherSessions.length} upcoming`}
+                  size="small"
+                  icon={<Clock style={{ width: 8, height: 8 }} />}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#f59e0b', 0.12), color: '#f59e0b', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                />
+              )}
+            </Box>
+          </Box>
+
+          {activeSectionIds.length > 0 && (
+            <Box sx={{ px: 2, py: 0.75, borderBottom: '1px solid', borderColor: border, bgcolor: alpha(brandTeal, 0.06), display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              {lockedSectionIds.length > 0 && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  {lockedSectionIds.map((sid) => (
+                    <Box key={sid} sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: getSectionColor(sid) }} />
+                  ))}
+                  <Typography variant="caption" sx={{ fontSize: '0.72rem', color: brandTeal, fontWeight: 600, ml: 0.5 }}>
+                    {lockedSectionIds.length} section{lockedSectionIds.length > 1 ? 's' : ''} locked
+                  </Typography>
+                </Box>
+              )}
+              {lockedSectionIds.length === 0 && hoveredSectionId && (
+                <Typography variant="caption" sx={{ fontSize: '0.72rem', color: 'text.secondary', fontWeight: 500 }}>
+                  Previewing section — click to lock
+                </Typography>
+              )}
+            </Box>
+          )}
+
+          <Box ref={sessionsListRef} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
             {sessionsLoading ? (
               <Stack spacing={1.25}>
                 {[1, 2, 3].map((i) => (
@@ -281,92 +716,94 @@ const Dashboard: React.FC = () => {
                   </Box>
                 ))}
               </Stack>
-            ) : !sessions || sessions.length === 0 ? (
+            ) : displayedSessions.active.length === 0 && displayedSessions.completed.length === 0 && displayedSessions.other.length === 0 ? (
               <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
-                <Box
-                  sx={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 2,
-                    bgcolor: alpha('#71717a', 0.08),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <CalendarOff size={24} color="#71717a" />
+                <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Clock size={24} color="#71717a" />
                 </Box>
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                  No active sessions right now
+                  {activeSectionIds.length > 0 ? 'No sessions for selected sections' : 'No sessions available'}
                 </Typography>
                 <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem', textAlign: 'center', maxWidth: 240 }}>
-                  Sessions will appear here when faculty start lectures.
+                  {activeSectionIds.length > 0 ? 'Try selecting different sections to see their sessions.' : 'Sessions will appear here when faculty start or schedule lectures.'}
                 </Typography>
               </Stack>
             ) : (
-              <Stack spacing={1.25}>
-                {sessions.slice(0, 8).map((session) => {
-                  const sectionName = session.section_id || ''
-                  const sectionParts = sectionName.split('-')
-                  const deptCode = sectionParts[0] || ''
-                  const sectionLetter = sectionParts[sectionParts.length - 1] || ''
-
-                  return (
-                    <Box
-                      key={session.id}
-                      onClick={() => navigate(`/dashboard/academic/sessions/${session.id}`)}
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        p: 1.25,
-                        px: 1.5,
-                        borderRadius: 2,
-                        bgcolor: isDark ? '#18181b' : '#fafafa',
-                        border: '1px solid',
-                        borderColor: border,
-                        cursor: 'pointer',
-                        transition: 'all 0.12s',
-                        '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' }
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 1.5,
-                          bgcolor: alpha(brandTeal, 0.12),
-                          color: brandTeal,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 600,
-                          fontSize: '0.78rem',
-                          flexShrink: 0
-                        }}
-                      >
-                        {session.subject_name?.[0] || 'S'}
-                      </Box>
-
-                      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                        <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
-                          {session.subject_name || 'Active Session'}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-                          {deptCode && sectionLetter ? `${deptCode} — Section ${sectionLetter}` : session.section_id}
-                        </Typography>
-                      </Box>
-
-                      <Stack direction="row" spacing={0.75} alignItems="center">
-                        <Chip
-                          label={`${session.present_count ?? 0} present`}
-                          size="small"
-                          sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
-                        />
-                      </Stack>
+              <Stack spacing={2.5}>
+                {/* Active Sessions */}
+                {displayedSessions.active.length > 0 && (
+                  <Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                      <CircleDot size={11} color="#10b981" />
+                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#10b981' }}>
+                        Active Now
+                      </Typography>
                     </Box>
-                  )
-                })}
+                    <Stack spacing={1.5}>
+                      {(() => {
+                        const grouped = new Map<string, typeof displayedSessions.active>()
+                        for (const s of displayedSessions.active) {
+                          const sid = s.section_id || 'unknown'
+                          if (!grouped.has(sid)) grouped.set(sid, [])
+                          grouped.get(sid)!.push(s)
+                        }
+                        return Array.from(grouped.entries()).map(([sid, sess]) =>
+                          renderSessionGroup(sid, sess, false, true)
+                        )
+                      })()}
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Completed Sessions */}
+                {displayedSessions.completed.length > 0 && (
+                  <Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                      <CheckCircle2 size={11} color="#71717a" />
+                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary' }}>
+                        Completed
+                      </Typography>
+                    </Box>
+                    <Stack spacing={1.5}>
+                      {(() => {
+                        const grouped = new Map<string, typeof displayedSessions.completed>()
+                        for (const s of displayedSessions.completed) {
+                          const sid = s.section_id || 'unknown'
+                          if (!grouped.has(sid)) grouped.set(sid, [])
+                          grouped.get(sid)!.push(s)
+                        }
+                        return Array.from(grouped.entries()).map(([sid, sess]) =>
+                          renderSessionGroup(sid, sess, false)
+                        )
+                      })()}
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Scheduled / Other Sessions */}
+                {displayedSessions.other.length > 0 && (
+                  <Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                      <Clock size={11} color="#f59e0b" />
+                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#f59e0b' }}>
+                        Scheduled
+                      </Typography>
+                    </Box>
+                    <Stack spacing={1.5}>
+                      {(() => {
+                        const grouped = new Map<string, typeof displayedSessions.other>()
+                        for (const s of displayedSessions.other) {
+                          const sid = s.section_id || 'unknown'
+                          if (!grouped.has(sid)) grouped.set(sid, [])
+                          grouped.get(sid)!.push(s)
+                        }
+                        return Array.from(grouped.entries()).map(([sid, sess]) =>
+                          renderSessionGroup(sid, sess, false)
+                        )
+                      })()}
+                    </Stack>
+                  </Box>
+                )}
               </Stack>
             )}
           </Box>

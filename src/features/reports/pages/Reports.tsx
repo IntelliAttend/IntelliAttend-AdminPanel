@@ -1,22 +1,23 @@
-import React, { useState, useMemo, useCallback } from 'react'
+import React, { useState, useMemo, useCallback, useEffect } from 'react'
 import {
   Box, Typography, Card, CardContent, Button, Stack,
   CircularProgress, Alert, Chip, Divider, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Radio, RadioGroup, FormControl,
   FormControlLabel, alpha,
-  IconButton, Tooltip, useMediaQuery, useTheme, Dialog,
+  IconButton, Tooltip, useTheme, Dialog,
   Tabs, Tab
 } from '@mui/material'
 import {
   Download, Eye, CheckCircle2,
-  UserX, Copy, Check, Calendar, Filter, Plus
+  UserX, Copy, Check, Calendar, Filter, Plus,
+  FileText, Table2
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import dayjs from 'dayjs'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
+import { generateAttendancePdf } from '../utils/generatePdf'
 
 interface DailySummary {
   date: string
@@ -57,19 +58,19 @@ interface StudentDetailsResponse {
 const getDepartmentConfig = (name: string) => {
   const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
   const dept = m ? m[1] : 'Other'
-  return { label: dept, color: '#0d9488', bg: 'rgba(13, 148, 136, 0.08)' }
-}
-
-const getYearConfig = (name: string) => {
-  const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-  const year = m ? m[2] : '1'
-  return { label: `Year ${year}`, year }
+  return { label: dept }
 }
 
 const getShortSectionName = (name: string) => {
-  const m = name.match(/(?:.*_)?([A-Z]+)_(\d)([A-E])$/)
-  if (!m) return name
-  return `${m[1]}-${m[3]}`
+  // Strip year suffix (e.g., _2029, _2026)
+  const stripped = name.replace(/_\d{4}$/, '')
+  // Match: department Semester-Year (e.g., CSE-AIML II-A)
+  const m = stripped.match(/([A-Z][A-Z0-9-]+)\s+(\d+)([A-E])$/i)
+  if (m) return `${m[1]} ${m[2]}-${m[3].toUpperCase()}`
+  // Fallback: department + last letter
+  const m2 = stripped.match(/([A-Z][A-Z0-9_-]+)[_-]([A-E])$/i)
+  if (m2) return `${m2[1]} ${m2[2].toUpperCase()}`
+  return name
 }
 
 const getPctColor = (pct: number) => {
@@ -85,12 +86,10 @@ const toLocalDate = (d: Date) => {
   return `${y}-${m}-${day}`
 }
 const today = () => toLocalDate(new Date())
-const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return toLocalDate(d) }
 
 const Reports: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const { data: apiSections } = useSections()
   const sections = apiSections || []
 
@@ -98,12 +97,12 @@ const Reports: React.FC = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const [rangeStart, setRangeStart] = useState(yesterday())
-  const [rangeEnd, setRangeEnd] = useState(today())
+  const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set([today()]))
   const [selectedSections, setSelectedSections] = useState<string[]>([])
   const [studentFilter, setStudentFilter] = useState<'active' | 'detained' | 'all'>('active')
 
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null)
+  const [individualSummaries, setIndividualSummaries] = useState<DailySummary[]>([])
   const [studentDetails, setStudentDetails] = useState<StudentDetailsResponse | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -113,49 +112,157 @@ const Reports: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const [selectedDeptTab, setSelectedDeptTab] = useState<string>('')
+  const [generated, setGenerated] = useState(false)
+  const [reportType, setReportType] = useState<'summary' | 'detail'>('summary')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
-  const [dateRange, setDateRange] = useState<any>({
-    from: new Date(rangeStart),
-    to: undefined
-  })
+
+  // Convert selectedDates Set to sorted array of Date objects for DayPicker
+  const selectedDatesArray = useMemo(() => {
+    return Array.from(selectedDates).sort().map((d) => new Date(d + 'T00:00:00'))
+  }, [selectedDates])
+
+  // Group consecutive dates into ranges for display and API calls
+  const groupedRanges = useMemo(() => {
+    const sorted = Array.from(selectedDates).sort()
+    if (sorted.length === 0) return []
+    const ranges: { start: string; end: string; dates: string[] }[] = []
+    let current = { start: sorted[0], end: sorted[0], dates: [sorted[0]] }
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = new Date(sorted[i - 1] + 'T00:00:00')
+      const curr = new Date(sorted[i] + 'T00:00:00')
+      const diffDays = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24)
+      if (diffDays === 1) {
+        current.end = sorted[i]
+        current.dates.push(sorted[i])
+      } else {
+        ranges.push(current)
+        current = { start: sorted[i], end: sorted[i], dates: [sorted[i]] }
+      }
+    }
+    ranges.push(current)
+    return ranges
+  }, [selectedDates])
+
+  // Format grouped ranges for display
+  const formatDateRanges = () => {
+    if (groupedRanges.length === 0) return 'No dates selected'
+    return groupedRanges.map((r) => {
+      if (r.start === r.end) {
+        return formatDateDisplay(r.start)
+      }
+      return `${formatDateDisplay(r.start)} — ${formatDateDisplay(r.end)}`
+    }).join(', ')
+  }
+
+  // Flatten all selected dates into a single sorted array for API calls
+  const allSelectedDates = useMemo(() => {
+    return Array.from(selectedDates).sort()
+  }, [selectedDates])
 
   const handleOpenDatePicker = (e: React.MouseEvent<HTMLElement>) => {
-    setDateRange({ from: new Date(rangeStart), to: undefined })
     setDateAnchorEl(e.currentTarget)
   }
 
   const handleCloseDatePicker = () => {
     setDateAnchorEl(null)
-    if (dateRange?.from) {
-      setRangeStart(dayjs(dateRange.from).format('YYYY-MM-DD'))
-    }
-    if (dateRange?.to) {
-      setRangeEnd(dayjs(dateRange.to).format('YYYY-MM-DD'))
-    } else if (dateRange?.from) {
-      setRangeEnd(dayjs(dateRange.from).format('YYYY-MM-DD'))
-    }
   }
 
   const applyPreset = (daysBackStart: number, daysBackEnd: number) => {
-    const today = new Date()
-    const start = new Date(today)
-    start.setDate(today.getDate() - daysBackStart)
-    const end = new Date(today)
-    end.setDate(today.getDate() - daysBackEnd)
-    setDateRange({ from: start, to: end })
+    const now = new Date()
+    const dates = new Set<string>()
+    for (let i = daysBackStart; i >= daysBackEnd; i--) {
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
+      dates.add(toLocalDate(d))
+    }
+    setSelectedDates(dates)
   }
 
   const applyMonthPreset = (monthsBack: number) => {
-    const today = new Date()
-    const targetMonth = new Date(today.getFullYear(), today.getMonth() - monthsBack, 1)
-    const endOfTargetMonth = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 0)
-    setDateRange({ from: targetMonth, to: endOfTargetMonth })
+    const now = new Date()
+    const start = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1)
+    const end = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0)
+    const dates = new Set<string>()
+    const cur = new Date(start)
+    while (cur <= end) {
+      dates.add(toLocalDate(cur))
+      cur.setDate(cur.getDate() + 1)
+    }
+    setSelectedDates(dates)
   }
 
-  const summaryDate = rangeStart
-  const exportStart = rangeStart
-  const exportEnd = rangeEnd
+  const clearDates = () => setSelectedDates(new Set())
+
+  // Fetch daily-summary for each date and return both individual + merged
+  const fetchAndMergeDailySummaries = async (dates: string[], filter: string): Promise<{ merged: DailySummary; individual: DailySummary[] }> => {
+    const results = await Promise.all(
+      dates.map((d) =>
+        apiClient.get('/api/v2/admin/reports/daily-summary', {
+          params: { target_date: d, student_filter: filter },
+        }).then((r) => r.data as DailySummary)
+      )
+    )
+
+    // Filter to only selected sections for each individual result and recalculate totals
+    const individual = results.map((res) => {
+      const filteredSections = res.sections.filter((s) => selectedSections.includes(s.section_id))
+      const totalStudents = filteredSections.reduce((s, x) => s + x.total_students, 0)
+      const totalPresent = filteredSections.reduce((s, x) => s + x.present, 0)
+      return {
+        ...res,
+        sections: filteredSections,
+        total_students: totalStudents,
+        total_present: totalPresent,
+        total_absent: totalStudents - totalPresent,
+        overall_percentage: totalStudents > 0 ? (totalPresent / totalStudents) * 100 : 0,
+      }
+    })
+
+    // Merge all dates into one summary
+    const merged = { ...results[results.length - 1] }
+    merged.date = `${dates[0]}_to_${dates[dates.length - 1]}`
+
+    const sectionMap = new Map<string, DailySummary['sections'][0] & { days_counted: number }>()
+    for (const res of results) {
+      for (const sec of res.sections) {
+        if (!selectedSections.includes(sec.section_id)) continue
+        const existing = sectionMap.get(sec.section_id)
+        if (existing) {
+          // total_students is class size — keep it constant (take max)
+          existing.total_students = Math.max(existing.total_students, sec.total_students)
+          existing.present += sec.present
+          existing.absent += sec.absent
+          existing.sessions_count += sec.sessions_count
+          existing.days_counted += 1
+        } else {
+          sectionMap.set(sec.section_id, { ...sec, days_counted: 1 })
+        }
+      }
+    }
+
+    // Calculate percentage as average daily attendance rate
+    merged.sections = Array.from(sectionMap.values()).map((sec) => {
+      const { days_counted, ...sectionData } = sec
+      return {
+        ...sectionData,
+        percentage: sec.total_students > 0
+          ? (sec.present / sec.total_students / days_counted) * 100
+          : 0,
+      }
+    })
+
+    merged.total_students = merged.sections.reduce((s, x) => s + x.total_students, 0)
+    merged.total_present = merged.sections.reduce((s, x) => s + x.present, 0)
+    merged.total_absent = merged.sections.reduce((s, x) => s + x.absent, 0)
+    merged.overall_percentage = merged.total_students > 0
+      ? (merged.total_present / merged.total_students / dates.length) * 100
+      : 0
+
+    return { merged, individual }
+  }
+
+  useEffect(() => { setGenerated(false) }, [selectedDates, selectedSections, studentFilter, reportType])
 
   const departmentGroups = useMemo(() => {
     const groups: Record<string, SectionRecord[]> = {}
@@ -191,8 +298,12 @@ const Reports: React.FC = () => {
     setPreviewSection(sectionId)
     setLoadingDetails(true)
     try {
+      // Use the full range of selected dates for student details
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
       const res = await apiClient.get('/api/v2/admin/reports/student-details', {
-        params: { section_id: sectionId, start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
+        params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
       })
       setStudentDetails(res.data)
     } catch (err: any) {
@@ -204,27 +315,43 @@ const Reports: React.FC = () => {
 
   const loadPreview = useCallback(async () => {
     if (selectedSections.length === 0) { setError('Select at least one section'); return }
+    if (allSelectedDates.length === 0) { setError('Select at least one date'); return }
     setLoadingPreview(true)
     setError('')
+    setStudentDetails(null)
+    setPreviewSection('')
     try {
-      const summaryRes = await apiClient.get('/api/v2/admin/reports/daily-summary', {
-        params: { target_date: summaryDate, student_filter: studentFilter },
-      })
-      setDailySummary(summaryRes.data)
-      loadStudentDetailsFor(selectedSections[0])
+      // Fetch daily-summary for each selected date and merge
+      if (allSelectedDates.length > 30) {
+        setError('Maximum 30 dates allowed for summary reports.')
+        setLoadingPreview(false)
+        return
+      }
+      const { merged, individual } = await fetchAndMergeDailySummaries(allSelectedDates, studentFilter)
+      setDailySummary(merged)
+      setIndividualSummaries(individual)
+      setGenerated(true)
+      if (reportType === 'detail') {
+        loadStudentDetailsFor(selectedSections[0])
+      }
     } catch (err: any) {
       setError(err.response?.data?.detail || err.message || 'Failed to load data')
     } finally {
       setLoadingPreview(false)
     }
-  }, [selectedSections, summaryDate, exportStart, exportEnd, studentFilter])
+  }, [selectedSections, allSelectedDates, studentFilter, reportType])
 
   const handleDownload = async () => {
+    if (groupedRanges.length === 0) { setError('Select at least one date'); return }
     setDownloading(true)
     setError('')
     try {
+      // Excel export uses the full range (first start to last end)
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
       const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
-        params: { section_ids: selectedSections.join(','), start_date: exportStart, end_date: exportEnd, student_filter: studentFilter },
+        params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
         responseType: 'blob',
       })
       const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
@@ -232,8 +359,8 @@ const Reports: React.FC = () => {
       const a = document.createElement('a')
       a.href = url
       a.download = selectedSections.length === 1
-        ? `attendance_${selectedSections[0]}_${exportStart}_${exportEnd}.xlsx`
-        : `attendance_${selectedSections.length}_sections_${exportStart}_${exportEnd}.xlsx`
+        ? `attendance_${selectedSections[0]}_${startDate}_${endDate}.xlsx`
+        : `attendance_${selectedSections.length}_sections_${startDate}_${endDate}.xlsx`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -247,17 +374,56 @@ const Reports: React.FC = () => {
   }
 
   const getCopyText = () => {
-    if (!dailySummary) return ''
-    const filtered = dailySummary.sections.filter((s) => selectedSections.includes(s.section_id))
-    if (filtered.length === 0) return ''
-    const years = new Set(filtered.map((s) => getYearConfig(s.section_name).label))
-    const title = years.size === 1 ? `${Array.from(years)[0]} Attendance` : 'Attendance Summary'
-    const dateStr = new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students}`)
-    const tp = filtered.reduce((s, x) => s + x.present, 0)
-    const ts = filtered.reduce((s, x) => s + x.total_students, 0)
-    const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0'
-    return `${title}\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total Count : ${tp}/${ts} (${pct})*`
+    if (individualSummaries.length === 0) return ''
+    const dateStr = formatDateRanges()
+
+    if (individualSummaries.length === 1) {
+      // Single date — simple format
+      const day = individualSummaries[0]
+      const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
+      if (filtered.length === 0) return ''
+      const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`)
+      const tp = filtered.reduce((s, x) => s + x.present, 0)
+      const ts = filtered.reduce((s, x) => s + x.total_students, 0)
+      const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0'
+      return `Attendance Report\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total: ${tp}/${ts} (${pct}%)*`
+    }
+
+    // Multiple dates — per-day breakdown
+    const lines: string[] = []
+    lines.push(`Attendance Report (${individualSummaries.length} days)`)
+    lines.push('')
+    lines.push(`*Date Range: ${dateStr}*`)
+    lines.push('')
+
+    let grandPresent = 0
+    let grandTotal = 0
+
+    for (const day of individualSummaries) {
+      const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
+      const dayPresent = filtered.reduce((s, x) => s + x.present, 0)
+      const dayTotal = filtered.reduce((s, x) => s + x.total_students, 0)
+      grandPresent += dayPresent
+      grandTotal += dayTotal
+
+      const dayDate = formatDateDisplay(day.date)
+      lines.push(`📅 *${dayDate}*`)
+      for (const s of filtered) {
+        const notRec = s.sessions_count === 0 && s.present === 0 && s.absent === 0
+        if (notRec) {
+          lines.push(`  ${getShortSectionName(s.section_name)} - Not Recorded`)
+        } else {
+          lines.push(`  ${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`)
+        }
+      }
+      const dayPct = dayTotal > 0 ? ((dayPresent / dayTotal) * 100).toFixed(1) : '0'
+      lines.push(`  *Day Total: ${dayPresent}/${dayTotal} (${dayPct}%)*`)
+      lines.push('')
+    }
+
+    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal / individualSummaries.length) * 100).toFixed(1) : '0'
+    lines.push(`*Overall Average: ${avgPct}% (across ${individualSummaries.length} days)*`)
+    return lines.join('\n')
   }
 
   const handleCopy = () => {
@@ -275,8 +441,11 @@ const Reports: React.FC = () => {
   const filteredTotal = useMemo(() => {
     const present = filteredSections.reduce((s, x) => s + x.present, 0)
     const total = filteredSections.reduce((s, x) => s + x.total_students, 0)
-    return { present, total, pct: total > 0 ? ((present / total) * 100).toFixed(1) : '0' }
-  }, [filteredSections])
+    const days = Math.max(individualSummaries.length, 1)
+    // Average daily attendance rate
+    const pct = total > 0 ? ((present / total / days) * 100).toFixed(1) : '0'
+    return { present, total, pct, days }
+  }, [filteredSections, individualSummaries.length])
 
   const formatDateDisplay = (d: string) => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -312,9 +481,11 @@ const Reports: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '320px 1fr' }, gap: 3 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: generated ? '400px 1fr' : '320px 1fr' }, gap: generated ? 2 : 3, transition: 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)' }}>
         {/* Left Column: Filter Controls */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {!generated ? (
+            <>
           <Card
             sx={{
               p: 2.5,
@@ -333,7 +504,7 @@ const Reports: React.FC = () => {
             <Stack spacing={2.5}>
               <Box>
                 <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 1, fontSize: '0.72rem', letterSpacing: '0.04em' }}>
-                  DATE RANGE
+                  SELECT DATES
                 </Typography>
                 <Box
                   onClick={handleOpenDatePicker}
@@ -352,13 +523,11 @@ const Reports: React.FC = () => {
                   }}
                 >
                   <Calendar size={15} color={brandTeal} />
-                  <Typography sx={{ ml: 1, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {formatDateDisplay(rangeStart)}
+                  <Typography sx={{ ml: 1, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {selectedDates.size === 0 ? 'Select dates...' : `${selectedDates.size} day${selectedDates.size > 1 ? 's' : ''} selected`}
                   </Typography>
-                  <Box sx={{ width: 1, height: 16, bgcolor: border, mx: 1 }} />
-                  <Typography sx={{ mr: 0.5, fontSize: '0.82rem', fontWeight: 500, color: 'text.primary', flex: 1, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {formatDateDisplay(rangeEnd)}
-                  </Typography>
+                  <Chip label={selectedDates.size} size="small"
+                    sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
                 </Box>
 
                 <Dialog
@@ -390,16 +559,13 @@ const Reports: React.FC = () => {
                         bgcolor: headerBg
                       }}
                     >
-                      <Button variant="text" size="small" onClick={() => applyPreset(0, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
+                      <Button variant="text" size="small" onClick={() => setSelectedDates(new Set([today()]))} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(29, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 30 days</Button>
-                      <Button variant="text" size="small" onClick={() => {
-                        const today = new Date()
-                        setDateRange({ from: new Date(today.getFullYear(), today.getMonth(), 1), to: today })
-                      }} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Month to date</Button>
+                      <Button variant="text" size="small" onClick={() => applyMonthPreset(0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>This month</Button>
                       <Button variant="text" size="small" onClick={() => applyMonthPreset(1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last month</Button>
-                      <Button variant="text" size="small" onClick={() => applyPreset(180, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Full Semester</Button>
+                      <Button variant="text" size="small" onClick={clearDates} sx={{ justifyContent: 'flex-start', color: '#ef4444', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Clear All</Button>
                     </Box>
 
                     {/* Calendar */}
@@ -505,22 +671,22 @@ const Reports: React.FC = () => {
                       }}
                     >
                       <DayPicker
-                        mode="range"
-                        selected={dateRange}
-                        onSelect={(range) => {
-                          if (range?.from && !range?.to) {
-                            setDateRange({ from: range.from, to: undefined })
+                        mode="multiple"
+                        selected={selectedDatesArray}
+                        onSelect={(days) => {
+                          if (!days) {
+                            setSelectedDates(new Set())
                           } else {
-                            setDateRange(range)
+                            setSelectedDates(new Set(days.map((d) => toLocalDate(d))))
                           }
                         }}
-                        max={14}
+                        disabled={{ after: new Date() }}
                       />
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
                     <Button onClick={handleCloseDatePicker} variant="contained" size="small" sx={{ borderRadius: 2, fontWeight: 500, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}>
-                      Apply Range
+                      Done ({selectedDates.size} day{selectedDates.size !== 1 ? 's' : ''})
                     </Button>
                   </Box>
                 </Dialog>
@@ -560,9 +726,146 @@ const Reports: React.FC = () => {
           >
             {loadingPreview ? 'Generating...' : `Generate Report`}
           </Button>
+            </>
+          ) : (
+            dailySummary ? (
+            <Card
+              component={motion.div}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3 }}
+              sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}
+            >
+              <Box sx={{ px: 2.5, pt: 2, pb: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={{ width: 30, height: 30, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <CheckCircle2 size={16} color={brandTeal} />
+                  </Box>
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Attendance Summary</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
+                      {formatDateRanges()}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Button size="small" onClick={() => setGenerated(false)} sx={{ fontSize: '0.7rem', textTransform: 'none', color: brandTeal, fontWeight: 600, minWidth: 0 }}>
+                  Edit
+                </Button>
+              </Box>
+
+              <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                {/* Filter pills */}
+                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                  <Chip size="small" label={formatDateRanges()}
+                    sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.08), color: brandTeal, '& .MuiChip-label': { px: 0.75 } }} />
+                  <Chip size="small" label={studentFilter === 'active' ? 'Active' : studentFilter === 'detained' ? 'Detained' : 'All'}
+                    sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.08), color: '#6366f1', '& .MuiChip-label': { px: 0.75 } }} />
+                  <Chip size="small" label={`${selectedSections.length} sections`}
+                    sx={{ height: 22, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha('#f59e0b', 0.08), color: '#f59e0b', '& .MuiChip-label': { px: 0.75 } }} />
+                </Box>
+
+                {filteredSections.length === 0 ? (
+                  <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.78rem' }}>No attendance data found.</Alert>
+                ) : (
+                  <>
+                    {/* Section cards */}
+                    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1 }}>
+                      {filteredSections.map((sec) => {
+                        const isSelected = previewSection === sec.section_id
+                        const pct = sec.percentage
+                        return (
+                          <Box key={sec.section_id} onClick={() => reportType === 'detail' && loadStudentDetailsFor(sec.section_id)}
+                            sx={{
+                              p: 1.25, borderRadius: 1.5, cursor: 'pointer', position: 'relative', overflow: 'hidden',
+                              bgcolor: isSelected ? alpha(brandTeal, 0.06) : (isDark ? '#1a1a1a' : '#fafafa'),
+                              border: '1.5px solid', borderColor: isSelected ? brandTeal : alpha('#000', 0.06),
+                              transition: 'all 0.2s ease',
+                              '&:hover': { borderColor: brandTeal, transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(brandTeal, 0.08)}` },
+                            }}>
+                            {isSelected && <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, bgcolor: brandTeal }} />}
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? brandTeal : 'text.primary' }}>
+                                {getShortSectionName(sec.section_name)}
+                              </Typography>
+                              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: getPctColor(pct) }}>
+                                {pct}%
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ flex: 1, height: 3.5, borderRadius: 2, bgcolor: alpha('#000', 0.06), overflow: 'hidden' }}>
+                                <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
+                              </Box>
+                              <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                                {individualSummaries.length > 1
+                                  ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
+                                  : `${sec.present}/${sec.total_students}`
+                                }
+                              </Typography>
+                            </Box>
+                          </Box>
+                        )
+                      })}
+                    </Box>
+
+                    {/* Aggregate */}
+                    <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.03) : alpha(brandTeal, 0.04), border: `1px solid ${alpha(brandTeal, 0.15)}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Box>
+                        <Typography variant="caption" sx={{ color: brandTeal, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.6rem' }}>Aggregate</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem', mt: 0.1 }}>
+                          {filteredTotal.days > 1
+                            ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day of ${filteredTotal.total}`
+                            : `${filteredTotal.present} of ${filteredTotal.total} Present`
+                          }
+                        </Typography>
+                      </Box>
+                      <Typography sx={{ fontWeight: 800, fontSize: '1.3rem', color: getPctColor(parseFloat(filteredTotal.pct)) }}>
+                        {filteredTotal.pct}%
+                      </Typography>
+                    </Box>
+
+                    {/* Actions */}
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                      <Tooltip title={copiedId ? 'Copied!' : 'Copy Summary'}>
+                        <IconButton size="small" onClick={handleCopy}
+                          sx={{ width: 32, height: 32, borderRadius: 1.5, border: `1px solid ${border}`, color: 'text.secondary', '&:hover': { color: brandTeal, borderColor: brandTeal } }}>
+                          {copiedId ? <Check size={14} color={brandTeal} /> : <Copy size={14} />}
+                        </IconButton>
+                      </Tooltip>
+                      {reportType === 'summary' ? (
+                        <Button variant="contained" size="small" onClick={() => {
+                          generateAttendancePdf(individualSummaries).catch(console.error)
+                        }}
+                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                          PDF Report
+                        </Button>
+                      ) : (
+                        <Button variant="outlined" size="small" onClick={handleCopy}
+                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) } }}>
+                          {copiedId ? 'Copied!' : 'Copy Summary'}
+                        </Button>
+                      )}
+                    </Box>
+                  </>
+                )}
+              </Box>
+            </Card>
+            ) : loadingPreview ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+                <CircularProgress size={32} />
+              </Box>
+            ) : (
+              <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+                <Box sx={{ py: 8, textAlign: 'center' }}>
+                  <Eye size={28} color="#94a3b8" style={{ margin: '0 auto 8px' }} />
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>Select sections and generate a report</Typography>
+                </Box>
+              </Card>
+            )
+            )}
         </Box>
 
-        {/* Right Column: Section Selector */}
+        {/* Right Column */}
+        {!generated ? (
         <Card
           sx={{
             borderRadius: 2.5,
@@ -575,6 +878,39 @@ const Reports: React.FC = () => {
           }}
         >
           <CardContent sx={{ p: 2.5, flex: 1, display: 'flex', flexDirection: 'column' }}>
+            {/* Report Type Selector */}
+            <Box sx={{ mb: 2.5 }}>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 1, fontSize: '0.72rem', letterSpacing: '0.04em' }}>
+                REPORT TYPE
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box onClick={() => setReportType('summary')}
+                  sx={{
+                    flex: 1, p: 1.2, borderRadius: 2, cursor: 'pointer', textAlign: 'center',
+                    border: '1.5px solid', borderColor: reportType === 'summary' ? brandTeal : border,
+                    bgcolor: reportType === 'summary' ? alpha(brandTeal, 0.06) : 'transparent',
+                    transition: 'all 0.15s ease',
+                    '&:hover': { borderColor: brandTeal }
+                  }}>
+                  <FileText size={16} color={reportType === 'summary' ? brandTeal : 'text.secondary'} style={{ margin: '0 auto 4px' }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', color: reportType === 'summary' ? brandTeal : 'text.secondary' }}>Summary</Typography>
+                  <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>Section-level overview</Typography>
+                </Box>
+                <Box onClick={() => setReportType('detail')}
+                  sx={{
+                    flex: 1, p: 1.2, borderRadius: 2, cursor: 'pointer', textAlign: 'center',
+                    border: '1.5px solid', borderColor: reportType === 'detail' ? brandTeal : border,
+                    bgcolor: reportType === 'detail' ? alpha(brandTeal, 0.06) : 'transparent',
+                    transition: 'all 0.15s ease',
+                    '&:hover': { borderColor: brandTeal }
+                  }}>
+                  <Table2 size={16} color={reportType === 'detail' ? brandTeal : 'text.secondary'} style={{ margin: '0 auto 4px' }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', color: reportType === 'detail' ? brandTeal : 'text.secondary' }}>Detail</Typography>
+                  <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>Student-level records</Typography>
+                </Box>
+              </Box>
+            </Box>
+
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
                 Target Sections
@@ -683,197 +1019,112 @@ const Reports: React.FC = () => {
             </Box>
           </CardContent>
         </Card>
-      </Box>
-
-      {/* ── Results Section ──────────────────────────────────────────── */}
-      {dailySummary && (
-        <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <Card
-            sx={{
-              p: 3,
-              borderRadius: 2.5,
-              boxShadow: 'none',
-              border: '1px solid',
-              borderColor: border,
-              bgcolor: isDark ? '#121212' : '#ffffff',
-              mb: 3
-            }}
+        ) : (
+          <Box
+            component={motion.div}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+            sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
           >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5, flexWrap: 'wrap', gap: 1.5 }}>
-              <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  Attendance Summary Report
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem' }}>
-                  Target Date: {new Date(dailySummary.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-                  {rangeStart !== rangeEnd && ` — ${formatDateDisplay(rangeEnd)}`}
-                </Typography>
+            {loadingPreview && !dailySummary && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+                <CircularProgress size={36} />
               </Box>
-
-              <Stack direction="row" spacing={1.5}>
-                <Tooltip title={copiedId ? 'Copied!' : 'Copy Summary'}>
-                  <IconButton
-                    size="small"
-                    onClick={handleCopy}
-                    sx={{ borderRadius: 1.5, border: `1px solid ${border}`, color: 'text.secondary', '&:hover': { color: brandTeal, borderColor: brandTeal } }}
-                  >
-                    {copiedId ? <Check size={15} color={brandTeal} /> : <Copy size={15} />}
-                  </IconButton>
-                </Tooltip>
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
-                  onClick={handleDownload}
-                  disabled={downloading}
-                  sx={{ borderRadius: 2, px: 2.5, fontWeight: 500, fontSize: '0.8rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
-                >
-                  {isMobile ? 'Export' : 'Export Excel'}
-                </Button>
-              </Stack>
-            </Box>
-
-            {filteredSections.length === 0 ? (
-              <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.8rem' }}>No attendance data found for the selected sections.</Alert>
-            ) : (
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 1.5, mb: 2.5 }}>
-                {filteredSections.map((sec) => {
-                  const isSelected = previewSection === sec.section_id
-                  return (
-                    <Box
-                      key={sec.section_id}
-                      onClick={() => loadStudentDetailsFor(sec.section_id)}
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        p: 1.25,
-                        px: 1.5,
-                        borderRadius: 2,
-                        bgcolor: isSelected ? alpha(brandTeal, 0.08) : (isDark ? '#18181b' : '#f8fafc'),
-                        border: '1px solid',
-                        borderColor: isSelected ? brandTeal : border,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        '&:hover': { borderColor: brandTeal }
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', color: isSelected ? brandTeal : 'text.primary' }}>
-                          {getShortSectionName(sec.section_name)}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                          {sec.percentage}% Overall
-                        </Typography>
-                      </Box>
-                      <Chip
-                        label={`${sec.present} / ${sec.total_students}`}
-                        size="small"
-                        sx={{
-                          height: 20,
-                          fontSize: '0.68rem',
-                          fontWeight: 500,
-                          bgcolor: alpha('#10b981', 0.12),
-                          color: '#10b981',
-                          border: 'none'
-                        }}
-                      />
+            )}
+            {dailySummary && (
+              <>
+                {reportType === 'summary' ? (
+                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+                    <Box sx={{ p: 6, textAlign: 'center' }}>
+                      <FileText size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                        Summary report ready. Use the actions on the left to copy or download.
+                      </Typography>
                     </Box>
-                  )
-                })}
-              </Box>
-            )}
-
-            {filteredSections.length > 0 && (
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? '#18181b' : '#f8fafc', border: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '0.68rem' }}>
-                    Aggregate Cohort Attendance
-                  </Typography>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 0.25 }}>
-                    {filteredTotal.present} of {filteredTotal.total} Students Present
-                  </Typography>
-                </Box>
-                <Typography sx={{ fontWeight: 700, fontSize: '1.4rem', color: getPctColor(parseFloat(filteredTotal.pct)) }}>
-                  {filteredTotal.pct}%
-                </Typography>
-              </Box>
-            )}
-          </Card>
-
-          {loadingDetails && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-              <CircularProgress size={28} />
-            </Box>
-          )}
-
-          {!loadingDetails && studentDetails && (
-            <Card
-              sx={{
-                borderRadius: 2.5,
-                boxShadow: 'none',
-                border: '1px solid',
-                borderColor: border,
-                bgcolor: isDark ? '#121212' : '#ffffff',
-                overflow: 'hidden'
-              }}
-            >
-              <Box sx={{ p: 2, px: 2.5, borderBottom: '1px solid', borderColor: border, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                  Student Breakdown: {getShortSectionName(previewSection)}
-                </Typography>
-                <Chip
-                  label={`${studentDetails.students.length} Students`}
-                  size="small"
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 500, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none' }}
-                />
-              </Box>
-              <TableContainer sx={{ maxHeight: 480 }}>
-                <Table stickyHeader size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', bgcolor: headerBg, color: 'text.secondary', width: 40 }}>#</TableCell>
-                      <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap' }}>Roll Number</TableCell>
-                      <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap' }}>Full Name</TableCell>
-                      {studentDetails.dates.map((d) => (
-                        <TableCell key={d} sx={{ fontWeight: 600, fontSize: '0.72rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 40, p: 1 }}>
-                          {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
-                        </TableCell>
-                      ))}
-                      <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap' }}>Attended</TableCell>
-                      {rangeStart !== rangeEnd && (
-                        <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center' }}>%</TableCell>
-                      )}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {studentDetails.students.map((s, idx) => (
-                      <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
-                        <TableCell sx={{ color: 'text.secondary', fontSize: '0.74rem' }}>{idx + 1}</TableCell>
-                        <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{s.roll}</TableCell>
-                        <TableCell sx={{ fontWeight: 500, fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{s.name}</TableCell>
-                        {studentDetails.dates.map((d) => (
-                          <TableCell key={d} sx={{ textAlign: 'center', p: 1 }}>
-                            {s.daily[d] === 'present' ? <CheckCircle2 size={14} color="#10b981" />
-                              : s.daily[d] === 'absent' ? <UserX size={14} color="#ef4444" />
-                              : <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>-</Typography>}
-                          </TableCell>
-                        ))}
-                        <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', textAlign: 'center' }}>{s.present_days}</TableCell>
-                        {rangeStart !== rangeEnd && (
-                          <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', textAlign: 'center', color: getPctColor(s.percentage) }}>
-                            {s.percentage}%
-                          </TableCell>
+                  </Card>
+                ) : (
+                  <>
+                    {loadingDetails && (
+                      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+                        <CircularProgress size={32} />
+                      </Box>
+                    )}
+                    {!loadingDetails && !studentDetails && (
+                      <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+                        <Box sx={{ p: 6, textAlign: 'center' }}>
+                          <Eye size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+                          <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                            Click a section on the left to view student breakdown
+                          </Typography>
+                        </Box>
+                      </Card>
+                    )}
+                    {!loadingDetails && studentDetails && (
+                      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
+                        <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                              {getShortSectionName(previewSection)}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>Student Breakdown</Typography>
+                          </Box>
+                          <Chip label={`${studentDetails.students.length} students`} size="small"
+                            sx={{ height: 20, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+                        </Box>
+                        <TableContainer sx={{ maxHeight: 'calc(100vh - 200px)' }}>
+                          <Table stickyHeader size="small">
+                            <TableHead>
+                              <TableRow>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', width: 36, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>#</TableCell>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Roll</TableCell>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Name</TableCell>
+                                {studentDetails.dates.map((d) => (
+                                  <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 36, p: 0.75, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>
+                                    {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
+                                  </TableCell>
+                                ))}
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
+                                {allSelectedDates.length > 1 && <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>}
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {studentDetails.students.map((s, idx) => (
+                                <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 }, '&:hover': { bgcolor: alpha(brandTeal, 0.02) } }}>
+                                  <TableCell sx={{ color: 'text.secondary', fontSize: '0.72rem', py: 1 }}>{idx + 1}</TableCell>
+                                  <TableCell sx={{ fontWeight: 600, fontSize: '0.76rem', fontFamily: '"SF Mono", "Fira Code", monospace', whiteSpace: 'nowrap', py: 1 }}>{s.roll}</TableCell>
+                                  <TableCell sx={{ fontWeight: 500, fontSize: '0.78rem', whiteSpace: 'nowrap', py: 1 }}>{s.name}</TableCell>
+                                  {studentDetails.dates.map((d) => (
+                                    <TableCell key={d} sx={{ textAlign: 'center', p: 0.75, py: 1 }}>
+                                      {s.daily[d] === 'present' ? <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: alpha('#10b981', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><CheckCircle2 size={13} color="#10b981" /></Box>
+                                        : s.daily[d] === 'absent' ? <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><UserX size={13} color="#ef4444" /></Box>
+                                        : <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.7rem' }}>-</Typography>}
+                                    </TableCell>
+                                  ))}
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.76rem', textAlign: 'center', py: 1 }}>{s.present_days}</TableCell>
+                                  {allSelectedDates.length > 1 && <TableCell sx={{ fontWeight: 700, fontSize: '0.76rem', textAlign: 'center', color: getPctColor(s.percentage), py: 1 }}>{s.percentage}%</TableCell>}
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </TableContainer>
+                        {reportType === 'detail' && (
+                          <Box sx={{ p: 1.5, borderTop: `1px solid ${border}`, display: 'flex', gap: 1 }}>
+                            <Button variant="contained" size="small" startIcon={downloading ? <CircularProgress size={13} color="inherit" /> : <Download size={13} />} onClick={handleDownload} disabled={downloading}
+                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                              Download Excel
+                            </Button>
+                          </Box>
                         )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Card>
-          )}
-        </Box>
-      )}
+                      </Card>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </Box>
+        )}
+      </Box>
     </Box>
   )
 }

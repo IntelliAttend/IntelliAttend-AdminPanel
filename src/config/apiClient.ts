@@ -22,7 +22,9 @@ import { auth } from './firebase';
 // call would hit the SPA's own domain and silently return index.html.
 // This assertion catches misconfigured deploys at build time, not runtime.
 const RAW_URL = import.meta.env.VITE_API_BASE_URL;
-const BASE_URL = (RAW_URL && RAW_URL.trim() !== '') ? RAW_URL : '';
+// In dev mode with Vite proxy, BASE_URL can be empty — requests go through
+// the proxy defined in vite.config.ts which forwards /api to the real backend.
+const BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL : '';
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
