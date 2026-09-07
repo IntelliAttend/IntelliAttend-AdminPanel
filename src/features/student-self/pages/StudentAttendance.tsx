@@ -72,13 +72,16 @@ const StudentAttendance = () => {
     return { year: d.getFullYear(), month: d.getMonth() }
   })
 
-  // Reset calendar month when a new course is selected
-  useMemo(() => {
+  // Reset calendar month when a new course is selected (adjust state during render)
+  const calendarResetKey = `${selectedCourse || 'none'}|${earliestAttendanceDate.getTime()}`
+  const [prevCalendarResetKey, setPrevCalendarResetKey] = useState(calendarResetKey)
+  if (prevCalendarResetKey !== calendarResetKey) {
+    setPrevCalendarResetKey(calendarResetKey)
     if (selectedCourse) {
       const d = earliestAttendanceDate
       setCalendarMonth({ year: d.getFullYear(), month: d.getMonth() })
     }
-  }, [selectedCourse, earliestAttendanceDate])
+  }
 
   // Build calendar grid for the current month
   const calendarGrid = useMemo(() => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogContent, DialogActions,
@@ -54,7 +54,10 @@ const FacultyLeave = () => {
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
 
   // Apply Form State
-  const [leaveType, setLeaveType] = useState('')
+  const [leaveType, setLeaveType] = useState(() => {
+    const first = Object.keys(LEAVE_TYPE_LABELS)[0] ?? ''
+    return first
+  })
   const [reason, setReason] = useState('')
   const [substituteId, setSubstituteId] = useState('')
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
@@ -62,12 +65,6 @@ const FacultyLeave = () => {
     to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
   }))
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!leaveType && leaveTypeOptions.length > 0) {
-      setLeaveType(leaveTypeOptions[0].code)
-    }
-  }, [leaveType, leaveTypeOptions])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'

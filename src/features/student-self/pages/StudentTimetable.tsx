@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Chip, Stack, CircularProgress, Table, TableHead, TableBody,
   TableRow, TableCell, TableContainer, Paper, Dialog, DialogTitle, DialogContent,
@@ -7,7 +7,7 @@ import {
 import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, BookOpen, Maximize2, X, Info } from 'lucide-react'
 import { useStudentTimetable } from '../hooks/useStudent'
 import { getSubjectShortName } from '@shared/lib/subjectUtils'
-import apiClient from '@config/apiClient'
+import { useSlotDefinitions } from '@features/classes/hooks/useSlotDefinitions'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DAYS_SHORT: Record<string, string> = { Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU', Friday: 'FRI', Saturday: 'SAT' }
@@ -22,17 +22,6 @@ const getWeekStart = (date: Date) => {
 }
 
 const formatTime = (t: string) => t?.slice(0, 5) || '--:--'
-
-interface SlotDef {
-  id: number
-  period_number: number
-  period_name: string
-  start: string
-  end: string
-  is_break: boolean
-  slot_type: string
-  sort_order: number
-}
 
 interface PeriodHeader {
   name: string
@@ -78,21 +67,8 @@ const StudentTimetable = () => {
   const [weekStart, setWeekStart] = useState(getWeekStart(new Date()))
   const { data: slots, isLoading } = useStudentTimetable(weekStart)
   const [detailSlot, setDetailSlot] = useState<SlotDetail | null>(null)
-  const [slotDefinitions, setSlotDefinitions] = useState<SlotDef[]>([])
+  const { slots: slotDefinitions } = useSlotDefinitions()
   const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
-
-  const fetchSlotDefinitions = useCallback(async () => {
-    try {
-      const { data } = await apiClient.get('/api/v1/admin/slot-definitions')
-      setSlotDefinitions(data?.slots || [])
-    } catch (err) {
-      console.error('Error fetching slot definitions:', err)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchSlotDefinitions()
-  }, [fetchSlotDefinitions])
 
   // Build PERIOD_HEADERS from slot definitions, falling back to hardcoded values
   const PERIOD_HEADERS = useMemo(() => {

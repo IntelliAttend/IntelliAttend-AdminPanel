@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   Box, Typography, Card, Chip, Grid, LinearProgress, Skeleton, CircularProgress,
@@ -356,18 +356,22 @@ const FacultyCourseReport = () => {
     return map
   }, [details])
 
-  const [calendarMonth, setCalendarMonth] = useState(() => {
+  const getCurrentMonth = () => {
     const now = new Date()
     return {
       year: now.getFullYear(),
       month: now.getMonth(),
     }
-  })
+  }
 
-  useEffect(() => {
-    const now = new Date()
-    setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() })
-  }, [courseId, sectionId])
+  const [calendarMonth, setCalendarMonth] = useState(getCurrentMonth)
+
+  const courseKey = `${courseId}-${sectionId}`
+  const [prevCourseKey, setPrevCourseKey] = useState(courseKey)
+  if (prevCourseKey !== courseKey) {
+    setPrevCourseKey(courseKey)
+    setCalendarMonth(getCurrentMonth())
+  }
 
   const calendarGrid = useMemo(() => {
     const { year, month } = calendarMonth
