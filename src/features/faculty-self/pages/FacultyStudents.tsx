@@ -7,18 +7,36 @@ import {
 } from '@mui/material'
 import { Search, Users, Mail, Phone, AlertTriangle, X, Send, PhoneCall, User } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultyStudents } from '../hooks/useFaculty'
+import { useFacultyStudents, useFacultyProfile } from '../hooks/useFaculty'
 import type { FacultyStudent } from '../types'
 import { CircleProgress } from '@/components/ui/circle-progress'
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
+const CURRENT_YEAR = new Date().getFullYear()
+
+const formatSectionLabel = (sectionId: string | null | undefined): string => {
+  if (!sectionId) return '—'
+  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
+  if (!m) return sectionId
+  const [, name, yearStr] = m
+  const gradYear = Number(yearStr)
+  const studyYear = CURRENT_YEAR - gradYear + 4
+  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
+  return sectionId
+}
 
 const FacultyStudents = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { data: students = [], isLoading } = useFacultyStudents()
+  const { data: profile } = useFacultyProfile()
+
+  const facultyName = profile?.profile?.name || profile?.name || profile?.full_name || 'Faculty'
+  const facultyEmail = profile?.profile?.email || profile?.email || ''
+  const facultyDepartment = profile?.profile?.department || profile?.department || ''
 
   const [search, setSearch] = useState('')
   const [filterSection, setFilterSection] = useState('all')
-  const [filterCourse, setFilterCourse] = useState('all')
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [mailStudent, setMailStudent] = useState<FacultyStudent | null>(null)
@@ -30,20 +48,20 @@ const FacultyStudents = () => {
   const handleOpenEmailDialog = (s: FacultyStudent) => {
     setMailStudent(s)
     setEmailSubject(`Academic Attendance Notice — ${s.course_code}`)
-    setEmailBody(`Dear ${s.name},\n\nThis is an official notice regarding your attendance record for course ${s.course_code} (${s.section_id}). Your current recorded attendance is ${s.attendance_pct?.toFixed(1) || '0.0'}%.\n\nPlease ensure your regular attendance in upcoming sessions to fulfill institutional requirements.\n\nRegards,\nDr. M. Sai Krishna\nDepartment of Computer Science & Engineering\nMRCET Hyderabad`)
+    setEmailBody(`Dear ${s.name},\n\nThis is an official notice regarding your attendance record for course ${s.course_code} (${s.section_id}). Your current recorded attendance is ${s.attendance_pct?.toFixed(1) || '0.0'}%.\n\nPlease ensure your regular attendance in upcoming sessions to fulfill institutional requirements.\n\nRegards,\n${facultyName}${facultyDepartment ? '\n' + facultyDepartment : ''}`)
   }
 
   const handleApplyTemplate = (type: 'warning' | 'meeting' | 'assignment') => {
     if (!mailStudent) return
     if (type === 'warning') {
       setEmailSubject(`URGENT: Low Attendance Defaulter Warning — ${mailStudent.course_code}`)
-      setEmailBody(`Dear ${mailStudent.name},\n\nYour attendance in ${mailStudent.course_code} (${mailStudent.section_id}) has fallen below the mandatory 75% threshold (Current: ${mailStudent.attendance_pct?.toFixed(1)}%).\n\nYou are advised to meet the undersigned during faculty counseling hours immediately to avoid exam hall ticket withholding.\n\nRegards,\nDr. M. Sai Krishna\nDepartment of CSE`)
+      setEmailBody(`Dear ${mailStudent.name},\n\nYour attendance in ${mailStudent.course_code} (${mailStudent.section_id}) has fallen below the mandatory 75% threshold (Current: ${mailStudent.attendance_pct?.toFixed(1)}%).\n\nYou are advised to meet the undersigned during faculty counseling hours immediately to avoid exam hall ticket withholding.\n\nRegards,\n${facultyName}${facultyDepartment ? '\n' + facultyDepartment : ''}`)
     } else if (type === 'meeting') {
       setEmailSubject(`Faculty Counseling Appointment — ${mailStudent.course_code}`)
-      setEmailBody(`Dear ${mailStudent.name},\n\nPlease report to the CSE Department Faculty Room (Tech Block 3, Room 402) on Thursday between 03:00 PM and 04:00 PM for an academic performance counseling session.\n\nRegards,\nDr. M. Sai Krishna`)
+      setEmailBody(`Dear ${mailStudent.name},\n\nPlease report to the Faculty Office for an academic performance counseling session.\n\nRegards,\n${facultyName}`)
     } else {
       setEmailSubject(`Lab Assignment & Submission Notice — ${mailStudent.course_code}`)
-      setEmailBody(`Dear ${mailStudent.name},\n\nThis is a reminder to submit pending lab observation records and code assignments for ${mailStudent.course_code} before this Friday 05:00 PM.\n\nRegards,\nDr. M. Sai Krishna`)
+      setEmailBody(`Dear ${mailStudent.name},\n\nThis is a reminder to submit pending lab observation records and code assignments for ${mailStudent.course_code}.\n\nRegards,\n${facultyName}`)
     }
   }
 
@@ -57,10 +75,10 @@ const FacultyStudents = () => {
       id: `notice-${Date.now()}`,
       student_email: recipientEmail,
       student_name: recipientName,
-      sender_name: 'Dr. M. Sai Krishna',
-      sender_email: 'm_sai_krishna@mrcet.ac.in',
-      sender_role: 'Associate Professor (CSE)',
-      course_code: mailStudent.course_code || 'CS401',
+      sender_name: facultyName,
+      sender_email: facultyEmail,
+      sender_role: profile?.role || 'Faculty',
+      course_code: mailStudent.course_code || '',
       subject: emailSubject,
       message: emailBody,
       sent_at: 'Just now',
@@ -84,15 +102,10 @@ const FacultyStudents = () => {
     return [...new Set(students.map((c) => c.section_id))].sort()
   }, [students])
 
-  const courses = useMemo(() => {
-    return [...new Set(students.map((c) => c.course_code))].sort()
-  }, [students])
-
   const filtered = useMemo(() => {
     if (!students) return []
     return students.filter((s) => {
       if (filterSection !== 'all' && s.section_id !== filterSection) return false
-      if (filterCourse !== 'all' && s.course_code !== filterCourse) return false
       if (search) {
         const q = search.toLowerCase()
         return (
@@ -104,7 +117,7 @@ const FacultyStudents = () => {
       }
       return true
     })
-  }, [students, filterSection, filterCourse, search])
+  }, [students, filterSection, search])
 
   const paged = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
 
@@ -207,18 +220,6 @@ const FacultyStudents = () => {
             <MenuItem value="all">All Sections</MenuItem>
             {sections.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
           </TextField>
-
-          <TextField
-            select
-            size="small"
-            value={filterCourse}
-            onChange={(e) => { setFilterCourse(e.target.value); setPage(0) }}
-            sx={{ minWidth: 140 }}
-            slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}
-          >
-            <MenuItem value="all">All Courses</MenuItem>
-            {courses.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-          </TextField>
         </Box>
       </Card>
 
@@ -306,34 +307,19 @@ const FacultyStudents = () => {
 
                     {/* Enrollment */}
                     <TableCell sx={{ py: 1.5 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Chip
-                          label={s.section_id}
-                          size="small"
-                          sx={{
-                            height: 22,
-                            fontSize: '0.7rem',
-                            fontWeight: 600,
-                            borderRadius: 1,
-                            bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
-                            color: 'text.secondary',
-                            border: 'none'
-                          }}
-                        />
-                        <Chip
-                          label={s.course_code}
-                          size="small"
-                          sx={{
-                            height: 22,
-                            fontSize: '0.7rem',
-                            fontWeight: 600,
-                            borderRadius: 1,
-                            bgcolor: isDark ? alpha(theme.palette.primary.main, 0.1) : alpha(theme.palette.primary.main, 0.06),
-                            color: 'primary.main',
-                            border: 'none'
-                          }}
-                        />
-                      </Box>
+                      <Chip
+                        label={formatSectionLabel(s.section_id)}
+                        size="small"
+                        sx={{
+                          height: 22,
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          borderRadius: 1,
+                          bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+                          color: 'text.secondary',
+                          border: 'none'
+                        }}
+                      />
                     </TableCell>
 
                     {/* Overall Attendance */}
@@ -454,7 +440,7 @@ const FacultyStudents = () => {
                   />
                 </Box>
                 <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
-                  <strong>From:</strong> Dr. M. Sai Krishna &lt;m_sai_krishna@mrcet.ac.in&gt; (Faculty)
+                  <strong>From:</strong> {facultyName} {facultyEmail ? `<${facultyEmail}>` : ''} (Faculty)
                 </Typography>
               </Box>
 

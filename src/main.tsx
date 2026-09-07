@@ -2,14 +2,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import './config/mockApi'
+// import './config/mockApi'  // disabled — using real API
 
 import { BrowserRouter } from 'react-router-dom'
 
-if (!localStorage.getItem('ia_admin_user')) {
-  localStorage.setItem('ia_admin_user', JSON.stringify({ uid: 'mock-user', email: 'admin@test.com' }));
-  localStorage.setItem('ia_admin_role', 'admin');
-  localStorage.setItem('ia_admin_token', 'mock-token');
+// Clear stale mock token — forces real Firebase login
+if (localStorage.getItem('ia_admin_token') === 'mock-token') {
+  localStorage.removeItem('ia_admin_user')
+  localStorage.removeItem('ia_admin_role')
+  localStorage.removeItem('ia_admin_token')
+  localStorage.removeItem('ia_admin_avatar')
+  localStorage.removeItem('ia_admin_permissions')
 }
 
 createRoot(document.getElementById('root')!).render(

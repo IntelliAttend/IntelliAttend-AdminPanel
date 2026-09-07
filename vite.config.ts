@@ -24,6 +24,11 @@ export default defineConfig({
         changeOrigin: true,
         secure: true,
       },
+      '/ws': {
+        target: 'wss://api.intelliattend.app',
+        ws: true,
+        secure: true,
+      },
     },
   },
 })

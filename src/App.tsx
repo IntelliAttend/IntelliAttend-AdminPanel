@@ -58,12 +58,12 @@ import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
+import FacultySessionDetail from '@features/faculty-self/pages/FacultySessionDetail'
 import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
 import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
 import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseReport'
 import FacultyReports from '@features/faculty-self/pages/FacultyReports'
 import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
-import FacultyActivities from '@features/faculty-self/pages/FacultyActivities'
 import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
@@ -415,13 +415,13 @@ function App() {
                 <Route path="attendance"        element={<FacultyAttendance />} />
                 <Route path="attendance/:courseId/:sectionId" element={<FacultyCourseReport />} />
                 <Route path="sessions"          element={<FacultySessions />} />
+                <Route path="sessions/:sessionId" element={<FacultySessionDetail />} />
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
                 <Route path="curriculum"        element={<Curriculum />} />
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
                 <Route path="notifications"     element={<FacultyNotifications />} />
                 <Route path="leave"             element={<FacultyLeave />} />
-                <Route path="activities"        element={<FacultyActivities />} />
                 <Route path="settings"          element={<Settings />} />
                 <Route path="profile"           element={<Profile />} />
                 {/*
@@ -444,6 +444,7 @@ function App() {
                 <Route path="leave"              element={<StudentLeave />} />
                 <Route path="notifications"      element={<StudentNotifications />} />
                 <Route path="progress"           element={<StudentProgress />} />
+                <Route path="settings"           element={<Settings />} />
               </Route>
 
               {/* ── HOD (Head of Department) ─────────────────────────────── */}

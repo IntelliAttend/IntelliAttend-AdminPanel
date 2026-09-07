@@ -27,7 +27,6 @@ const SmartBoardDetail: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const border = tokens.getBorder(isDark, alpha);
-  const headerBg = tokens.getHeaderBg(isDark);
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { boardId } = useParams<{ boardId: string }>();
   const navigate = useNavigate();
@@ -209,52 +208,6 @@ const SmartBoardDetail: React.FC = () => {
   };
 
   // ─── Reusable Section Card ──────────────────────────────────────────────────
-  const SectionCard: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode; sx?: any }> = ({ title, icon, children, sx }) => (
-    <Card sx={{ ...tokens.card, borderColor: border, overflow: 'hidden', ...sx }}>
-      <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 1.75, borderBottom: `1px solid ${border}`, bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box sx={{
-          width: 28, height: 28, borderRadius: 1.5,
-          bgcolor: alpha(brandTeal, 0.1), color: brandTeal,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          '& > svg': { width: 15, height: 15 },
-        }}>
-          {icon}
-        </Box>
-        <Typography variant="subtitle1" sx={{ ...tokens.sectionTitle, fontSize: { xs: '0.88rem', sm: '0.92rem' } }}>
-          {title}
-        </Typography>
-      </Box>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        {children}
-      </Box>
-    </Card>
-  );
-
-  // ─── Metric Pill ────────────────────────────────────────────────────────────
-  const MetricPill: React.FC<{ icon: React.ReactNode; value: string; label: string; color: string }> = ({ icon, value, label, color }) => (
-    <Paper elevation={0} sx={{
-      p: 1.75, textAlign: 'center', borderRadius: 2,
-      border: `1px solid ${border}`, bgcolor: isDark ? '#18181b' : '#fafafa',
-      transition: 'all 0.15s ease',
-      '&:hover': { borderColor: color, bgcolor: alpha(color, 0.04) },
-    }}>
-      <Box sx={{
-        width: 32, height: 32, borderRadius: 1.5, mx: 'auto', mb: 1,
-        bgcolor: alpha(color, 0.1), color,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        '& > svg': { width: 16, height: 16 },
-      }}>
-        {icon}
-      </Box>
-      <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '1rem', sm: '1.15rem' }, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
-        {value}
-      </Typography>
-      <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-        {label}
-      </Typography>
-    </Paper>
-  );
-
   return (
     <Box
       component={motion.div}
@@ -386,7 +339,7 @@ const SmartBoardDetail: React.FC = () => {
                     <ListItemIcon><Upload size={16} /></ListItemIcon>
                     <ListItemText>{triggerUpdateMutation.isPending ? 'Pushing...' : 'Push Update'}</ListItemText>
                   </MenuItem>
-                  <MenuItem onClick={() => { setMoreAnchorEl(null); board.is_active ? setDisableDialog(true) : handleToggleStatus(); }} disabled={toggleStatusMutation.isPending}>
+                  <MenuItem onClick={() => { setMoreAnchorEl(null); if (board.is_active) { setDisableDialog(true) } else { handleToggleStatus() } }} disabled={toggleStatusMutation.isPending}>
                     <ListItemIcon>{board.is_active ? <ShieldOff size={16} /> : <ShieldCheck size={16} />}</ListItemIcon>
                     <ListItemText>{board.is_active ? 'Disable' : 'Enable'}</ListItemText>
                   </MenuItem>
@@ -776,6 +729,62 @@ const SmartBoardDetail: React.FC = () => {
 };
 
 // ─── Helper Components ───────────────────────────────────────────────────────
+
+const SectionCard: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode; sx?: any }> = ({ title, icon, children, sx }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const border = tokens.getBorder(isDark, alpha);
+  const headerBg = tokens.getHeaderBg(isDark);
+  return (
+    <Card sx={{ ...tokens.card, borderColor: border, overflow: 'hidden', ...sx }}>
+      <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 1.75, borderBottom: `1px solid ${border}`, bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{
+          width: 28, height: 28, borderRadius: 1.5,
+          bgcolor: alpha(brandTeal, 0.1), color: brandTeal,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          '& > svg': { width: 15, height: 15 },
+        }}>
+          {icon}
+        </Box>
+        <Typography variant="subtitle1" sx={{ ...tokens.sectionTitle, fontSize: { xs: '0.88rem', sm: '0.92rem' } }}>
+          {title}
+        </Typography>
+      </Box>
+      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
+        {children}
+      </Box>
+    </Card>
+  );
+};
+
+const MetricPill: React.FC<{ icon: React.ReactNode; value: string; label: string; color: string }> = ({ icon, value, label, color }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const border = tokens.getBorder(isDark, alpha);
+  return (
+    <Paper elevation={0} sx={{
+      p: 1.75, textAlign: 'center', borderRadius: 2,
+      border: `1px solid ${border}`, bgcolor: isDark ? '#18181b' : '#fafafa',
+      transition: 'all 0.15s ease',
+      '&:hover': { borderColor: color, bgcolor: alpha(color, 0.04) },
+    }}>
+      <Box sx={{
+        width: 32, height: 32, borderRadius: 1.5, mx: 'auto', mb: 1,
+        bgcolor: alpha(color, 0.1), color,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        '& > svg': { width: 16, height: 16 },
+      }}>
+        {icon}
+      </Box>
+      <Typography variant="h6" sx={{ fontWeight: 700, fontSize: { xs: '1rem', sm: '1.15rem' }, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
+        {value}
+      </Typography>
+      <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        {label}
+      </Typography>
+    </Paper>
+  );
+};
 
 const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>{children}</Box>

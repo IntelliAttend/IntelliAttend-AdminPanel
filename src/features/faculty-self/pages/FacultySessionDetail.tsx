@@ -1,0 +1,389 @@
+import { useState, useMemo } from 'react'
+import {
+  Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
+  Grid, IconButton, Tooltip, LinearProgress,
+} from '@mui/material'
+import {
+  ArrowLeft, BookOpen, User, MapPin, Users, GraduationCap,
+  Copy, Check, UserCheck, UserX,
+} from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
+import type { AttendanceRecord } from '../types'
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
+const CURRENT_YEAR = new Date().getFullYear()
+
+const formatSectionLabel = (sectionId: string | null | undefined): string => {
+  if (!sectionId) return '—'
+  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
+  if (!m) return sectionId
+  const [, name, yearStr] = m
+  const gradYear = Number(yearStr)
+  const studyYear = CURRENT_YEAR - gradYear + 4
+  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
+  return sectionId
+}
+
+const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
+  ACTIVE:   { color: '#10B981', bg: 'rgba(16,185,129,0.12)' },
+  IGNITING: { color: '#F59E0B', bg: 'rgba(245,158,11,0.12)' },
+  CLOSED:   { color: '#64748b', bg: 'rgba(100,116,139,0.10)' },
+  EXPIRED:  { color: '#EF4444', bg: 'rgba(239,68,68,0.12)' },
+}
+
+const FacultySessionDetail = () => {
+  const { sessionId } = useParams<{ sessionId: string }>()
+  const navigate = useNavigate()
+  const brandTeal = '#0d9488'
+  const [copiedType, setCopiedType] = useState<string | null>(null)
+
+  const { data: profile } = useFacultyProfile()
+  const { data: timetable = [] } = useFacultyTimetable()
+  const { data: sessionHistory, isLoading: historyLoading } = useFacultySessionHistory(200, 0)
+  const { data: attendanceSummary, isLoading: attLoading } = useFacultyAttendanceSummary(sessionId || '')
+
+  const rawSessions: any[] = sessionHistory?.sessions || []
+
+  const timetableLookup = useMemo(() => {
+    const map = new Map<string, { subject_name: string; room_id: string | null }>()
+    for (const slot of timetable as any[]) {
+      map.set(`${slot.course_code}__${slot.section_id}`, {
+        subject_name: slot.subject_name,
+        room_id: slot.room_id,
+      })
+    }
+    return map
+  }, [timetable])
+
+  const session = useMemo(() => {
+    if (!sessionId) return null
+    const found = rawSessions.find((s: any) => s.id === sessionId)
+    if (!found) return null
+    const key = `${found.course_code}__${found.section_id}`
+    const tt = timetableLookup.get(key)
+    return {
+      ...found,
+      subject_name: tt?.subject_name || found.course_code,
+      room_id: found.room_id ?? tt?.room_id ?? null,
+    }
+  }, [sessionId, rawSessions, timetableLookup])
+
+  const isLoading = historyLoading || attLoading
+  const summary = attendanceSummary as any
+
+  const presentRecords = useMemo(() => {
+    if (!summary?.records) return []
+    return (summary.records as AttendanceRecord[])
+      .filter((r) => r.status === 'present')
+      .sort((a, b) => (a.roll_number || a.student_id || '').localeCompare(b.roll_number || b.student_id || ''))
+  }, [summary])
+
+  const absentRecords = useMemo(() => {
+    if (!summary?.records) return []
+    return (summary.records as AttendanceRecord[])
+      .filter((r) => r.status === 'absent')
+      .sort((a, b) => (a.roll_number || a.student_id || '').localeCompare(b.roll_number || b.student_id || ''))
+  }, [summary])
+
+  const presentCount = summary?.present ?? 0
+  const absentCount = summary?.absent ?? 0
+  const totalStudents = summary?.total_students ?? (presentCount + absentCount)
+  const presentPct = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
+
+  const getRollDisplay = (r: AttendanceRecord) => {
+    const roll = r.roll_number || r.student_id || ''
+    const isLateral = roll.toUpperCase().includes('N35')
+    const digits = roll.slice(-2)
+    return isLateral ? `Le-${digits}` : digits
+  }
+
+  const copyList = (type: 'present' | 'absent' | 'all') => {
+    if (!session) return
+    const sessionDate = session.started_at
+      ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : 'N/A'
+    const section = formatSectionLabel(session.section_id)
+
+    const lines = [`${session.subject_name} (${session.course_code})`, section, sessionDate, '']
+
+    if (type === 'all' || type === 'absent') {
+      const rolls = absentRecords.map(getRollDisplay)
+      lines.push(`Absentees :  ${rolls.join(', ')}`)
+      lines.push('')
+    }
+    if (type === 'all' || type === 'present') {
+      const rolls = presentRecords.map(getRollDisplay)
+      lines.push(`Present :  ${rolls.join(', ')}`)
+      lines.push('')
+    }
+
+    lines.push(`Absent : ${absentRecords.length}`)
+    lines.push(`Present : ${presentRecords.length}`)
+    lines.push(`Total : ${presentRecords.length + absentRecords.length}`)
+
+    navigator.clipboard.writeText(lines.join('\n')).then(() => {
+      setCopiedType(type)
+      setTimeout(() => setCopiedType(null), 2000)
+    })
+  }
+
+  if (isLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  if (!session && !historyLoading) {
+    return (
+      <Box sx={{ p: 4 }}>
+        <Button variant="text" startIcon={<ArrowLeft size={18} />} onClick={() => navigate(-1)} sx={{ mb: 3 }}>
+          Back to Sessions
+        </Button>
+        <Alert severity="error">Session not found</Alert>
+      </Box>
+    )
+  }
+
+  if (!session) return null
+
+  const statusInfo = STATUS_COLORS[session.status?.toUpperCase()] || STATUS_COLORS.CLOSED
+
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      {/* Header */}
+      <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
+              <ArrowLeft size={24} />
+            </IconButton>
+            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <BookOpen size={24} color="#fff" />
+            </Box>
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.subject_name || session.course_code}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {formatSectionLabel(session.section_id)} &bull; {session.course_code}
+              </Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Chip
+              label={session.status?.toUpperCase() === 'ACTIVE' ? 'Live' : session.status?.toUpperCase() === 'CLOSED' ? 'Completed' : session.status}
+              size="medium"
+              sx={{ fontWeight: 700, textTransform: 'capitalize', color: statusInfo.color, bgcolor: statusInfo.bg, border: 'none' }}
+            />
+            <Chip label={session.session_type || 'Lecture'} variant="outlined" size="medium" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
+          </Stack>
+        </Box>
+      </Box>
+
+      {/* Content */}
+      <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+        <Grid container spacing={3}>
+          {/* Session Information */}
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <BookOpen size={20} color={brandTeal} /> Session Information
+              </Typography>
+              <InfoTable>
+                <InfoRow label="Session ID" value={session.id} />
+                <InfoRow label="Course" value={`${session.subject_name || session.course_code} (${session.course_code})`} />
+                <InfoRow label="Section" value={formatSectionLabel(session.section_id)} />
+                <InfoRow label="Status" value={<Chip label={session.status} size="small" sx={{ fontWeight: 600, color: statusInfo.color, bgcolor: statusInfo.bg, border: 'none' }} />} />
+                <InfoRow label="Session Type" value={session.session_type || 'Lecture'} />
+              </InfoTable>
+            </Card>
+          </Grid>
+
+          {/* Faculty Details */}
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <User size={20} color={brandTeal} /> Faculty Details
+              </Typography>
+              <InfoTable>
+                <InfoRow label="Name" value={(profile as any)?.profile?.name || profile?.name || profile?.full_name || '-'} />
+                <InfoRow label="Email" value={(profile as any)?.profile?.email || (profile as any)?.email || '-'} />
+              </InfoTable>
+            </Card>
+          </Grid>
+
+          {/* Room & Schedule */}
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card sx={{ p: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <MapPin size={20} color={brandTeal} /> Room & Schedule
+              </Typography>
+              <InfoTable>
+                <InfoRow label="Room" value={session.room_id || '-'} />
+                <InfoRow label="Started At" value={session.started_at ? new Date(session.started_at).toLocaleString() : '-'} />
+                <InfoRow label="Ended At" value={session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'} />
+              </InfoTable>
+            </Card>
+          </Grid>
+
+          {/* Attendance Summary */}
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card sx={{ p: 3, borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Users size={20} color={brandTeal} /> Attendance Summary
+              </Typography>
+              <Stack spacing={2}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Present</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>{presentCount}</Typography>
+                    <Tooltip title={copiedType === 'present' ? 'Copied!' : 'Copy present list'}>
+                      <IconButton size="small" onClick={() => copyList('present')}>
+                        {copiedType === 'present' ? <Check size={16} color="#16A34A" /> : <Copy size={16} color="#A8A29E" />}
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Absent</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>{absentCount}</Typography>
+                    <Tooltip title={copiedType === 'absent' ? 'Copied!' : 'Copy absent list'}>
+                      <IconButton size="small" onClick={() => copyList('absent')}>
+                        {copiedType === 'absent' ? <Check size={16} color="#DC2626" /> : <Copy size={16} color="#A8A29E" />}
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Total</Typography>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>{totalStudents}</Typography>
+                </Box>
+                <Box sx={{ mt: 1 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                    <Typography variant="caption" color="text.secondary">Attendance Rate</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>{presentPct}%</Typography>
+                  </Box>
+                  <LinearProgress variant="determinate" value={presentPct}
+                    color={presentPct >= 75 ? 'success' : presentPct >= 50 ? 'warning' : 'error'}
+                    sx={{ height: 10, borderRadius: 5 }} />
+                </Box>
+              </Stack>
+            </Card>
+          </Grid>
+
+          {/* Student Grid */}
+          <Grid size={{ xs: 12 }}>
+            <Card sx={{ borderRadius: 3 }}>
+              <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <GraduationCap size={20} color={brandTeal} />
+                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                    Student Attendance ({summary?.records?.length ?? 0})
+                  </Typography>
+                </Box>
+                <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
+                  <IconButton size="small" onClick={() => copyList('all')}>
+                    {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
+                  </IconButton>
+                </Tooltip>
+              </Box>
+
+              {(!summary?.records || summary.records.length === 0) ? (
+                <Box sx={{ p: 4, textAlign: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">No attendance records found</Typography>
+                </Box>
+              ) : (
+                <Box sx={{ px: 3, pb: 3 }}>
+                  {presentRecords.length > 0 && (
+                    <Box sx={{ mb: 3 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                        <UserCheck size={16} color="#16A34A" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#16A34A' }}>
+                          Present ({presentRecords.length})
+                        </Typography>
+                        <Tooltip title={copiedType === 'present' ? 'Copied!' : 'Copy present list'}>
+                          <IconButton size="small" onClick={() => copyList('present')} sx={{ ml: 0.5 }}>
+                            {copiedType === 'present' ? <Check size={14} color="#16A34A" /> : <Copy size={14} color="#A8A29E" />}
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
+                        {presentRecords.map((record) => (
+                          <StudentBox key={record.student_id} record={record} />
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
+
+                  {absentRecords.length > 0 && (
+                    <Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                        <UserX size={16} color="#DC2626" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#DC2626' }}>
+                          Absent ({absentRecords.length})
+                        </Typography>
+                        <Tooltip title={copiedType === 'absent' ? 'Copied!' : 'Copy absent list'}>
+                          <IconButton size="small" onClick={() => copyList('absent')} sx={{ ml: 0.5 }}>
+                            {copiedType === 'absent' ? <Check size={14} color="#DC2626" /> : <Copy size={14} color="#A8A29E" />}
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
+                        {absentRecords.map((record) => (
+                          <StudentBox key={record.student_id} record={record} />
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
+                </Box>
+              )}
+            </Card>
+          </Grid>
+        </Grid>
+      </Box>
+    </Box>
+  )
+}
+
+const StudentBox = ({ record }: { record: AttendanceRecord }) => {
+  const roll = record.roll_number || record.student_id || ''
+  const isLateral = roll.toUpperCase().includes('N35')
+  const digits = roll.slice(-2)
+  const display = isLateral ? `Le-${digits}` : digits
+  const isPresent = record.status === 'present'
+  return (
+    <Box
+      sx={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        p: 1, borderRadius: 2,
+        border: '1px solid',
+        borderColor: isPresent ? 'success.light' : 'error.light',
+        bgcolor: isPresent ? 'success.50' : 'error.50',
+      }}
+    >
+      <Typography variant="h6" sx={{ fontWeight: 700, color: isPresent ? 'success.main' : 'error.main', lineHeight: 1 }}>
+        {display}
+      </Typography>
+      <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+        {record.student_name || record.roll_number || record.student_id}
+      </Typography>
+    </Box>
+  )
+}
+
+const InfoTable = ({ children }: { children: React.ReactNode }) => (
+  <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+    <Box component="tbody">{children}</Box>
+  </Box>
+)
+
+const InfoRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+  </Box>
+)
+
+export default FacultySessionDetail

@@ -23,17 +23,10 @@ const SEMESTERS = [
   { value: 8, label: 'IV Year II Sem (Sem 8)' }
 ]
 
-const SECTIONS = [
-  { id: 'CSE-AIML-A', name: 'CSE AIML A' },
-  { id: 'CSE-AIML-B', name: 'CSE AIML B' },
-  { id: 'DS-A', name: 'Data Science A' },
-]
-
 const Curriculum: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [selectedSem, setSelectedSem] = useState<number>(3)
-  const [selectedSection, setSelectedSection] = useState<string>(SECTIONS[0].id)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('')
   const [activeTab, setActiveTab] = useState<number>(0)
   const [expandedUnit, setExpandedUnit] = useState<string | false>('u1')
@@ -43,9 +36,9 @@ const Curriculum: React.FC = () => {
 
   const [localProgress, setLocalProgress] = useState<Record<string, boolean>>({})
 
-  const { data: semesterData = [] } = useSemesterSyllabus(selectedSem)
+  const { data: semesterData = [], isLoading, error: syllabusError } = useSemesterSyllabus(selectedSem)
 
-  const DUMMY_SUBJECTS = (semesterData || []).map((s: any) => ({
+  const subjects = (semesterData || []).map((s: any) => ({
     course_code: s.course_code || s.code,
     name: s.name || s.subject_name,
     credits: s.credits || 3,
@@ -56,13 +49,13 @@ const Curriculum: React.FC = () => {
   }))
 
   useEffect(() => {
-    if (DUMMY_SUBJECTS.length && !selectedSubjectId) {
+    if (subjects.length && !selectedSubjectId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedSubjectId(DUMMY_SUBJECTS[0].course_code)
+      setSelectedSubjectId(subjects[0].course_code)
     }
-  }, [DUMMY_SUBJECTS])
+  }, [subjects])
 
-  const selectedSubject = DUMMY_SUBJECTS.find(s => s.course_code === selectedSubjectId) || DUMMY_SUBJECTS[0]
+  const selectedSubject = subjects.find(s => s.course_code === selectedSubjectId) || subjects[0]
 
   const handleToggleTopic = (courseCode: string, unitId: string, topicIndex: number, defaultState: boolean) => {
     const key = `${courseCode}_${unitId}_${topicIndex}`
@@ -75,7 +68,7 @@ const Curriculum: React.FC = () => {
   const brandTeal = '#0d9488'
 
   // Calculate live completion % for any subject
-  const getSubjectProgress = (subject: typeof DUMMY_SUBJECTS[0]) => {
+  const getSubjectProgress = (subject: typeof subjects[0]) => {
     const total = subject.units.reduce((acc: any, u: any) => acc + u.topics.length, 0)
     if (total === 0) return subject.progress
     const completed = subject.units.reduce((acc: any, u: any) => {
@@ -87,7 +80,7 @@ const Curriculum: React.FC = () => {
     return Math.round((completed / total) * 100)
   }
 
-  const currentProgress = getSubjectProgress(selectedSubject)
+  const currentProgress = selectedSubject ? getSubjectProgress(selectedSubject) : 0
 
   return (
     <Box
@@ -121,32 +114,42 @@ const Curriculum: React.FC = () => {
               <MenuItem key={sem.value} value={sem.value} sx={{ fontSize: '0.85rem' }}>{sem.label}</MenuItem>
             ))}
           </TextField>
-
-          <TextField
-            select
-            size="small"
-            value={selectedSection}
-            onChange={(e) => setSelectedSection(e.target.value)}
-            sx={{ minWidth: 140 }}
-            slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}
-          >
-            {SECTIONS.map((sec) => (
-              <MenuItem key={sec.id} value={sec.id} sx={{ fontSize: '0.85rem' }}>{sec.name}</MenuItem>
-            ))}
-          </TextField>
         </Box>
       </Box>
 
       {/* ── Main Layout ──────────────────────────────────────────────── */}
+      {isLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : syllabusError ? (
+        <Card sx={{ p: 4, textAlign: 'center', borderRadius: 2.5, border: '1px solid', borderColor: border }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+            Unable to load curriculum
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {syllabusError instanceof Error ? syllabusError.message : 'You may not have access to syllabus data for this semester.'}
+          </Typography>
+        </Card>
+      ) : subjects.length === 0 ? (
+        <Card sx={{ p: 4, textAlign: 'center', borderRadius: 2.5, border: '1px solid', borderColor: border }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+            No curriculum data
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            No syllabus subjects found for Semester {selectedSem} ({SEMESTERS.find(s => s.value === selectedSem)?.label}).
+          </Typography>
+        </Card>
+      ) : (
       <Grid container spacing={2.5}>
         {/* Left Column: Subject Selector */}
         <Grid size={{ xs: 12, md: 3 }}>
           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.7, px: 0.5, mb: 1, display: 'block' }}>
-            Assigned Courses ({DUMMY_SUBJECTS.length})
+            Assigned Courses ({subjects.length})
           </Typography>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-            {DUMMY_SUBJECTS.map((sub) => {
+            {subjects.map((sub) => {
               const isSelected = selectedSubjectId === sub.course_code
               const progress = getSubjectProgress(sub)
 
@@ -541,6 +544,7 @@ const Curriculum: React.FC = () => {
           </Box>
         </Grid>
       </Grid>
+      )}
 
       {/* Upload Toast */}
       <Snackbar

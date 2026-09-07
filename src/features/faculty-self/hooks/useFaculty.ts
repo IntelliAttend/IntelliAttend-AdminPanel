@@ -234,36 +234,76 @@ export const useFacultyAbsentStreak = (minStreak = 3) =>
 
 // ─── Students from Roster (derived from sync) ─────────────────────────
 
+/** Parse roster key like "AIML_2026_CS401", "R22A6606_AIML_2026", or "CS101__A" */
+export const parseRosterKey = (key: string): { sectionId: string; courseCode: string } => {
+  if (!key) return { sectionId: '', courseCode: '' }
+
+  // Double underscore separator
+  if (key.includes('__')) {
+    const [p1, p2] = key.split('__')
+    if (/\d{4}$/.test(p1)) return { sectionId: p1, courseCode: p2 }
+    return { sectionId: p2, courseCode: p1 }
+  }
+
+  // Section with 4-digit graduation year at the start e.g. "AIML_2026_CS401" or "CSE-AIML-E_2026_R22A6606"
+  const midYearMatch = key.match(/^(.+?_\d{4})_(.+)$/)
+  if (midYearMatch) {
+    return { sectionId: midYearMatch[1], courseCode: midYearMatch[2] }
+  }
+
+  // Course code first, section with year at end e.g. "R22A6606_AIML_2026" or "R22A6606_CSE-AIML-E_2026"
+  const endYearMatch = key.match(/^([A-Za-z0-9-]+)_(.+_\d{4})$/)
+  if (endYearMatch) {
+    return { courseCode: endYearMatch[1], sectionId: endYearMatch[2] }
+  }
+
+  // Generic lastUnderscore fallback
+  const idx = key.lastIndexOf('_')
+  if (idx <= 0) return { sectionId: key, courseCode: '' }
+  return { sectionId: key.slice(0, idx), courseCode: key.slice(idx + 1) }
+}
+
 export const useFacultyStudents = () =>
   useQuery<FacultyStudent[]>({
     queryKey: ['faculty-students'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sync')
       const rosters = data.rosters || {}
-      // attendance_stats[rosterKey][studentId] → per-student attendance summary
       const statsByCohort = data.attendance_stats || {}
+
       const students: FacultyStudent[] = []
       for (const [key, roster] of Object.entries(rosters)) {
-        const [sectionId, courseCode] = key.split('_')
+        const { sectionId, courseCode } = parseRosterKey(key)
         const statsMap: Record<string, any> = (statsByCohort as any)?.[key] || {}
         const studentList = roster as Array<Record<string, unknown>>
         for (const s of studentList) {
-          const sid = String(s.student_id || s.id || '')
-          const stat = statsMap[sid]
+          const rosterId = String(s.student_id || s.id || '')
+          const stat = statsMap[rosterId]
+          const finalSectionId = String(s.section_id || sectionId || '')
+          const finalCourseCode = String(s.course_code || courseCode || '')
+          const roll = String(s.roll_number || s.roll || s.roll_no || '')
+          const attPct =
+            typeof s.attendance_pct === 'number'
+              ? s.attendance_pct
+              : typeof s.percentage === 'number'
+                ? s.percentage
+                : typeof s.pct === 'number'
+                  ? s.pct
+                  : typeof stat?.attendance_pct === 'number'
+                    ? stat.attendance_pct
+                    : typeof stat?.percentage === 'number'
+                      ? stat.percentage
+                      : undefined
+
           students.push({
-            student_id: sid,
-            name: String(s.name || s.full_name || ''),
+            student_id: rosterId,
+            name: String(s.name || s.full_name || s.student_name || ''),
             email: String(s.email || ''),
-            roll_number: String(s.roll_number || ''),
-            section_id: sectionId || '',
-            course_code: courseCode || '',
+            roll_number: roll,
+            section_id: finalSectionId,
+            course_code: finalCourseCode,
             subject_name: String(s.subject_name || ''),
-            attendance_pct:
-              typeof s.attendance_pct === 'number'
-                ? s.attendance_pct
-                : typeof stat?.attendance_pct === 'number'
-                  ? stat.attendance_pct
-                  : undefined,
+            attendance_pct: attPct,
             father_name: s.father_name ? String(s.father_name) : undefined,
             father_phone: s.father_phone ? String(s.father_phone) : undefined,
           } as FacultyStudent)

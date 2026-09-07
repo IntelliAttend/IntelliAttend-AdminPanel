@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogContent, DialogActions,
   TextField, MenuItem, Snackbar, Alert, Popover, alpha, useTheme, Chip, Tabs, Tab,
-  LinearProgress, IconButton, Tooltip, Select, CircularProgress
+  IconButton, Tooltip, Select, CircularProgress
 } from '@mui/material'
 import {
   Calendar, Plus, X, Trash2
@@ -41,14 +41,23 @@ const FacultyLeave = () => {
   const { faculty: facultyList = [] } = useFaculty()
 
   const requests: LeaveRequestItem[] = leaveData?.requests || []
-  const balances = leaveData?.balances || {}
+
+  const leaveTypeOptions = useMemo(() => {
+    return Object.entries(LEAVE_TYPE_LABELS).map(([code, label]) => ({
+      code,
+      label,
+    }))
+  }, [])
 
   const [tabFilter, setTabFilter] = useState<'all' | 'approved' | 'pending' | 'rejected'>('all')
   const [applyOpen, setApplyOpen] = useState(false)
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
 
   // Apply Form State
-  const [leaveType, setLeaveType] = useState<'CL' | 'SL' | 'EL'>('CL')
+  const [leaveType, setLeaveType] = useState(() => {
+    const first = Object.keys(LEAVE_TYPE_LABELS)[0] ?? ''
+    return first
+  })
   const [reason, setReason] = useState('')
   const [substituteId, setSubstituteId] = useState('')
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
@@ -60,15 +69,6 @@ const FacultyLeave = () => {
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
-
-  const balanceCards = Object.entries(balances).map(([code, b]) => ({
-    code,
-    label: LEAVE_TYPE_LABELS[code] || code,
-    used: b.used,
-    total: b.total,
-    remaining: b.remaining,
-    color: brandTeal,
-  }))
 
   const filteredLeaves = requests.filter((l) => {
     if (tabFilter === 'all') return true
@@ -82,6 +82,10 @@ const FacultyLeave = () => {
   }
 
   const handleApply = () => {
+    if (!leaveType) {
+      setSnack({ msg: 'Please select a leave type.', severity: 'error' })
+      return
+    }
     if (!dateRange?.from) {
       setSnack({ msg: 'Please select leave dates.', severity: 'error' })
       return
@@ -152,74 +156,6 @@ const FacultyLeave = () => {
         >
           Apply for Leave
         </Button>
-      </Box>
-
-      {/* ── Leave Balances Strip ────────────────────────────────────── */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
-        {balanceCards.map((leave) => {
-          const remaining = Math.max(leave.total - leave.used, 0)
-          const usedPct = leave.total > 0 ? Math.round((leave.used / leave.total) * 100) : 0
-
-          return (
-            <Card
-              key={leave.code}
-              sx={{
-                p: 2.5,
-                borderRadius: 2.5,
-                boxShadow: 'none',
-                border: '1px solid',
-                borderColor: border,
-                bgcolor: isDark ? '#121212' : '#ffffff',
-                transition: 'border-color 0.2s',
-                '&:hover': { borderColor: alpha(leave.color, 0.4) }
-              }}
-            >
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'text.primary' }}>
-                    {leave.label}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                    Quota: {leave.total} days / year
-                  </Typography>
-                </Box>
-                <Chip
-                  label={leave.code}
-                  size="small"
-                  sx={{
-                    height: 20,
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    borderRadius: 1,
-                    bgcolor: alpha(leave.color, 0.1),
-                    color: leave.color,
-                    border: 'none'
-                  }}
-                />
-              </Box>
-
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1.25 }}>
-                <Typography sx={{ fontWeight: 800, fontSize: '1.6rem', color: leave.color, lineHeight: 1 }}>
-                  {remaining}
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
-                  days available ({leave.used} used)
-                </Typography>
-              </Box>
-
-              <LinearProgress
-                variant="determinate"
-                value={usedPct}
-                sx={{
-                  height: 4,
-                  borderRadius: 99,
-                  bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0',
-                  '& .MuiLinearProgress-bar': { bgcolor: leave.color, borderRadius: 99 }
-                }}
-              />
-            </Card>
-          )
-        })}
       </Box>
 
       {/* ── Leave History Table Card ─────────────────────────────────── */}
@@ -411,13 +347,13 @@ const FacultyLeave = () => {
             <Select
               size="small"
               value={leaveType}
-              onChange={(e) => setLeaveType(e.target.value as any)}
+              onChange={(e) => setLeaveType(e.target.value)}
               fullWidth
               sx={{ borderRadius: 1.5, fontSize: '0.85rem' }}
             >
-              {balanceCards.map(({ code, label, remaining }) => (
+              {leaveTypeOptions.map(({ code, label }) => (
                 <MenuItem key={code} value={code} sx={{ fontSize: '0.85rem' }}>
-                  {label} ({code}) — {remaining} days left
+                  {label} ({code})
                 </MenuItem>
               ))}
             </Select>
@@ -521,21 +457,25 @@ const FacultyLeave = () => {
             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 0.75, fontSize: '0.72rem' }}>
               Substitute Faculty
             </Typography>
-            <TextField
-              select
+            <Select
               size="small"
-              value={substituteId}
-              onChange={(e) => setSubstituteId(e.target.value)}
+              value={substituteId || '__none__'}
+              onChange={(e) => setSubstituteId(e.target.value === '__none__' ? '' : e.target.value)}
               fullWidth
-              slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
+              sx={{ borderRadius: 1.5, fontSize: '0.85rem' }}
+              renderValue={(v) => {
+                if (v === '__none__') return 'None / Self Arranged'
+                const found = (facultyList as any[]).find((f) => f.id === v)
+                return found ? `${found.full_name}${found.designation ? ` (${found.designation})` : ''}` : 'None / Self Arranged'
+              }}
             >
-              <MenuItem value="" sx={{ fontSize: '0.85rem' }}>None / Self Arranged</MenuItem>
+              <MenuItem value="__none__" sx={{ fontSize: '0.85rem' }}>None / Self Arranged</MenuItem>
               {(facultyList as any[]).map((f) => (
                 <MenuItem key={f.id} value={f.id} sx={{ fontSize: '0.85rem' }}>
                   {f.full_name}{f.designation ? ` (${f.designation})` : ''}
                 </MenuItem>
               ))}
-            </TextField>
+            </Select>
           </Box>
 
           {/* Reason */}

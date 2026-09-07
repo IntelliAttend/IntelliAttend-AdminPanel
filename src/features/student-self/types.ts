@@ -3,6 +3,8 @@ export interface StudentTimetableSlot {
   course_code: string
   subject_name: string
   faculty_id: string
+  faculty_name?: string
+  faculty_email?: string
   section_id: string
   room_id: string | null
   day_of_week: number

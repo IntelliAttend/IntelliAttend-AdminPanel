@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
-  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar
+  Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar,
+  Table, TableBody, TableCell, TableHead, TableRow,
 } from '@mui/material'
 import {
   Save, Mail, Smartphone, RefreshCw,
@@ -9,14 +10,26 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useThemeMode } from '@shared/theme/ThemeContext'
-import { useAuthStore } from '@store/authStore'
+import { useAuthStore, mapRoleToAxis } from '@store/authStore'
 import { useSettings, useUpdateSettings } from '@hooks/useApi'
+import { useStudentProfile } from '@features/student-self/hooks/useStudent'
+import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 
 const Settings: React.FC = () => {
   const theme = useTheme()
   const { mode, toggleTheme } = useThemeMode()
   const isDark = mode === 'dark'
-  const { user, avatarUrl, setAvatarUrl } = useAuthStore()
+  const { user, role, avatarUrl, setAvatarUrl } = useAuthStore()
+  const currentAxis = mapRoleToAxis(role ?? null)
+  const isStudent = currentAxis === 'student'
+  const isFaculty = currentAxis === 'faculty'
+  const { data: studentProfile } = useStudentProfile()
+  const { data: facultyProfile } = useFacultyProfile()
+
+  const facultyName = facultyProfile?.profile?.name || facultyProfile?.name || facultyProfile?.full_name || undefined
+  const facultyEmail = facultyProfile?.profile?.email || facultyProfile?.email || undefined
+  const facultyDept = facultyProfile?.profile?.department || facultyProfile?.department || undefined
+  const facultyDesignation = facultyProfile?.profile?.designation || facultyProfile?.designation || undefined
 
   const { data: serverSettings } = useSettings()
   const updateSettingsMutation = useUpdateSettings()
@@ -108,7 +121,7 @@ const Settings: React.FC = () => {
                   fontSize: '1.2rem',
                 }}
               >
-                {!avatarUrl && ((user as any)?.name ? (user as any).name.split(' ').map((n: any) => n[0]).join('').slice(0, 3) : 'MSK')}
+                {!avatarUrl && ((user as any)?.displayName ? (user as any).displayName.split(' ').map((n: any) => n[0]).join('').slice(0, 3) : 'MSK')}
               </Avatar>
 
               <label htmlFor="avatar-file-input" style={{ position: 'absolute', bottom: -4, right: -4, cursor: 'pointer' }}>
@@ -142,10 +155,10 @@ const Settings: React.FC = () => {
             <Box sx={{ minWidth: 0, flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
                 <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.05rem', color: 'text.primary' }}>
-                  {(user as any)?.name || 'Dr. M. Sai Krishna'}
+                  {isFaculty ? (facultyName || 'Faculty') : ((user as any)?.displayName || 'Faculty')}
                 </Typography>
                 <Chip
-                  label="Verified Faculty"
+                  label={isStudent ? 'Verified Student' : 'Verified Faculty'}
                   size="small"
                   icon={<Check size={12} />}
                   sx={{
@@ -160,9 +173,17 @@ const Settings: React.FC = () => {
                 />
               </Box>
 
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, fontSize: '0.8rem', fontWeight: 400 }}>
-                Associate Professor · Department of Computer Science & Engineering
-              </Typography>
+              {isStudent && studentProfile ? (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, fontSize: '0.8rem', fontWeight: 400 }}>
+                  {studentProfile.enrollments?.[0]
+                    ? `${studentProfile.enrollments[0].course_code} · ${studentProfile.enrollments[0].section_id} · ${studentProfile.enrollments[0].academic_year} ${studentProfile.enrollments[0].semester}`
+                    : 'Student'}
+                </Typography>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, fontSize: '0.8rem', fontWeight: 400 }}>
+                  {facultyDesignation || 'Faculty'}{facultyDept ? ` · ${facultyDept}` : ''}
+                </Typography>
+              )}
 
               {avatarUrl && (
                 <Box sx={{ mt: 1 }}>
@@ -190,161 +211,232 @@ const Settings: React.FC = () => {
           <Divider sx={{ mb: 2.5, borderColor: border }} />
 
           {/* Key-Value Details Grid */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Institutional Email
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {user?.email || 'm_sai_krishna@mrcet.ac.in'}
-              </Typography>
-            </Box>
+          {isStudent && studentProfile ? (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Institutional Email
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  {studentProfile.email}
+                </Typography>
+              </Box>
 
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Faculty ID / Roll
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
-                FAC-CSE-2024-042
-              </Typography>
-            </Box>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Student ID
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
+                  {studentProfile.institution_id}
+                </Typography>
+              </Box>
 
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Department & Campus
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                Computer Science & Engg · MRCET Hyderabad
-              </Typography>
-            </Box>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Assigned Portal Axis
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  Student (Academic Self-Service)
+                </Typography>
+              </Box>
 
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Assigned Portal Axis
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {(user as any)?.role?.toUpperCase() || 'FACULTY'} (Academic Self-Service)
-              </Typography>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Enrolled Courses
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  {studentProfile.enrollments?.length ?? 0} course{(studentProfile.enrollments?.length ?? 0) !== 1 ? 's' : ''}
+                </Typography>
+              </Box>
             </Box>
-          </Box>
+          ) : (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Institutional Email
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  {facultyEmail || user?.email || '—'}
+                </Typography>
+              </Box>
+
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Faculty ID / Roll
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
+                  {(facultyProfile?.profile?.faculty_id || facultyProfile?.faculty_id || user?.uid || '—')}
+                </Typography>
+              </Box>
+
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Department & Campus
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  {facultyDept || '—'}
+                </Typography>
+              </Box>
+
+              <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.35, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Assigned Portal Axis
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
+                  {(user as any)?.role?.toUpperCase() || 'FACULTY'} (Academic Self-Service)
+                </Typography>
+              </Box>
+            </Box>
+          )}
         </Card>
+
+        {isStudent && studentProfile && studentProfile.enrollments && studentProfile.enrollments.length > 0 && (
+          <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Enrolled Courses</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2.5, fontSize: '0.74rem' }}>
+              Your current course enrollments for this academic period.
+            </Typography>
+            <Table size="small">
+              <TableHead sx={{ bgcolor: isDark ? alpha('#fff', 0.02) : '#f8fafc' }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', py: 1.5, color: 'text.secondary' }}>COURSE</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', py: 1.5, color: 'text.secondary' }}>SECTION</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', py: 1.5, color: 'text.secondary' }}>ACADEMIC YEAR</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem', py: 1.5, color: 'text.secondary' }}>SEMESTER</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {studentProfile.enrollments.map((e, i) => (
+                  <TableRow key={i} sx={{ '& td': { borderColor: border, py: 1.5 } }}>
+                    <TableCell sx={{ fontSize: '0.82rem', fontWeight: 500 }}>{e.course_code}</TableCell>
+                    <TableCell sx={{ fontSize: '0.82rem' }}>{e.section_id}</TableCell>
+                    <TableCell sx={{ fontSize: '0.82rem' }}>{e.academic_year}</TableCell>
+                    <TableCell sx={{ fontSize: '0.82rem' }}>{e.semester}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
       </Stack>
     </motion.div>,
 
-    // 1: Alerts & Rules
-    <motion.div key="alerts" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
-      <Stack spacing={2.5}>
+    // 1: Alerts & Rules (faculty/admin only)
+    ...(!isStudent ? [
+      <motion.div key="alerts" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
+        <Stack spacing={2.5}>
+          <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Attendance Thresholds & Triggers</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3, fontSize: '0.74rem' }}>
+              Configure automatic threshold flagging for enrolled students across your courses.
+            </Typography>
+
+            <Box sx={{ mb: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Critical Defaulter Threshold</Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.82rem' }}>{settings.defaulter_threshold}%</Typography>
+              </Box>
+              <Slider
+                value={settings.defaulter_threshold}
+                onChange={(_, v) => handleChange('defaulter_threshold', v)}
+                min={50} max={90} step={5}
+                sx={{ color: brandTeal }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                Students below this percentage will be highlighted with red badges on attendance rosters.
+              </Typography>
+            </Box>
+
+            <Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Consecutive Absences Alert</Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.82rem' }}>{settings.consecutive_absences_alert} Consecutive Classes</Typography>
+              </Box>
+              <Slider
+                value={settings.consecutive_absences_alert}
+                onChange={(_, v) => handleChange('consecutive_absences_alert', v)}
+                min={2} max={8} step={1}
+                sx={{ color: brandTeal }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                Automatically dispatch student warning notifications after consecutive unattended lectures.
+              </Typography>
+            </Box>
+          </Card>
+
+          <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Notification Gateways</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2, fontSize: '0.74rem' }}>
+              Control delivery channels for system-generated alerts and daily digest memos.
+            </Typography>
+
+            <Stack spacing={1.5}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Mail size={16} color={theme.palette.text.secondary} />
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Email Digest & Alerts</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Send daily session summary digests and warning copies.</Typography>
+                  </Box>
+                </Box>
+                <Switch checked={settings.email_alerts} onChange={(e) => handleChange('email_alerts', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
+              </Box>
+
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Smartphone size={16} color={theme.palette.text.secondary} />
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Mobile App Push Notifications</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Real-time alerts for leave approvals and timetable changes.</Typography>
+                  </Box>
+                </Box>
+                <Switch checked={settings.sms_alerts} onChange={(e) => handleChange('sms_alerts', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
+              </Box>
+            </Stack>
+          </Card>
+        </Stack>
+      </motion.div>,
+
+      // 2: Integrations (faculty/admin only)
+      <motion.div key="data" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Attendance Thresholds & Triggers</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3, fontSize: '0.74rem' }}>
-            Configure automatic threshold flagging for enrolled students across your courses.
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Systems Integration & Data Sync</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2.5, fontSize: '0.74rem' }}>
+            Connection status to institutional LMS, ERP student databases, and automatic backups.
           </Typography>
 
-          <Box sx={{ mb: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Critical Defaulter Threshold</Typography>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.82rem' }}>{settings.defaulter_threshold}%</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, border: `1px solid ${border}`, borderRadius: 2, bgcolor: headerBg, mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha('#10b981', 0.1), color: '#10b981' }}>
+                <Cloud size={18} />
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>University LMS & Moodle Sync</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Status: Connected · Last synchronized 14 mins ago</Typography>
+              </Box>
             </Box>
-            <Slider
-              value={settings.defaulter_threshold}
-              onChange={(_, v) => handleChange('defaulter_threshold', v)}
-              min={50} max={90} step={5}
-              sx={{ color: brandTeal }}
-            />
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-              Students below this percentage will be highlighted with red badges on attendance rosters.
-            </Typography>
+            <Button variant="outlined" size="small" startIcon={<RefreshCw size={12} />} sx={{ borderRadius: 1.5, fontSize: '0.72rem', fontWeight: 500, borderColor: border, color: brandTeal }}>
+              Sync Now
+            </Button>
           </Box>
 
-          <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Consecutive Absences Alert</Typography>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.82rem' }}>{settings.consecutive_absences_alert} Consecutive Classes</Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, border: `1px solid ${border}`, borderRadius: 2, bgcolor: headerBg }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.1), color: brandTeal }}>
+                <HardDriveUpload size={18} />
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Automated Cloud Backups</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Daily incremental sync for attendance rosters and syllabus notes.</Typography>
+              </Box>
             </Box>
-            <Slider
-              value={settings.consecutive_absences_alert}
-              onChange={(_, v) => handleChange('consecutive_absences_alert', v)}
-              min={2} max={8} step={1}
-              sx={{ color: brandTeal }}
-            />
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
-              Automatically dispatch student warning notifications after consecutive unattended lectures.
-            </Typography>
+            <Switch checked={settings.auto_backup} onChange={(e) => handleChange('auto_backup', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
           </Box>
         </Card>
+      </motion.div>,
+    ] : []),
 
-        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Notification Gateways</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2, fontSize: '0.74rem' }}>
-            Control delivery channels for system-generated alerts and daily digest memos.
-          </Typography>
-
-          <Stack spacing={1.5}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Mail size={16} color={theme.palette.text.secondary} />
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Email Digest & Alerts</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Send daily session summary digests and warning copies.</Typography>
-                </Box>
-              </Box>
-              <Switch checked={settings.email_alerts} onChange={(e) => handleChange('email_alerts', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
-            </Box>
-
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Smartphone size={16} color={theme.palette.text.secondary} />
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Mobile App Push Notifications</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Real-time alerts for leave approvals and timetable changes.</Typography>
-                </Box>
-              </Box>
-              <Switch checked={settings.sms_alerts} onChange={(e) => handleChange('sms_alerts', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
-            </Box>
-          </Stack>
-        </Card>
-      </Stack>
-    </motion.div>,
-
-    // 2: Integrations
-    <motion.div key="data" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
-      <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Systems Integration & Data Sync</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2.5, fontSize: '0.74rem' }}>
-          Connection status to institutional LMS, ERP student databases, and automatic backups.
-        </Typography>
-
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, border: `1px solid ${border}`, borderRadius: 2, bgcolor: headerBg, mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha('#10b981', 0.1), color: '#10b981' }}>
-              <Cloud size={18} />
-            </Box>
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>University LMS & Moodle Sync</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Status: Connected · Last synchronized 14 mins ago</Typography>
-            </Box>
-          </Box>
-          <Button variant="outlined" size="small" startIcon={<RefreshCw size={12} />} sx={{ borderRadius: 1.5, fontSize: '0.72rem', fontWeight: 500, borderColor: border, color: brandTeal }}>
-            Sync Now
-          </Button>
-        </Box>
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, border: `1px solid ${border}`, borderRadius: 2, bgcolor: headerBg }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.1), color: brandTeal }}>
-              <HardDriveUpload size={18} />
-            </Box>
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>Automated Cloud Backups</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Daily incremental sync for attendance rosters and syllabus notes.</Typography>
-            </Box>
-          </Box>
-          <Switch checked={settings.auto_backup} onChange={(e) => handleChange('auto_backup', e.target.checked)} sx={{ '& .Mui-checked': { color: `${brandTeal} !important` }, '& .Mui-checked + .MuiSwitch-track': { backgroundColor: `${brandTeal} !important` } }} />
-        </Box>
-      </Card>
-    </motion.div>,
-
-    // 3: Appearance
+    // Appearance (shared, index adjusts based on role)
     <motion.div key="appearance" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
       <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Interface Theme</Typography>
@@ -393,7 +485,7 @@ const Settings: React.FC = () => {
           </Box>
         </Box>
       </Card>
-    </motion.div>
+    </motion.div>,
   ]
 
   return (
@@ -456,9 +548,9 @@ const Settings: React.FC = () => {
             sx={{ minHeight: 38 }}
           >
             <Tab label="Profile & Account" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 0 ? `${brandTeal} !important` : 'text.secondary' }} />
-            <Tab label="Alert Thresholds" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 1 ? `${brandTeal} !important` : 'text.secondary' }} />
-            <Tab label="Integrations" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 2 ? `${brandTeal} !important` : 'text.secondary' }} />
-            <Tab label="Appearance" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, color: activeTab === 3 ? `${brandTeal} !important` : 'text.secondary' }} />
+            {!isStudent && <Tab label="Alert Thresholds" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 1 ? `${brandTeal} !important` : 'text.secondary' }} />}
+            {!isStudent && <Tab label="Integrations" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 2 ? `${brandTeal} !important` : 'text.secondary' }} />}
+            <Tab label="Appearance" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, color: activeTab === (isStudent ? 1 : 3) ? `${brandTeal} !important` : 'text.secondary' }} />
           </Tabs>
         </Box>
 
