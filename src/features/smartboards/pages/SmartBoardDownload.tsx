@@ -24,7 +24,7 @@ interface GitHubRelease {
   commitHash: string
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.intelliattend.app'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const BACKEND_RELEASE_URL = `${API_BASE_URL}/api/v1/board/release/latest`
 const BACKEND_DOWNLOAD_URL = `${API_BASE_URL}/api/v1/board/download/latest`
 const POLL_INTERVAL_MS = 60_000

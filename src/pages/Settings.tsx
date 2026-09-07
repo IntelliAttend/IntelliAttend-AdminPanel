@@ -13,6 +13,7 @@ import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore, mapRoleToAxis } from '@store/authStore'
 import { useSettings, useUpdateSettings } from '@hooks/useApi'
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
+import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 
 const Settings: React.FC = () => {
   const theme = useTheme()
@@ -21,7 +22,14 @@ const Settings: React.FC = () => {
   const { user, role, avatarUrl, setAvatarUrl } = useAuthStore()
   const currentAxis = mapRoleToAxis(role ?? null)
   const isStudent = currentAxis === 'student'
+  const isFaculty = currentAxis === 'faculty'
   const { data: studentProfile } = useStudentProfile()
+  const { data: facultyProfile } = useFacultyProfile()
+
+  const facultyName = facultyProfile?.profile?.name || facultyProfile?.name || facultyProfile?.full_name || undefined
+  const facultyEmail = facultyProfile?.profile?.email || facultyProfile?.email || undefined
+  const facultyDept = facultyProfile?.profile?.department || facultyProfile?.department || undefined
+  const facultyDesignation = facultyProfile?.profile?.designation || facultyProfile?.designation || undefined
 
   const { data: serverSettings } = useSettings()
   const updateSettingsMutation = useUpdateSettings()
@@ -147,7 +155,7 @@ const Settings: React.FC = () => {
             <Box sx={{ minWidth: 0, flex: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
                 <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.05rem', color: 'text.primary' }}>
-                  {isStudent ? (studentProfile?.name || 'Student') : ((user as any)?.displayName || 'Dr. M. Sai Krishna')}
+                  {isFaculty ? (facultyName || 'Faculty') : ((user as any)?.displayName || 'Faculty')}
                 </Typography>
                 <Chip
                   label={isStudent ? 'Verified Student' : 'Verified Faculty'}
@@ -173,7 +181,7 @@ const Settings: React.FC = () => {
                 </Typography>
               ) : (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, fontSize: '0.8rem', fontWeight: 400 }}>
-                  Associate Professor · Department of Computer Science & Engineering
+                  {facultyDesignation || 'Faculty'}{facultyDept ? ` · ${facultyDept}` : ''}
                 </Typography>
               )}
 
@@ -248,7 +256,7 @@ const Settings: React.FC = () => {
                   Institutional Email
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                  {user?.email || 'm_sai_krishna@mrcet.ac.in'}
+                  {facultyEmail || user?.email || '—'}
                 </Typography>
               </Box>
 
@@ -257,7 +265,7 @@ const Settings: React.FC = () => {
                   Faculty ID / Roll
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
-                  FAC-CSE-2024-042
+                  {(facultyProfile?.profile?.faculty_id || facultyProfile?.faculty_id || user?.uid || '—')}
                 </Typography>
               </Box>
 
@@ -266,7 +274,7 @@ const Settings: React.FC = () => {
                   Department & Campus
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                  Computer Science & Engg · MRCET Hyderabad
+                  {facultyDept || '—'}
                 </Typography>
               </Box>
 

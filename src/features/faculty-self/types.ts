@@ -32,6 +32,10 @@ export interface SessionRecord {
 
 export interface AttendanceRecord {
   student_id: string
+  student_name?: string
+  name?: string
+  roll_number?: string
+  roll?: string
   status: string
   scanned_at: string | null
 }
@@ -93,6 +97,7 @@ export interface FacultyStudent {
   name: string
   email: string
   roll_number: string
+  roll?: string
   section_id: string
   course_code: string
   subject_name?: string

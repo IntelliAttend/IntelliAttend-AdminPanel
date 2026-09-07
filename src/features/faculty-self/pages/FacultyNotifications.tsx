@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useInbox, useMarkRead, useDismiss } from '../../notifications/hooks/useNotifications'
+import { useFacultyCohorts } from '../hooks/useFaculty'
 
 interface FacultyNotification {
   id: string
@@ -33,12 +34,13 @@ const FacultyNotifications = () => {
   const { data: inboxData, isLoading } = useInbox({ perPage: 50 })
   const markReadMutation = useMarkRead()
   const dismissMutation = useDismiss()
+  const { data: cohorts = [] } = useFacultyCohorts()
 
   const notifications = (inboxData?.notifications || inboxData || []) as any[]
 
   // Broadcast Modal State
   const [broadcastOpen, setBroadcastOpen] = useState(false)
-  const [targetCourse, setTargetCourse] = useState('CS401')
+  const [targetCourse, setTargetCourse] = useState('ALL')
   const [announcementMsg, setAnnouncementMsg] = useState('')
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
@@ -367,9 +369,11 @@ const FacultyNotifications = () => {
               fullWidth
               slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
             >
-              <MenuItem value="CS401" sx={{ fontSize: '0.85rem' }}>CS401 — Advanced Algorithms (Sec A)</MenuItem>
-              <MenuItem value="DS302" sx={{ fontSize: '0.85rem' }}>DS302 — Data Structures & ML (Sec B)</MenuItem>
-              <MenuItem value="EC201" sx={{ fontSize: '0.85rem' }}>EC201 — Digital Electronics (Sec A)</MenuItem>
+              {cohorts.map((c) => (
+                <MenuItem key={`${c.course_code}_${c.section_id}`} value={c.course_code} sx={{ fontSize: '0.85rem' }}>
+                  {c.course_code} — {c.subject_name || c.section_id}
+                </MenuItem>
+              ))}
               <MenuItem value="ALL" sx={{ fontSize: '0.85rem' }}>All Enrolled Students (All Sections)</MenuItem>
             </TextField>
           </Box>

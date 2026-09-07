@@ -10,7 +10,7 @@ import {
   ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
 } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultySessionHistory } from '../hooks/useFaculty'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
@@ -24,6 +24,8 @@ const getFileIcon = (type: string) => {
 const FacultyResources = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const { data: facultyProfile } = useFacultyProfile()
+  const myFacultyId = facultyProfile?.profile?.faculty_id || facultyProfile?.faculty_id || ''
 
   const [tabFilter, setTabFilter] = useState<'all' | 'private' | 'college'>('all')
   const [search, setSearch] = useState('')
@@ -66,7 +68,8 @@ const FacultyResources = () => {
 
   const filteredResources = useMemo(() => {
     return resources.filter((r) => {
-      if (tabFilter !== 'all' && r.scope !== tabFilter) return false
+      if (tabFilter === 'private' && r.faculty_id !== myFacultyId) return false
+      if (tabFilter === 'college' && (r.scope !== 'college' || r.faculty_id === myFacultyId)) return false
       if (typeFilter !== 'all' && typeLabelOf(r) !== typeFilter) return false
       if (search) {
         const q = search.toLowerCase()
@@ -74,10 +77,10 @@ const FacultyResources = () => {
       }
       return true
     })
-  }, [resources, tabFilter, typeFilter, search])
+  }, [resources, tabFilter, typeFilter, search, myFacultyId])
 
   const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
-  const storagePct = Math.min(100, Math.round((totalBytes / (5 * 1024 * 1024 * 1024)) * 100))
+  const storagePct = Math.min(100, Math.round((totalBytes / (500 * 1024 * 1024)) * 100))
 
   const handleCopyUrl = async (id: string) => {
     try {
@@ -186,7 +189,7 @@ const FacultyResources = () => {
             <Box sx={{ flex: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                 <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
-                  Cloud Storage ({formatSize(totalBytes)} of 5 GB)
+                  Cloud Storage ({formatSize(totalBytes)} of 500 MB)
                 </Typography>
                 <Typography variant="caption" sx={{ fontWeight: 600, color: brandTeal, fontSize: '0.72rem' }}>
                   {storagePct}%
@@ -224,12 +227,12 @@ const FacultyResources = () => {
             />
             <Tab
               value="private"
-              label={`My Uploads (${resources.filter(r => r.scope === 'private').length})`}
+              label={`My Uploads (${resources.filter(r => r.faculty_id === myFacultyId).length})`}
               sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'private' ? `${brandTeal} !important` : 'text.secondary' }}
             />
             <Tab
               value="college"
-              label={`Institutional Shared (${resources.filter(r => r.scope === 'college').length})`}
+              label={`Institutional Shared (${resources.filter(r => r.scope === 'college' && r.faculty_id !== myFacultyId).length})`}
               sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, color: tabFilter === 'college' ? `${brandTeal} !important` : 'text.secondary' }}
             />
           </Tabs>

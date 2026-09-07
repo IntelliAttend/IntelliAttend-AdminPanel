@@ -20,8 +20,14 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'https://api.intelliattend.app',
         changeOrigin: true,
+        secure: false,
+      },
+      '/ws': {
+        target: 'wss://api.intelliattend.app',
+        ws: true,
+        secure: false,
       },
     },
   },
