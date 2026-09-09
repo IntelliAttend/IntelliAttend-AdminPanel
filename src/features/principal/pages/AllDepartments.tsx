@@ -1,8 +1,10 @@
 import { Box, Typography, Card, CardContent, Grid, Chip, Stack, CircularProgress, alpha, useTheme } from '@mui/material'
 import { Building2, Users, UserSquare2, TrendingUp, AlertCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
 
 const AllDepartments = () => {
+  const navigate = useNavigate()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { data: departments, isLoading } = usePrincipalDepartments()
@@ -24,7 +26,8 @@ const AllDepartments = () => {
         <Grid container spacing={3}>
           {departments.map((dept) => (
             <Grid size={{ xs: 12, sm: 6, md: 4 }} key={dept.id}>
-              <Card sx={{ height: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, transition: 'transform 0.2s', '&:hover': { transform: 'translateY(-4px)' } }}>
+              <Card sx={{ height: '100%', borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, transition: 'transform 0.2s', cursor: 'pointer', '&:hover': { transform: 'translateY(-4px)', borderColor: 'primary.main' } }}
+                onClick={() => navigate(`/dashboard/oversight/departments/${dept.id}`)}>
                 <CardContent>
                   <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
                     <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: 'primary.light', color: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

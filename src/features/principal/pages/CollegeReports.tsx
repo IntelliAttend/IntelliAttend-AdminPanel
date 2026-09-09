@@ -1,75 +1,214 @@
-import { Box, Typography, Card, CardContent, Stack } from '@mui/material'
+import { useState, useMemo } from 'react'
+import {
+  Box, Typography, Card, Button, Stack, CircularProgress, Alert, Chip,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  useTheme, TextField, MenuItem, Grid, Snackbar
+} from '@mui/material'
+import { Filter, FileText, Table2, RefreshCw } from 'lucide-react'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer } from 'recharts'
-import { useTheme } from '@mui/material'
+import { useSections } from '../../../hooks/useApi'
+import apiClient from '../../../config/apiClient'
+import { generateAttendancePdf } from '../../reports/utils/generatePdf'
+
+const toLocalDate = (d: Date) => {
+  const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, '0'); const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+interface DailySummary {
+  date: string; total_students: number; total_present: number; total_absent: number; overall_percentage: number
+  sections: { section_id: string; section_name: string; total_students: number; present: number; absent: number; percentage: number; sessions_count: number }[]
+}
 
 const CollegeReports = () => {
   const theme = useTheme()
-  const { data: departments } = usePrincipalDepartments()
+  const isDark = theme.palette.mode === 'dark'
+  const brandTeal = '#0d9488'
 
-  const deptData = (departments || []).map((d) => ({
-    name: d.code || d.name.slice(0, 6),
-    attendance: Number(d.avg_attendance ?? 0),
-    students: d.total_students,
-    faculty: d.total_faculty,
-  }))
+  const { data: departments } = usePrincipalDepartments()
+  const { data: sections } = useSections()
+
+  const [dateFrom, setDateFrom] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 7); return toLocalDate(d) })
+  const [dateTo, setDateTo] = useState(() => toLocalDate(new Date()))
+  const [selectedSections, setSelectedSections] = useState<string[]>([])
+  const [summary, setSummary] = useState<DailySummary | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' })
+
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
+
+  const deptData = useMemo(() => (departments || []).map((d) => ({
+    name: d.code || d.name.slice(0, 6), attendance: Number(d.avg_attendance ?? 0), students: d.total_students, faculty: d.total_faculty, defaulters: d.defaulters_count
+  })), [departments])
+
+  const handleGenerate = async () => {
+    setLoading(true); setError(''); setSummary(null)
+    try {
+      const params: Record<string, string> = { start_date: dateFrom, end_date: dateTo, student_filter: 'active' }
+      if (selectedSections.length > 0) params.section_ids = selectedSections.join(',')
+      const { data } = await apiClient.get('/api/v2/admin/reports/daily-summary', { params })
+      setSummary(data)
+    } catch {
+      setError('Failed to generate report. Check date range and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleExportPdf = async () => {
+    if (!summary) return
+    try {
+      await generateAttendancePdf([{
+        date: summary.date, student_filter: 'active', total_students: summary.total_students,
+        total_present: summary.total_present, total_absent: summary.total_absent, overall_percentage: summary.overall_percentage,
+        sections: summary.sections,
+      }])
+      setSnackbar({ open: true, message: 'PDF downloaded.', severity: 'success' })
+    } catch { setSnackbar({ open: true, message: 'PDF generation failed.', severity: 'error' }) }
+  }
+
+  const handleExportExcel = () => {
+    if (!summary) return
+    const headers = ['Section', 'Total Students', 'Present', 'Absent', 'Percentage']
+    const rows = summary.sections.map((s) => [s.section_name, String(s.total_students), String(s.present), String(s.absent), `${s.percentage.toFixed(1)}%`])
+    rows.push(['TOTAL', String(summary.total_students), String(summary.total_present), String(summary.total_absent), `${summary.overall_percentage.toFixed(1)}%`])
+    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `attendance-report-${dateFrom}-to-${dateTo}.csv`; a.click(); URL.revokeObjectURL(url)
+    setSnackbar({ open: true, message: 'Excel exported.', severity: 'success' })
+  }
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>College Reports</Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>Cross-department analytics and institutional metrics.</Typography>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
+        <Box>
+          <Typography variant="h4" fontWeight="800" sx={{ letterSpacing: '-0.025em' }}>College Reports</Typography>
+          <Typography variant="body2" color="text.secondary">Institution-wide attendance analytics and exports.</Typography>
+        </Box>
+        <Stack direction="row" spacing={1}>
+          {summary && (
+            <>
+              <Button variant="outlined" startIcon={<FileText size={16} />} onClick={handleExportPdf} sx={{ borderRadius: 3 }}>PDF</Button>
+              <Button variant="outlined" startIcon={<Table2 size={16} />} onClick={handleExportExcel} sx={{ borderRadius: 3 }}>Excel</Button>
+            </>
+          )}
+        </Stack>
+      </Stack>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3, mb: 4 }}>
-        <Card>
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Department-wise Attendance</Typography>
-            {deptData.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>No data available.</Typography>
-            ) : (
-              <Box sx={{ width: '100%', height: 300 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={deptData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="reportGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={theme.palette.primary.main} stopOpacity={0.4}/>
-                        <stop offset="95%" stopColor={theme.palette.primary.main} stopOpacity={0.0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.palette.divider} />
-                    <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} />
-                    <YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} />
-                    <ChartTooltip contentStyle={{ backgroundColor: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8 }} />
-                    <Area type="monotone" dataKey="attendance" stroke={theme.palette.primary.main} strokeWidth={2} fillOpacity={1} fill="url(#reportGrad)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </Box>
-            )}
-          </CardContent>
-        </Card>
+      {/* Filters */}
+      <Card sx={{ p: 3, borderRadius: 3 }}>
+        <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+          <Filter size={18} color={brandTeal} />
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Filters</Typography>
+        </Stack>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <TextField fullWidth size="small" label="From Date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <TextField fullWidth size="small" label="To Date" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <TextField select fullWidth size="small" label="Sections (optional)" value={selectedSections} onChange={(e) => { const v = e.target.value; setSelectedSections(typeof v === 'string' ? v.split(',') : v) }}
+              SelectProps={{ multiple: true, renderValue: (sel) => (sel as string[]).length === 0 ? 'All Sections' : `${(sel as string[]).length} selected` }}>
+              {sections?.map((s: any) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <Button fullWidth variant="contained" startIcon={loading ? <CircularProgress size={16} /> : <RefreshCw size={16} />} onClick={handleGenerate} disabled={loading}
+              sx={{ borderRadius: 3, height: 40, bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+              {loading ? 'Generating...' : 'Generate Report'}
+            </Button>
+          </Grid>
+        </Grid>
+      </Card>
 
-        <Card>
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Department Summary</Typography>
-            {!departments || departments.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>No data available.</Typography>
-            ) : (
-              <Stack spacing={1.5}>
-                {departments.map((dept) => (
-                  <Box key={dept.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, bgcolor: 'action.hover', borderRadius: 2 }}>
-                    <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{dept.name}</Typography>
-                      <Typography variant="caption" color="text.secondary">{dept.total_students} students • {dept.total_faculty} faculty</Typography>
-                    </Box>
-                    <Typography variant="body2" sx={{ fontWeight: 700, color: dept.avg_attendance >= 75 ? 'success.main' : 'error.main' }}>
-                      {Number(dept.avg_attendance ?? 0).toFixed(1)}%
-                    </Typography>
-                  </Box>
+      {error && <Alert severity="error">{error}</Alert>}
+
+      {/* Department Overview */}
+      <Card sx={{ borderRadius: 3 }}>
+        <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>Department Overview</Typography>
+        </Box>
+        <TableContainer>
+          <Table>
+            <TableHead>
+              <TableRow sx={{ bgcolor: headerBg }}>
+                <TableCell sx={{ fontWeight: 700 }}>Department</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>Faculty</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>Attendance</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>Defaulters</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {deptData.length === 0 ? (
+                <TableRow><TableCell colSpan={5} align="center" sx={{ py: 6, color: 'text.secondary' }}>No department data available.</TableCell></TableRow>
+              ) : deptData.map((d) => (
+                <TableRow key={d.name} hover>
+                  <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{d.name}</Typography></TableCell>
+                  <TableCell align="right">{d.students}</TableCell>
+                  <TableCell align="right">{d.faculty}</TableCell>
+                  <TableCell align="right">
+                    <Chip label={`${d.attendance.toFixed(1)}%`} size="small" color={d.attendance >= 75 ? 'success' : d.attendance >= 50 ? 'warning' : 'error'} variant="outlined" />
+                  </TableCell>
+                  <TableCell align="right">
+                    <Chip label={d.defaulters} size="small" color={d.defaulters > 0 ? 'error' : 'success'} variant="outlined" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Card>
+
+      {/* Generated Report */}
+      {summary && (
+        <Card sx={{ borderRadius: 3 }}>
+          <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>Attendance Summary</Typography>
+              <Typography variant="caption" color="text.secondary">{summary.date} &bull; {summary.total_present}/{summary.total_students} present ({summary.overall_percentage.toFixed(1)}%)</Typography>
+            </Box>
+            <Chip label={`${summary.overall_percentage.toFixed(1)}%`} size="medium" color={summary.overall_percentage >= 75 ? 'success' : summary.overall_percentage >= 50 ? 'warning' : 'error'} sx={{ fontWeight: 700 }} />
+          </Box>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow sx={{ bgcolor: headerBg }}>
+                  <TableCell sx={{ fontWeight: 700 }}>Section</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>Present</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>Absent</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>%</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>Sessions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {summary.sections.map((s) => (
+                  <TableRow key={s.section_id} hover>
+                    <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{s.section_name}</Typography></TableCell>
+                    <TableCell align="right">{s.total_students}</TableCell>
+                    <TableCell align="right" sx={{ color: 'success.main' }}>{s.present}</TableCell>
+                    <TableCell align="right" sx={{ color: 'error.main' }}>{s.absent}</TableCell>
+                    <TableCell align="right">
+                      <Chip label={`${s.percentage.toFixed(1)}%`} size="small" color={s.percentage >= 75 ? 'success' : s.percentage >= 50 ? 'warning' : 'error'} variant="outlined" />
+                    </TableCell>
+                    <TableCell align="right">{s.sessions_count}</TableCell>
+                  </TableRow>
                 ))}
-              </Stack>
-            )}
-          </CardContent>
+              </TableBody>
+            </Table>
+          </TableContainer>
         </Card>
-      </Box>
+      )}
+
+      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar((s) => ({ ...s, open: false }))}>
+        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
+      </Snackbar>
     </Box>
   )
 }
