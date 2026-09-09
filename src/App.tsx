@@ -82,13 +82,18 @@ import type { SmartBoardRecord } from '@hooks/useApi'
 import HodDashboard from '@features/hod/pages/HodDashboard'
 import DepartmentStudents from '@features/hod/pages/DepartmentStudents'
 import DepartmentFaculty from '@features/hod/pages/DepartmentFaculty'
+import DepartmentFacultyDetail from '@features/hod/pages/DepartmentFacultyDetail'
+import PrincipalSecurity from '@features/principal/pages/PrincipalSecurity'
 import DepartmentAllocation from '@features/hod/pages/DepartmentAllocation'
 import DepartmentSessions from '@features/hod/pages/DepartmentSessions'
+import DepartmentSessionDetail from '@features/hod/pages/DepartmentSessionDetail'
 import DepartmentTimetable from '@features/hod/pages/DepartmentTimetable'
+import DepartmentReports from '@features/hod/pages/DepartmentReports'
 
 // ─── Principal feature imports ─────────────────────────────────────────────
 import PrincipalDashboard from '@features/principal/pages/PrincipalDashboard'
 import AllDepartments from '@features/principal/pages/AllDepartments'
+import DepartmentDetail from '@features/principal/pages/DepartmentDetail'
 import AllFaculty from '@features/principal/pages/AllFaculty'
 import AllStudents from '@features/principal/pages/AllStudents'
 import CollegeReports from '@features/principal/pages/CollegeReports'
@@ -452,14 +457,18 @@ function App() {
                 <Route index                          element={<HodDashboard />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
+                <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
                 <Route path="allocation"              element={<DepartmentAllocation />} />
                 <Route path="sessions"                element={<DepartmentSessions />} />
+                <Route path="sessions/:sessionId"     element={<DepartmentSessionDetail />} />
+                <Route path="students/:studentId"     element={<StudentDetail />} />
                 <Route path="timetable"               element={<DepartmentTimetable />} />
                 <Route path="curriculum"              element={<Curriculum />} />
                 <Route path="leave"                   element={<LeaveApprovals />} />
                 <Route path="notifications"           element={<NotificationsList />} />
                 <Route path="notifications/create"    element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="reports"                 element={<DepartmentReports />} />
                 <Route path="smartboards"             element={<SmartBoards />} />
                 <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
                 <Route path="settings"                element={<Settings />} />
@@ -470,8 +479,11 @@ function App() {
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
                 <Route path="departments"             element={<AllDepartments />} />
+                <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />
+                <Route path="faculty/:facultyId"      element={<FacultyDetail />} />
                 <Route path="students"                element={<AllStudents />} />
+                <Route path="students/:studentId"     element={<StudentDetail />} />
                 <Route path="sessions"                element={<Sessions />} />
                 <Route path="sessions/:sessionId"     element={<SessionDetail />} />
                 <Route path="reports"                 element={<CollegeReports />} />
@@ -482,6 +494,11 @@ function App() {
                 <Route path="notifications"           element={<NotificationsList />} />
                 <Route path="notifications/create"    element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
+                <Route path="classes"                 element={<Classes />} />
+                <Route path="classes/:sectionId"      element={<SectionDetail />} />
+                <Route path="curriculum"              element={<Curriculum />} />
+                <Route path="allocation"              element={<Allocation />} />
+                <Route path="security"                element={<PrincipalSecurity />} />
                 <Route path="settings"                element={<Settings />} />
                 <Route path="profile"                 element={<Profile />} />
               </Route>
