@@ -6,26 +6,98 @@ import {
   InputAdornment, LinearProgress
 } from '@mui/material'
 import {
-  UploadCloud, Trash2, FileText, Copy, Smartphone, FolderSync,
+  UploadCloud, Trash2, FileText, Smartphone, FolderSync,
   ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
 } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPresignedUrl, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
+import { useAuthStore } from '@store/authStore'
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
 const getFileIcon = (type: string) => {
-  if (type === 'Presentation') return <PlayCircle size={16} color="#F59E0B" />
-  if (type === 'Archive') return <HardDrive size={16} color="#0284C7" />
-  if (type === 'Template') return <FileCode size={16} color="#8B5CF6" />
+  const f = type.toLowerCase()
+  if (f === 'pptx' || f === 'ppt' || f === 'presentation') return <PlayCircle size={16} color="#F59E0B" />
+  if (f === 'zip' || f === 'rar' || f === '7z' || f === 'archive') return <HardDrive size={16} color="#0284C7" />
+  if (f === 'docx' || f === 'doc' || f === 'template') return <FileCode size={16} color="#8B5CF6" />
   return <FileText size={16} color="#EF4444" />
+}
+
+const matchesFormat = (r: any, filter: string): boolean => {
+  if (!filter || filter === 'all') return true
+  const f = filter.toLowerCase()
+  const name = String(r?.file_name || '').toLowerCase()
+  const mime = String(r?.mime_type || '').toLowerCase()
+  const ext = name.split('.').pop()?.toLowerCase() || ''
+
+  if (f === 'pdf' || f === 'document') {
+    return ext === 'pdf' || name.endsWith('.pdf') || mime.includes('pdf')
+  }
+  if (f === 'pptx' || f === 'presentation') {
+    return ext === 'pptx' || ext === 'ppt' || name.endsWith('.pptx') || name.endsWith('.ppt') || mime.includes('presentation') || mime.includes('powerpoint')
+  }
+  if (f === 'docx' || f === 'template') {
+    return ext === 'docx' || ext === 'doc' || name.endsWith('.docx') || name.endsWith('.doc') || mime.includes('word') || mime.includes('document')
+  }
+  if (f === 'zip' || f === 'archive') {
+    return ext === 'zip' || ext === 'rar' || ext === '7z' || ext === 'tar' || ext === 'gz' || name.endsWith('.zip') || mime.includes('zip') || mime.includes('compressed')
+  }
+  return ext === f
 }
 
 const FacultyResources = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const { user, claims } = useAuthStore()
   const { data: facultyProfile } = useFacultyProfile()
-  const myFacultyId = facultyProfile?.profile?.faculty_id || facultyProfile?.faculty_id || ''
+
+  const myFacultyIds = useMemo(() => {
+    const ids = new Set<string>()
+    const add = (v: any) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        ids.add(String(v).trim().toLowerCase())
+      }
+    }
+    add((facultyProfile as any)?.profile?.faculty_id)
+    add((facultyProfile as any)?.faculty_id)
+    add((facultyProfile as any)?.profile?.id)
+    add((facultyProfile as any)?.id)
+    add((facultyProfile as any)?.profile?.employee_id)
+    add((facultyProfile as any)?.employee_id)
+    add((claims as any)?.faculty_id)
+    add((claims as any)?.employee_id)
+    add((user as any)?.faculty_id)
+    add(user?.uid)
+    add(user?.email)
+    return ids
+  }, [facultyProfile, claims, user])
+
+  const isFacultyResource = (r: any): boolean => {
+    const scope = String(r?.scope || '').toLowerCase().trim()
+    // Explicit faculty/private scopes
+    if (scope === 'faculty_private' || scope === 'private' || scope === 'faculty') {
+      return true
+    }
+    // Explicit institutional/college shared scopes
+    if (scope === 'college_shared' || scope === 'college' || scope === 'institutional' || scope === 'shared') {
+      return false
+    }
+    // Fallback: if scope is missing or not recognized, check ownership
+    const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
+    if (fid && myFacultyIds.has(fid)) {
+      return true
+    }
+    return false
+  }
+
+  const canDeleteResource = (r: any): boolean => {
+    if (!isFacultyResource(r)) return false
+    const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
+    if (fid && myFacultyIds.size > 0) {
+      return myFacultyIds.has(fid)
+    }
+    return true
+  }
 
   const [tabFilter, setTabFilter] = useState<'all' | 'private' | 'college'>('all')
   const [search, setSearch] = useState('')
@@ -33,6 +105,7 @@ const FacultyResources = () => {
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [pushOpen, setPushOpen] = useState<any | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null)
   const [selectedSession, setSelectedSession] = useState('')
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
 
@@ -44,15 +117,24 @@ const FacultyResources = () => {
   const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
   const deleteMutation = useFacultyDeleteResource()
-  const presignedUrlMutation = useFacultyPresignedUrl()
   const pushToSessionMutation = useFacultyPushToSession()
 
   const resources = useMemo(() => {
-    const all = [
-      ...privateResources.map((r: any) => ({ ...r, scope: 'private' })),
-      ...collegeResources.map((r: any) => ({ ...r, scope: 'college' })),
-    ]
-    return all
+    const map = new Map<string, any>()
+    for (const r of collegeResources) {
+      if (r && r.id) {
+        map.set(r.id, { ...r })
+      }
+    }
+    for (const r of privateResources) {
+      if (r && r.id) {
+        map.set(r.id, {
+          ...r,
+          scope: r.scope || 'faculty_private',
+        })
+      }
+    }
+    return Array.from(map.values())
   }, [privateResources, collegeResources])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
@@ -68,34 +150,22 @@ const FacultyResources = () => {
 
   const filteredResources = useMemo(() => {
     return resources.filter((r) => {
-      if (tabFilter === 'private' && r.faculty_id !== myFacultyId) return false
-      if (tabFilter === 'college' && (r.scope !== 'college' || r.faculty_id === myFacultyId)) return false
-      if (typeFilter !== 'all' && typeLabelOf(r) !== typeFilter) return false
-      if (search) {
-        const q = search.toLowerCase()
-        return r.file_name.toLowerCase().includes(q) || typeLabelOf(r).toLowerCase().includes(q)
+      if (tabFilter === 'private' && !isFacultyResource(r)) return false
+      if (tabFilter === 'college' && isFacultyResource(r)) return false
+      if (!matchesFormat(r, typeFilter)) return false
+      if (search.trim()) {
+        const q = search.trim().toLowerCase()
+        const name = String(r.file_name || '').toLowerCase()
+        const ext = String(r.file_name || '').split('.').pop()?.toLowerCase() || ''
+        const id = String(r.id || '').toLowerCase()
+        return name.includes(q) || ext.includes(q) || id.includes(q)
       }
       return true
     })
-  }, [resources, tabFilter, typeFilter, search, myFacultyId])
+  }, [resources, tabFilter, typeFilter, search, myFacultyIds])
 
   const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
   const storagePct = Math.min(100, Math.round((totalBytes / (500 * 1024 * 1024)) * 100))
-
-  const handleCopyUrl = async (id: string) => {
-    try {
-      const result = await presignedUrlMutation.mutateAsync(id)
-      const url = result.presigned_url || result.url
-      if (!url) {
-        setSnack({ msg: 'No shareable URL available for this file', severity: 'error' })
-        return
-      }
-      navigator.clipboard.writeText(url)
-      setSnack({ msg: 'Shareable URL copied to clipboard!', severity: 'success' })
-    } catch {
-      setSnack({ msg: 'Failed to generate shareable URL', severity: 'error' })
-    }
-  }
 
   const confirmPush = async () => {
     if (pushOpen && selectedSession) {
@@ -109,12 +179,15 @@ const FacultyResources = () => {
     }
   }
 
-  const handleDelete = async (id: string) => {
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
     try {
-      await deleteMutation.mutateAsync(id)
-      setSnack({ msg: 'File removed from your private cloud.', severity: 'success' })
-    } catch {
-      setSnack({ msg: 'Failed to delete file', severity: 'error' })
+      await deleteMutation.mutateAsync(deleteTarget.id)
+      setSnack({ msg: `"${deleteTarget.file_name}" removed from your private cloud.`, severity: 'success' })
+      setDeleteTarget(null)
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to delete file'
+      setSnack({ msg, severity: 'error' })
     }
   }
 
@@ -227,12 +300,12 @@ const FacultyResources = () => {
             />
             <Tab
               value="private"
-              label={`My Uploads (${resources.filter(r => r.faculty_id === myFacultyId).length})`}
+              label={`My Uploads (${resources.filter(isFacultyResource).length})`}
               sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, mr: 1.5, color: tabFilter === 'private' ? `${brandTeal} !important` : 'text.secondary' }}
             />
             <Tab
               value="college"
-              label={`Institutional Shared (${resources.filter(r => r.scope === 'college' && r.faculty_id !== myFacultyId).length})`}
+              label={`Institutional Shared (${resources.filter(r => !isFacultyResource(r)).length})`}
               sx={{ minHeight: 36, fontSize: '0.78rem', fontWeight: 600, textTransform: 'none', px: 1, color: tabFilter === 'college' ? `${brandTeal} !important` : 'text.secondary' }}
             />
           </Tabs>
@@ -262,14 +335,14 @@ const FacultyResources = () => {
               size="small"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              sx={{ minWidth: 130 }}
+              sx={{ minWidth: 155 }}
               slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.8rem', height: 32 } } }}
             >
               <MenuItem value="all" sx={{ fontSize: '0.8rem' }}>All Formats</MenuItem>
-              <MenuItem value="Document" sx={{ fontSize: '0.8rem' }}>Documents (PDF)</MenuItem>
-              <MenuItem value="Presentation" sx={{ fontSize: '0.8rem' }}>Slides (PPTX)</MenuItem>
-              <MenuItem value="Template" sx={{ fontSize: '0.8rem' }}>Templates (DOCX)</MenuItem>
-              <MenuItem value="Archive" sx={{ fontSize: '0.8rem' }}>Archives (ZIP)</MenuItem>
+              <MenuItem value="pdf" sx={{ fontSize: '0.8rem' }}>Documents (PDF)</MenuItem>
+              <MenuItem value="pptx" sx={{ fontSize: '0.8rem' }}>Slides (PPTX)</MenuItem>
+              <MenuItem value="docx" sx={{ fontSize: '0.8rem' }}>Templates (DOCX)</MenuItem>
+              <MenuItem value="zip" sx={{ fontSize: '0.8rem' }}>Archives (ZIP)</MenuItem>
             </TextField>
           </Box>
         </Box>
@@ -291,7 +364,7 @@ const FacultyResources = () => {
                 <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
                   Date Added
                 </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5 }}>
+                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.5, minWidth: 100 }}>
                   Actions
                 </TableCell>
               </TableRow>
@@ -299,7 +372,8 @@ const FacultyResources = () => {
 
             <TableBody>
               {filteredResources.map((r) => {
-                const isCollege = r.scope === 'college'
+                const isFacultyOwned = isFacultyResource(r)
+                const canDelete = canDeleteResource(r)
 
                 return (
                   <TableRow
@@ -331,15 +405,15 @@ const FacultyResources = () => {
                     <TableCell sx={{ py: 1.5 }}>
                       <Chip
                         size="small"
-                        icon={isCollege ? <ShieldCheck size={12} color="#0284c7" /> : <FolderSync size={12} color={brandTeal} />}
-                        label={isCollege ? 'Institutional' : 'Private Upload'}
+                        icon={isFacultyOwned ? <FolderSync size={12} color={brandTeal} /> : <ShieldCheck size={12} color="#0284c7" />}
+                        label={isFacultyOwned ? 'My Upload' : 'Institutional'}
                         sx={{
                           height: 22,
                           fontSize: '0.68rem',
                           fontWeight: 500,
                           borderRadius: 1,
-                          bgcolor: isCollege ? alpha('#0284c7', 0.08) : alpha(brandTeal, 0.08),
-                          color: isCollege ? '#0284c7' : brandTeal,
+                          bgcolor: isFacultyOwned ? alpha(brandTeal, 0.08) : alpha('#0284c7', 0.08),
+                          color: isFacultyOwned ? brandTeal : '#0284c7',
                           border: 'none'
                         }}
                       />
@@ -360,18 +434,8 @@ const FacultyResources = () => {
                     </TableCell>
 
                     {/* Actions */}
-                    <TableCell align="right" sx={{ py: 1.5 }}>
-                      <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
-                        <Tooltip title="Copy Shareable Link">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleCopyUrl(r.id)}
-                            sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
-                          >
-                            <Copy size={15} />
-                          </IconButton>
-                        </Tooltip>
-
+                    <TableCell align="right" sx={{ py: 1.5, minWidth: 100, whiteSpace: 'nowrap' }}>
+                      <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.75 }}>
                         <Tooltip title="Push to SmartBoard">
                           <IconButton
                             size="small"
@@ -382,12 +446,16 @@ const FacultyResources = () => {
                           </IconButton>
                         </Tooltip>
 
-                        {!isCollege && (
+                        {canDelete && (
                           <Tooltip title="Delete file">
                             <IconButton
                               size="small"
-                              onClick={() => handleDelete(r.id)}
-                              sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}
+                              onClick={() => setDeleteTarget(r)}
+                              sx={{
+                                color: '#ef4444',
+                                bgcolor: alpha('#ef4444', 0.08),
+                                '&:hover': { bgcolor: alpha('#ef4444', 0.18), color: '#dc2626' }
+                              }}
                             >
                               <Trash2 size={15} />
                             </IconButton>
@@ -543,6 +611,53 @@ const FacultyResources = () => {
             sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
           >
             Push to Screen
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Delete Confirmation Modal ───────────────────────────────── */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleteMutation.isPending && setDeleteTarget(null)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, borderBottom: '1px solid', borderColor: border }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#ef4444', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Trash2 size={18} /> Delete Resource
+          </Typography>
+          <IconButton onClick={() => setDeleteTarget(null)} disabled={deleteMutation.isPending} size="small">
+            <X size={16} />
+          </IconButton>
+        </Box>
+
+        <DialogContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Typography variant="body2" sx={{ color: 'text.primary' }}>
+            Are you sure you want to delete <strong>{deleteTarget?.file_name}</strong>?
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            This will permanently remove the file from your cloud storage. This action cannot be undone.
+          </Typography>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button
+            onClick={() => setDeleteTarget(null)}
+            disabled={deleteMutation.isPending}
+            color="inherit"
+            sx={{ fontSize: '0.8rem', fontWeight: 500 }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={deleteMutation.isPending}
+            onClick={confirmDelete}
+            sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: '#ef4444', '&:hover': { bgcolor: '#dc2626' } }}
+          >
+            {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { type User } from 'firebase/auth'
+import { resetQueryCache } from '../config/queryClient'
 
 export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board'
 
@@ -56,6 +57,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   avatarUrl: localStorage.getItem('ia_admin_avatar') || null,
   permissions: JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]'),
   setUser: (user) => {
+    const prevUser = useAuthStore.getState().user
+    if (prevUser && user && prevUser.uid !== user.uid) {
+      resetQueryCache()
+    }
     localStorage.setItem('ia_admin_user', JSON.stringify(user))
     set({ user })
   },
@@ -83,6 +88,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ permissions })
   },
   logout: () => {
+    resetQueryCache()
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')

@@ -1,10 +1,14 @@
 import { useMemo } from 'react'
 import {
-  Box, Typography, Card, Grid, CircularProgress, Chip,
-  alpha, useTheme, Table, TableHead, TableBody, TableRow, TableCell, TableContainer,
+  Box, Typography, Card, Grid, Chip, alpha, useTheme,
+  Table, TableHead, TableBody, TableRow, TableCell, TableContainer,
+  Skeleton
 } from '@mui/material'
-import { CheckCircle2, Users, BarChart3, BookOpen } from 'lucide-react'
-import { motion } from 'framer-motion'
+import {
+  CheckCircle2, Users, BarChart3, BookOpen,
+  TrendingUp
+} from 'lucide-react'
+import { motion, type Variants } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
@@ -12,12 +16,16 @@ import {
   useFacultySessionHistory, useFacultyCohorts, useFacultyTimetable,
   useFacultyStudents,
 } from '../hooks/useFaculty'
+import { CircleProgress } from '@/components/ui/circle-progress'
 
-const containerVariants = {
+const containerVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.07 } },
+  visible: { opacity: 1, transition: { staggerChildren: 0.08 } },
 }
-const item = { hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.3 } } }
+const item: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } }
+}
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
@@ -31,6 +39,60 @@ const formatSectionLabel = (sectionId: string | null | undefined): string => {
   const studyYear = CURRENT_YEAR - gradYear + 4
   if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
   return sectionId
+}
+
+/* ── Zero Layout Shift Skeleton ── */
+const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
+  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
+
+  return (
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {/* Header */}
+      <Box>
+        <Skeleton variant="text" width={240} height={34} sx={{ borderRadius: 1 }} />
+        <Skeleton variant="text" width={340} height={20} sx={{ mt: 0.5, borderRadius: 1 }} />
+      </Box>
+
+      {/* 3 KPI Cards */}
+      <Grid container spacing={2}>
+        {[...Array(3)].map((_, i) => (
+          <Grid key={i} size={{ xs: 12, sm: 4 }}>
+            <Card sx={{ p: 2.5, borderRadius: 3, border: '1px solid', borderColor: border, boxShadow: 'none' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Skeleton variant="rounded" width={46} height={46} sx={{ borderRadius: 2 }} />
+                <Box sx={{ flexGrow: 1 }}>
+                  <Skeleton variant="text" width="55%" height={28} />
+                  <Skeleton variant="text" width="80%" height={16} />
+                </Box>
+              </Box>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+
+      {/* Table Skeleton */}
+      <Card sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
+        <Box sx={{ p: 2, bgcolor: headerBg, borderBottom: '1px solid', borderColor: border }}>
+          <Skeleton variant="text" width={180} height={24} />
+        </Box>
+        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {[...Array(4)].map((_, i) => (
+            <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25 }}>
+              <Skeleton variant="rounded" width={36} height={36} sx={{ borderRadius: 1.75 }} />
+              <Box sx={{ flexGrow: 1 }}>
+                <Skeleton variant="text" width="35%" height={20} />
+                <Skeleton variant="text" width="20%" height={16} />
+              </Box>
+              <Skeleton variant="rounded" width={100} height={26} sx={{ borderRadius: 1.5 }} />
+              <Skeleton variant="rounded" width={60} height={24} sx={{ borderRadius: 1 }} />
+              <Skeleton variant="rounded" width={90} height={28} sx={{ borderRadius: 1.5 }} />
+            </Box>
+          ))}
+        </Box>
+      </Card>
+    </Box>
+  )
 }
 
 const FacultyAttendance = () => {
@@ -169,17 +231,28 @@ const FacultyAttendance = () => {
   }, [allStudents])
 
   if (sessionsLoading || !allAttendanceLoaded) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
-        <CircularProgress size={32} thickness={2} />
-      </Box>
-    )
+    return <FacultyAttendanceSkeleton isDark={isDark} />
   }
 
   const kpis = [
-    { label: 'Sessions Completed', value: totalCompleted, icon: CheckCircle2, accent: brandTeal },
-    { label: 'Avg Attendance',     value: `${overallAvg.toFixed(1)}%`, icon: BarChart3, accent: '#F59E0B' },
-    { label: 'Students Managed',   value: uniqueStudents, icon: Users, accent: '#6366f1' },
+    {
+      label: 'Sessions Conducted',
+      value: totalCompleted,
+      icon: CheckCircle2,
+      accent: brandTeal
+    },
+    {
+      label: 'Attendance',
+      value: `${overallAvg.toFixed(1)}%`,
+      icon: overallAvg >= 75 ? TrendingUp : BarChart3,
+      accent: overallAvg >= 75 ? '#10B981' : '#F59E0B'
+    },
+    {
+      label: 'Students Managed',
+      value: uniqueStudents,
+      icon: Users,
+      accent: '#6366f1'
+    },
   ]
 
   return (
@@ -190,111 +263,278 @@ const FacultyAttendance = () => {
       animate="visible"
       sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
     >
-      {/* Header */}
+      {/* ── Page Header ──────────────────────────────────────────────── */}
       <Box component={motion.div} variants={item}>
-        <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
+        <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
           Attendance Overview
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 400 }}>
-          Track attendance compliance across all your assigned courses.
+          Track attendance compliance, session completion, and deep-dive analytics across assigned courses.
         </Typography>
       </Box>
 
-      {/* KPI cards */}
+      {/* ── KPI Stat Cards ───────────────────────────────────────────── */}
       <Grid container spacing={2} component={motion.div} variants={item}>
         {kpis.map(({ label, value, icon: Icon, accent }) => (
           <Grid key={label} size={{ xs: 12, sm: 4 }}>
-            <Card sx={{
-              p: 2.5, borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border,
-              display: 'flex', alignItems: 'center', gap: 2,
-              bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                borderColor: alpha(accent, 0.35),
-                boxShadow: `0 4px 20px ${alpha(accent, 0.08)}`,
-                transform: 'translateY(-1px)',
-              },
-            }}>
-              <Box sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: alpha(accent, isDark ? 0.12 : 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Icon size={20} color={accent} strokeWidth={1.8} />
+            <Card
+              sx={{
+                p: 2.25,
+                borderRadius: 2.5,
+                boxShadow: 'none',
+                border: '1px solid',
+                borderColor: border,
+                bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                '&:hover': {
+                  borderColor: alpha(accent, 0.35),
+                  boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : `0 4px 18px ${alpha(accent, 0.1)}`,
+                  transform: 'translateY(-2px)',
+                },
+              }}
+            >
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 2,
+                  bgcolor: alpha(accent, isDark ? 0.14 : 0.1),
+                  color: accent,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <Icon size={22} strokeWidth={2} />
               </Box>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1, letterSpacing: '-0.02em' }}>{value}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500, mt: 0.25, display: 'block', fontSize: '0.7rem' }}>{label}</Typography>
+              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                  {value}
+                </Typography>
+                <Typography variant="caption" sx={{ fontWeight: 600, mt: 0.25, display: 'block', fontSize: '0.72rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  {label}
+                </Typography>
               </Box>
             </Card>
           </Grid>
         ))}
       </Grid>
 
-      {/* Course Breakdown */}
-      <Box component={motion.div} variants={item}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
-          Course Breakdown
+      {/* ── Course Breakdown Section ─────────────────────────────────── */}
+      <Box component={motion.div} variants={item} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
+          Course Breakdown & Performance
         </Typography>
-        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border }}>
-          <Table sx={{ tableLayout: 'fixed' }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' }}>
-                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', width: '30%' }}>Subject</TableCell>
-                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', width: '18%' }}>Section</TableCell>
-                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', width: '17%', textAlign: 'center' }}>Total</TableCell>
-                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', width: '17%', textAlign: 'center' }}>Completed</TableCell>
-                <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', width: '18%', textAlign: 'center' }}>Status</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {courseStats.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} sx={{ textAlign: 'center', py: 6, borderBottom: 'none' }}>
-                    <BookOpen size={30} color={isDark ? alpha('#fff', 0.12) : '#cbd5e1'} strokeWidth={1.4} />
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, fontWeight: 500 }}>No courses assigned</Typography>
+
+        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
+          {/* Table */}
+          <TableContainer sx={{ overflowX: 'auto' }}>
+            <Table sx={{ minWidth: 600, tableLayout: 'fixed' }}>
+              <TableHead>
+                <TableRow sx={{ bgcolor: isDark ? alpha('#fff', 0.025) : '#f8fafc' }}>
+                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '38%' }}>
+                    Subject & Course
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '22%' }}>
+                    Enrolled Section
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '20%', textAlign: 'center' }}>
+                    Sessions
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '20%', textAlign: 'center' }}>
+                    Attendance
                   </TableCell>
                 </TableRow>
-              ) : (
-                courseStats.map((stat) => {
-                  const sectionLabel = formatSectionLabel(stat.sectionId)
-                  return (
-                    <TableRow
-                      key={`${stat.courseCode}_${stat.sectionId}`}
-                      hover
-                      onClick={() => navigate(`/dashboard/faculty/attendance/${stat.courseCode}/${stat.sectionId}`)}
-                      sx={{ cursor: 'pointer', transition: 'background 0.15s', '&:hover': { bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' }, '&:last-child td': { borderBottom: 'none' } }}
-                    >
-                      <TableCell sx={{ py: 2 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{stat.subjectName}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>{stat.courseCode}</Typography>
-                      </TableCell>
-                      <TableCell sx={{ py: 2 }}>
-                        <Typography variant="body2" sx={{ fontSize: '0.82rem' }}>{sectionLabel}</Typography>
-                      </TableCell>
-                      <TableCell sx={{ py: 2, textAlign: 'center' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{stat.total}</Typography>
-                      </TableCell>
-                      <TableCell sx={{ py: 2, textAlign: 'center' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{stat.completed}</Typography>
-                      </TableCell>
-                      <TableCell sx={{ py: 2, textAlign: 'center' }}>
-                        <Chip
-                          label={stat.completed === stat.total && stat.total > 0 ? 'Complete' : stat.total === 0 ? 'No Sessions' : 'In Progress'}
-                          size="small"
-                          sx={{
-                            height: 22, fontSize: '0.68rem', fontWeight: 700,
-                            color: stat.completed === stat.total && stat.total > 0 ? '#10B981' : stat.total === 0 ? 'text.disabled' : '#F59E0B',
-                            bgcolor: stat.completed === stat.total && stat.total > 0 ? 'rgba(16,185,129,0.1)' : stat.total === 0 ? 'transparent' : 'rgba(245,158,11,0.1)',
-                            border: '1px solid', borderColor: stat.completed === stat.total && stat.total > 0 ? 'rgba(16,185,129,0.2)' : stat.total === 0 ? 'divider' : 'rgba(245,158,11,0.2)',
-                          }}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Box>
+              </TableHead>
 
+              <TableBody>
+                {courseStats.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} sx={{ textAlign: 'center', py: 8, borderBottom: 'none' }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, maxWidth: 300, mx: 'auto' }}>
+                        <Box
+                          sx={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 3,
+                            bgcolor: alpha(theme.palette.text.disabled, 0.1),
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: 'text.disabled'
+                          }}
+                        >
+                          <BookOpen size={22} strokeWidth={1.6} />
+                        </Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                          No courses assigned
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                          You do not have any course cohorts assigned for attendance tracking.
+                        </Typography>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  courseStats.map((stat) => {
+                    const sectionLabel = formatSectionLabel(stat.sectionId)
+                    const courseAvg = stat.totalStudentsSum > 0
+                      ? (stat.presentSum / stat.totalStudentsSum) * 100
+                      : undefined
+
+                    return (
+                      <TableRow
+                        key={`${stat.courseCode}_${stat.sectionId}`}
+                        hover
+                        onClick={() => navigate(`/dashboard/faculty/attendance/${stat.courseCode}/${stat.sectionId}`)}
+                        sx={{
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          '&:hover': {
+                            bgcolor: isDark ? alpha('#0d9488', 0.06) : alpha('#0d9488', 0.03)
+                          },
+                          '&:last-child td': { borderBottom: 'none' }
+                        }}
+                      >
+                        {/* Subject & Code */}
+                        <TableCell sx={{ py: 1.75 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            <Box
+                              sx={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: 2,
+                                bgcolor: isDark ? alpha('#0d9488', 0.12) : alpha('#0d9488', 0.08),
+                                color: '#0d9488',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                border: `1px solid ${alpha('#0d9488', 0.2)}`
+                              }}
+                            >
+                              <BookOpen size={16} />
+                            </Box>
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 600,
+                                  fontSize: '0.86rem',
+                                  color: 'text.primary',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis'
+                                }}
+                              >
+                                {stat.subjectName}
+                              </Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25 }}>
+                                <Typography
+                                  variant="caption"
+                                  sx={{
+                                    fontFamily: 'monospace',
+                                    fontWeight: 600,
+                                    fontSize: '0.7rem',
+                                    color: 'text.secondary',
+                                    bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+                                    px: 0.75,
+                                    py: 0.2,
+                                    borderRadius: 1,
+                                    border: `1px solid ${border}`
+                                  }}
+                                >
+                                  {stat.courseCode}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </Box>
+                        </TableCell>
+
+                        {/* Section */}
+                        <TableCell sx={{ py: 1.75 }}>
+                          <Chip
+                            label={sectionLabel}
+                            size="small"
+                            sx={{
+                              height: 24,
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              borderRadius: 1.5,
+                              bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+                              color: 'text.secondary',
+                              border: `1px solid ${border}`
+                            }}
+                          />
+                        </TableCell>
+
+                        {/* Sessions Count */}
+                        <TableCell sx={{ py: 1.75, textAlign: 'center' }}>
+                          <Box sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.1 }}>
+                              {stat.completed}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.68rem' }}>
+                              conducted
+                            </Typography>
+                          </Box>
+                        </TableCell>
+
+                        {/* Average Compliance with Mini Progress */}
+                        <TableCell sx={{ py: 1.75, textAlign: 'center' }}>
+                          {courseAvg !== undefined ? (
+                            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}>
+                              <CircleProgress
+                                value={Math.round(courseAvg)}
+                                maxValue={100}
+                                size={28}
+                                strokeWidth={3}
+                                trackColor={isDark ? "rgba(255, 255, 255, 0.2)" : "#e2e8f0"}
+                                useGradient={true}
+                                gradientColors={
+                                  courseAvg >= 75
+                                    ? ['#10b981', '#059669']
+                                    : courseAvg >= 60
+                                    ? ['#f59e0b', '#d97706']
+                                    : ['#ef4444', '#dc2626']
+                                }
+                              />
+                              <Box sx={{ textAlign: 'left' }}>
+                                <Typography
+                                  variant="body2"
+                                  sx={{
+                                    fontWeight: 700,
+                                    fontSize: '0.82rem',
+                                    lineHeight: 1.1,
+                                    color: courseAvg >= 75 ? '#10b981' : courseAvg >= 60 ? '#f59e0b' : '#ef4444'
+                                  }}
+                                >
+                                  {courseAvg.toFixed(1)}%
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem', display: 'block' }}>
+                                  {courseAvg >= 75 ? 'Optimal' : 'Low Avg'}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+                              No Records
+                            </Typography>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      </Box>
     </Box>
   )
 }

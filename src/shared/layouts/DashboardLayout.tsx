@@ -339,15 +339,17 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Signed in as</Typography>
               <Typography variant="body2" color="text.secondary" noWrap>{user.email}</Typography>
             </Box>
-            <MenuItem
-              component={Link}
-              to={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
-              onClick={handleProfileClose}
-              sx={{ py: 1.5, px: 2, gap: 1.5 }}
-            >
-              <UserCircle size={18} />
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>My Profile</Typography>
-            </MenuItem>
+            {currentAxis !== 'faculty' && (
+              <MenuItem
+                component={Link}
+                to={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
+                onClick={handleProfileClose}
+                sx={{ py: 1.5, px: 2, gap: 1.5 }}
+              >
+                <UserCircle size={18} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>My Profile</Typography>
+              </MenuItem>
+            )}
             {['infra', 'academic', 'hod', 'oversight', 'higher_auth'].includes(currentAxis) && (
               <MenuItem
                 component={Link}
