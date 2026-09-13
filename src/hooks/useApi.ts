@@ -339,6 +339,64 @@ export const useUpdateSettings = () => {
   });
 };
 
+/* ───── Holidays ───── */
+
+export interface HolidayRecord {
+  id: number;
+  date: string;
+  name: string;
+}
+
+export const useHolidays = (year?: number) =>
+  useQuery<HolidayRecord[]>({
+    queryKey: ['admin', 'holidays', year],
+    queryFn: async () => {
+      const params = year ? { year } : {};
+      const { data } = await apiClient.get('/api/v2/admin/holidays', { params });
+      return assertArray<HolidayRecord>(data, 'src/hooks/useApi.ts');
+    },
+    staleTime: 60_000,
+  });
+
+export const useCreateHoliday = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { date: string; name: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/holidays', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+    },
+  });
+};
+
+export const useCreateHolidaysBulk = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { holidays: { date: string; name: string }[] }) => {
+      const { data } = await apiClient.post('/api/v2/admin/holidays/bulk', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+    },
+  });
+};
+
+export const useDeleteHoliday = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/holidays/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+    },
+  });
+};
+
 export const useRooms = () =>
   useQuery<RoomRecord[]>({
     queryKey: ['admin', 'rooms'],
