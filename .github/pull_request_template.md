@@ -1,18 +1,28 @@
-## Type of Change
-- [ ] Cosmetic (UI only - colors, fonts, spacing, layouts)
-- [ ] Bug fix
-- [ ] Feature
-- [ ] Other
+## Summary
+<!-- One sentence: what does this PR change? -->
 
-## Description
-<!-- What did you change? -->
+## Type of Change
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Refactor / optimization
+- [ ] Infrastructure / CI / tooling
+- [ ] Documentation
+
+## How to Test
+<!-- Step-by-step instructions to verify this works -->
+
+1. Pull this branch
+2. Run `...`
+3. Click on `...`
+4. Verify `...`
 
 ## Screenshots
-<!-- Before/after for UI changes -->
+<!-- If UI changes, include before/after screenshots -->
 
 ## Checklist
-- [ ] Only modified files in `src/features/*/pages/`, `src/shared/theme/`, `src/components/`, or `src/assets/`
-- [ ] Did NOT touch `src/config/`, `src/store/`, `src/shared/services/`, `src/shared/components/`, `src/shared/hooks/`, `src/shared/layouts/`, `src/shared/lib/`
-- [ ] Did NOT modify `src/hooks/`, `src/features/*/hooks/`, `src/features/*/store/`, or `src/features/*/types.ts`
-- [ ] Did NOT modify `src/main.tsx`, `src/App.tsx`, `vite.config.ts`, `package.json`, or `tsconfig*.json`
-- [ ] Changes are purely cosmetic
+- [ ] Code follows project conventions
+- [ ] Self-reviewed the diff
+- [ ] No secrets or credentials committed
+- [ ] Local testing passed
+- [ ] CI checks pass (lint, typecheck, tests)
+- [ ] Branch is up to date with `school-dev`

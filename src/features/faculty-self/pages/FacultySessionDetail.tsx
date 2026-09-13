@@ -10,6 +10,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom'
 import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
 import type { AttendanceRecord } from '../types'
+import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
@@ -100,9 +101,7 @@ const FacultySessionDetail = () => {
 
   const copyList = (type: 'present' | 'absent' | 'all') => {
     if (!session) return
-    const sessionDate = session.started_at
-      ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-      : 'N/A'
+    const sessionDate = formatDateIN(session.started_at)
     const section = formatSectionLabel(session.section_id)
 
     const lines = [`${session.subject_name} (${session.course_code})`, section, sessionDate, '']
@@ -221,8 +220,8 @@ const FacultySessionDetail = () => {
               </Typography>
               <InfoTable>
                 <InfoRow label="Room" value={session.room_id || '-'} />
-                <InfoRow label="Started At" value={session.started_at ? new Date(session.started_at).toLocaleString() : '-'} />
-                <InfoRow label="Ended At" value={session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'} />
+                <InfoRow label="Started At" value={formatDateTime(session.started_at)} />
+                <InfoRow label="Ended At" value={formatDateTime(session.ended_at)} />
               </InfoTable>
             </Card>
           </Grid>

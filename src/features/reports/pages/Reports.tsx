@@ -34,6 +34,7 @@ interface DailySummary {
     absent: number
     percentage: number
     sessions_count: number
+    recorded: boolean
   }[]
 }
 
@@ -223,7 +224,7 @@ const Reports: React.FC = () => {
     const merged = { ...results[results.length - 1] }
     merged.date = `${dates[0]}_to_${dates[dates.length - 1]}`
 
-    const sectionMap = new Map<string, DailySummary['sections'][0] & { days_counted: number }>()
+    const sectionMap = new Map<string, DailySummary['sections'][0] & { days_counted: number; recorded_count: number }>()
     for (const res of results) {
       for (const sec of res.sections) {
         if (!selectedSections.includes(sec.section_id)) continue
@@ -235,19 +236,26 @@ const Reports: React.FC = () => {
           existing.absent += sec.absent
           existing.sessions_count += sec.sessions_count
           existing.days_counted += 1
+          if (sec.recorded !== false) existing.recorded_count += 1
         } else {
-          sectionMap.set(sec.section_id, { ...sec, days_counted: 1 })
+          sectionMap.set(sec.section_id, {
+            ...sec,
+            days_counted: 1,
+            recorded_count: sec.recorded !== false ? 1 : 0,
+          })
         }
       }
     }
 
     // Calculate percentage as average daily attendance rate
+    // Use recorded_count (days with actual attendance data) instead of days_counted
     merged.sections = Array.from(sectionMap.values()).map((sec) => {
-      const { days_counted, ...sectionData } = sec
+      const { recorded_count, ...sectionData } = sec
       return {
         ...sectionData,
-        percentage: sec.total_students > 0
-          ? (sec.present / sec.total_students / days_counted) * 100
+        recorded: recorded_count > 0,
+        percentage: sec.total_students > 0 && recorded_count > 0
+          ? (sec.present / sec.total_students / recorded_count) * 100
           : 0,
       }
     })
@@ -382,9 +390,13 @@ const Reports: React.FC = () => {
       const day = individualSummaries[0]
       const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
       if (filtered.length === 0) return ''
-      const lines = filtered.map((s) => `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`)
-      const tp = filtered.reduce((s, x) => s + x.present, 0)
-      const ts = filtered.reduce((s, x) => s + x.total_students, 0)
+      const lines = filtered.map((s) => s.recorded === false
+        ? `${getShortSectionName(s.section_name)} - Not Recorded`
+        : `${getShortSectionName(s.section_name)} - ${s.present}/${s.total_students} (${s.percentage.toFixed(1)}%)`
+      )
+      const recorded = filtered.filter((s) => s.recorded !== false)
+      const tp = recorded.reduce((s, x) => s + x.present, 0)
+      const ts = recorded.reduce((s, x) => s + x.total_students, 0)
       const pct = ts > 0 ? ((tp / ts) * 100).toFixed(1) : '0'
       return `Attendance Report\n\n*Date: ${dateStr}*\n\n${lines.join('\n')}\n\n*Total: ${tp}/${ts} (${pct}%)*`
     }
@@ -409,7 +421,7 @@ const Reports: React.FC = () => {
       const dayDate = formatDateDisplay(day.date)
       lines.push(`📅 *${dayDate}*`)
       for (const s of filtered) {
-        const notRec = s.sessions_count === 0 && s.present === 0 && s.absent === 0
+        const notRec = s.recorded === false
         if (notRec) {
           lines.push(`  ${getShortSectionName(s.section_name)} - Not Recorded`)
         } else {
@@ -439,8 +451,10 @@ const Reports: React.FC = () => {
   }, [dailySummary, selectedSections])
 
   const filteredTotal = useMemo(() => {
-    const present = filteredSections.reduce((s, x) => s + x.present, 0)
-    const total = filteredSections.reduce((s, x) => s + x.total_students, 0)
+    // Only count sections where attendance was actually recorded
+    const recordedSections = filteredSections.filter((s) => s.recorded !== false)
+    const present = recordedSections.reduce((s, x) => s + x.present, 0)
+    const total = recordedSections.reduce((s, x) => s + x.total_students, 0)
     const days = Math.max(individualSummaries.length, 1)
     // Average daily attendance rate
     const pct = total > 0 ? ((present / total / days) * 100).toFixed(1) : '0'
@@ -787,20 +801,28 @@ const Reports: React.FC = () => {
                               <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? brandTeal : 'text.primary' }}>
                                 {getShortSectionName(sec.section_name)}
                               </Typography>
-                              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: getPctColor(pct) }}>
-                                {pct}%
+                              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: sec.recorded === false ? '#94a3b8' : getPctColor(pct) }}>
+                                {sec.recorded === false ? '—' : `${pct}%`}
                               </Typography>
                             </Box>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Box sx={{ flex: 1, height: 3.5, borderRadius: 2, bgcolor: alpha('#000', 0.06), overflow: 'hidden' }}>
-                                <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
-                              </Box>
-                              <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                                {individualSummaries.length > 1
-                                  ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
-                                  : `${sec.present}/${sec.total_students}`
-                                }
-                              </Typography>
+                              {sec.recorded === false ? (
+                                <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.68rem', color: 'text.secondary', fontStyle: 'italic' }}>
+                                  Not Recorded
+                                </Typography>
+                              ) : (
+                                <>
+                                  <Box sx={{ flex: 1, height: 3.5, borderRadius: 2, bgcolor: alpha('#000', 0.06), overflow: 'hidden' }}>
+                                    <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
+                                  </Box>
+                                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                                    {individualSummaries.length > 1
+                                      ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
+                                      : `${sec.present}/${sec.total_students}`
+                                    }
+                                  </Typography>
+                                </>
+                              )}
                             </Box>
                           </Box>
                         )

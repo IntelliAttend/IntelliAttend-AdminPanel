@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSectionDetail, useSectionSessions, useFaculty as useAllFaculty } from '../../../hooks/useApi';
+import { formatDateUS, formatTimeUS } from '../../../shared/utils/date';
 import { useTheme } from '@mui/material/styles';
 import { alpha } from '@mui/material/styles';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -494,7 +495,7 @@ const SectionDetail: React.FC = () => {
                             <span>&bull; {facultyMap.get(session.faculty_id)}</span>
                           )}
                           {session.started_at && (
-                            <span>&bull; {new Date(session.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                            <span>&bull; {formatDateUS(session.started_at)}</span>
                           )}
                           {session.slot_start_time ? (
                             <span>&bull; {(() => {
@@ -503,7 +504,7 @@ const SectionDetail: React.FC = () => {
                               return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`
                             })()}</span>
                           ) : session.started_at && (
-                            <span>&bull; {new Date(session.started_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
+                            <span>&bull; {formatTimeUS(session.started_at)}</span>
                           )}
                         </Typography>
                       </Box>
