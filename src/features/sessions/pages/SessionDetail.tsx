@@ -11,6 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from '@mui/material';
 import { useSessionDetail } from '../../../hooks/useApi';
 import type { SessionAttendanceRecord } from '../../../hooks/useApi';
+import { formatDateIN, formatTimeIN } from '../../../shared/utils/date';
 
 const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
   ACTIVE: 'success',
@@ -58,9 +59,7 @@ const SessionDetail: React.FC = () => {
 
   const copyList = (type: 'present' | 'absent' | 'all') => {
     if (!session) return;
-    const sessionDate = session.started_at
-      ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-      : 'N/A';
+    const sessionDate = formatDateIN(session.started_at);
     const section = session.section_name || session.section_id;
 
     const lines = [section, sessionDate, ''];
@@ -196,9 +195,11 @@ const SessionDetail: React.FC = () => {
                       ? (() => {
                           const [h, m] = session.slot_start_time.split(':')
                           const hr = parseInt(h, 10)
-                          return `${session.started_at ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}, ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
+                          return `${formatDateIN(session.started_at)}, ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
                         })()
-                      : session.started_at ? new Date(session.started_at).toLocaleString() : '-'
+                      : formatDateIN(session.started_at) !== 'N/A'
+                        ? `${formatDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`
+                        : '-'
                   } />
                   <InfoRow label="Ended At" value={
                     session.slot_end_time
@@ -207,7 +208,9 @@ const SessionDetail: React.FC = () => {
                           const hr = parseInt(h, 10)
                           return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
                         })()
-                      : session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'
+                      : formatDateIN(session.ended_at) !== 'N/A'
+                        ? `${formatDateIN(session.ended_at)}, ${formatTimeIN(session.ended_at)}`
+                        : '-'
                   } />
                 </InfoTable>
               </Card>

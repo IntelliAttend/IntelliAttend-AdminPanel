@@ -13,6 +13,7 @@ import {
 } from '../hooks/useFaculty'
 import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
 import apiClient from '@config/apiClient'
+import { formatDateShortIN } from '../../../shared/utils/date'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -392,7 +393,7 @@ const FacultyDashboard = () => {
                 sessions.map((session: any) => {
                   const statusInfo = SESSION_STATUS[session.status?.toUpperCase()] || SESSION_STATUS.CLOSED
                   const sectionLabel = formatSectionLabel(session.section_id)
-                  const sessionDate = session.started_at ? new Date(session.started_at).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }) : ''
+                  const sessionDate = formatDateShortIN(session.started_at)
                   const att = recentAttendanceMap.get(session.id)
                   return (
                     <Box key={session.id} onClick={() => setSelectedSessionId(session.id)} sx={{ px: 3, py: 1.75, display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', transition: 'all 0.15s ease', borderBottom: '1px solid', borderColor: isDark ? alpha('#fff', 0.04) : '#f1f5f9', '&:hover': { bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc' }, '&:last-of-type': { borderBottom: 'none' } }}>

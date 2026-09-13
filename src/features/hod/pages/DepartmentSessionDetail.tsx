@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useSessionDetail } from '../../../hooks/useApi'
 import type { SessionAttendanceRecord } from '../../../hooks/useApi'
+import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
 
 const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
   ACTIVE: 'success', IGNITING: 'warning', CLOSED: 'default', SCHEDULED: 'info', EXPIRED: 'default',
@@ -55,7 +56,7 @@ const DepartmentSessionDetail = () => {
 
   const copyList = (type: 'present' | 'absent' | 'all') => {
     if (!session) return
-    const sessionDate = session.started_at ? new Date(session.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'
+    const sessionDate = formatDateIN(session.started_at)
     const section = session.section_name || session.section_id
     const lines = [section, sessionDate, '']
     if (type === 'all' || type === 'absent') { lines.push(`Absentees :  ${absentRecords.map(getRollDisplay).join(', ')}`); lines.push('') }
@@ -133,8 +134,8 @@ const DepartmentSessionDetail = () => {
                 <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}><MapPin size={20} color={brandTeal} /> Room & Schedule</Typography>
                 <InfoTable>
                   <InfoRow label="Room" value={session.room_number || '-'} />
-                  <InfoRow label="Started" value={session.started_at ? new Date(session.started_at).toLocaleString() : '-'} />
-                  <InfoRow label="Ended" value={session.ended_at ? new Date(session.ended_at).toLocaleString() : '-'} />
+                  <InfoRow label="Started" value={formatDateTime(session.started_at)} />
+                  <InfoRow label="Ended" value={formatDateTime(session.ended_at)} />
                 </InfoTable>
               </Card>
             </Grid>
