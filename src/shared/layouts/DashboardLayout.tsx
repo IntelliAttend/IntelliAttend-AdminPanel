@@ -96,7 +96,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], requiredPermissions: ['leave:approve'] },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
 
   // --- Faculty Self-Service ---
@@ -455,21 +456,23 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           <ListItem disablePadding sx={{ mb: 0.4 }}>
             <ListItemButton
               component={Link}
-              to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
+              to={currentAxis === 'academic'
+                ? '/dashboard/academic/profile'
+                : `/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
               onClick={() => setMobileOpen(false)}
               sx={{
                 borderRadius: 2,
                 justifyContent: 'flex-start',
                 px: 1.8,
                 py: 0.9,
-                bgcolor: location.pathname.includes('/settings')
+                bgcolor: location.pathname.includes(currentAxis === 'academic' ? '/profile' : '/settings')
                   ? (theme.palette.mode === 'dark' ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.08))
                   : 'transparent',
-                color: location.pathname.includes('/settings')
+                color: location.pathname.includes(currentAxis === 'academic' ? '/profile' : '/settings')
                   ? '#0d9488'
                   : (theme.palette.mode === 'dark' ? '#cbd5e1' : '#334155'),
                 '&:hover': {
-                  bgcolor: location.pathname.includes('/settings')
+                  bgcolor: location.pathname.includes(currentAxis === 'academic' ? '/profile' : '/settings')
                     ? (theme.palette.mode === 'dark' ? alpha('#0d9488', 0.2) : alpha('#0d9488', 0.12))
                     : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)),
                 }
@@ -478,20 +481,20 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <ListItemIcon
                 sx={{
                   minWidth: 34,
-                  color: location.pathname.includes('/settings') ? '#0d9488' : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
+                  color: location.pathname.includes(currentAxis === 'academic' ? '/profile' : '/settings') ? '#0d9488' : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-start',
                   '& svg': { width: 18, height: 18, strokeWidth: 1.8 }
                 }}
               >
-                <Settings size={18} />
+                {currentAxis === 'academic' ? <UserCircle size={18} /> : <Settings size={18} />}
               </ListItemIcon>
               <ListItemText
-                primary="Settings"
+                primary={currentAxis === 'academic' ? 'Profile' : 'Settings'}
                 primaryTypographyProps={{
                   variant: 'body2',
-                  fontWeight: location.pathname.includes('/settings') ? 600 : 500,
+                  fontWeight: location.pathname.includes(currentAxis === 'academic' ? '/profile' : '/settings') ? 600 : 500,
                   fontSize: '0.86rem',
                   letterSpacing: '-0.01em'
                 }}

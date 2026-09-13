@@ -34,60 +34,92 @@ const Profile: React.FC = () => {
     student: 'Student',
     hod: 'Head of Department',
     principal: 'Principal / Dean',
+    infrastructure_admin: 'Infrastructure Administrator',
+    watchman: 'Security Officer',
+    board: 'SmartBoard Device',
   }
 
   const rawName =
+    (claims as any)?.name ||
+    (claims as any)?.display_name ||
+    (claims as any)?.full_name ||
+    user?.displayName ||
     (facultyProfile as any)?.profile?.name ||
     (facultyProfile as any)?.name ||
     (facultyProfile as any)?.full_name ||
-    user?.displayName ||
-    undefined
+    (user?.email ? user.email.split('@')[0] : undefined)
 
-  const facultyName = rawName?.trim() || 'Not available'
+  const profileName = rawName?.trim() || 'Not available'
 
   const rawEmail =
+    user?.email ||
+    (claims as any)?.email ||
     (facultyProfile as any)?.profile?.email ||
     (facultyProfile as any)?.email ||
-    user?.email ||
     undefined
 
-  const facultyEmail = rawEmail?.trim() || 'Not available'
+  const profileEmail = rawEmail?.trim() || 'Not available'
 
   const rawDept =
+    (claims as any)?.department ||
+    (claims as any)?.dept ||
     (facultyProfile as any)?.profile?.department ||
     (facultyProfile as any)?.department ||
     (claims?.clearance_scope && claims.clearance_scope !== '*' ? String(claims.clearance_scope) : undefined)
 
-  const facultyDept = rawDept?.trim() || undefined
+  const profileDept = rawDept?.trim() || undefined
 
   const rawDesignation =
+    (claims as any)?.designation ||
+    (claims as any)?.role_title ||
     (facultyProfile as any)?.profile?.designation ||
     (facultyProfile as any)?.designation ||
     (role ? roleLabels[role] : undefined)
 
-  const facultyDesignation = rawDesignation?.trim() || roleLabels[role || ''] || 'Faculty Member'
+  const defaultRoleTitle = role ? (roleLabels[role] || role) : 'Academic Administrator'
+  const profileDesignation = rawDesignation?.trim() || defaultRoleTitle
 
   const rawId =
+    (claims as any)?.admin_id ||
+    (claims as any)?.employee_id ||
+    (claims as any)?.faculty_id ||
+    (claims as any)?.student_id ||
+    (claims as any)?.id ||
     (facultyProfile as any)?.profile?.faculty_id ||
     (facultyProfile as any)?.faculty_id ||
     (facultyProfile as any)?.profile?.id ||
     (facultyProfile as any)?.id ||
-    (claims as any)?.faculty_id ||
+    (user as any)?.admin_id ||
     (user as any)?.faculty_id ||
+    user?.uid ||
     undefined
 
-  const facultyId = rawId ? String(rawId).trim() : 'Not available'
+  const profileId = rawId ? String(rawId).trim() : 'Not available'
+
+  const idLabel =
+    role === 'admin' || role === 'super_admin' || role === 'infrastructure_admin'
+      ? 'Admin ID'
+      : role === 'student'
+      ? 'Student ID'
+      : role === 'faculty'
+      ? 'Faculty ID'
+      : 'Faculty / Admin ID'
 
   const rawCampus =
+    (claims as any)?.campus ||
+    (claims as any)?.campus_name ||
+    (claims as any)?.institution ||
+    (claims as any)?.college ||
     (facultyProfile as any)?.profile?.campus ||
     (facultyProfile as any)?.campus ||
-    (claims as any)?.campus ||
     undefined
 
   const rawAffiliation =
+    (claims as any)?.affiliation ||
+    (claims as any)?.organization ||
     (facultyProfile as any)?.profile?.affiliation ||
     (facultyProfile as any)?.affiliation ||
-    facultyDept
+    (claims?.clearance_scope === '*' ? 'Central Administration' : profileDept)
 
   const getCampusAffiliation = (): string => {
     if (rawCampus && rawAffiliation) {
@@ -115,7 +147,7 @@ const Profile: React.FC = () => {
     if (email && email.trim() && email.trim() !== 'Not available') {
       return email.trim()[0].toUpperCase()
     }
-    return 'FA'
+    return 'AD'
   }
 
   const handleLogout = async () => {
@@ -219,7 +251,7 @@ const Profile: React.FC = () => {
                 fontSize: '1.35rem'
               }}
             >
-              {!avatarUrl && getInitials(facultyName, facultyEmail)}
+              {!avatarUrl && getInitials(profileName, profileEmail)}
             </Avatar>
 
             <label htmlFor="profile-avatar-upload" style={{ position: 'absolute', bottom: -4, right: -4, cursor: 'pointer' }}>
@@ -254,7 +286,7 @@ const Profile: React.FC = () => {
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', mb: 0.5 }}>
               <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.15rem', color: 'text.primary' }}>
-                {facultyName}
+                {profileName}
               </Typography>
               <Chip
                 label="Verified SSO Identity"
@@ -273,7 +305,7 @@ const Profile: React.FC = () => {
             </Box>
 
             <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.84rem', fontWeight: 400, mb: 1 }}>
-              {facultyDesignation}{facultyDept ? ` · Department of ${facultyDept}` : ''}
+              {profileDesignation}{profileDept ? ` · Department of ${profileDept}` : ''}
             </Typography>
 
             {avatarUrl && (
@@ -317,7 +349,7 @@ const Profile: React.FC = () => {
                 Primary Role
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {facultyDesignation}
+                {profileDesignation}
               </Typography>
             </Box>
 
@@ -347,16 +379,16 @@ const Profile: React.FC = () => {
                 Institutional Email
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {facultyEmail}
+                {profileEmail}
               </Typography>
             </Box>
 
             <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.25, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Faculty ID
+                {idLabel}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
-                {facultyId}
+                {profileId}
               </Typography>
             </Box>
           </Stack>

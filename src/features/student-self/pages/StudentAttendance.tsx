@@ -59,26 +59,19 @@ const StudentAttendance = () => {
     return map
   }, [details])
 
-  // Find the earliest attendance month to default the calendar view
-  const earliestAttendanceDate = useMemo(() => {
-    const dates = details.filter((d) => d.scanned_at).map((d) => new Date(d.scanned_at!))
-    if (dates.length === 0) return new Date()
-    dates.sort((a, b) => a.getTime() - b.getTime())
-    return dates[0]
-  }, [details])
-
+  // Default the calendar to the current month/year
   const [calendarMonth, setCalendarMonth] = useState(() => {
-    const d = earliestAttendanceDate
+    const d = new Date()
     return { year: d.getFullYear(), month: d.getMonth() }
   })
 
-  // Reset calendar month when a new course is selected (adjust state during render)
-  const calendarResetKey = `${selectedCourse || 'none'}|${earliestAttendanceDate.getTime()}`
+  // Reset calendar month to the current month when a new course is selected (adjust state during render)
+  const calendarResetKey = selectedCourse || 'none'
   const [prevCalendarResetKey, setPrevCalendarResetKey] = useState(calendarResetKey)
   if (prevCalendarResetKey !== calendarResetKey) {
     setPrevCalendarResetKey(calendarResetKey)
     if (selectedCourse) {
-      const d = earliestAttendanceDate
+      const d = new Date()
       setCalendarMonth({ year: d.getFullYear(), month: d.getMonth() })
     }
   }

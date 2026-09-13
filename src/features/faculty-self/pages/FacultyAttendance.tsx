@@ -11,6 +11,7 @@ import {
 import { motion, type Variants } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
+import { useAuthStore } from '@store/authStore'
 import apiClient from '@config/apiClient'
 import {
   useFacultySessionHistory, useFacultyCohorts, useFacultyTimetable,
@@ -102,6 +103,9 @@ const FacultyAttendance = () => {
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const navigate = useNavigate()
 
+  const authUser = useAuthStore((s) => s.user)
+  const facultyKey = authUser?.uid || authUser?.email || ''
+
   const { data: sessionHistory, isLoading: sessionsLoading } = useFacultySessionHistory(200, 0)
   const { data: cohorts = [] } = useFacultyCohorts()
   const { data: timetable = [] } = useFacultyTimetable()
@@ -122,7 +126,7 @@ const FacultyAttendance = () => {
 
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
-      queryKey: ['faculty-attendance-summary', id],
+      queryKey: ['faculty-attendance-summary', facultyKey, id],
       queryFn: async () => {
         const { data } = await apiClient.get(`/api/v1/faculty/attendance-summary/${id}`)
         return data as { present?: number; absent?: number; total_students?: number; records?: any[] } | null
@@ -146,8 +150,6 @@ const FacultyAttendance = () => {
     })
     return map
   }, [attendanceResults, sessionIds])
-
-  const allAttendanceLoaded = attendanceResults.length === 0 || attendanceResults.every((r) => r.status === 'success' || r.status === 'error')
 
   const courseStats = useMemo(() => {
     const statsMap = new Map<string, {
@@ -230,7 +232,7 @@ const FacultyAttendance = () => {
     return seen.size
   }, [allStudents])
 
-  if (sessionsLoading || !allAttendanceLoaded) {
+  if (sessionsLoading) {
     return <FacultyAttendanceSkeleton isDark={isDark} />
   }
 

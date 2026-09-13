@@ -163,8 +163,10 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               </div>
               <div className="flex flex-col p-2">
                 {(() => {
-                  const isFaculty = settingsPath?.includes('/faculty') || profilePath?.includes('/faculty') || pathname.startsWith('/dashboard/faculty');
-                  const bottomNavPath = isFaculty ? profilePath : settingsPath;
+                  const isProfileAxis = settingsPath?.includes('/faculty') || settingsPath?.includes('/academic')
+                    || profilePath?.includes('/faculty') || profilePath?.includes('/academic')
+                    || pathname.startsWith('/dashboard/faculty') || pathname.startsWith('/dashboard/academic');
+                  const bottomNavPath = isProfileAxis ? profilePath : settingsPath;
                   const isBottomNavActive = pathname === bottomNavPath || (bottomNavPath !== '/' && pathname.startsWith(bottomNavPath));
                   return (
                     <Link
@@ -177,7 +179,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                           : (isDark ? "text-gray-400" : "text-gray-700")
                       )}
                     >
-                      {isFaculty ? (
+                      {isProfileAxis ? (
                         <UserCircle className="h-4 w-4 shrink-0" />
                       ) : (
                         <Settings className="h-4 w-4 shrink-0" />
@@ -185,7 +187,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       <motion.li variants={variants}>
                         {!isCollapsed && (
                           <p className="ml-3 text-sm font-medium">
-                            {isFaculty ? "Profile" : "Settings"}
+                            {isProfileAxis ? "Profile" : "Settings"}
                           </p>
                         )}
                       </motion.li>

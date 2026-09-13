@@ -4,7 +4,7 @@ import {
   TableRow, TableCell, TableContainer, Paper, Dialog, DialogTitle, DialogContent,
   DialogActions, Button, alpha, useTheme, IconButton, Tooltip, Grid, Avatar,
 } from '@mui/material'
-import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, BookOpen, Maximize2, X, Info } from 'lucide-react'
+import { Calendar, Clock, MapPin, BookOpen, Info } from 'lucide-react'
 import { useStudentTimetable } from '../hooks/useStudent'
 import { getSubjectShortName } from '@shared/lib/subjectUtils'
 import { useSlotDefinitions } from '@features/classes/hooks/useSlotDefinitions'
@@ -64,11 +64,10 @@ const toMinutes = (hhmm?: string | null) => {
 
 const StudentTimetable = () => {
   const theme = useTheme()
-  const [weekStart, setWeekStart] = useState(getWeekStart(new Date()))
+  const weekStart = getWeekStart(new Date())
   const { data: slots, isLoading } = useStudentTimetable(weekStart)
   const [detailSlot, setDetailSlot] = useState<SlotDetail | null>(null)
   const { slots: slotDefinitions } = useSlotDefinitions()
-  const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
 
   // Build PERIOD_HEADERS from slot definitions, falling back to hardcoded values
   const PERIOD_HEADERS = useMemo(() => {
@@ -194,27 +193,6 @@ const StudentTimetable = () => {
     return plan
   }, [gridColumns, slots])
 
-  // Extract unique courses/instructors for the student's schedule
-  // Uses faculty_name/faculty_email directly from the timetable slot data (no admin API needed)
-  const courseMapping = useMemo(() => {
-    const mapping = new Map<string, { code: string; name: string; faculty: string; facultyName: string; facultyEmail: string; slotType: string }>()
-    slots?.forEach((s) => {
-      if (s.course_code && s.faculty_id) {
-        if (!mapping.has(s.course_code)) {
-          mapping.set(s.course_code, {
-            code: s.course_code,
-            name: s.subject_name,
-            faculty: s.faculty_id,
-            facultyName: s.faculty_name || s.faculty_id,
-            facultyEmail: s.faculty_email || '',
-            slotType: s.slot_type,
-          })
-        }
-      }
-    })
-    return Array.from(mapping.values())
-  }, [slots])
-
   const hasData = slots && slots.length > 0
 
   return (
@@ -224,27 +202,6 @@ const StudentTimetable = () => {
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em' }}>My Timetable</Typography>
           <Typography variant="body1" color="text.secondary">Your weekly class schedule.</Typography>
         </Box>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Tooltip title="Previous week">
-            <IconButton
-              onClick={() => setWeekStart((prev) => { const d = new Date(prev); d.setDate(d.getDate() - 7); return getWeekStart(d) })}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1 }}
-            >
-              <ChevronLeft size={18} />
-            </IconButton>
-          </Tooltip>
-          <Typography variant="body2" sx={{ fontWeight: 700, minWidth: 140, textAlign: 'center', fontFamily: 'monospace' }}>
-            Week of {weekStart}
-          </Typography>
-          <Tooltip title="Next week">
-            <IconButton
-              onClick={() => setWeekStart((prev) => { const d = new Date(prev); d.setDate(d.getDate() + 7); return getWeekStart(d) })}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1 }}
-            >
-              <ChevronRight size={18} />
-            </IconButton>
-          </Tooltip>
-        </Stack>
       </Box>
 
       {isLoading ? (
@@ -260,21 +217,7 @@ const StudentTimetable = () => {
       ) : (
         <Box>
           <Grid container spacing={3}>
-            <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
-              {/* Full Screen View button */}
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5, px: 0.5 }}>
-                <Button
-                  size="small"
-                  variant="contained"
-                  color="primary"
-                  onClick={() => setFullMatrixOpen(true)}
-                  startIcon={<Maximize2 size={14} />}
-                  sx={{ borderRadius: 2, fontSize: '0.75rem', py: 0.4, px: 1.5, textTransform: 'none', fontWeight: 700, boxShadow: '0 4px 12px rgba(20, 184, 166, 0.25)' }}
-                >
-                  Full Screen View
-                </Button>
-              </Box>
-
+            <Grid size={{ xs: 12 }}>
               <TableContainer
                 component={Paper}
                 sx={{
@@ -490,73 +433,6 @@ const StudentTimetable = () => {
             </Table>
           </TableContainer>
             </Grid>
-
-            {/* Instructors Panel - RIGHT side */}
-            {courseMapping.length > 0 && (
-              <Grid size={{ xs: 12, lg: 3.5, xl: 3 }}>
-                <Box sx={{
-                  p: 2.5,
-                  borderRadius: 4,
-                  bgcolor: alpha(theme.palette.divider, 0.03),
-                  border: `1px solid ${theme.palette.divider}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  position: { lg: 'sticky' },
-                  top: { lg: 85 },
-                  maxHeight: { xs: 450, lg: 'calc(100vh - 120px)' },
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.02)'
-                }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, mb: 2 }}>
-                    Instructors ({courseMapping.length})
-                  </Typography>
-                  <Stack spacing={1.2} sx={{
-                    overflowY: 'auto',
-                    flex: 1,
-                    pr: 0.5,
-                    '&::-webkit-scrollbar': { width: '4px' },
-                    '&::-webkit-scrollbar-thumb': { background: alpha(theme.palette.text.primary, 0.1), borderRadius: '4px' },
-                  }}>
-                    {courseMapping.map((course) => (
-                      <Box
-                        key={course.code}
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1.5,
-                          p: 1.25,
-                          bgcolor: 'background.paper',
-                          borderRadius: 3,
-                          border: '1.5px solid',
-                          borderColor: 'divider',
-                          boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
-                        }}
-                      >
-                        <Box sx={{ p: 1, borderRadius: 2, bgcolor: course.slotType === 'lab' ? '#ecfccb' : alpha('#14B8A6', 0.1), color: course.slotType === 'lab' ? '#65a30d' : '#0f766e', fontWeight: 800, fontSize: '0.75rem', minWidth: 44, textAlign: 'center', flexShrink: 0 }}>
-                          {course.code}
-                        </Box>
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" noWrap sx={{ fontWeight: 700, lineHeight: 1.2, mb: 0.3 }}>
-                            {course.name}
-                          </Typography>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <Typography variant="caption" noWrap sx={{ fontWeight: 600, color: 'text.secondary' }}>
-                              Instructor: {course.facultyName}
-                            </Typography>
-                            {course.facultyEmail && (
-                              <Tooltip title={course.facultyEmail} arrow placement="top">
-                                <IconButton size="small" sx={{ p: 0, color: 'text.secondary' }}>
-                                  <Info size={14} />
-                                </IconButton>
-                              </Tooltip>
-                            )}
-                          </Stack>
-                        </Box>
-                      </Box>
-                    ))}
-                  </Stack>
-                </Box>
-              </Grid>
-            )}
           </Grid>
         </Box>
       )}
@@ -722,88 +598,6 @@ const StudentTimetable = () => {
             </DialogActions>
           </>
         )}
-      </Dialog>
-
-      {/* Full Screen Matrix Dialog */}
-      <Dialog
-        fullScreen
-        open={fullMatrixOpen}
-        onClose={() => setFullMatrixOpen(false)}
-        PaperProps={{ sx: { bgcolor: 'background.default', m: 0, width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: 0 } }}
-      >
-        <Box sx={{ px: 2.5, py: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', flexShrink: 0 }}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>
-              My Timetable — Week of {weekStart}
-            </Typography>
-          </Stack>
-          <IconButton onClick={() => setFullMatrixOpen(false)} aria-label="Close full screen view">
-            <X size={24} />
-          </IconButton>
-        </Box>
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', height: 'calc(100vh - 54px)', overflow: 'hidden', p: 0 }}>
-          <TableContainer component={Paper} sx={{ borderRadius: 0, border: 'none', flex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <Table sx={{ borderCollapse: 'collapse', width: '100%', height: '100%', tableLayout: 'fixed' }}>
-              <TableHead>
-                <TableRow sx={{ height: '40px' }}>
-                  <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5 }}>
-                    DAY / HR
-                  </TableCell>
-                  {gridColumns.map((col, idx) => (
-                    <TableCell key={idx} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `1px solid ${theme.palette.divider}`, p: 0.5 }}>
-                      <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#14B8A6', fontSize: '0.75rem' }}>
-                        {col.label}
-                      </Typography>
-                      <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.68rem', color: 'text.secondary', display: 'block' }}>
-                        {col.timeRange}
-                      </Typography>
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody sx={{ flex: 1 }}>
-                {DAYS.map((day, dayIdx) => (
-                  <TableRow key={day} sx={{ height: 'calc((100vh - 95px) / 6)' }}>
-                    <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.03), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5, fontSize: '0.8rem' }}>
-                      {DAYS_SHORT[day] || day.substring(0, 3).toUpperCase()}
-                    </TableCell>
-                    {(renderPlan[day] || []).map((entry) => {
-                      if (entry.type === 'break') {
-                        if (dayIdx === 0) {
-                          return (
-                            <TableCell key={`fs-break-${entry.colIdx}`} rowSpan={6} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.04), border: `1px solid ${theme.palette.divider}`, writingMode: 'vertical-rl', letterSpacing: '0.3em', color: 'text.secondary', p: 0.5, fontSize: '0.8rem' }}>
-                              {entry.col?.label?.toUpperCase() || 'BREAK'}
-                            </TableCell>
-                          )
-                        }
-                        return null
-                      }
-                      if (entry.type === 'lab-skip') return null
-                      const slot = entry.slot || null
-                      const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1
-                      return (
-                        <TableCell key={`fs-cell-${entry.colIdx}`} align="center" colSpan={isLabGroup ? entry.span : 1} onClick={() => slot && setDetailSlot(slot)} sx={{ p: 0.75, borderRight: `1px solid ${theme.palette.divider}`, borderBottom: `1px solid ${theme.palette.divider}`, verticalAlign: 'middle', cursor: slot ? 'pointer' : 'default' }}>
-                          {slot ? (
-                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isLabGroup ? '#84cc16' : '#14B8A6', fontSize: '0.85rem', lineHeight: 1.2 }}>
-                                {getSubjectShortName(slot.subject_name, slot.course_code)}
-                              </Typography>
-                              <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600, mt: 0.3 }}>
-                                R: {slot.room_id || 'N/A'}
-                              </Typography>
-                            </Box>
-                          ) : (
-                            <Typography variant="caption" color="text.disabled" sx={{ opacity: 0.4 }}>—</Typography>
-                          )}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Box>
       </Dialog>
     </Box>
   )

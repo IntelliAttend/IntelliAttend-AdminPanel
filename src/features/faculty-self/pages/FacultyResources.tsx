@@ -73,18 +73,14 @@ const FacultyResources = () => {
   }, [facultyProfile, claims, user])
 
   const isFacultyResource = (r: any): boolean => {
-    const scope = String(r?.scope || '').toLowerCase().trim()
-    // Explicit faculty/private scopes
-    if (scope === 'faculty_private' || scope === 'private' || scope === 'faculty') {
-      return true
-    }
-    // Explicit institutional/college shared scopes
-    if (scope === 'college_shared' || scope === 'college' || scope === 'institutional' || scope === 'shared') {
-      return false
-    }
-    // Fallback: if scope is missing or not recognized, check ownership
+    // Ownership first: if the resource's uploader matches the logged-in faculty, it's their upload.
     const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
     if (fid && myFacultyIds.has(fid)) {
+      return true
+    }
+    // Then fall back to explicit scope labels.
+    const scope = String(r?.scope || '').toLowerCase().trim()
+    if (scope === 'faculty_private' || scope === 'private' || scope === 'faculty') {
       return true
     }
     return false

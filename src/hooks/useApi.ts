@@ -38,6 +38,12 @@ export interface StudentRecord {
   diploma_passout_year?: number;
   btech_cgpa?: number;
   backlogs_count?: number;
+
+  // Cumulative attendance from backend (computed over all conducted sessions).
+  // Student-roster endpoints expose this as `attendance_pct` (the Department
+  // Students page renders it); some endpoints name it `attendance_percentage`.
+  attendance_pct?: number;
+  attendance_percentage?: number;
 }
 
 
@@ -60,6 +66,7 @@ export interface SessionRecord {
   subject_name?: string;
   faculty_id?: string;
   section_id?: string;
+  section_name?: string;
   room_id?: string;
   status: string;
   session_type?: string;
@@ -247,7 +254,7 @@ export const useSectionSessions = (sectionId: string | undefined, dateFrom?: str
     queryKey: ['admin', 'section-sessions', sectionId, dateFrom, dateTo],
     queryFn: async () => {
       if (!sectionId) throw new Error('Section ID is required');
-      const params: Record<string, string> = { section_id: sectionId };
+      const params: Record<string, string | number> = { section_id: sectionId, limit: 1000 };
       if (dateFrom) params.date_from = dateFrom;
       if (dateTo) params.date_to = dateTo;
       const { data } = await apiClient.get('/api/v2/admin/sessions', { params });
