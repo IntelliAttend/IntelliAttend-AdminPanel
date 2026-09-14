@@ -373,7 +373,7 @@ export async function generateStyledExcel(
 
   // ── WORKBOOK READ-ONLY SUGGESTION ───────────────────────────────────────────
   // Suggests read-only mode when opened in Excel (non-binding hint).
-  wb.views = [{ x: 0, y: 0, width: 10000, height: 10000, firstSheet: 0, activeTab: 0 }]
+  wb.views = [{ x: 0, y: 0, width: 10000, height: 10000, firstSheet: 0, activeTab: 0, visibility: 'visible' }]
 
   // ── WRITE & DOWNLOAD ──────────────────────────────────────────────────────────────
   // If called as part of multi-section batch, skip individual download
