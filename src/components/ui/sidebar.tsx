@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
+import logoSquare from '@assets/logo_square.png'
 import {
   ChevronsUpDown,
   LogOut,
@@ -114,7 +115,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
             )}>
               <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
-                <img src="/src/assets/logo_square.png" alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
+                <img src={logoSquare} alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
                 <motion.li
                   variants={variants}
                   className="flex w-fit items-center"
