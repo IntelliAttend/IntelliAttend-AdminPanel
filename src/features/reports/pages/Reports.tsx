@@ -18,6 +18,9 @@ import 'react-day-picker/dist/style.css'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
+import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
+import { generateStyledExcel } from '../utils/excel/generateExcel'
+import { PdfHoverPreview } from '../components/PdfHoverPreview'
 
 interface DailySummary {
   date: string
@@ -465,6 +468,39 @@ const Reports: React.FC = () => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
   }
 
+  // Build the detailed dossier payload from the fetched student details
+  const buildDetailedData = useCallback(() => {
+    if (!studentDetails) return null
+    const d = studentDetails as any
+    const { section_id, section_name, dates, students, student_filter } = d
+    return {
+      department: 'DEPARTMENT OF ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING',
+      dates,
+      studentFilter: student_filter || studentFilter,
+      sections: [{
+        sectionId: section_id,
+        sectionName: section_name || section_id,
+        dates,
+        students: (students || []).map((s: any, i: number) => ({
+          sNo: i + 1,
+          rollNumber: s.roll,
+          studentName: s.name,
+          attendanceByDate: s.daily || {},
+          totalPresent: s.present_days,
+          totalClasses: s.total_days,
+          percentage: s.percentage,
+        })),
+        overallStats: {
+          totalStudents: (students || []).length,
+          averagePercentage: (students || []).reduce((a: number, s: any) => a + (s.percentage || 0), 0) / Math.max(1, (students || []).length),
+          eligibleCount: (students || []).filter((s: any) => s.percentage >= 75).length,
+          condonationCount: (students || []).filter((s: any) => s.percentage >= 65 && s.percentage < 75).length,
+          detainedCount: (students || []).filter((s: any) => s.percentage < 65).length,
+        },
+      }],
+    }
+  }, [studentDetails, studentFilter])
+
   return (
     <Box
       component={motion.div}
@@ -854,17 +890,51 @@ const Reports: React.FC = () => {
                         </IconButton>
                       </Tooltip>
                       {reportType === 'summary' ? (
-                        <Button variant="contained" size="small" onClick={() => {
-                          generateAttendancePdf(individualSummaries).catch(console.error)
-                        }}
-                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                          PDF Report
-                        </Button>
+                        <PdfHoverPreview
+                          buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
+                          cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
+                          label="PDF Report — Overview"
+                        >
+                          <Button variant="contained" size="small" onClick={() => {
+                            generateAttendancePdf(individualSummaries).catch(console.error)
+                          }}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                            PDF Report
+                          </Button>
+                        </PdfHoverPreview>
                       ) : (
-                        <Button variant="outlined" size="small" onClick={handleCopy}
-                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) } }}>
-                          {copiedId ? 'Copied!' : 'Copy Summary'}
-                        </Button>
+                        <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
+                          <PdfHoverPreview
+                            buildUrl={async () => {
+                              const data = buildDetailedData()
+                              if (!data) return
+                              return generateDetailedAttendancePdf(data, { preview: true })
+                            }}
+                            cacheKey={`detail-${previewSection}`}
+                            label="PDF Dossier — Overview"
+                          >
+                          <Button variant="contained" size="small"
+                            disabled={!studentDetails}
+                            onClick={() => {
+                              if (!studentDetails) return
+                              const data = buildDetailedData()
+                              if (!data) return
+                              generateDetailedAttendancePdf(data).catch(console.error)
+                            }}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}>
+                            <FileText size={12} style={{ marginRight: 4 }} /> PDF Dossier
+                          </Button>
+                          </PdfHoverPreview>
+                          <Button variant="outlined" size="small"
+                            disabled={!studentDetails}
+                            onClick={() => {
+                              if (!studentDetails) return
+                              generateStyledExcel(studentDetails as any, studentFilter).catch(console.error)
+                            }}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
+                            <Download size={12} style={{ marginRight: 4 }} /> Excel
+                          </Button>
+                        </Box>
                       )}
                     </Box>
                   </>

@@ -1,5 +1,5 @@
 import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
-import { CssBaseline, Box, LinearProgress, alpha, useTheme } from '@mui/material'
+import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
@@ -88,18 +88,26 @@ import AllFaculty from '@features/principal/pages/AllFaculty'
 import AllStudents from '@features/principal/pages/AllStudents'
 import CollegeReports from '@features/principal/pages/CollegeReports'
 
-// ─── Full-screen loader — used ONLY for login page ────────────────────────────
+// ─── Full-screen loader — used during initial auth handshake ─────────────────
 const GlobalLoader = () => {
   const theme = useTheme()
   return (
-    <Box sx={{ width: '100vw', height: '100vh', backgroundColor: theme.palette.background.default }}>
-      <LinearProgress
-        sx={{
-          position: 'fixed', top: 0, left: 0, width: '100%', height: '3px', zIndex: 9999,
-          backgroundColor: alpha(theme.palette.primary.main, 0.1),
-          '& .MuiLinearProgress-bar': { backgroundColor: theme.palette.primary.main },
-        }}
-      />
+    <Box
+      sx={{
+        width: '100vw',
+        height: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+        backgroundColor: theme.palette.background.default,
+      }}
+    >
+      <CircularProgress size={40} sx={{ color: '#0d9488' }} thickness={4} />
+      <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500, letterSpacing: '0.02em' }}>
+        Initializing IntelliAttend...
+      </Typography>
     </Box>
   )
 }
@@ -311,20 +319,25 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 }
 
 const RootRedirector = () => {
-  const { claims, role } = useAuthStore()
-  const navigate = useNavigate()
-  useEffect(() => {
-    const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
-    if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic', { replace: true })
-    else if (axis === 'infra') navigate('/dashboard/infrastructure', { replace: true })
-    else if (axis === 'faculty') navigate('/dashboard/faculty', { replace: true })
-    else if (axis === 'student') navigate('/dashboard/student', { replace: true })
-    else if (axis === 'hod') navigate('/dashboard/hod', { replace: true })
-    else if (axis === 'oversight') navigate('/dashboard/oversight', { replace: true })
-    else if (role) navigate('/dashboard/academic', { replace: true })
-    else navigate('/login', { replace: true })
-  }, [claims, role, navigate])
-  return <GlobalLoader />
+  const { claims, role, user, authReady } = useAuthStore()
+
+  if (!authReady) {
+    return <GlobalLoader />
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+
+  const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
+  if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
+  if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
+  if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
+  if (axis === 'student') return <Navigate to="/dashboard/student" replace />
+  if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />
+  if (axis === 'oversight') return <Navigate to="/dashboard/oversight" replace />
+  if (role) return <Navigate to="/dashboard/academic" replace />
+  return <Navigate to="/login" replace />
 }
 
 // ─── Layout wrapper ───────────────────────────────────────────────────────────
