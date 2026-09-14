@@ -15,7 +15,12 @@ export const useApiHeartbeat = () => {
         await apiClient.get('/health', { timeout: 5000 })
         if (!cancelled) setConnected(true)
       } catch {
-        if (!cancelled) setConnected(false)
+        try {
+          await apiClient.get('/api/v1/health', { timeout: 5000 })
+          if (!cancelled) setConnected(true)
+        } catch {
+          if (!cancelled) setConnected(false)
+        }
       }
     }
 

@@ -18,6 +18,9 @@ import 'react-day-picker/dist/style.css'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
+import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
+import { generateStyledExcel, generateMultiSectionExcel, type SectionExcelData } from '../utils/excel/generateExcel'
+import { PdfHoverPreview } from '../components/PdfHoverPreview'
 
 interface DailySummary {
   date: string
@@ -114,6 +117,7 @@ const Reports: React.FC = () => {
 
   const [selectedDeptTab, setSelectedDeptTab] = useState<string>('')
   const [generated, setGenerated] = useState(false)
+  const [inlinePdfUrl, setInlinePdfUrl] = useState<string>('')
   const [reportType, setReportType] = useState<'summary' | 'detail'>('summary')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
@@ -249,6 +253,9 @@ const Reports: React.FC = () => {
 
     // Calculate percentage as average daily attendance rate
     // Use recorded_count (days with actual attendance data) instead of days_counted
+    const totalRecordedDays = Array.from(sectionMap.values()).reduce((s, sec) => s + sec.recorded_count, 0)
+    const avgRecordedDays = sectionMap.size > 0 ? Math.max(totalRecordedDays / sectionMap.size, 1) : 1
+
     merged.sections = Array.from(sectionMap.values()).map((sec) => {
       const { recorded_count, ...sectionData } = sec
       return {
@@ -263,8 +270,9 @@ const Reports: React.FC = () => {
     merged.total_students = merged.sections.reduce((s, x) => s + x.total_students, 0)
     merged.total_present = merged.sections.reduce((s, x) => s + x.present, 0)
     merged.total_absent = merged.sections.reduce((s, x) => s + x.absent, 0)
+    // Use only dates with recorded sessions (not all selected dates) to avoid diluting the percentage
     merged.overall_percentage = merged.total_students > 0
-      ? (merged.total_present / merged.total_students / dates.length) * 100
+      ? (merged.total_present / merged.total_students / avgRecordedDays) * 100
       : 0
 
     return { merged, individual }
@@ -328,6 +336,7 @@ const Reports: React.FC = () => {
     setError('')
     setStudentDetails(null)
     setPreviewSection('')
+    setInlinePdfUrl('')
     try {
       // Fetch daily-summary for each selected date and merge
       if (allSelectedDates.length > 30) {
@@ -339,6 +348,11 @@ const Reports: React.FC = () => {
       setDailySummary(merged)
       setIndividualSummaries(individual)
       setGenerated(true)
+      // Generate inline PDF preview
+      try {
+        const pdfUrl = await generateAttendancePdf(individual, { preview: true })
+        if (pdfUrl) setInlinePdfUrl(pdfUrl)
+      } catch { /* non-fatal */ }
       if (reportType === 'detail') {
         loadStudentDetailsFor(selectedSections[0])
       }
@@ -354,30 +368,28 @@ const Reports: React.FC = () => {
     setDownloading(true)
     setError('')
     try {
-      // Excel export uses the full range (first start to last end)
       const sorted = allSelectedDates
       const startDate = sorted[0]
       const endDate = sorted[sorted.length - 1]
-      const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
-        params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
-        responseType: 'blob',
-      })
-      const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = selectedSections.length === 1
-        ? `attendance_${selectedSections[0]}_${startDate}_${endDate}.xlsx`
-        : `attendance_${selectedSections.length}_sections_${startDate}_${endDate}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+
+      // Fetch student details for each selected section
+      const sectionDetails = await Promise.all(
+        selectedSections.map(async (sectionId) => {
+          const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+            params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+          })
+          return res.data as SectionExcelData
+        }),
+      )
+
+      if (sectionDetails.length === 1) {
+        await generateStyledExcel(sectionDetails[0], studentFilter)
+      } else {
+        await generateMultiSectionExcel(sectionDetails, studentFilter)
+      }
     } catch (err: any) {
-      if (err.response?.data instanceof Blob) {
-        try { const t = await err.response.data.text(); setError(JSON.parse(t).detail || 'Download failed') }
-        catch { setError('Download failed') }
-      } else { setError(err.response?.data?.detail || err.message || 'Download failed') }
+      console.error('[Excel Export]', err)
+      setError(err.response?.data?.detail || err.message || 'Failed to generate Excel')
     } finally { setDownloading(false) }
   }
 
@@ -464,6 +476,39 @@ const Reports: React.FC = () => {
   const formatDateDisplay = (d: string) => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
   }
+
+  // Build the detailed dossier payload from the fetched student details
+  const buildDetailedData = useCallback(() => {
+    if (!studentDetails) return null
+    const d = studentDetails as any
+    const { section_id, section_name, dates, students, student_filter } = d
+    return {
+      department: 'DEPARTMENT OF ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING',
+      dates,
+      studentFilter: student_filter || studentFilter,
+      sections: [{
+        sectionId: section_id,
+        sectionName: section_name || section_id,
+        dates,
+        students: (students || []).map((s: any, i: number) => ({
+          sNo: i + 1,
+          rollNumber: s.roll,
+          studentName: s.name,
+          attendanceByDate: s.daily || {},
+          totalPresent: s.present_days,
+          totalClasses: s.total_days,
+          percentage: s.percentage,
+        })),
+        overallStats: {
+          totalStudents: (students || []).length,
+          averagePercentage: (students || []).reduce((a: number, s: any) => a + (s.percentage || 0), 0) / Math.max(1, (students || []).length),
+          eligibleCount: (students || []).filter((s: any) => s.percentage >= 75).length,
+          condonationCount: (students || []).filter((s: any) => s.percentage >= 65 && s.percentage < 75).length,
+          detainedCount: (students || []).filter((s: any) => s.percentage < 65).length,
+        },
+      }],
+    }
+  }, [studentDetails, studentFilter])
 
   return (
     <Box
@@ -854,17 +899,56 @@ const Reports: React.FC = () => {
                         </IconButton>
                       </Tooltip>
                       {reportType === 'summary' ? (
-                        <Button variant="contained" size="small" onClick={() => {
-                          generateAttendancePdf(individualSummaries).catch(console.error)
-                        }}
-                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                          PDF Report
-                        </Button>
+                        <>
+                          <PdfHoverPreview
+                            buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
+                            cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
+                            label="PDF Report — Overview"
+                          >
+                            <Button variant="contained" size="small" onClick={() => {
+                              generateAttendancePdf(individualSummaries).catch(console.error)
+                            }}
+                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                              PDF Report
+                            </Button>
+                          </PdfHoverPreview>
+                          <Button variant="outlined" size="small"
+                            onClick={handleDownload}
+                            disabled={downloading || selectedSections.length === 0}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
+                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
+                          </Button>
+                        </>
                       ) : (
-                        <Button variant="outlined" size="small" onClick={handleCopy}
-                          sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) } }}>
-                          {copiedId ? 'Copied!' : 'Copy Summary'}
-                        </Button>
+                        <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
+                          <PdfHoverPreview
+                            buildUrl={async () => {
+                              const data = buildDetailedData()
+                              if (!data) return
+                              return generateDetailedAttendancePdf(data, { preview: true })
+                            }}
+                            cacheKey={`detail-${previewSection}`}
+                            label="PDF Dossier — Overview"
+                          >
+                          <Button variant="contained" size="small"
+                            disabled={!studentDetails}
+                            onClick={() => {
+                              if (!studentDetails) return
+                              const data = buildDetailedData()
+                              if (!data) return
+                              generateDetailedAttendancePdf(data).catch(console.error)
+                            }}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}>
+                            <FileText size={12} style={{ marginRight: 4 }} /> PDF Dossier
+                          </Button>
+                          </PdfHoverPreview>
+                          <Button variant="outlined" size="small"
+                            onClick={handleDownload}
+                            disabled={downloading || selectedSections.length === 0}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
+                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
+                          </Button>
+                        </Box>
                       )}
                     </Box>
                   </>
@@ -1057,13 +1141,24 @@ const Reports: React.FC = () => {
             {dailySummary && (
               <>
                 {reportType === 'summary' ? (
-                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
-                    <Box sx={{ p: 6, textAlign: 'center' }}>
-                      <FileText size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
-                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
-                        Summary report ready. Use the actions on the left to copy or download.
-                      </Typography>
+                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1, bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
+                      <FileText size={16} color={brandTeal} />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>PDF Report Preview</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', ml: 'auto' }}>Summary</Typography>
                     </Box>
+                    {inlinePdfUrl ? (
+                      <iframe
+                        src={inlinePdfUrl}
+                        title="PDF Preview"
+                        style={{ width: '100%', flex: 1, minHeight: 500, border: 'none', background: '#525659' }}
+                      />
+                    ) : (
+                      <Box sx={{ p: 6, textAlign: 'center' }}>
+                        <CircularProgress size={28} />
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Generating PDF…</Typography>
+                      </Box>
+                    )}
                   </Card>
                 ) : (
                   <>
@@ -1130,14 +1225,6 @@ const Reports: React.FC = () => {
                             </TableBody>
                           </Table>
                         </TableContainer>
-                        {reportType === 'detail' && (
-                          <Box sx={{ p: 1.5, borderTop: `1px solid ${border}`, display: 'flex', gap: 1 }}>
-                            <Button variant="contained" size="small" startIcon={downloading ? <CircularProgress size={13} color="inherit" /> : <Download size={13} />} onClick={handleDownload} disabled={downloading}
-                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                              Download Excel
-                            </Button>
-                          </Box>
-                        )}
                       </Card>
                     )}
                   </>
