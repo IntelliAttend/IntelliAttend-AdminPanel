@@ -191,25 +191,25 @@ const SessionDetail: React.FC = () => {
                   <InfoRow label="Room" value={session.room_number || '-'} />
                   <InfoRow label="Building" value={session.room_building || '-'} />
                   <InfoRow label="Started At" value={
-                    session.slot_start_time
-                      ? (() => {
-                          const [h, m] = session.slot_start_time.split(':')
-                          const hr = parseInt(h, 10)
-                          return `${formatDateIN(session.started_at)}, ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
-                        })()
-                      : formatDateIN(session.started_at) !== 'N/A'
-                        ? `${formatDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`
+                    session.started_at
+                      ? `${formatDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`
+                      : session.slot_start_time
+                        ? (() => {
+                            const [h, m] = session.slot_start_time.split(':')
+                            const hr = parseInt(h, 10)
+                            return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
+                          })()
                         : '-'
                   } />
                   <InfoRow label="Ended At" value={
-                    session.slot_end_time
-                      ? (() => {
-                          const [h, m] = session.slot_end_time.split(':')
-                          const hr = parseInt(h, 10)
-                          return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
-                        })()
-                      : formatDateIN(session.ended_at) !== 'N/A'
-                        ? `${formatDateIN(session.ended_at)}, ${formatTimeIN(session.ended_at)}`
+                    session.ended_at
+                      ? `${formatDateIN(session.ended_at)}, ${formatTimeIN(session.ended_at)}`
+                      : session.slot_end_time
+                        ? (() => {
+                            const [h, m] = session.slot_end_time.split(':')
+                            const hr = parseInt(h, 10)
+                            return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`
+                          })()
                         : '-'
                   } />
                 </InfoTable>
