@@ -199,15 +199,14 @@ export function drawPageHeader(doc: jsPDF, opts: HeaderOptions): number {
     const bandARows: HeaderRow[] = [
       { text: INSTITUTION_NAME, size: 11, bold: true, color: BRAND_NAVY, maxWidth, align: 'center', step: 4.2, after: 0.6 },
       { text: INSTITUTION_SUBTITLE, size: 7, bold: false, color: TEXT_SECONDARY, maxWidth, align: 'center', step: 3, after: 0.6 },
-      { text: INSTITUTION_ACCREDITATION, size: 5.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 2.6, after: 2.8 },
+      { text: INSTITUTION_ACCREDITATION, size: 7.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 2.6, after: 2.8 },
     ]
     const bandABottom = drawHeaderRows(doc, bandARows, textCenter, topY)
 
-    // Band B — report identity flanked by the two brand logos
+    // Band B — department + date pair; report title lives below the divider
     const bandBTop = bandABottom + HEADER_BAND_GAP
     const bandBRows: HeaderRow[] = [
       { text: dept, size: 8.5, bold: true, color: BRAND_NAVY, maxWidth: centerW, align: 'center', step: 3.7, after: 0.8 },
-      { text: title, size: 10.5, bold: true, color: BRAND_TEAL, maxWidth: centerW, align: 'center', step: 4, after: 1.8 },
       { text: `${opts.dateLabel}   \u2014   ${opts.filterLabel}`, size: 7.5, bold: false, color: TEXT_SECONDARY, maxWidth: centerW, align: 'center', step: 3.1, after: 0 },
     ]
 
@@ -236,38 +235,15 @@ export function drawPageHeader(doc: jsPDF, opts: HeaderOptions): number {
 
     y = dividerY + 6
 
-    // 5. STATUS SUMMARY INDICATOR BAR (If overall percentage provided)
-    if (opts.overallPercentage !== undefined && opts.overallPercentage !== null) {
-      const barH = 5
-      const contentW = PAGE_W - MARGIN.left - MARGIN.right
-      doc.setFillColor(241, 245, 249) // light gray bg
-      doc.roundedRect(MARGIN.left, y, contentW, barH, 1, 1, 'F')
-
-      // Filled portion
-      const pct = Math.min(100, Math.max(0, opts.overallPercentage))
-      const filledW = (contentW * pct) / 100
-      let barColor: [number, number, number] = [16, 185, 129] // green
-      if (pct < 65) barColor = [239, 68, 68] // red
-      else if (pct < 75) barColor = [245, 158, 11] // amber
-
-      doc.setFillColor(...barColor)
-      doc.roundedRect(MARGIN.left, y, Math.max(2, filledW), barH, 1, 1, 'F')
-
-      // Text on status bar
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(6.5)
-      doc.setTextColor(255, 255, 255)
-      if (pct > 25) {
-        doc.text(`ATTENDANCE INDEX: ${pct.toFixed(1)}%`, MARGIN.left + 4, y + 3.7)
-      } else {
-        doc.setTextColor(...TEXT_PRIMARY)
-        doc.text(`ATTENDANCE INDEX: ${pct.toFixed(1)}%`, MARGIN.left + filledW + 4, y + 3.7)
-      }
-
-      y += barH + 6
-    } else {
-      y += 2
-    }
+    // Report title sits prominently BELOW the divider (the old status-bar spot)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(13)
+    doc.setTextColor(...BRAND_TEAL)
+    const titleLines = doc.splitTextToSize(title, maxWidth) as string[]
+    titleLines.forEach((line) => {
+      doc.text(line, textCenter, y, { align: 'center' })
+      y += 5.2
+    })
 
     return y
   } else {
@@ -309,7 +285,7 @@ export function drawFooter(
 
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...TEXT_SECONDARY)
-  doc.text(' \u2022 Smart Campus Attendance Intelligence', left + 31, y + 1)
+  doc.text(' \u2022 Intelligent Campus Operating Platform', left + 31, y + 1)
 
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(...TEXT_PRIMARY)

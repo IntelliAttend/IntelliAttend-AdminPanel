@@ -43,7 +43,7 @@ export const PAGE_METRICS: PageMetrics = {
 // Both logos share this height; widths are computed from native aspect ratios.
 export const LOGO_HEIGHT = 20.95   // mm — equal visual weight for both logos (+15px @96dpi over 17mm)
 export const LOGO_GAP = 4           // mm — gap between each logo zone and center text
-export const HEADER_LOGO_UP = 6.62  // mm — logos raised +25px @96dpi above the default anchor
+export const HEADER_LOGO_UP = 10.6 // mm — logos raised +40px @96dpi above the default anchor
 export const HEADER_INNER_PAD = 14  // mm — full header content spans 14 .. pageWidth-14 (expanded band)
 
 // Native aspect ratios (from actual asset dimensions)
