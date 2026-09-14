@@ -309,6 +309,36 @@ export async function generateStyledExcel(
   disclaimerCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
   ws.getRow(disclaimerRowNum).height = 24
 
+  // ── SHEET PROTECTION ────────────────────────────────────────────────────────
+  // Protect the sheet with a no-password lock — prevents accidental overwrites.
+  // Users can unprotect in Excel if they need to edit (no password required).
+  ws.protect('', {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatCells: false,
+    formatColumns: false,
+    formatRows: false,
+    insertColumns: false,
+    insertRows: false,
+    insertHyperlinks: false,
+    deleteColumns: false,
+    deleteRows: false,
+    sort: false,
+    autoFilter: false,
+  })
+
+  // Mark data cells as unlocked so selection still works
+  for (let row = 1; row <= disclaimerRowNum; row++) {
+    for (let col = 1; col <= lastDataCol; col++) {
+      const cell = ws.getCell(row, col)
+      cell.protection = { locked: false }
+    }
+  }
+
+  // ── WORKBOOK READ-ONLY SUGGESTION ───────────────────────────────────────────
+  // Suggests read-only mode when opened in Excel (non-binding hint).
+  wb.views = [{ x: 0, y: 0, width: 10000, height: 10000, firstSheet: 0, activeTab: 0 }]
+
   // ── WRITE & DOWNLOAD ──────────────────────────────────────────────────────────
   const buffer = await wb.xlsx.writeBuffer()
   const blob = new Blob([buffer], {

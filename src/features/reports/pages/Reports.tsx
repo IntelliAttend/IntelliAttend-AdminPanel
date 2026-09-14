@@ -117,6 +117,7 @@ const Reports: React.FC = () => {
 
   const [selectedDeptTab, setSelectedDeptTab] = useState<string>('')
   const [generated, setGenerated] = useState(false)
+  const [inlinePdfUrl, setInlinePdfUrl] = useState<string>('')
   const [reportType, setReportType] = useState<'summary' | 'detail'>('summary')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
@@ -331,6 +332,7 @@ const Reports: React.FC = () => {
     setError('')
     setStudentDetails(null)
     setPreviewSection('')
+    setInlinePdfUrl('')
     try {
       // Fetch daily-summary for each selected date and merge
       if (allSelectedDates.length > 30) {
@@ -342,6 +344,11 @@ const Reports: React.FC = () => {
       setDailySummary(merged)
       setIndividualSummaries(individual)
       setGenerated(true)
+      // Generate inline PDF preview
+      try {
+        const pdfUrl = await generateAttendancePdf(individual, { preview: true })
+        if (pdfUrl) setInlinePdfUrl(pdfUrl)
+      } catch { /* non-fatal */ }
       if (reportType === 'detail') {
         loadStudentDetailsFor(selectedSections[0])
       }
@@ -1127,13 +1134,24 @@ const Reports: React.FC = () => {
             {dailySummary && (
               <>
                 {reportType === 'summary' ? (
-                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden' }}>
-                    <Box sx={{ p: 6, textAlign: 'center' }}>
-                      <FileText size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
-                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
-                        Summary report ready. Use the actions on the left to copy or download.
-                      </Typography>
+                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1, bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
+                      <FileText size={16} color={brandTeal} />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>PDF Report Preview</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', ml: 'auto' }}>Summary</Typography>
                     </Box>
+                    {inlinePdfUrl ? (
+                      <iframe
+                        src={inlinePdfUrl}
+                        title="PDF Preview"
+                        style={{ width: '100%', flex: 1, minHeight: 500, border: 'none', background: '#525659' }}
+                      />
+                    ) : (
+                      <Box sx={{ p: 6, textAlign: 'center' }}>
+                        <CircularProgress size={28} />
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Generating PDF…</Typography>
+                      </Box>
+                    )}
                   </Card>
                 ) : (
                   <>
