@@ -20,8 +20,10 @@ const brandTeal = '#0d9488'
 const formatSize = (b: number) =>
   b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
+// eslint-disable-next-line react-refresh/only-export-components
 export type FileCategory = 'pdf' | 'docx' | 'text' | 'csv' | 'image' | 'video' | 'audio' | 'archive' | 'presentation' | 'pages' | 'other'
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const getFileCategory = (mimeType?: string, fileName?: string): FileCategory => {
   const m = (mimeType || '').toLowerCase()
   const ext = (fileName || '').split('.').pop()?.toLowerCase() || ''
@@ -324,7 +326,7 @@ const PreviewContent = ({ resource }: { resource: StudentResourceItem }) => {
 
     let active = true
     el.innerHTML = ''
-    setRenderingDocx(true)
+    queueMicrotask(() => setRenderingDocx(true))
 
     renderAsync(state.data.docxBuffer.slice(0), el, undefined, {
       className: 'docx',

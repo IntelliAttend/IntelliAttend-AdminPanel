@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useCallback } from 'react'
 import {
   Box, Typography, Card, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Dialog, DialogContent, DialogActions, IconButton,
@@ -72,7 +72,7 @@ const FacultyResources = () => {
     return ids
   }, [facultyProfile, claims, user])
 
-  const isFacultyResource = (r: any): boolean => {
+  const isFacultyResource = useCallback((r: any): boolean => {
     // Ownership first: if the resource's uploader matches the logged-in faculty, it's their upload.
     const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
     if (fid && myFacultyIds.has(fid)) {
@@ -84,7 +84,7 @@ const FacultyResources = () => {
       return true
     }
     return false
-  }
+  }, [myFacultyIds])
 
   const canDeleteResource = (r: any): boolean => {
     if (!isFacultyResource(r)) return false
@@ -158,7 +158,7 @@ const FacultyResources = () => {
       }
       return true
     })
-  }, [resources, tabFilter, typeFilter, search, myFacultyIds])
+  }, [resources, tabFilter, typeFilter, search, myFacultyIds, isFacultyResource])
 
   const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
   const storagePct = Math.min(100, Math.round((totalBytes / (500 * 1024 * 1024)) * 100))

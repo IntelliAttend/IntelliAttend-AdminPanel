@@ -26,7 +26,7 @@ const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleDateString([], { w
 
 const normalizeRoom = (room: string | null | undefined): string => {
   if (!room) return ''
-  const cleaned = String(room).replace(/^(room|ROOM)[_\-]*/i, '').trim()
+  const cleaned = String(room).replace(/^(room|ROOM)[_-]*/i, '').trim()
   return cleaned ? `Room ${cleaned}` : ''
 }
 

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Box, Typography, Card, TextField, MenuItem, Chip, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TablePagination, InputAdornment, Skeleton,
@@ -142,11 +142,17 @@ const FacultyStudents = () => {
   const [activeTemplate, setActiveTemplate] = useState<string | null>(null)
 
   // Reset filter and pagination when switching faculty accounts
+  const prevUidRef = useRef(user?.uid)
   useEffect(() => {
-    setFilterSection('all')
-    setPage(0)
-    setSearch('')
-  }, [user?.uid])
+    if (prevUidRef.current !== user?.uid) {
+      prevUidRef.current = user?.uid
+      queueMicrotask(() => {
+        setFilterSection('all')
+        setPage(0)
+        setSearch('')
+      })
+    }
+  })
 
   const handleOpenEmailDialog = (s: FacultyStudent) => {
     setMailStudent(s)
