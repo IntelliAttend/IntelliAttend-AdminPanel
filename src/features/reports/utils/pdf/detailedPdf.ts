@@ -124,7 +124,8 @@ export async function generateDetailedAttendancePdf(
       ]
 
       sec.dates.forEach((d) => {
-        const status = st.attendanceByDate[d] || '-'
+        const raw = (st.attendanceByDate[d] || '-').toLowerCase()
+        const status = raw === 'present' || raw.startsWith('p') ? 'P' : raw === 'absent' || raw.startsWith('a') ? 'A' : '-'
         row.push(status)
       })
 

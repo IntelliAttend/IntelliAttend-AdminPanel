@@ -253,6 +253,9 @@ const Reports: React.FC = () => {
 
     // Calculate percentage as average daily attendance rate
     // Use recorded_count (days with actual attendance data) instead of days_counted
+    const totalRecordedDays = Array.from(sectionMap.values()).reduce((s, sec) => s + sec.recorded_count, 0)
+    const avgRecordedDays = sectionMap.size > 0 ? Math.max(totalRecordedDays / sectionMap.size, 1) : 1
+
     merged.sections = Array.from(sectionMap.values()).map((sec) => {
       const { recorded_count, ...sectionData } = sec
       return {
@@ -267,8 +270,9 @@ const Reports: React.FC = () => {
     merged.total_students = merged.sections.reduce((s, x) => s + x.total_students, 0)
     merged.total_present = merged.sections.reduce((s, x) => s + x.present, 0)
     merged.total_absent = merged.sections.reduce((s, x) => s + x.absent, 0)
+    // Use only dates with recorded sessions (not all selected dates) to avoid diluting the percentage
     merged.overall_percentage = merged.total_students > 0
-      ? (merged.total_present / merged.total_students / dates.length) * 100
+      ? (merged.total_present / merged.total_students / avgRecordedDays) * 100
       : 0
 
     return { merged, individual }

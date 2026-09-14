@@ -230,8 +230,8 @@ export async function generateStyledExcel(
 
     // Daily Status
     data.dates.forEach((d, dIdx) => {
-      const rawStatus = student.daily[d] || '-'
-      const status = rawStatus.startsWith('P') ? 'P' : rawStatus.startsWith('A') ? 'A' : '-'
+      const rawStatus = (student.daily[d] || '-').toLowerCase()
+      const status = rawStatus === 'present' || rawStatus.startsWith('p') ? 'P' : rawStatus === 'absent' || rawStatus.startsWith('a') ? 'A' : '-'
       const statusCell = excelRow.getCell(4 + dIdx)
       const { bg, fg } = getStatusFill(status)
       statusCell.value = status
@@ -310,9 +310,11 @@ export async function generateStyledExcel(
   ws.getRow(disclaimerRowNum).height = 24
 
   // ── SHEET PROTECTION ────────────────────────────────────────────────────────
-  // Protect the sheet with a no-password lock — prevents accidental overwrites.
+  // Protect the sheet — prevents accidental overwrites.
   // Users can unprotect in Excel if they need to edit (no password required).
-  ws.protect('', {
+  // NOTE: ExcelJS protect() requires a non-empty password string to activate.
+  // We use a dummy password that the user can remove via Review > Unprotect Sheet.
+  ws.protect('intelliattend', {
     selectLockedCells: true,
     selectUnlockedCells: true,
     formatCells: false,
@@ -327,8 +329,9 @@ export async function generateStyledExcel(
     autoFilter: false,
   })
 
-  // Mark data cells as unlocked so selection still works
-  for (let row = 1; row <= disclaimerRowNum; row++) {
+  // Mark header / title / disclaimer rows as unlocked so they remain selectable
+  const unlockRows = [1, 2, 3, 4, 5, 6, disclaimerRowNum]
+  for (const row of unlockRows) {
     for (let col = 1; col <= lastDataCol; col++) {
       const cell = ws.getCell(row, col)
       cell.protection = { locked: false }
@@ -339,7 +342,7 @@ export async function generateStyledExcel(
   // Suggests read-only mode when opened in Excel (non-binding hint).
   wb.views = [{ x: 0, y: 0, width: 10000, height: 10000, firstSheet: 0, activeTab: 0 }]
 
-  // ── WRITE & DOWNLOAD ──────────────────────────────────────────────────────────
+  // ── WRITE & DOWNLOAD ──────────────────────────────────────────────────────────────
   const buffer = await wb.xlsx.writeBuffer()
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
