@@ -248,12 +248,12 @@ export async function generateStyledExcel(
     totalCell.value = student.total_days
     applyDataStyle(totalCell, rowBg, SLATE_600, false, 'center')
 
-    // Index %
-    const pct = student.percentage ?? (student.total_days > 0 ? (student.present_days / student.total_days) * 100 : 0)
+    // Index % — store as decimal (0–1) so Excel's native % format displays correctly
+    const pctRaw = student.percentage ?? (student.total_days > 0 ? (student.present_days / student.total_days) * 100 : 0)
     const pctCell = excelRow.getCell(6 + data.dates.length)
-    pctCell.value = parseFloat(pct.toFixed(1))
-    pctCell.numFmt = '0.0"%"'
-    const { bg: pctBg, fg: pctFg } = getPctFill(pct)
+    pctCell.value = parseFloat((pctRaw / 100).toFixed(4))
+    pctCell.numFmt = '0.0%'
+    const { bg: pctBg, fg: pctFg } = getPctFill(pctRaw)
     applyDataStyle(pctCell, pctBg, pctFg, true, 'center')
   })
 
@@ -271,8 +271,8 @@ export async function generateStyledExcel(
   // Present counts per day
   data.dates.forEach((d, dIdx) => {
     const presentCount = data.students.filter((s) => {
-      const status = s.daily[d] || '-'
-      return status.startsWith('P')
+      const raw = (s.daily[d] || '-').toLowerCase()
+      return raw === 'present' || raw.startsWith('p')
     }).length
     const totDateCell = totRow.getCell(4 + dIdx)
     totDateCell.value = presentCount
@@ -293,8 +293,8 @@ export async function generateStyledExcel(
   applyHeaderStyle(gTotalCell, SLATE_100, NAVY, true, 10, 'center')
 
   const gPctCell = totRow.getCell(6 + data.dates.length)
-  gPctCell.value = parseFloat(grandPct.toFixed(1))
-  gPctCell.numFmt = '0.0"%"'
+  gPctCell.value = parseFloat((grandPct / 100).toFixed(4))
+  gPctCell.numFmt = '0.0%'
   const { bg: gBg, fg: gFg } = getPctFill(grandPct)
   applyHeaderStyle(gPctCell, gBg, gFg, true, 11, 'center')
 
