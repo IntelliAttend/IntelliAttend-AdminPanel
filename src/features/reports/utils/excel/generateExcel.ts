@@ -23,7 +23,7 @@ interface StudentDetail {
   daily: Record<string, string>
 }
 
-interface SectionExcelData {
+export interface SectionExcelData {
   section_id: string
   section_name: string
   dates: string[]
