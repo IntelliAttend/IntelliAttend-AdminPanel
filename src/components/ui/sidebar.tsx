@@ -162,20 +162,38 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                 </ScrollArea>
               </div>
               <div className="flex flex-col p-2">
-                <Link
-                  to={settingsPath}
-                  className={cn(
-                    "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
-                    isDark ? "hover:bg-white/5 text-gray-400" : "hover:bg-gray-100 text-gray-700"
-                  )}
-                >
-                  <Settings className="h-4 w-4 shrink-0" />{" "}
-                  <motion.li variants={variants}>
-                    {!isCollapsed && (
-                      <p className="ml-3 text-sm font-medium"> Settings</p>
-                    )}
-                  </motion.li>
-                </Link>
+                {(() => {
+                  const isProfileAxis = settingsPath?.includes('/faculty') || settingsPath?.includes('/academic')
+                    || profilePath?.includes('/faculty') || profilePath?.includes('/academic')
+                    || pathname.startsWith('/dashboard/faculty') || pathname.startsWith('/dashboard/academic');
+                  const bottomNavPath = isProfileAxis ? profilePath : settingsPath;
+                  const isBottomNavActive = pathname === bottomNavPath || (bottomNavPath !== '/' && pathname.startsWith(bottomNavPath));
+                  return (
+                    <Link
+                      to={bottomNavPath}
+                      className={cn(
+                        "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
+                        isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                        isBottomNavActive
+                          ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                          : (isDark ? "text-gray-400" : "text-gray-700")
+                      )}
+                    >
+                      {isProfileAxis ? (
+                        <UserCircle className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <Settings className="h-4 w-4 shrink-0" />
+                      )}
+                      <motion.li variants={variants}>
+                        {!isCollapsed && (
+                          <p className="ml-3 text-sm font-medium">
+                            {isProfileAxis ? "Profile" : "Settings"}
+                          </p>
+                        )}
+                      </motion.li>
+                    </Link>
+                  );
+                })()}
                 <div className="mt-2">
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger className="w-full outline-none">
@@ -234,18 +252,6 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                         </div>
                       </div>
                       <DropdownMenuSeparator className={isDark ? "bg-gray-800" : "bg-gray-200"} />
-                      <DropdownMenuItem
-                        asChild
-                        className={cn(
-                          "flex items-center gap-2 cursor-pointer",
-                          isDark ? "focus:bg-white/5" : "focus:bg-gray-100"
-                        )}
-                      >
-                        <Link to={profilePath}>
-                          <UserCircle className={cn("h-4 w-4", isDark ? "text-gray-400" : "text-gray-500")} /> 
-                          <span className={isDark ? "text-gray-300" : "text-gray-700"}>Profile</span>
-                        </Link>
-                      </DropdownMenuItem>
                       <DropdownMenuItem
                         className={cn(
                           "flex items-center gap-2 cursor-pointer text-red-600",

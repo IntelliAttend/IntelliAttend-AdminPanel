@@ -3,6 +3,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { resetQueryCache } from '../config/queryClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
 const Login: React.FC = () => {
@@ -106,6 +107,7 @@ const Login: React.FC = () => {
       }
 
       // Step 5: Synchronize local state
+      await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);
       setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');

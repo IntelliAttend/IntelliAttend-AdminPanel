@@ -24,6 +24,12 @@ const formatSectionLabel = (sectionId: string | null | undefined): string => {
 const fmtTime = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'
 const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '--'
 
+const normalizeRoom = (room: string | null | undefined): string => {
+  if (!room) return ''
+  const cleaned = String(room).replace(/^(room|ROOM)[_-]*/i, '').trim()
+  return cleaned ? `Room ${cleaned}` : ''
+}
+
 interface FacultySessionDetailModalProps {
   open: boolean
   sessionId: string | null
@@ -116,7 +122,7 @@ const FacultySessionDetailModal = ({ open, sessionId, onClose }: FacultySessionD
               {session ? formatSectionLabel(session.section_id) : ''}
             </Typography>
             <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.25 }}>
-              {session ? fmtDate(session.created_at) : ''}
+              {session ? fmtDate(session.started_at) : ''}
             </Typography>
             {sessionId && (
               <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontFamily: 'monospace', fontSize: '0.68rem', color: 'text.disabled' }}>
@@ -134,7 +140,7 @@ const FacultySessionDetailModal = ({ open, sessionId, onClose }: FacultySessionD
           <Box sx={{ display: 'flex', gap: 0, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
             {[
               { icon: Clock,  text: session ? `${fmtTime(session.started_at)} – ${fmtTime(session.ended_at)}` : '–' },
-              { icon: MapPin, text: session?.room_id ?? '—' },
+              { icon: MapPin, text: normalizeRoom(session?.room_id) || '—' },
               { icon: Zap,    text: session?.session_type ?? 'Lecture' },
             ].map(({ icon: Icon, text }, i) => (
               <Box key={i} sx={{

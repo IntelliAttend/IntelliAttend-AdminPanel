@@ -11,18 +11,144 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@store/authStore'
 import { auth } from '@shared/lib/firebase'
 import { motion } from 'framer-motion'
+import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 
 const Profile: React.FC = () => {
   const navigate = useNavigate()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { user, role, claims, logout, avatarUrl, setAvatarUrl } = useAuthStore()
+  const { data: facultyProfile } = useFacultyProfile()
 
   const [snack, setSnack] = useState<string | null>(null)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
+
+  const roleLabels: Record<string, string> = {
+    higher_auth: 'Higher Authority',
+    super_admin: 'Super Admin (Infrastructure)',
+    admin: 'Academic Administrator',
+    faculty: 'Faculty Member',
+    student: 'Student',
+    hod: 'Head of Department',
+    principal: 'Principal / Dean',
+    infrastructure_admin: 'Infrastructure Administrator',
+    watchman: 'Security Officer',
+    board: 'SmartBoard Device',
+  }
+
+  const rawName =
+    (claims as any)?.name ||
+    (claims as any)?.display_name ||
+    (claims as any)?.full_name ||
+    user?.displayName ||
+    (facultyProfile as any)?.profile?.name ||
+    (facultyProfile as any)?.name ||
+    (facultyProfile as any)?.full_name ||
+    (user?.email ? user.email.split('@')[0] : undefined)
+
+  const profileName = rawName?.trim() || 'Not available'
+
+  const rawEmail =
+    user?.email ||
+    (claims as any)?.email ||
+    (facultyProfile as any)?.profile?.email ||
+    (facultyProfile as any)?.email ||
+    undefined
+
+  const profileEmail = rawEmail?.trim() || 'Not available'
+
+  const rawDept =
+    (claims as any)?.department ||
+    (claims as any)?.dept ||
+    (facultyProfile as any)?.profile?.department ||
+    (facultyProfile as any)?.department ||
+    (claims?.clearance_scope && claims.clearance_scope !== '*' ? String(claims.clearance_scope) : undefined)
+
+  const profileDept = rawDept?.trim() || undefined
+
+  const rawDesignation =
+    (claims as any)?.designation ||
+    (claims as any)?.role_title ||
+    (facultyProfile as any)?.profile?.designation ||
+    (facultyProfile as any)?.designation ||
+    (role ? roleLabels[role] : undefined)
+
+  const defaultRoleTitle = role ? (roleLabels[role] || role) : 'Academic Administrator'
+  const profileDesignation = rawDesignation?.trim() || defaultRoleTitle
+
+  const rawId =
+    (claims as any)?.admin_id ||
+    (claims as any)?.employee_id ||
+    (claims as any)?.faculty_id ||
+    (claims as any)?.student_id ||
+    (claims as any)?.id ||
+    (facultyProfile as any)?.profile?.faculty_id ||
+    (facultyProfile as any)?.faculty_id ||
+    (facultyProfile as any)?.profile?.id ||
+    (facultyProfile as any)?.id ||
+    (user as any)?.admin_id ||
+    (user as any)?.faculty_id ||
+    user?.uid ||
+    undefined
+
+  const profileId = rawId ? String(rawId).trim() : 'Not available'
+
+  const idLabel =
+    role === 'admin' || role === 'super_admin' || role === 'infrastructure_admin'
+      ? 'Admin ID'
+      : role === 'student'
+      ? 'Student ID'
+      : role === 'faculty'
+      ? 'Faculty ID'
+      : 'Faculty / Admin ID'
+
+  const rawCampus =
+    (claims as any)?.campus ||
+    (claims as any)?.campus_name ||
+    (claims as any)?.institution ||
+    (claims as any)?.college ||
+    (facultyProfile as any)?.profile?.campus ||
+    (facultyProfile as any)?.campus ||
+    undefined
+
+  const rawAffiliation =
+    (claims as any)?.affiliation ||
+    (claims as any)?.organization ||
+    (facultyProfile as any)?.profile?.affiliation ||
+    (facultyProfile as any)?.affiliation ||
+    (claims?.clearance_scope === '*' ? 'Central Administration' : profileDept)
+
+  const getCampusAffiliation = (): string => {
+    if (rawCampus && rawAffiliation) {
+      return `${String(rawCampus).trim()} — ${String(rawAffiliation).trim()}`
+    }
+    if (rawCampus) {
+      return String(rawCampus).trim()
+    }
+    if (rawAffiliation) {
+      return String(rawAffiliation).trim()
+    }
+    return 'Not available'
+  }
+
+  const campusAffiliation = getCampusAffiliation()
+
+  const getInitials = (name?: string, email?: string): string => {
+    if (name && name.trim() && name.trim() !== 'Not available') {
+      const parts = name.trim().split(/\s+/).filter(Boolean)
+      if (parts.length >= 2) {
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+      }
+      return parts[0].slice(0, 2).toUpperCase()
+    }
+    if (email && email.trim() && email.trim() !== 'Not available') {
+      return email.trim()[0].toUpperCase()
+    }
+    return 'AD'
+  }
 
   const handleLogout = async () => {
     logout()
@@ -54,14 +180,6 @@ const Profile: React.FC = () => {
   const handleRemoveAvatar = () => {
     setAvatarUrl(null)
     setSnack('Profile picture removed. Showing initials.')
-  }
-
-  const roleLabels: Record<string, string> = {
-    higher_auth: 'Higher Authority',
-    super_admin: 'Super Admin (Infrastructure)',
-    admin: 'Academic Administrator',
-    faculty: 'Faculty Member',
-    student: 'Student',
   }
 
   return (
@@ -133,7 +251,7 @@ const Profile: React.FC = () => {
                 fontSize: '1.35rem'
               }}
             >
-              {!avatarUrl && (user?.displayName ? user.displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 3) : user?.email?.[0].toUpperCase() || 'U')}
+              {!avatarUrl && getInitials(profileName, profileEmail)}
             </Avatar>
 
             <label htmlFor="profile-avatar-upload" style={{ position: 'absolute', bottom: -4, right: -4, cursor: 'pointer' }}>
@@ -168,7 +286,7 @@ const Profile: React.FC = () => {
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', mb: 0.5 }}>
               <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.15rem', color: 'text.primary' }}>
-                {user?.displayName || (user as any)?.name || 'Dr. M. Sai Krishna'}
+                {profileName}
               </Typography>
               <Chip
                 label="Verified SSO Identity"
@@ -187,36 +305,36 @@ const Profile: React.FC = () => {
             </Box>
 
             <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.84rem', fontWeight: 400, mb: 1 }}>
-              {roleLabels[role || ''] || 'Faculty Member'} · Department of Computer Science & Engineering
+              {profileDesignation}{profileDept ? ` · Department of ${profileDept}` : ''}
             </Typography>
 
-              {avatarUrl && (
-                <Box sx={{ mt: 1 }}>
-                  <Button
-                    size="small"
-                    onClick={handleRemoveAvatar}
-                    startIcon={<Trash2 size={12} />}
-                    sx={{
-                      p: 0,
-                      minWidth: 0,
-                      fontSize: '0.72rem',
-                      fontWeight: 500,
-                      color: '#ef4444',
-                      textTransform: 'none',
-                      '&:hover': { textDecoration: 'underline', bgcolor: 'transparent' }
-                    }}
-                  >
-                    Remove Photo
-                  </Button>
-                </Box>
-              )}
+            {avatarUrl && (
+              <Box sx={{ mt: 1 }}>
+                <Button
+                  size="small"
+                  onClick={handleRemoveAvatar}
+                  startIcon={<Trash2 size={12} />}
+                  sx={{
+                    p: 0,
+                    minWidth: 0,
+                    fontSize: '0.72rem',
+                    fontWeight: 500,
+                    color: '#ef4444',
+                    textTransform: 'none',
+                    '&:hover': { textDecoration: 'underline', bgcolor: 'transparent' }
+                  }}
+                >
+                  Remove Photo
+                </Button>
+              </Box>
+            )}
           </Box>
         </Box>
       </Card>
 
-      {/* ── Key Information & Clearance Grid ────────────────────────── */}
+      {/* ── Key Information & Details Grid ─────────────────────────── */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2.5 }}>
-        {/* Role & Department Info */}
+        {/* Role & Affiliation Info */}
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
             <Briefcase size={16} color={brandTeal} />
@@ -231,25 +349,16 @@ const Profile: React.FC = () => {
                 Primary Role
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {roleLabels[role || ''] || 'Faculty Member'}
+                {profileDesignation}
               </Typography>
             </Box>
 
             <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.25, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Clearance & Scope
+                Campus & Affiliation
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {claims?.clearance_scope === '*' ? 'Global / Campus-Wide' : (String(claims?.clearance_scope) || 'CSE Academic Axis')}
-              </Typography>
-            </Box>
-
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.25, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Campus & Building
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                Main Campus — Tech Block 3 (Room 402)
+                {campusAffiliation}
               </Typography>
             </Box>
           </Stack>
@@ -270,25 +379,16 @@ const Profile: React.FC = () => {
                 Institutional Email
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                {user?.email || 'm_sai_krishna@mrcet.ac.in'}
+                {profileEmail}
               </Typography>
             </Box>
 
             <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.25, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Faculty ID
+                {idLabel}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', fontFamily: 'monospace', color: brandTeal }}>
-                FAC-CSE-2024-042
-              </Typography>
-            </Box>
-
-            <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}` }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.25, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Authentication Provider
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }}>
-                Google Workspace SSO (mrcet.ac.in)
+                {profileId}
               </Typography>
             </Box>
           </Stack>

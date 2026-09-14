@@ -5,23 +5,11 @@ import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000,
-      gcTime: 10 * 60 * 1000,
-      refetchOnWindowFocus: false,
-      refetchOnMount: false,
-      refetchOnReconnect: false,
-      retry: 1,
-    },
-  },
-})
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
@@ -36,6 +24,7 @@ import Timetable from '@features/classes/pages/Timetable'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
+import AdminAttendance from '@features/sessions/pages/AdminAttendance'
 import Security from '@features/security/pages/Security'
 import Settings from '@features/settings/pages/Settings'
 import Profile from '@features/profile/pages/Profile'
@@ -65,6 +54,7 @@ import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseRepor
 import FacultyReports from '@features/faculty-self/pages/FacultyReports'
 import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
 import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
+import FacultyCurriculum from '@features/faculty-self/pages/FacultyCurriculum'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
@@ -391,6 +381,7 @@ function App() {
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
+                <Route path="attendance"            element={<AdminAttendance />} />
                 <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
                 <Route path="notifications"         element={<NotificationsList />} />
@@ -423,7 +414,7 @@ function App() {
                 <Route path="sessions/:sessionId" element={<FacultySessionDetail />} />
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
-                <Route path="curriculum"        element={<Curriculum />} />
+                <Route path="curriculum"        element={<FacultyCurriculum />} />
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
                 <Route path="notifications"     element={<FacultyNotifications />} />
                 <Route path="leave"             element={<FacultyLeave />} />

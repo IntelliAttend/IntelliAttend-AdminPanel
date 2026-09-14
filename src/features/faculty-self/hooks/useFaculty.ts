@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray } from '@shared/lib/responseGuards';
+import { useAuthStore } from '@store/authStore';
 import type {
   AbsentStreak,
   AtRiskStudent,
@@ -15,23 +16,34 @@ import type {
   TopStudent,
 } from '../types'
 
-export const useFacultyProfile = () =>
-  useQuery({
-    queryKey: ['faculty-profile'],
+const useCurrentFacultyKey = (): string => {
+  const user = useAuthStore((s) => s.user)
+  return user?.uid || user?.email || ''
+}
+
+export const useFacultyProfile = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery({
+    queryKey: ['faculty-profile', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sync')
       return data
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyCohorts = () =>
-  useQuery<FacultyCohort[]>({
-    queryKey: ['faculty-cohorts'],
+export const useFacultyCohorts = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultyCohort[]>({
+    queryKey: ['faculty-cohorts', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/cohorts')
       return asList<FacultyCohort>(data, 'cohorts')
     },
+    enabled: !!facultyKey,
   })
+}
 
 const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
@@ -54,9 +66,10 @@ const normalizeDay = (d: any): string => {
   return ''
 }
 
-export const useFacultyTimetable = (weekStart?: string) =>
-  useQuery<TimetableSlot[]>({
-    queryKey: ['faculty-timetable', weekStart],
+export const useFacultyTimetable = (weekStart?: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<TimetableSlot[]>({
+    queryKey: ['faculty-timetable', facultyKey, weekStart],
     queryFn: async () => {
       const params = weekStart ? { week_start: weekStart } : {}
       const { data } = await apiClient.get('/api/v1/faculty/timetable', { params })
@@ -68,25 +81,33 @@ export const useFacultyTimetable = (weekStart?: string) =>
         end_time: typeof s.end_time === 'string' ? s.end_time.slice(0, 5) : s.end_time,
       }))
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyResources = (scope: string = 'faculty_private') =>
-  useQuery<ResourceItem[]>({
-    queryKey: ['faculty-resources', scope],
+export const useFacultyResources = (scope: string = 'faculty_private') => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<ResourceItem[]>({
+    queryKey: ['faculty-resources', facultyKey, scope],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/resources', { params: { scope } })
       return assertArray<ResourceItem>(data, 'src/features/faculty-self/hooks/useFaculty.ts');
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyCollegeResources = () =>
-  useQuery<ResourceItem[]>({
-    queryKey: ['faculty-college-resources'],
+export const useFacultyCollegeResources = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<ResourceItem[]>({
+    queryKey: ['faculty-college-resources', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/college-resources')
       return assertArray<ResourceItem>(data, 'src/features/faculty-self/hooks/useFaculty.ts');
     },
+    enabled: !!facultyKey,
   })
+}
 
 export const useFacultyUploadResource = () => {
   const qc = useQueryClient()
@@ -149,30 +170,36 @@ export const useFacultyPushToSection = () =>
     },
   })
 
-export const useFacultySessionHistory = (limit = 50, offset = 0) =>
-  useQuery({
-    queryKey: ['faculty-sessions', limit, offset],
+export const useFacultySessionHistory = (limit = 50, offset = 0) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery({
+    queryKey: ['faculty-sessions', facultyKey, limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sessions/history', { params: { limit, offset } })
       return data
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyAttendanceSummary = (sessionId: string) =>
-  useQuery<AttendanceSummaryData>({
-    queryKey: ['faculty-attendance-summary', sessionId],
+export const useFacultyAttendanceSummary = (sessionId: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<AttendanceSummaryData>({
+    queryKey: ['faculty-attendance-summary', facultyKey, sessionId],
     queryFn: async () => {
       const { data } = await apiClient.get(`/api/v1/faculty/attendance-summary/${sessionId}`)
       return data
     },
-    enabled: !!sessionId,
+    enabled: !!sessionId && !!facultyKey,
   })
+}
 
 // ─── Reports Hooks ─────────────────────────────────────────────────────
 
-export const useFacultyReportOverview = (academicYear?: string, semester?: string) =>
-  useQuery<FacultyReportOverview>({
-    queryKey: ['faculty-report-overview', academicYear, semester],
+export const useFacultyReportOverview = (academicYear?: string, semester?: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultyReportOverview>({
+    queryKey: ['faculty-report-overview', facultyKey, academicYear, semester],
     queryFn: async () => {
       const params: Record<string, string> = {}
       if (academicYear) params.academic_year = academicYear
@@ -180,28 +207,33 @@ export const useFacultyReportOverview = (academicYear?: string, semester?: strin
       const { data } = await apiClient.get('/api/v1/faculty/reports/overview', { params })
       return data
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyCourseReport = (courseCode: string, sectionId?: string) =>
-  useQuery<{
+export const useFacultyCourseReport = (courseCode: string, sectionId?: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<{
     course_code: string
     section_id?: string | null
     sessions: Array<Record<string, unknown>>
     students?: Array<Record<string, unknown>>
     day_distribution: Array<Record<string, unknown>>
   }>({
-    queryKey: ['faculty-course-report', courseCode, sectionId],
+    queryKey: ['faculty-course-report', facultyKey, courseCode, sectionId],
     queryFn: async () => {
       const params = sectionId ? { section_id: sectionId } : {}
       const { data } = await apiClient.get(`/api/v1/faculty/reports/course/${courseCode}`, { params })
       return data
     },
-    enabled: !!courseCode,
+    enabled: !!courseCode && !!facultyKey,
   })
+}
 
-export const useFacultyAtRiskStudents = (academicYear?: string, semester?: string) =>
-  useQuery<AtRiskStudent[]>({
-    queryKey: ['faculty-at-risk', academicYear, semester],
+export const useFacultyAtRiskStudents = (academicYear?: string, semester?: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<AtRiskStudent[]>({
+    queryKey: ['faculty-at-risk', facultyKey, academicYear, semester],
     queryFn: async () => {
       const params: Record<string, string> = {}
       if (academicYear) params.academic_year = academicYear
@@ -209,11 +241,14 @@ export const useFacultyAtRiskStudents = (academicYear?: string, semester?: strin
       const { data } = await apiClient.get('/api/v1/faculty/reports/students/at-risk', { params })
       return asList<AtRiskStudent>(data, 'students')
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyTopStudents = (academicYear?: string, semester?: string) =>
-  useQuery<TopStudent[]>({
-    queryKey: ['faculty-top-students', academicYear, semester],
+export const useFacultyTopStudents = (academicYear?: string, semester?: string) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<TopStudent[]>({
+    queryKey: ['faculty-top-students', facultyKey, academicYear, semester],
     queryFn: async () => {
       const params: Record<string, string> = {}
       if (academicYear) params.academic_year = academicYear
@@ -221,16 +256,21 @@ export const useFacultyTopStudents = (academicYear?: string, semester?: string) 
       const { data } = await apiClient.get('/api/v1/faculty/reports/students/top', { params })
       return asList<TopStudent>(data, 'students')
     },
+    enabled: !!facultyKey,
   })
+}
 
-export const useFacultyAbsentStreak = (minStreak = 3) =>
-  useQuery<AbsentStreak[]>({
-    queryKey: ['faculty-absent-streak', minStreak],
+export const useFacultyAbsentStreak = (minStreak = 3) => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<AbsentStreak[]>({
+    queryKey: ['faculty-absent-streak', facultyKey, minStreak],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/reports/streak', { params: { min_streak: minStreak } })
       return asList<AbsentStreak>(data, 'students')
     },
+    enabled: !!facultyKey,
   })
+}
 
 // ─── Students from Roster (derived from sync) ─────────────────────────
 
@@ -263,26 +303,135 @@ export const parseRosterKey = (key: string): { sectionId: string; courseCode: st
   return { sectionId: key.slice(0, idx), courseCode: key.slice(idx + 1) }
 }
 
-export const useFacultyStudents = () =>
-  useQuery<FacultyStudent[]>({
-    queryKey: ['faculty-students'],
+export const useFacultyAssignedSections = () =>
+  useQuery<string[]>({
+    queryKey: ['faculty-assigned-sections'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sync')
-      const rosters = data.rosters || {}
-      const statsByCohort = data.attendance_stats || {}
+      const sections = new Set<string>()
 
-      const students: FacultyStudent[] = []
+      const cohortList: any[] = Array.isArray(data?.cohorts) ? data.cohorts : Array.isArray(data?.assigned_cohorts) ? data.assigned_cohorts : []
+      for (const c of cohortList) {
+        if (c.section_id) sections.add(String(c.section_id).trim())
+      }
+
+      const timetableList: any[] = Array.isArray(data?.timetable) ? data.timetable : Array.isArray(data?.slots) ? data.slots : []
+      for (const t of timetableList) {
+        if (t.section_id) sections.add(String(t.section_id).trim())
+      }
+
+      if (Array.isArray(data?.assigned_sections)) {
+        for (const s of data.assigned_sections) {
+          if (s) sections.add(String(s).trim())
+        }
+      }
+      if (Array.isArray(data?.sections)) {
+        for (const s of data.sections) {
+          const secId = typeof s === 'string' ? s : s?.id || s?.section_id
+          if (secId) sections.add(String(secId).trim())
+        }
+      }
+
+      return Array.from(sections).sort()
+    },
+  })
+
+export const useFacultyStudents = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultyStudent[]>({
+    queryKey: ['faculty-students', facultyKey],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/faculty/sync')
+      const rosters = data?.rosters || {}
+      const statsByCohort = data?.attendance_stats || {}
+
+      // Identify the currently authenticated faculty's assigned sections and cohorts
+      const assignedSections = new Set<string>()
+      const assignedCohortPairs = new Set<string>()
+
+      const cohortList: any[] = Array.isArray(data?.cohorts)
+        ? data.cohorts
+        : Array.isArray(data?.assigned_cohorts)
+          ? data.assigned_cohorts
+          : []
+
+      for (const c of cohortList) {
+        if (c.section_id) assignedSections.add(String(c.section_id).trim())
+        if (c.section_id && c.course_code) {
+          const sId = String(c.section_id).trim()
+          const cCode = String(c.course_code).trim().toUpperCase()
+          assignedCohortPairs.add(`${cCode}__${sId}`)
+          assignedCohortPairs.add(`${sId}__${cCode}`)
+        }
+      }
+
+      const timetableList: any[] = Array.isArray(data?.timetable)
+        ? data.timetable
+        : Array.isArray(data?.slots)
+          ? data.slots
+          : []
+
+      for (const t of timetableList) {
+        if (t.section_id) assignedSections.add(String(t.section_id).trim())
+        if (t.section_id && t.course_code) {
+          const sId = String(t.section_id).trim()
+          const cCode = String(t.course_code).trim().toUpperCase()
+          assignedCohortPairs.add(`${cCode}__${sId}`)
+          assignedCohortPairs.add(`${sId}__${cCode}`)
+        }
+      }
+
+      if (Array.isArray(data?.assigned_sections)) {
+        for (const s of data.assigned_sections) {
+          if (s) assignedSections.add(String(s).trim())
+        }
+      }
+      if (Array.isArray(data?.sections)) {
+        for (const s of data.sections) {
+          const secId = typeof s === 'string' ? s : s?.id || s?.section_id
+          if (secId) assignedSections.add(String(secId).trim())
+        }
+      }
+
+      const hasSpecificAssignments = assignedSections.size > 0 || assignedCohortPairs.size > 0
+
+      // Map to ensure each student appears only once
+      // Key: unique student identifier per section or globally (rosterId || roll)
+      const studentMap = new Map<string, { student: FacultyStudent; attPcts: number[] }>()
+
       for (const [key, roster] of Object.entries(rosters)) {
         const { sectionId, courseCode } = parseRosterKey(key)
+
+        // If faculty has specific cohort/section assignments, filter out unrelated rosters
+        if (hasSpecificAssignments) {
+          const normSec = sectionId.trim()
+          const normCourse = courseCode.trim().toUpperCase()
+          const isSectionAssigned = assignedSections.has(normSec)
+          const isPairAssigned = assignedCohortPairs.has(`${normCourse}__${normSec}`) || assignedCohortPairs.has(`${normSec}__${normCourse}`)
+
+          if (!isSectionAssigned && !isPairAssigned) {
+            continue
+          }
+        }
+
         const statsMap: Record<string, any> = (statsByCohort as any)?.[key] || {}
         const studentList = roster as Array<Record<string, unknown>>
+        if (!Array.isArray(studentList)) continue
+
         for (const s of studentList) {
-          const rosterId = String(s.student_id || s.id || '')
+          const rosterId = String(s.student_id || s.id || '').trim()
+          const roll = String(s.roll_number || s.roll || s.roll_no || '').trim()
+          const name = String(s.name || s.full_name || s.student_name || '').trim()
+          const email = String(s.email || '').trim()
+          const finalSectionId = String(s.section_id || sectionId || '').trim()
+          const finalCourseCode = String(s.course_code || courseCode || '').trim()
+
+          // Unique key to prevent duplicates
+          const studentKey = (rosterId || roll || email || name).toLowerCase()
+          if (!studentKey) continue
+
           const stat = statsMap[rosterId]
-          const finalSectionId = String(s.section_id || sectionId || '')
-          const finalCourseCode = String(s.course_code || courseCode || '')
-          const roll = String(s.roll_number || s.roll || s.roll_no || '')
-          const attPct =
+          const rawPct =
             typeof s.attendance_pct === 'number'
               ? s.attendance_pct
               : typeof s.percentage === 'number'
@@ -295,23 +444,52 @@ export const useFacultyStudents = () =>
                       ? stat.percentage
                       : undefined
 
-          students.push({
-            student_id: rosterId,
-            name: String(s.name || s.full_name || s.student_name || ''),
-            email: String(s.email || ''),
-            roll_number: roll,
-            section_id: finalSectionId,
-            course_code: finalCourseCode,
-            subject_name: String(s.subject_name || ''),
-            attendance_pct: attPct,
-            father_name: s.father_name ? String(s.father_name) : undefined,
-            father_phone: s.father_phone ? String(s.father_phone) : undefined,
-          } as FacultyStudent)
+          const existing = studentMap.get(studentKey)
+          if (existing) {
+            // Already tracked this student — do not duplicate record
+            if (typeof rawPct === 'number' && !isNaN(rawPct)) {
+              existing.attPcts.push(rawPct)
+              const sum = existing.attPcts.reduce((a, b) => a + b, 0)
+              existing.student.attendance_pct = Math.round((sum / existing.attPcts.length) * 10) / 10
+            }
+            if (!existing.student.father_name && s.father_name) {
+              existing.student.father_name = String(s.father_name)
+            }
+            if (!existing.student.father_phone && s.father_phone) {
+              existing.student.father_phone = String(s.father_phone)
+            }
+            if (!existing.student.roll_number && roll) {
+              existing.student.roll_number = roll
+            }
+            if (!existing.student.section_id && finalSectionId) {
+              existing.student.section_id = finalSectionId
+            }
+          } else {
+            const attPcts = typeof rawPct === 'number' && !isNaN(rawPct) ? [rawPct] : []
+            studentMap.set(studentKey, {
+              student: {
+                student_id: rosterId || roll,
+                name: name || roll || 'Student',
+                email,
+                roll_number: roll,
+                section_id: finalSectionId,
+                course_code: finalCourseCode,
+                subject_name: String(s.subject_name || ''),
+                attendance_pct: attPcts.length > 0 ? attPcts[0] : undefined,
+                father_name: s.father_name ? String(s.father_name) : undefined,
+                father_phone: s.father_phone ? String(s.father_phone) : undefined,
+              } as FacultyStudent,
+              attPcts,
+            })
+          }
         }
       }
-      return students
+
+      return Array.from(studentMap.values()).map((v) => v.student)
     },
+    enabled: !!facultyKey,
   })
+}
 
 // ─── Leave Hooks ──────────────────────────────────────────────────────
 
@@ -329,14 +507,17 @@ export interface LeaveRequestItem {
   created_at?: string | null
 }
 
-export const useMyLeaves = () =>
-  useQuery<{ requests: LeaveRequestItem[]; balances: Record<string, { used: number; total: number; remaining: number }> }>({
-    queryKey: ['faculty-leaves'],
+export const useMyLeaves = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<{ requests: LeaveRequestItem[]; balances: Record<string, { used: number; total: number; remaining: number }> }>({
+    queryKey: ['faculty-leaves', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/leaves/mine')
       return data
     },
+    enabled: !!facultyKey,
   })
+}
 
 export const useApplyLeave = () => {
   const qc = useQueryClient()
@@ -389,13 +570,15 @@ export const useRefreshOtp = () =>
     },
   })
 
-export const useCurrentSessionState = () =>
-  useQuery<SessionStateInfo>({
-    queryKey: ['faculty-current-session'],
+export const useCurrentSessionState = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<SessionStateInfo>({
+    queryKey: ['faculty-current-session', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get<SessionStateInfo>('/api/v1/session/current-state')
       return data
     },
+    enabled: !!facultyKey,
     refetchInterval: (query) => {
       if (query.state.data?.state === 'idle' || query.state.data?.state === 'closed') return false
       return 3000
@@ -403,6 +586,7 @@ export const useCurrentSessionState = () =>
     retry: false,
     throwOnError: false,
   })
+}
 
 export const useTerminateSession = () => {
   const qc = useQueryClient()

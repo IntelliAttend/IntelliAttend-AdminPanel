@@ -48,8 +48,6 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
-  Maximize2,
-  X,
 } from 'lucide-react'
 import React, { useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -72,6 +70,10 @@ const DAYS_SHORT = {
 }
 
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
+
+// Persisted selection keys — restore Year/Section across page refreshes
+const TT_YEAR_KEY = 'ia_admin_timetable_year'
+const TT_SECTION_KEY = 'ia_admin_timetable_section'
 
 // Study-year digit -> ordinal label, derived from Section.name (e.g. CSE_AIML_3C -> 3rd Year)
 const ORDINALS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' }
@@ -113,7 +115,6 @@ const getSubjectShortName = (name: string, code: string, dbShortName?: string) =
 
 const Timetable: React.FC = () => {
   const theme = useTheme()
-  const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
   const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
@@ -134,18 +135,22 @@ const Timetable: React.FC = () => {
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
 
   const handleNextSection = () => {
-    const currentIndex = sections.indexOf(selectedSec)
-    if (currentIndex < sections.length - 1 && currentIndex !== -1) {
+    const currentIndex = navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec)
+    if (currentIndex !== -1 && currentIndex < navSequence.length - 1) {
+      const next = navSequence[currentIndex + 1]
       setSlideDirection('left')
-      setSelectedSec(sections[currentIndex + 1])
+      setSelectedYear(next.year)
+      setSelectedSec(next.section)
     }
   }
 
   const handlePrevSection = () => {
-    const currentIndex = sections.indexOf(selectedSec)
+    const currentIndex = navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec)
     if (currentIndex > 0) {
+      const prev = navSequence[currentIndex - 1]
       setSlideDirection('right')
-      setSelectedSec(sections[currentIndex - 1])
+      setSelectedYear(prev.year)
+      setSelectedSec(prev.section)
     }
   }
 
@@ -195,8 +200,8 @@ const Timetable: React.FC = () => {
   // Views & Filters
   const [currentTab, setCurrentTab] = useState<'weekly' | 'list'>('weekly')
   const [selectedDept, setSelectedDept] = useState<string>('')
-  const [selectedYear, setSelectedYear] = useState<string>('')
-  const [selectedSec, setSelectedSec] = useState<string>('')
+  const [selectedYear, setSelectedYear] = useState<string>(() => localStorage.getItem(TT_YEAR_KEY) || '')
+  const [selectedSec, setSelectedSec] = useState<string>(() => localStorage.getItem(TT_SECTION_KEY) || '')
 
   const [formData, setFormData] = useState<Partial<ClassData>>({
     subjectName: '',
@@ -241,6 +246,17 @@ const Timetable: React.FC = () => {
     return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
   }, [classes])
 
+  // Default to the AIML department once department data is available
+  useEffect(() => {
+    if (selectedDept === '' && departments.length > 0) {
+      const aiml = departments.find(([, label]) => {
+        const l = label.toLowerCase()
+        return l.includes('aiml') || l.includes('ai & ml') || l.includes('ai_ml') || l.includes('ai-ml') || l.includes('artificial intelligence')
+      })
+      if (aiml) setSelectedDept(aiml[0])
+    }
+  }, [selectedDept, departments])
+
   // Batch year -> study year lookup for dynamic labels (e.g. "2029" -> "2nd Year")
   const batchStudyYear = React.useMemo(() => {
     const map: Record<string, number | undefined> = {}
@@ -272,6 +288,66 @@ const Timetable: React.FC = () => {
     })
     return Array.from(secMap.keys()).sort()
   }, [classes, selectedYear])
+
+  // Sections grouped by year — used for continuous arrow navigation across Year + Section combinations
+  const sectionsByYear = React.useMemo(() => {
+    const map: Record<string, string[]> = {}
+    classes.forEach((c) => {
+      if (!c.section || c.section === 'N/A' || !c.year) return
+      const key = String(c.year)
+      if (!map[key]) map[key] = []
+      if (!map[key].includes(c.section)) map[key].push(c.section)
+    })
+    Object.values(map).forEach((arr) => arr.sort())
+    return map
+  }, [classes])
+
+  // Flat ordered sequence of Year + Section pairs across all available years
+  const navSequence = React.useMemo(() => {
+    const seq: { year: string; section: string }[] = []
+    // Order years by ascending academic/study year (2nd → 3rd → 4th), falling back
+    // to the numeric batch-year order when the study-year label is unknown.
+    const orderedYears = [...years].sort((a, b) => {
+      const studyA = batchStudyYear[a] ?? Number(a)
+      const studyB = batchStudyYear[b] ?? Number(b)
+      if (studyA === studyB) return Number(a) - Number(b)
+      return studyA - studyB
+    })
+    orderedYears.forEach((yr) => {
+      (sectionsByYear[yr] || []).forEach((sec) => seq.push({ year: yr, section: sec }))
+    })
+    return seq
+  }, [years, sectionsByYear, batchStudyYear])
+
+  // Auto-select the first available section for the selected Department + Year
+  useEffect(() => {
+    if (selectedDept && selectedYear && selectedSec === '' && sections.length > 0) {
+      setSelectedSec(sections[0])
+    }
+  }, [selectedDept, selectedYear, selectedSec, sections])
+
+  // Persist the selected Year so a page refresh restores the same timetable
+  useEffect(() => {
+    localStorage.setItem(TT_YEAR_KEY, selectedYear)
+  }, [selectedYear])
+
+  // Persist the selected Section so a page refresh restores the same timetable
+  useEffect(() => {
+    localStorage.setItem(TT_SECTION_KEY, selectedSec)
+  }, [selectedSec])
+
+  // Restore/validate the persisted selection once data is available
+  useEffect(() => {
+    if (!selectedDept || years.length === 0) return
+    if (!years.includes(selectedYear)) {
+      setSelectedYear(years[0])
+      setSelectedSec('')
+      return
+    }
+    if (selectedYear && sections.length > 0 && selectedSec !== '' && !sections.includes(selectedSec)) {
+      setSelectedSec(sections[0])
+    }
+  }, [selectedDept, years, selectedYear, selectedSec, sections])
 
   // Filtered classes
   const filteredClasses = React.useMemo(() => {
@@ -815,52 +891,7 @@ const Timetable: React.FC = () => {
           {/* Filters & Actions */}
           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flexGrow: 1 }}>
-              <TextField
-                select
-                size="small"
-                label="Department"
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                sx={{ minWidth: { xs: '100%', sm: 140 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
-              >
-                <MenuItem value="" disabled>Select Department</MenuItem>
-                {departments.map(([prefix, label]) => (
-                  <MenuItem key={prefix} value={prefix}>{label}</MenuItem>
-                ))}
-              </TextField>
 
-              <TextField
-                select
-                size="small"
-                label="Year"
-                value={selectedYear}
-                onChange={(e) => {
-                  setSelectedYear(e.target.value)
-                  setSelectedSec('')
-                }}
-                sx={{ minWidth: { xs: '48%', sm: 160 }, flex: { xs: '1 1 45%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
-              >
-                <MenuItem value="" disabled>Select Year</MenuItem>
-                {years.map((year) => (
-                  <MenuItem key={year} value={year}>
-                    {yearLabel(year, batchStudyYear[year])}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                size="small"
-                label="Section"
-                value={selectedSec}
-                onChange={(e) => setSelectedSec(e.target.value)}
-                sx={{ minWidth: { xs: '48%', sm: 110 }, flex: { xs: '1 1 45%', sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper' } }}
-              >
-                <MenuItem value="" disabled>Select Section</MenuItem>
-                {sections.map((sec) => (
-                  <MenuItem key={sec} value={sec}>{sec}</MenuItem>
-                ))}
-              </TextField>
             </Box>
 
             <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="flex-end">
@@ -895,34 +926,97 @@ const Timetable: React.FC = () => {
 
       {/* Main Content Area */}
       {currentTab === 'weekly' ? (
-        hasSpecificFilter ? (
-          filteredClasses.length > 0 || gridColumns.length > 0 ? (
+        <>
+          {selectedDept !== '' && (
             <Box>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5 }}>
-                  <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
+              <TextField
+                select
+                size="small"
+                label="Year"
+                value={selectedYear}
+                onChange={(e) => {
+                  setSelectedYear(e.target.value)
+                  setSelectedSec('')
+                }}
+                sx={{ minWidth: { xs: 140, sm: 180 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
+              >
+                <MenuItem value="" disabled>Select Year</MenuItem>
+                {years.map((year) => (
+                  <MenuItem key={year} value={year} sx={{ fontSize: '0.85rem' }}>
+                    {yearLabel(year, batchStudyYear[year])}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)' }}>
                     <IconButton 
                       onClick={handlePrevSection} 
-                      disabled={sections.filter(s => s !== 'All').indexOf(selectedSec) <= 0}
+                      disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) <= 0}
                       size="small"
                       sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronLeft size={20} />
                     </IconButton>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, mx: 2, minWidth: 100, textAlign: 'center', color: 'text.primary', letterSpacing: 1 }}>
-                      SECTION {selectedSec}
-                    </Typography>
+                    <Box sx={{
+                      display: 'flex', alignItems: 'center', gap: 1,
+                      overflowX: 'auto', flexShrink: 1, minWidth: 0,
+                      px: 1,
+                      scrollbarWidth: 'none',
+                      '&::-webkit-scrollbar': { display: 'none' },
+                    }}>
+                      {sections.map((sec) => {
+                        const isActive = sec === selectedSec
+                        return (
+                          <Box
+                            key={sec}
+                            component="button"
+                            onClick={() => setSelectedSec(sec)}
+                            sx={{
+                              flexShrink: 0,
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              border: 'none', cursor: 'pointer',
+                              borderRadius: 8, px: 2, py: 0.85,
+                              fontFamily: 'inherit',
+                              fontSize: '0.82rem', fontWeight: isActive ? 800 : 600,
+                              letterSpacing: isActive ? '0.04em' : '0.02em',
+                              whiteSpace: 'nowrap',
+                              transition: 'all 0.15s ease',
+                              bgcolor: isActive ? theme.palette.primary.main : 'transparent',
+                              color: isActive ? '#fff' : 'text.secondary',
+                              '&:hover': {
+                                bgcolor: isActive
+                                  ? alpha(theme.palette.primary.main, 0.85)
+                                  : alpha(theme.palette.primary.main, 0.1),
+                                color: isActive ? '#fff' : 'primary.main',
+                              },
+                            }}
+                          >
+                            Section {sec}
+                          </Box>
+                        )
+                      })}
+                    </Box>
                     <IconButton 
                       onClick={handleNextSection} 
-                      disabled={sections.filter(s => s !== 'All').indexOf(selectedSec) >= sections.filter(s => s !== 'All').length - 1}
+                      disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) >= navSequence.length - 1}
                       size="small"
                       sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronRight size={20} />
                     </IconButton>
                   </Box>
-              </Box>
+                </Box>
+                </Grid>
+              </Grid>
+            </Box>
+          )}
+          {hasSpecificFilter ? (
+            filteredClasses.length > 0 || gridColumns.length > 0 ? (
+              <Box>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={selectedSec}
@@ -931,20 +1025,6 @@ const Timetable: React.FC = () => {
                 exit={{ opacity: 0, x: slideDirection === 'left' ? -30 : 30, transition: { duration: 0.15 } }}
                 transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
               >
-                {/* Fullscreen Action */}
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5, px: 0.5 }}>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="primary"
-                    onClick={() => setFullMatrixOpen(true)}
-                    startIcon={<Maximize2 size={14} />}
-                    sx={{ borderRadius: 2, fontSize: '0.75rem', py: 0.4, px: 1.5, textTransform: 'none', fontWeight: 700, boxShadow: '0 4px 12px rgba(20, 184, 166, 0.25)' }}
-                  >
-                    Full Screen View
-                  </Button>
-                </Box>
-
                 <TableContainer
                   component={Paper}
                   sx={{
@@ -1438,7 +1518,8 @@ const Timetable: React.FC = () => {
               dynamic Weekly Matrix.
             </Typography>
           </Box>
-        )
+        )}
+        </>
       ) : (
         /* List View (Standard DataGrid) */
         <Card
@@ -2154,91 +2235,6 @@ const Timetable: React.FC = () => {
           </Box>
         </Box>
       )}
-
-      {/* Full Screen Matrix Dialog */}
-      <Dialog
-        fullScreen
-        open={fullMatrixOpen}
-        onClose={() => setFullMatrixOpen(false)}
-        PaperProps={{ sx: { bgcolor: 'background.default', m: 0, width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: 0 } }}
-      >
-        <Box sx={{ px: 2.5, py: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', flexShrink: 0 }}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>
-              Full Weekly Timetable — Section {selectedSec}
-            </Typography>
-            <Chip label={`${selectedDept} (${selectedYear} Batch)`} size="small" color="primary" sx={{ fontWeight: 700 }} />
-          </Stack>
-          <IconButton onClick={() => setFullMatrixOpen(false)} aria-label="Close full screen view">
-            <X size={24} />
-          </IconButton>
-        </Box>
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', height: 'calc(100vh - 54px)', overflow: 'hidden', p: 0 }}>
-          <TableContainer component={Paper} sx={{ borderRadius: 0, border: 'none', flex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <Table sx={{ borderCollapse: 'collapse', width: '100%', height: '100%', tableLayout: 'fixed' }}>
-              <TableHead>
-                <TableRow sx={{ height: '40px' }}>
-                  <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5 }}>
-                    DAY / HR
-                  </TableCell>
-                  {gridColumns.map((col, idx) => (
-                    <TableCell key={idx} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.05), borderRight: `1px solid ${theme.palette.divider}`, p: 0.5 }}>
-                      <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#14B8A6', fontSize: '0.75rem' }}>
-                        {col.label}
-                      </Typography>
-                      <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.68rem', color: 'text.secondary', display: 'block' }}>
-                        {col.timeRange}
-                      </Typography>
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody sx={{ flex: 1 }}>
-                {DAYS_LIST.map((day, dayIdx) => (
-                  <TableRow key={day} sx={{ height: 'calc((100vh - 95px) / 6)' }}>
-                    <TableCell align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.03), borderRight: `2px solid ${theme.palette.divider}`, width: '80px', p: 0.5, fontSize: '0.8rem' }}>
-                      {DAYS_SHORT[day as keyof typeof DAYS_SHORT] || day.substring(0, 3).toUpperCase()}
-                    </TableCell>
-                    {(renderPlan[day] || []).map((entry) => {
-                      if (entry.type === 'break') {
-                        if (dayIdx === 0) {
-                          return (
-                            <TableCell key={`fs-break-${entry.colIdx}`} rowSpan={6} align="center" sx={{ fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.04), border: `1px solid ${theme.palette.divider}`, writingMode: 'vertical-rl', letterSpacing: '0.3em', color: 'text.secondary', p: 0.5, fontSize: '0.8rem' }}>
-                              {entry.col?.label?.toUpperCase() || 'BREAK'}
-                            </TableCell>
-                          );
-                        }
-                        return null;
-                      }
-                      if (entry.type === 'lab-skip') return null;
-                      const slot = entry.slot || null;
-                      const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1;
-                      return (
-                        <TableCell key={`fs-cell-${entry.colIdx}`} align="center" colSpan={isLabGroup ? entry.span : 1} sx={{ p: 0.75, borderRight: `1px solid ${theme.palette.divider}`, borderBottom: `1px solid ${theme.palette.divider}`, verticalAlign: 'middle' }}>
-                          {slot ? (
-                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isLabGroup ? '#84cc16' : '#14B8A6', fontSize: '0.85rem', lineHeight: 1.2 }}>
-                                {getSubjectShortName(slot.overrideSubjectName || slot.subjectName, slot.overrideSubjectCode || slot.subjectCode, slot.shortName)}
-                              </Typography>
-                              <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600, mt: 0.3 }}>
-                                R: {slot.room || 'N/A'}
-                              </Typography>
-                            </Box>
-                          ) : (
-                            <Typography variant="caption" color="text.disabled" sx={{ opacity: 0.4 }}>-</Typography>
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Box>
-      </Dialog>
-
-
 
       {snackbar && (
         <Snackbar

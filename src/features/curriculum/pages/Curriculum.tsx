@@ -23,10 +23,15 @@ const SEMESTERS = [
   { value: 8, label: 'IV Year II Sem (Sem 8)' }
 ]
 
-const Curriculum: React.FC = () => {
+interface CurriculumProps {
+  assignedCourseCodes?: Set<string>
+  initialSemester?: number
+}
+
+const Curriculum: React.FC<CurriculumProps> = ({ assignedCourseCodes, initialSemester }) => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
-  const [selectedSem, setSelectedSem] = useState<number>(3)
+  const [selectedSem, setSelectedSem] = useState<number>(initialSemester ?? 3)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('')
   const [activeTab, setActiveTab] = useState<number>(0)
   const [expandedUnit, setExpandedUnit] = useState<string | false>('u1')
@@ -38,7 +43,13 @@ const Curriculum: React.FC = () => {
 
   const { data: semesterData = [], isLoading, error: syllabusError } = useSemesterSyllabus(selectedSem)
 
-  const subjects = (semesterData || []).map((s: any) => ({
+  const subjects = (semesterData || [])
+    .filter((s: any) => {
+      if (!assignedCourseCodes) return true
+      const code = String(s.course_code || s.code || '').trim().toUpperCase()
+      return code.length > 0 && assignedCourseCodes.has(code)
+    })
+    .map((s: any) => ({
     course_code: s.course_code || s.code,
     name: s.name || s.subject_name,
     credits: s.credits || 3,

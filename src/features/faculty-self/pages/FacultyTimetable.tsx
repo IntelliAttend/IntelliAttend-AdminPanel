@@ -4,7 +4,7 @@ import {
   TableHead, TableRow, alpha, useTheme, Button, Dialog, DialogTitle, DialogContent,
   DialogActions, CircularProgress, Stack, IconButton, Paper, Chip,
 } from '@mui/material'
-import { Calendar, Clock, MapPin, BookOpen, Maximize2, X } from 'lucide-react'
+import { Calendar, Clock, MapPin, BookOpen, Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useFacultyTimetable } from '../hooks/useFaculty'
 import type { TimetableSlot } from '../types'
@@ -75,11 +75,37 @@ const FacultyTimetable = () => {
   const [weekStart] = useState(getWeekStart(new Date()))
   const [fullMatrixOpen, setFullMatrixOpen] = useState(false)
   const [detailSlot, setDetailSlot] = useState<TimetableSlot | null>(null)
-  const { slots: slotDefinitions } = useSlotDefinitions()
+const { slots: slotDefinitions } = useSlotDefinitions()
+
+  const [selectedSection, setSelectedSection] = useState<string>('')
 
   const { data: rawSlots = [], isLoading } = useFacultyTimetable(weekStart)
 
-  // Build PERIOD_HEADERS from slot definitions (same pattern as Admin/Student)
+  const availableSections = useMemo(() => {
+    const seen = new Set<string>()
+    const result: string[] = []
+    for (const s of rawSlots as TimetableSlot[]) {
+      if (s.section_id && !s.is_break && !seen.has(s.section_id)) {
+        seen.add(s.section_id)
+        result.push(s.section_id)
+      }
+    }
+    return result.sort()
+  }, [rawSlots])
+
+  const handleNextSection = () => {
+    const idx = availableSections.indexOf(selectedSection)
+    if (idx < availableSections.length - 1) {
+      setSelectedSection(availableSections[idx + 1])
+    }
+  }
+
+  const handlePrevSection = () => {
+    const idx = availableSections.indexOf(selectedSection)
+    if (idx > 0) {
+      setSelectedSection(availableSections[idx - 1])
+    }
+  }
   const PERIOD_HEADERS = useMemo(() => {
     if (slotDefinitions.length === 0) return FALLBACK_PERIOD_HEADERS
     const headers: PeriodHeader[] = []
@@ -197,7 +223,7 @@ const FacultyTimetable = () => {
   const border = isDark ? alpha('#fff', 0.1) : '#e2e8f0'
 
   // ── Cell renderer (same style as Admin) ──
-  const renderCell = (slot: TimetableSlot | undefined, entry: PlanEntry) => {
+  const renderCell = (slot: TimetableSlot | undefined, entry: PlanEntry, highlighted = false) => {
     if (!slot) {
       return (
         <TableCell key={`cell-${entry.colIdx}`} align="center"
@@ -215,10 +241,13 @@ const FacultyTimetable = () => {
         sx={{
           cursor: 'pointer', borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`,
           p: 1.5, height: 75, transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-          bgcolor: isLabGroup ? '#f7fee7' : alpha(theme.palette.primary.main, 0.01),
+          bgcolor: isLabGroup
+            ? (highlighted ? alpha('#84cc16', 0.18) : '#f7fee7')
+            : (highlighted ? alpha(theme.palette.primary.main, 0.07) : alpha(theme.palette.primary.main, 0.01)),
           ...(isLabGroup && { border: `1px solid #84cc16` }),
+          ...(highlighted && !isLabGroup && { borderLeft: `3px solid ${theme.palette.primary.main}` }),
           '&:hover': {
-            bgcolor: isLabGroup ? alpha('#84cc16', 0.15) : alpha(theme.palette.primary.main, 0.06),
+            bgcolor: isLabGroup ? alpha('#84cc16', 0.22) : alpha(theme.palette.primary.main, 0.1),
             '& .cell-subject': { transform: 'scale(1.05)' },
           },
         }}
@@ -253,6 +282,7 @@ const FacultyTimetable = () => {
     )
   }
 
+
   return (
     <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }} sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -280,6 +310,94 @@ const FacultyTimetable = () => {
         </Box>
       ) : (
         <Box>
+          {/* ── Section Selector — all sections inline, each clickable ─── */}
+          {availableSections.length >= 1 && (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 2.5 }}>
+              <Box sx={{
+                display: 'inline-flex', alignItems: 'center',
+                bgcolor: 'background.paper',
+                border: `1px solid ${theme.palette.divider}`,
+                borderRadius: 10, p: 0.75,
+                boxShadow: '0 2px 16px rgba(0,0,0,0.05)',
+                maxWidth: '100%',
+                overflow: 'hidden',
+              }}>
+                {/* Left arrow */}
+                <IconButton
+                  onClick={handlePrevSection}
+                  disabled={availableSections.indexOf(selectedSection) <= 0}
+                  size="small"
+                  sx={{
+                    flexShrink: 0,
+                    bgcolor: 'transparent',
+                    '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' },
+                    '&.Mui-disabled': { opacity: 0.3 },
+                  }}
+                >
+                  <ChevronLeft size={20} />
+                </IconButton>
+
+                {/* Scrollable section labels */}
+                <Box sx={{
+                  display: 'flex', alignItems: 'center', gap: 1,
+                  overflowX: 'auto', flexShrink: 1, minWidth: 0,
+                  px: 1,
+                  scrollbarWidth: 'none',
+                  '&::-webkit-scrollbar': { display: 'none' },
+                }}>
+                  {availableSections.map((sec) => {
+                    const isActive = sec === selectedSection
+                    return (
+                      <Box
+                        key={sec}
+                        component="button"
+                        onClick={() => setSelectedSection(isActive ? '' : sec)}
+                        sx={{
+                          flexShrink: 0,
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                          border: 'none', cursor: 'pointer',
+                          borderRadius: 8, px: 2, py: 0.85,
+                          fontFamily: 'inherit',
+                          fontSize: '0.82rem', fontWeight: isActive ? 800 : 600,
+                          letterSpacing: isActive ? '0.04em' : '0.02em',
+                          whiteSpace: 'nowrap',
+                          transition: 'all 0.15s ease',
+                          bgcolor: isActive ? theme.palette.primary.main : 'transparent',
+                          color: isActive ? '#fff' : 'text.secondary',
+                          '&:hover': {
+                            bgcolor: isActive
+                              ? alpha(theme.palette.primary.main, 0.85)
+                              : alpha(theme.palette.primary.main, 0.1),
+                            color: isActive ? '#fff' : 'primary.main',
+                          },
+                        }}
+                      >
+                        {formatSectionLabel(sec) || sec}
+                      </Box>
+                    )
+                  })}
+                </Box>
+
+                {/* Right arrow */}
+                <IconButton
+                  onClick={handleNextSection}
+                  disabled={availableSections.indexOf(selectedSection) >= availableSections.length - 1}
+                  size="small"
+                  sx={{
+                    flexShrink: 0,
+                    bgcolor: 'transparent',
+                    '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' },
+                    '&.Mui-disabled': { opacity: 0.3 },
+                  }}
+                >
+                  <ChevronRight size={20} />
+                </IconButton>
+              </Box>
+            </Box>
+          )}
+
+
+
           {/* Full Screen View button */}
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5, px: 0.5 }}>
             <Button size="small" variant="contained" color="primary" onClick={() => setFullMatrixOpen(true)}
@@ -360,7 +478,8 @@ const FacultyTimetable = () => {
                         return null
                       }
                       if (entry.type === 'lab-skip') return null
-                      return renderCell(entry.slot, entry)
+                      const highlighted = !!selectedSection && entry.slot?.section_id === selectedSection
+                      return renderCell(entry.slot, entry, highlighted)
                     })}
                   </TableRow>
                 ))}
@@ -368,6 +487,7 @@ const FacultyTimetable = () => {
             </Table>
           </TableContainer>
         </Box>
+
       )}
 
       {/* ── Slot Detail Dialog ───────────────────────────────────────── */}
