@@ -19,7 +19,7 @@ import { useSections, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
 import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
-import { generateStyledExcel } from '../utils/excel/generateExcel'
+import { generateStyledExcel, generateMultiSectionExcel, type SectionExcelData } from '../utils/excel/generateExcel'
 import { PdfHoverPreview } from '../components/PdfHoverPreview'
 
 interface DailySummary {
@@ -368,30 +368,28 @@ const Reports: React.FC = () => {
     setDownloading(true)
     setError('')
     try {
-      // Excel export uses the full range (first start to last end)
       const sorted = allSelectedDates
       const startDate = sorted[0]
       const endDate = sorted[sorted.length - 1]
-      const res = await apiClient.get('/api/v2/admin/reports/attendance-export', {
-        params: { section_ids: selectedSections.join(','), start_date: startDate, end_date: endDate, student_filter: studentFilter },
-        responseType: 'blob',
-      })
-      const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = selectedSections.length === 1
-        ? `attendance_${selectedSections[0]}_${startDate}_${endDate}.xlsx`
-        : `attendance_${selectedSections.length}_sections_${startDate}_${endDate}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+
+      // Fetch student details for each selected section
+      const sectionDetails = await Promise.all(
+        selectedSections.map(async (sectionId) => {
+          const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+            params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+          })
+          return res.data as SectionExcelData
+        }),
+      )
+
+      if (sectionDetails.length === 1) {
+        await generateStyledExcel(sectionDetails[0], studentFilter)
+      } else {
+        await generateMultiSectionExcel(sectionDetails, studentFilter)
+      }
     } catch (err: any) {
-      if (err.response?.data instanceof Blob) {
-        try { const t = await err.response.data.text(); setError(JSON.parse(t).detail || 'Download failed') }
-        catch { setError('Download failed') }
-      } else { setError(err.response?.data?.detail || err.message || 'Download failed') }
+      console.error('[Excel Export]', err)
+      setError(err.response?.data?.detail || err.message || 'Failed to generate Excel')
     } finally { setDownloading(false) }
   }
 
@@ -901,18 +899,26 @@ const Reports: React.FC = () => {
                         </IconButton>
                       </Tooltip>
                       {reportType === 'summary' ? (
-                        <PdfHoverPreview
-                          buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
-                          cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
-                          label="PDF Report — Overview"
-                        >
-                          <Button variant="contained" size="small" onClick={() => {
-                            generateAttendancePdf(individualSummaries).catch(console.error)
-                          }}
-                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                            PDF Report
+                        <>
+                          <PdfHoverPreview
+                            buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
+                            cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
+                            label="PDF Report — Overview"
+                          >
+                            <Button variant="contained" size="small" onClick={() => {
+                              generateAttendancePdf(individualSummaries).catch(console.error)
+                            }}
+                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                              PDF Report
+                            </Button>
+                          </PdfHoverPreview>
+                          <Button variant="outlined" size="small"
+                            onClick={handleDownload}
+                            disabled={downloading || selectedSections.length === 0}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
+                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
                           </Button>
-                        </PdfHoverPreview>
+                        </>
                       ) : (
                         <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
                           <PdfHoverPreview
@@ -937,13 +943,10 @@ const Reports: React.FC = () => {
                           </Button>
                           </PdfHoverPreview>
                           <Button variant="outlined" size="small"
-                            disabled={!studentDetails}
-                            onClick={() => {
-                              if (!studentDetails) return
-                              generateStyledExcel(studentDetails as any, studentFilter).catch(console.error)
-                            }}
+                            onClick={handleDownload}
+                            disabled={downloading || selectedSections.length === 0}
                             sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
-                            <Download size={12} style={{ marginRight: 4 }} /> Excel
+                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
                           </Button>
                         </Box>
                       )}
@@ -1222,14 +1225,6 @@ const Reports: React.FC = () => {
                             </TableBody>
                           </Table>
                         </TableContainer>
-                        {reportType === 'detail' && (
-                          <Box sx={{ p: 1.5, borderTop: `1px solid ${border}`, display: 'flex', gap: 1 }}>
-                            <Button variant="contained" size="small" startIcon={downloading ? <CircularProgress size={13} color="inherit" /> : <Download size={13} />} onClick={handleDownload} disabled={downloading}
-                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                              Download Excel
-                            </Button>
-                          </Box>
-                        )}
                       </Card>
                     )}
                   </>

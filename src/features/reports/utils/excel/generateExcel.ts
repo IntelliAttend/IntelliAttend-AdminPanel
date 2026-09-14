@@ -96,9 +96,9 @@ function applyDataStyle(cell: ExcelJS.Cell, bg: string = WHITE, fg: string = NAV
   }
 }
 
-// ─── MAIN EXPORT FUNCTION ──────────────────────────────────────────────────────
-export async function generateStyledExcel(
-  data: SectionExcelData,
+// ─── MULTI-SECTION EXPORT ──────────────────────────────────────────────────────
+export async function generateMultiSectionExcel(
+  sectionsData: SectionExcelData[],
   studentFilter: FilterType = 'active',
 ): Promise<void> {
   const wb = new ExcelJS.Workbook()
@@ -107,7 +107,41 @@ export async function generateStyledExcel(
   wb.modified = new Date()
   wb.lastModifiedBy = 'IntelliAttend System'
 
-  const ws = wb.addWorksheet('Attendance Report', {
+  for (const sec of sectionsData) {
+    await generateStyledExcel(sec, studentFilter, { workbook: wb, download: false })
+  }
+
+  const buffer = await wb.xlsx.writeBuffer()
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  const startD = sectionsData[0]?.dates[0] || new Date().toISOString().slice(0, 10)
+  const endD = sectionsData[0]?.dates[sectionsData[0].dates.length - 1] || startD
+  a.download = `IntelliAttend_${sectionsData.length}_sections_${startD}_to_${endD}.xlsx`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+export async function generateStyledExcel(
+  data: SectionExcelData,
+  studentFilter: FilterType = 'active',
+  options?: { workbook?: ExcelJS.Workbook; sheetName?: string; download?: boolean },
+): Promise<void> {
+  const wb = options?.workbook || new ExcelJS.Workbook()
+  if (!options?.workbook) {
+    wb.creator = 'IntelliAttend PDF/Excel Engine v2.4.0'
+    wb.created = new Date()
+    wb.modified = new Date()
+    wb.lastModifiedBy = 'IntelliAttend System'
+  }
+
+  const sectionName = data.section_name || data.section_id
+  const wsName = options?.sheetName || sectionName.slice(0, 31)
+  const ws = wb.addWorksheet(wsName, {
     pageSetup: {
       orientation: 'landscape',
       paperSize: 9, // A4
@@ -121,7 +155,6 @@ export async function generateStyledExcel(
     },
   })
 
-  const sectionName = data.section_name || data.section_id
   const filterLbl = filterLabel(studentFilter)
   const dateRange =
     data.dates.length > 0
@@ -343,6 +376,9 @@ export async function generateStyledExcel(
   wb.views = [{ x: 0, y: 0, width: 10000, height: 10000, firstSheet: 0, activeTab: 0 }]
 
   // ── WRITE & DOWNLOAD ──────────────────────────────────────────────────────────────
+  // If called as part of multi-section batch, skip individual download
+  if (options?.workbook) return
+
   const buffer = await wb.xlsx.writeBuffer()
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
