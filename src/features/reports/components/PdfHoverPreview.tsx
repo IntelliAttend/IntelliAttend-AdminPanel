@@ -89,16 +89,19 @@ export function PdfHoverPreview({
 
   return (
     <>
-      {React.cloneElement(children, {
-        onMouseEnter: (ev: React.MouseEvent) => {
+      <span
+        onMouseEnter={(ev: React.MouseEvent) => {
           openPanel()
           children.props.onMouseEnter?.(ev)
-        },
-        onMouseLeave: (ev: React.MouseEvent) => {
+        }}
+        onMouseLeave={(ev: React.MouseEvent) => {
           closePanel()
           children.props.onMouseLeave?.(ev)
-        },
-      })}
+        }}
+        style={{ display: 'contents' }}
+      >
+        {children}
+      </span>
 
       <Box
         onMouseEnter={() => {
