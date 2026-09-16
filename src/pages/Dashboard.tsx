@@ -44,6 +44,32 @@ function shortSectionName(name: string) {
   return num ? `${num}${last}` : last
 }
 
+// ─── Human-readable section label ─────────────────────────────────────────────
+// Same resolution the faculty panels use: a section's trailing _YYYY is its
+// graduating year, from which the study year (Roman numeral) is derived from
+// the current year. The display base comes from the sections data (name),
+// falling back to the section id; underscores/hyphens are rendered as spaces,
+// e.g. "CSE_AIML_A_2026" or "CSE-AIML-A_2026" -> "IV CSE AIML A".
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
+const CURRENT_YEAR = new Date().getFullYear()
+
+function sectionDisplayName(sectionId: string, sectionName?: string): string {
+  const raw = sectionName && sectionName.trim() ? sectionName : sectionId
+  const stripped = raw
+    .replace(/[_-]?(\d{4})$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const yearMatch = (sectionId || '').match(/^(.+?)_(\d{4})$/)
+  if (yearMatch) {
+    const studyYear = CURRENT_YEAR - Number(yearMatch[2]) + 4
+    if (studyYear >= 1 && studyYear <= 4) {
+      return `${ROMAN[studyYear]} ${stripped}`
+    }
+  }
+  return stripped
+}
+
 const AttendanceTrendChart: React.FC<{ color: string; data: { avg_pct: number }[] }> = React.memo(({ color, data }) => (
   <ResponsiveContainer width={72} height={36}>
     <AreaChart data={data}>
@@ -81,6 +107,12 @@ const Dashboard: React.FC = () => {
     }
     return map
   }, [allFaculty])
+
+  const sectionById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const s of sections ?? []) map.set(s.id, s.name)
+    return map
+  }, [sections])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -320,12 +352,9 @@ const Dashboard: React.FC = () => {
     isScheduled = false
   ) => {
     if (sectionSessions.length === 0) return null
-    const sectionParts = (sectionId || '').split('-')
-    const deptCode = sectionParts[0] || ''
-    const sectionLetter = sectionParts[sectionParts.length - 1] || ''
     const isHighlighted = activeSectionIds.includes(sectionId)
     const sectionColor = getSectionColor(sectionId)
-    const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
+    const label = sectionDisplayName(sectionId, sectionById.get(sectionId))
     const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
 
     const formatScheduledTime = (slotTime: string | null | undefined) => {
