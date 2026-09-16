@@ -15,7 +15,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import { useSections, type SectionRecord } from '../../../hooks/useApi'
+import { useSections, useHolidays, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
 import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
@@ -127,6 +127,30 @@ const Reports: React.FC = () => {
     return Array.from(selectedDates).sort().map((d) => new Date(d + 'T00:00:00'))
   }, [selectedDates])
 
+  // ── Holidays + Sundays ──────────────────────────────────────────────────────
+  const currentYear = new Date().getFullYear()
+  const { data: holidaysCurrentYear } = useHolidays(currentYear)
+  const { data: holidaysPrevYear } = useHolidays(currentYear - 1)
+  const { data: holidaysNextYear } = useHolidays(currentYear + 1)
+
+  const holidayDates = useMemo(() => {
+    const set = new Set<string>()
+    for (const h of [...(holidaysPrevYear || []), ...(holidaysCurrentYear || []), ...(holidaysNextYear || [])]) {
+      set.add(h.date)
+    }
+    return set
+  }, [holidaysCurrentYear, holidaysPrevYear, holidaysNextYear])
+
+  const isDisabledDate = useCallback((date: Date) => {
+    // Disable future dates
+    if (date > new Date()) return true
+    // Disable Sundays (day 0)
+    if (date.getDay() === 0) return true
+    // Disable holidays
+    if (holidayDates.has(toLocalDate(date))) return true
+    return false
+  }, [holidayDates])
+
   // Group consecutive dates into ranges for display and API calls
   const groupedRanges = useMemo(() => {
     const sorted = Array.from(selectedDates).sort()
@@ -179,7 +203,9 @@ const Reports: React.FC = () => {
     for (let i = daysBackStart; i >= daysBackEnd; i--) {
       const d = new Date(now)
       d.setDate(now.getDate() - i)
-      dates.add(toLocalDate(d))
+      if (!isDisabledDate(d)) {
+        dates.add(toLocalDate(d))
+      }
     }
     setSelectedDates(dates)
   }
@@ -191,7 +217,9 @@ const Reports: React.FC = () => {
     const dates = new Set<string>()
     const cur = new Date(start)
     while (cur <= end) {
-      dates.add(toLocalDate(cur))
+      if (!isDisabledDate(cur)) {
+        dates.add(toLocalDate(cur))
+      }
       cur.setDate(cur.getDate() + 1)
     }
     setSelectedDates(dates)
@@ -618,7 +646,7 @@ const Reports: React.FC = () => {
                         bgcolor: headerBg
                       }}
                     >
-                      <Button variant="text" size="small" onClick={() => setSelectedDates(new Set([today()]))} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
+                      <Button variant="text" size="small" onClick={() => { const d = new Date(); if (!isDisabledDate(d)) setSelectedDates(new Set([today()])) }} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(29, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 30 days</Button>
@@ -739,7 +767,7 @@ const Reports: React.FC = () => {
                             setSelectedDates(new Set(days.map((d) => toLocalDate(d))))
                           }
                         }}
-                        disabled={{ after: new Date() }}
+                        disabled={isDisabledDate}
                       />
                     </Box>
                   </Box>
