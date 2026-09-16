@@ -44,30 +44,83 @@ function shortSectionName(name: string) {
   return num ? `${num}${last}` : last
 }
 
+// Converts a numeric study-year code to a Roman-numeral one: "2A" -> "II A",
+// "3B" -> "III B", "4C" -> "IV C". Non-matching compact names are unchanged.
+function romanSectionCode(name: string): string {
+  const short = shortSectionName(name)
+  const m = short.match(/^(\d{1,2})([A-E])$/i)
+  if (!m) return short
+  const year = Number(m[1])
+  const roman = ROMAN[year]
+  return roman ? `${roman} ${m[2].toUpperCase()}` : short
+}
+
 // ─── Human-readable section label ─────────────────────────────────────────────
-// Same resolution the faculty panels use: a section's trailing _YYYY is its
-// graduating year, from which the study year (Roman numeral) is derived from
-// the current year. The display base comes from the sections data (name),
-// falling back to the section id; underscores/hyphens are rendered as spaces,
-// e.g. "CSE_AIML_A_2026" or "CSE-AIML-A_2026" -> "IV CSE AIML A".
+// Reconstructs "II CSE AIML B"-style labels from the section's own data name/id:
+//   * Roman numeral — the section's actual study year, taken from the digit
+//     that prefixes the section letter in its own code ("2B" -> II), exactly as
+//     the overview card does. Only when a code has no such digit (e.g.
+//     "CSE_AIML_A_2026") is the graduating _YYYY math used as a fallback.
+//   * Department words — from the full section name, or (when the name is only
+//     a bare code like "2B") from the section id.
+//   * Section letter — the trailing token, study-year digit stripped.
+// Names can be "CSE_AIML_4A_2026", "CSE_AIML_4A", "CSE-AIML-4A" or bare "4A";
+// ids like "CSE_AIML_4A_2026" / "CSE-AIML-A_2026" / "CSE_AIML_4A".
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
 
-function sectionDisplayName(sectionId: string, sectionName?: string): string {
-  const raw = sectionName && sectionName.trim() ? sectionName : sectionId
-  const stripped = raw
+function sectionLabelTokens(raw: string): string[] {
+  return raw
     .replace(/[_-]?(\d{4})$/, '')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const yearMatch = (sectionId || '').match(/^(.+?)_(\d{4})$/)
+    .split(' ')
+    .filter(Boolean)
+}
+
+function sectionRoman(sectionId: string, codeDigit: string): string {
+  const digitStudyYear = Number(codeDigit)
+  if (digitStudyYear >= 1 && digitStudyYear <= 4) return ROMAN[digitStudyYear]
+  const yearMatch = (sectionId || '').match(/^(.+?)[_-]?(\d{4})$/)
   if (yearMatch) {
     const studyYear = CURRENT_YEAR - Number(yearMatch[2]) + 4
-    if (studyYear >= 1 && studyYear <= 4) {
-      return `${ROMAN[studyYear]} ${stripped}`
+    if (studyYear >= 1 && studyYear <= 4) return ROMAN[studyYear]
+  }
+  return ''
+}
+
+function sectionDisplayName(sectionId: string, sectionName?: string): string {
+  const name = sectionName && sectionName.trim() ? sectionName : sectionId
+  const nameTokens = sectionLabelTokens(name)
+
+  let dept: string
+  let letter: string
+  let codeDigit = ''
+
+  if (nameTokens.length > 1) {
+    const last = nameTokens[nameTokens.length - 1]
+    codeDigit = (last.match(/^(\d+)/) || [])[1] || ''
+    letter = last.replace(/^\d+/, '')
+    dept = nameTokens.slice(0, -1).join(' ')
+  } else {
+    const bare = nameTokens[0] || ''
+    letter = bare.replace(/^\d+/, '')
+    codeDigit = (bare.match(/^(\d+)/) || [])[1] || ''
+    const idTokens = sectionLabelTokens(sectionId || '')
+    if (idTokens.length > 1) {
+      if (!codeDigit) {
+        const last = idTokens[idTokens.length - 1]
+        codeDigit = (last.match(/^(\d+)/) || [])[1] || ''
+      }
+      dept = idTokens.slice(0, -1).join(' ')
+    } else {
+      dept = ''
     }
   }
-  return stripped
+
+  const roman = sectionRoman(sectionId || '', codeDigit)
+  return [roman, dept, letter].filter(Boolean).join(' ')
 }
 
 const AttendanceTrendChart: React.FC<{ color: string; data: { avg_pct: number }[] }> = React.memo(({ color, data }) => (
@@ -257,12 +310,18 @@ const Dashboard: React.FC = () => {
     return map
   }, [todayConductedSessions, periodOptions])
 
-  const latestConductedTodayBySection = useMemo(() => {
+  // Most recent TODAY session per section that actually has attendance recorded
+  // (present + absent > 0). The "All" view shows a section's attendance as long
+  // as ANY period today recorded it — a later period with an empty attendance
+  // sheet must not mask an earlier period's record (NA is only shown when no
+  // period for that section has recorded attendance today).
+  const latestRecordedTodayBySection = useMemo(() => {
     const map = new Map<string, SessionRecord>()
     const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
     for (const s of todayConductedSessions ?? []) {
       const sid = s.section_id || ''
       if (!sid) continue
+      if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
       const existing = map.get(sid)
       if (!existing || tsOf(s) >= tsOf(existing)) map.set(sid, s)
     }
@@ -746,7 +805,7 @@ const Dashboard: React.FC = () => {
                             showAttendance = totalStudents > 0
                           }
                         } else {
-                          const latestSession = latestConductedTodayBySection.get(section.id)
+                          const latestSession = latestRecordedTodayBySection.get(section.id)
                           if (latestSession) {
                             const present = latestSession.present_count ?? 0
                             const absent = latestSession.absent_count ?? 0
@@ -784,7 +843,7 @@ const Dashboard: React.FC = () => {
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
                                 <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
-                                  {shortSectionName(section.name)}
+                                  {romanSectionCode(section.name)}
                                 </Typography>
                               </Box>
                               <Box
