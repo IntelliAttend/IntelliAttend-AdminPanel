@@ -249,6 +249,31 @@ export const useSessionDetail = (sessionId: string | undefined) =>
     staleTime: 30_000,
   });
 
+export interface AttendanceUpdatePayload {
+  student_id: string;
+  status: 'present' | 'absent';
+}
+
+export const useUpdateSessionAttendance = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sessionId, attendance }: { sessionId: string; attendance: AttendanceUpdatePayload[] }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/sessions/${sessionId}/attendance`, { attendance });
+      return data;
+    },
+    onSuccess: (_data, { sessionId }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'session', sessionId], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sessions'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'section-sessions'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'section'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'all-sessions-attendance'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'], exact: false });
+    },
+  });
+};
+
 export const useSectionSessions = (sectionId: string | undefined, dateFrom?: string, dateTo?: string) =>
   useQuery<SessionRecord[]>({
     queryKey: ['admin', 'section-sessions', sectionId, dateFrom, dateTo],
