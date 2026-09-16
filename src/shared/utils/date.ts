@@ -65,3 +65,36 @@ export function formatDateShortIN(val: string | number | null | undefined): stri
     ? d.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })
     : '';
 }
+
+const IST_TIME_ZONE = 'Asia/Kolkata';
+
+/**
+ * IST calendar date (YYYY-MM-DD) of an absolute instant. Timezone-safe: always
+ * evaluates in Asia/Kolkata regardless of the browser's timezone.
+ */
+export function toISTDate(d: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/**
+ * IST calendar date of a session/entity timestamp. Naive datetimes with no zone
+ * are taken as the date as written (the backend writes IST wall-clock dates);
+ * timezone-qualified ISO timestamps are converted to their IST calendar date.
+ * Returns '' for empty/unparseable input.
+ */
+export function sessionISTDate(iso?: string | null): string {
+  if (!iso) return '';
+  const datePart = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return '';
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  if (!hasZone) return datePart;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? datePart : toISTDate(d);
+}

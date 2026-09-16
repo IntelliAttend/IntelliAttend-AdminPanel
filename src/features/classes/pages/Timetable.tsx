@@ -18,8 +18,6 @@ import {
   Grid,
   Avatar,
   Chip,
-  Tabs,
-  Tab,
   useTheme,
   alpha,
   Table,
@@ -42,8 +40,6 @@ import {
   MapPin,
   User,
   RefreshCw,
-  LayoutGrid,
-  List,
   BookOpen,
   Info,
   ChevronLeft,
@@ -198,7 +194,7 @@ const Timetable: React.FC = () => {
   const [slotDefsLoading, setSlotDefsLoading] = useState(true)
 
   // Views & Filters
-  const [currentTab, setCurrentTab] = useState<'weekly' | 'list'>('weekly')
+  const currentTab: 'weekly' | 'list' = 'weekly'
   const [selectedDept, setSelectedDept] = useState<string>('')
   const [selectedYear, setSelectedYear] = useState<string>(() => localStorage.getItem(TT_YEAR_KEY) || '')
   const [selectedSec, setSelectedSec] = useState<string>(() => localStorage.getItem(TT_SECTION_KEY) || '')
@@ -833,7 +829,7 @@ const Timetable: React.FC = () => {
 
   return (
     <Box sx={{ pb: 2 }}>
-      {/* Control Bar: Tabs & Filters */}
+      {/* Control Bar: Filters & Actions */}
       <Box sx={{ mb: 3 }}>
         <Box sx={{ 
           p: { xs: 2, sm: 2.5 }, 
@@ -848,46 +844,6 @@ const Timetable: React.FC = () => {
           justifyContent: 'space-between',
           gap: 2
         }}>
-          {/* Tabs: Weekly Matrix vs Batch List */}
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-            <Tabs
-              value={currentTab}
-              onChange={(_, val) => setCurrentTab(val)}
-              variant="scrollable"
-              scrollButtons="auto"
-              allowScrollButtonsMobile
-              sx={{
-                minHeight: 44,
-                '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' },
-              }}
-            >
-              <Tab
-                value="weekly"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <LayoutGrid size={18} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: 0.5 }}>
-                      WEEKLY MATRIX
-                    </Typography>
-                  </Stack>
-                }
-                sx={{ minHeight: 44, px: 2.5, color: 'text.secondary', '&.Mui-selected': { color: '#14B8A6' } }}
-              />
-              <Tab
-                value="list"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <List size={18} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: 0.5 }}>
-                      BATCH LIST
-                    </Typography>
-                  </Stack>
-                }
-                sx={{ minHeight: 44, px: 2.5, color: 'text.secondary', '&.Mui-selected': { color: '#14B8A6' } }}
-              />
-            </Tabs>
-          </Box>
-
           {/* Filters & Actions */}
           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flexGrow: 1 }}>

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useCallback, useState } from 'react'
 import {
-  Box, Typography, Card, Stack, Chip,
+  Box, Typography, Card, Stack, Chip, TextField, MenuItem,
   useTheme, alpha, Badge
 } from '@mui/material'
 import {
@@ -11,8 +11,11 @@ import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
+import type { SessionRecord } from '../hooks/useApi'
+import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
+import { toISTDate, sessionISTDate } from '../shared/utils/date'
 
 const SECTION_COLORS = [
   '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
@@ -65,6 +68,7 @@ const Dashboard: React.FC = () => {
   const { data: sections } = useSections()
   const { data: attendanceTrends } = useAttendanceTrends(7)
   const { data: allFaculty } = useFaculty(200)
+  const { slots: slotDefinitions } = useSlotDefinitions()
   const user = useAuthStore((s) => s.user)
 
   const isLoading = statsLoading || sessionsLoading
@@ -84,6 +88,7 @@ const Dashboard: React.FC = () => {
 
   const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null)
   const [lockedSectionIds, setLockedSectionIds] = useState<string[]>([])
+  const [periodFilter, setPeriodFilter] = useState('all')
   const activeSectionIds = lockedSectionIds.length > 0 ? lockedSectionIds : hoveredSectionId ? [hoveredSectionId] : []
   const sessionsListRef = useRef<HTMLDivElement>(null)
   const sessionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -137,6 +142,101 @@ const Dashboard: React.FC = () => {
     return map
   }, [activeSessions])
 
+  // Period options from the real timetable slot schedule (non-break periods in sort order).
+  // Sessions are matched to a period via their scheduled slot_start_time (a lab
+  // session spanning several periods is attributed to each fully covered period).
+  const periodOptions = useMemo(() => {
+    const fallback = [
+      { value: '1', label: 'Period 1', start: '09:30', end: '10:20' },
+      { value: '2', label: 'Period 2', start: '10:20', end: '11:10' },
+      { value: '3', label: 'Period 3', start: '11:20', end: '12:10' },
+      { value: '4', label: 'Period 4', start: '12:50', end: '13:50' },
+      { value: '5', label: 'Period 5', start: '13:50', end: '14:50' },
+      { value: '6', label: 'Period 6', start: '14:50', end: '15:50' },
+    ]
+    if (slotDefinitions.length === 0) return fallback
+    const defs = [...slotDefinitions].sort((a, b) => a.sort_order - b.sort_order)
+    const options: { value: string; label: string; start: string; end: string }[] = []
+    let periodCount = 0
+    for (const def of defs) {
+      if (def.is_break) continue
+      periodCount += 1
+      options.push({
+        value: String(periodCount),
+        label: `Period ${periodCount}`,
+        start: (def.start || '').slice(0, 5),
+        end: (def.end || '').slice(0, 5),
+      })
+    }
+    return options.length > 0 ? options : fallback
+  }, [slotDefinitions])
+
+  // Sessions actually conducted (or in progress) TODAY, using the app's IST
+  // convention: naive datetimes are IST wall-clock, zoned ISO timestamps are
+  // converted to their IST calendar date. Historical sessions are excluded.
+  const todayConductedSessions = useMemo(() => {
+    if (!allSessions) return null
+    const today = toISTDate(new Date())
+    const isConducted = (status: string) => {
+      const st = status.toLowerCase()
+      return st === 'active' || st === 'in_progress' || st === 'completed' || st === 'ended' || st === 'closed'
+    }
+    return allSessions.filter((s) => {
+      if (!isConducted(s.status || '')) return false
+      return sessionISTDate(s.started_at || s.created_at) === today
+    })
+  }, [allSessions])
+
+  const latestConductedBySectionAndPeriod = useMemo(() => {
+    const map = new Map<string, Map<string, SessionRecord>>()
+    const startToValue = new Map(periodOptions.map((p) => [p.start, p.value]))
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    for (const s of todayConductedSessions ?? []) {
+      const sid = s.section_id || ''
+      if (!sid) continue
+      const sessionStart = (s.slot_start_time || '').slice(0, 5)
+      const sessionEnd = (s.slot_end_time || '').slice(0, 5)
+      // A normal session occupies exactly one period. A multi-hour lab session
+      // is a single attendance reference that we attribute to every period it
+      // fully covers, so clicking P1/P2/P3 (etc.) shows the same lab snapshot.
+      const coveredValues: string[] = []
+      if (sessionStart && sessionEnd) {
+        for (const p of periodOptions) {
+          if (p.start && p.end && sessionStart <= p.start && p.end <= sessionEnd) {
+            coveredValues.push(p.value)
+          }
+        }
+      }
+      if (coveredValues.length === 0 && sessionStart) {
+        const direct = startToValue.get(sessionStart)
+        if (direct) coveredValues.push(direct)
+      }
+      if (coveredValues.length === 0) continue
+      let byPeriod = map.get(sid)
+      if (!byPeriod) {
+        byPeriod = new Map()
+        map.set(sid, byPeriod)
+      }
+      for (const periodValue of coveredValues) {
+        const existing = byPeriod.get(periodValue)
+        if (!existing || tsOf(s) >= tsOf(existing)) byPeriod.set(periodValue, s)
+      }
+    }
+    return map
+  }, [todayConductedSessions, periodOptions])
+
+  const latestConductedTodayBySection = useMemo(() => {
+    const map = new Map<string, SessionRecord>()
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    for (const s of todayConductedSessions ?? []) {
+      const sid = s.section_id || ''
+      if (!sid) continue
+      const existing = map.get(sid)
+      if (!existing || tsOf(s) >= tsOf(existing)) map.set(sid, s)
+    }
+    return map
+  }, [todayConductedSessions])
+
   const completedBySection = useMemo(() => {
     const map = new Map<string, typeof completedSessions>()
     for (const s of completedSessions) {
@@ -161,6 +261,38 @@ const Dashboard: React.FC = () => {
     }
     return { active: activeSessions, completed: completedSessions, other: otherSessions }
   }, [activeSectionIds, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
+
+  // Sessions panel: bucket the currently displayed sessions by their actual
+  // date (IST convention). Only "Today" and "Yesterday" are shown; sessions on
+  // any other date are hidden from this view.
+  const sessionsByDate = useMemo(() => {
+    const today = toISTDate(new Date())
+    const yesterday = toISTDate(new Date(new Date().getTime() - 86400000))
+    const all: SessionRecord[] = [
+      ...(displayedSessions.active ?? []),
+      ...(displayedSessions.completed ?? []),
+      ...(displayedSessions.other ?? []),
+    ]
+    const buckets = {
+      today: { live: [] as SessionRecord[], done: [] as SessionRecord[] },
+      yesterday: { live: [] as SessionRecord[], done: [] as SessionRecord[] },
+    }
+    for (const s of all) {
+      const date = sessionISTDate(s.started_at || s.created_at)
+      const bucket = date === today ? buckets.today : date === yesterday ? buckets.yesterday : null
+      if (!bucket) continue
+      const st = (s.status || '').toLowerCase()
+      const isLive = st === 'active' || st === 'in_progress'
+      if (isLive) { bucket.live.push(s) } else { bucket.done.push(s) }
+    }
+    return buckets
+  }, [displayedSessions])
+
+  const dateGroups = [
+    { key: 'today', label: 'Today', pillar: '#10b981', live: sessionsByDate.today.live, done: sessionsByDate.today.done },
+    { key: 'yesterday', label: 'Yesterday', pillar: '#6366f1', live: sessionsByDate.yesterday.live, done: sessionsByDate.yesterday.done },
+  ]
+  const hasDateSessions = dateGroups.some((g) => g.live.length > 0 || g.done.length > 0)
 
   const handleSectionHover = useCallback((sectionId: string | null) => {
     setHoveredSectionId(sectionId)
@@ -513,15 +645,33 @@ const Dashboard: React.FC = () => {
             height: { xs: 'auto', sm: 460 }
           }}
         >
-          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
               Sections Overview
             </Typography>
-            <Chip
-              label={`${sections?.length ?? 0} sections`}
-              size="small"
-              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-            />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <TextField
+                select
+                size="small"
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value)}
+                sx={{
+                  minWidth: 108,
+                  '& .MuiOutlinedInput-root': { borderRadius: 1.5 },
+                  '& .MuiOutlinedInput-input': { py: 0.5, fontSize: '0.75rem', fontWeight: 600 },
+                }}
+              >
+                <MenuItem value="all">All</MenuItem>
+                {periodOptions.map((p) => (
+                  <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>
+                ))}
+              </TextField>
+              <Chip
+                label={`${sections?.length ?? 0} sections`}
+                size="small"
+                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
+              />
+            </Box>
           </Box>
 
           <Box sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
@@ -549,12 +699,33 @@ const Dashboard: React.FC = () => {
                         const isLocked = lockedSectionIds.includes(section.id)
                         const isActive = isHovered || isLocked
                         const sectionColor = getSectionColor(section.id)
-                        const totalPresent = sectionSessions.reduce((sum, s) => sum + (s.present_count ?? 0), 0)
-                        const totalStudents = sectionSessions.reduce((sum, s) => {
-                          const present = s.present_count ?? 0
-                          const absent = s.absent_count ?? 0
-                          return sum + present + absent
-                        }, 0)
+
+                        const isPeriodView = periodFilter !== 'all'
+                        const periodSession = isPeriodView
+                          ? latestConductedBySectionAndPeriod.get(section.id)?.get(periodFilter)
+                          : undefined
+
+                        let totalPresent = 0
+                        let totalStudents = 0
+                        let showAttendance = false
+                        if (isPeriodView) {
+                          if (periodSession) {
+                            const present = periodSession.present_count ?? 0
+                            const absent = periodSession.absent_count ?? 0
+                            totalPresent = present
+                            totalStudents = present + absent
+                            showAttendance = totalStudents > 0
+                          }
+                        } else {
+                          const latestSession = latestConductedTodayBySection.get(section.id)
+                          if (latestSession) {
+                            const present = latestSession.present_count ?? 0
+                            const absent = latestSession.absent_count ?? 0
+                            totalPresent = present
+                            totalStudents = present + absent
+                            showAttendance = totalStudents > 0
+                          }
+                        }
                         const attendancePct = totalStudents > 0 ? Math.round((totalPresent / totalStudents) * 100) : 0
                         const atColor = getAttendanceColor(attendancePct)
 
@@ -570,7 +741,6 @@ const Dashboard: React.FC = () => {
                               bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
                               border: '1px solid',
                               borderColor: isActive ? sectionColor : border,
-                              borderLeft: `3px solid ${hasActive ? atColor : alpha(sectionColor, 0.3)}`,
                               cursor: 'pointer',
                               transition: 'all 0.15s ease',
                               position: 'relative',
@@ -606,18 +776,26 @@ const Dashboard: React.FC = () => {
                               </Box>
                             </Box>
 
-                            <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                              <Users size={9} />
-                              {section.student_count}
-                            </Typography>
+                            {showAttendance && (
+                              <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
+                                <Users size={9} />
+                                {section.student_count}
+                              </Typography>
+                            )}
 
-                            {hasActive && totalStudents > 0 && (
+                            {showAttendance ? (
                               <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', ml: '13px' }}>
                                 <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
                                   {totalPresent}/{totalStudents}
                                 </Typography>
                                 <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
                                   {attendancePct}%
+                                </Typography>
+                              </Box>
+                            ) : (
+                              <Box sx={{ mt: 0.5, ml: '13px' }}>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
+                                  NA
                                 </Typography>
                               </Box>
                             )}
@@ -716,7 +894,7 @@ const Dashboard: React.FC = () => {
                   </Box>
                 ))}
               </Stack>
-            ) : displayedSessions.active.length === 0 && displayedSessions.completed.length === 0 && displayedSessions.other.length === 0 ? (
+            ) : !hasDateSessions ? (
               <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
                 <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Clock size={24} color="#71717a" />
@@ -730,80 +908,64 @@ const Dashboard: React.FC = () => {
               </Stack>
             ) : (
               <Stack spacing={2.5}>
-                {/* Active Sessions */}
-                {displayedSessions.active.length > 0 && (
-                  <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                      <CircleDot size={11} color="#10b981" />
-                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#10b981' }}>
-                        Active Now
-                      </Typography>
+                {dateGroups.map((dg) => {
+                  if (dg.live.length === 0 && dg.done.length === 0) return null
+                  const total = dg.live.length + dg.done.length
+                  return (
+                    <Box key={dg.key}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                        <Chip
+                          label={dg.label}
+                          size="small"
+                          sx={{
+                            height: 20,
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            textTransform: 'capitalize',
+                            bgcolor: alpha(dg.pillar, 0.12),
+                            color: dg.pillar,
+                            border: 'none',
+                          }}
+                        />
+                        <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600 }}>
+                          {total} session{total === 1 ? '' : 's'}
+                        </Typography>
+                        {dg.live.length > 0 && (
+                          <Chip
+                            label={`${dg.live.length} live`}
+                            size="small"
+                            icon={<CircleDot style={{ width: 8, height: 8 }} />}
+                            sx={{ height: 18, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                          />
+                        )}
+                      </Box>
+                      <Stack spacing={1.5}>
+                        {(() => {
+                          const grouped = new Map<string, SessionRecord[]>()
+                          for (const s of dg.live) {
+                            const sid = s.section_id || 'unknown'
+                            if (!grouped.has(sid)) grouped.set(sid, [])
+                            grouped.get(sid)!.push(s)
+                          }
+                          return Array.from(grouped.entries()).map(([sid, sess]) =>
+                            renderSessionGroup(sid, sess, false, true)
+                          )
+                        })()}
+                        {(() => {
+                          const grouped = new Map<string, SessionRecord[]>()
+                          for (const s of dg.done) {
+                            const sid = s.section_id || 'unknown'
+                            if (!grouped.has(sid)) grouped.set(sid, [])
+                            grouped.get(sid)!.push(s)
+                          }
+                          return Array.from(grouped.entries()).map(([sid, sess]) =>
+                            renderSessionGroup(sid, sess, false)
+                          )
+                        })()}
+                      </Stack>
                     </Box>
-                    <Stack spacing={1.5}>
-                      {(() => {
-                        const grouped = new Map<string, typeof displayedSessions.active>()
-                        for (const s of displayedSessions.active) {
-                          const sid = s.section_id || 'unknown'
-                          if (!grouped.has(sid)) grouped.set(sid, [])
-                          grouped.get(sid)!.push(s)
-                        }
-                        return Array.from(grouped.entries()).map(([sid, sess]) =>
-                          renderSessionGroup(sid, sess, false, true)
-                        )
-                      })()}
-                    </Stack>
-                  </Box>
-                )}
-
-                {/* Completed Sessions */}
-                {displayedSessions.completed.length > 0 && (
-                  <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                      <CheckCircle2 size={11} color="#71717a" />
-                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary' }}>
-                        Completed
-                      </Typography>
-                    </Box>
-                    <Stack spacing={1.5}>
-                      {(() => {
-                        const grouped = new Map<string, typeof displayedSessions.completed>()
-                        for (const s of displayedSessions.completed) {
-                          const sid = s.section_id || 'unknown'
-                          if (!grouped.has(sid)) grouped.set(sid, [])
-                          grouped.get(sid)!.push(s)
-                        }
-                        return Array.from(grouped.entries()).map(([sid, sess]) =>
-                          renderSessionGroup(sid, sess, false)
-                        )
-                      })()}
-                    </Stack>
-                  </Box>
-                )}
-
-                {/* Scheduled / Other Sessions */}
-                {displayedSessions.other.length > 0 && (
-                  <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                      <Clock size={11} color="#f59e0b" />
-                      <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#f59e0b' }}>
-                        Scheduled
-                      </Typography>
-                    </Box>
-                    <Stack spacing={1.5}>
-                      {(() => {
-                        const grouped = new Map<string, typeof displayedSessions.other>()
-                        for (const s of displayedSessions.other) {
-                          const sid = s.section_id || 'unknown'
-                          if (!grouped.has(sid)) grouped.set(sid, [])
-                          grouped.get(sid)!.push(s)
-                        }
-                        return Array.from(grouped.entries()).map(([sid, sess]) =>
-                          renderSessionGroup(sid, sess, false)
-                        )
-                      })()}
-                    </Stack>
-                  </Box>
-                )}
+                  )
+                })}
               </Stack>
             )}
           </Box>
