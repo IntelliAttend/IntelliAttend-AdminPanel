@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useCallback, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react'
 import {
   Box, Typography, Card, Stack, Chip, TextField, MenuItem,
   useTheme, alpha, Badge
@@ -255,6 +255,39 @@ const Dashboard: React.FC = () => {
     }
     return options.length > 0 ? options : fallback
   }, [slotDefinitions])
+
+  // ─── Auto-advance period dropdown ───────────────────────────────────────────
+  // Every 30 s, check the current IST clock against the timetable period
+  // definitions. When a new period boundary is crossed the dropdown is updated
+  // automatically. A manual selection by the user is preserved until the *next*
+  // boundary is reached, at which point auto-tracking takes over again.
+  const autoSetRef = useRef<string>('all')
+
+  useEffect(() => {
+    const checkPeriod = () => {
+      const now = new Date()
+      const currentTime = now.toLocaleTimeString('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+      let activePeriod = 'all'
+      for (const p of periodOptions) {
+        if (p.start <= currentTime && currentTime < p.end) {
+          activePeriod = p.value
+          break
+        }
+      }
+      if (activePeriod !== autoSetRef.current) {
+        autoSetRef.current = activePeriod
+        setPeriodFilter(activePeriod)
+      }
+    }
+    checkPeriod()
+    const id = setInterval(checkPeriod, 30_000)
+    return () => clearInterval(id)
+  }, [periodOptions])
 
   // Sessions actually conducted (or in progress) TODAY, using the app's IST
   // convention: naive datetimes are IST wall-clock, zoned ISO timestamps are
