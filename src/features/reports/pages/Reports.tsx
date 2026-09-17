@@ -113,7 +113,7 @@ const Reports: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
-  const [allSectionDetails, setAllSectionDetails] = useState<StudentDetailsResponse[]>([])
+  const [allSectionDetails, setAllSectionDetails] = useState<(StudentDetailsResponse & { selectedSectionId: string })[]>([])
   const [loadingExcelDetails, setLoadingExcelDetails] = useState(false)
   const [previewSection, setPreviewSection] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -383,7 +383,7 @@ const Reports: React.FC = () => {
           const res = await apiClient.get('/api/v2/admin/reports/student-details', {
             params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
           })
-          return res.data as StudentDetailsResponse
+          return { ...res.data as StudentDetailsResponse, selectedSectionId: sectionId }
         }),
       )
       setAllSectionDetails(results)
@@ -1221,15 +1221,15 @@ const Reports: React.FC = () => {
                         ) : (
                           <Box sx={{ overflow: 'auto', maxHeight: 560, display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
                             {allSectionDetails.map((sectionData) => (
-                               <Card key={sectionData.section_id} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
+                               <Card key={sectionData.selectedSectionId} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
                                 <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
                                   <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
-                                    {sectionData.section_id}
+                                    {sections.find((s) => s.id === sectionData.selectedSectionId)?.name || sectionData.selectedSectionId}
                                   </Typography>
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                     <Chip label={`${sectionData.students.length} students`} size="small"
                                       sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
-                                    <Tooltip title={`Download ${sectionData.section_id}`}>
+                                    <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
                                       <IconButton size="small" onClick={() => {
                                         generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
                                       }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
