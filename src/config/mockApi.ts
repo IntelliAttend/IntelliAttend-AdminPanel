@@ -175,6 +175,33 @@ if (isMockUser) {
 
   mock.onGet('/api/v2/admin/timetable-slots').reply(200, dummySlots);
 
+  // ── Timetable Slot mutations (swap / move / create) ─────────────
+  mock.onPost('/api/v2/admin/timetable-slots').reply((config) => {
+    const payload = JSON.parse(config.data || '{}');
+    const newSlot = { id: `slot-${Date.now()}`, ...payload };
+    dummySlots.push(newSlot);
+    return [201, newSlot];
+  });
+
+  mock.onPut(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config) => {
+    const id = config.url?.split('/').pop();
+    const payload = JSON.parse(config.data || '{}');
+    const idx = dummySlots.findIndex((s) => s.id === id);
+    if (idx === -1) return [404, { error: 'Slot not found' }];
+    dummySlots[idx] = { ...dummySlots[idx], ...payload };
+    return [200, dummySlots[idx]];
+  });
+
+  mock.onDelete(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config) => {
+    const id = config.url?.split('/').pop();
+    const idx = dummySlots.findIndex((s) => s.id === id);
+    if (idx === -1) return [404, { error: 'Slot not found' }];
+    dummySlots.splice(idx, 1);
+    return [200, { success: true }];
+  });
+
+  mock.onPost(/\/api\/v2\/admin\/timetable-slots\/.+\/override/).reply(() => [200, { success: true }]);
+
   // ── Active Sessions ─────────────────────────────────────────────
   mock.onGet('/api/v2/admin/sessions/active').reply(200, [
     {

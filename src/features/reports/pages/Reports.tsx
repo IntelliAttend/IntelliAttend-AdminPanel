@@ -15,12 +15,12 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import { useSections, type SectionRecord } from '../../../hooks/useApi'
+import { useSections, useHolidays, useSettings, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
 import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
 import { generateStyledExcel, generateMultiSectionExcel, type SectionExcelData } from '../utils/excel/generateExcel'
-import { PdfHoverPreview } from '../components/PdfHoverPreview'
+
 
 interface DailySummary {
   date: string
@@ -96,6 +96,7 @@ const Reports: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const { data: apiSections } = useSections()
   const sections = apiSections || []
+  const { data: settings } = useSettings()
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -112,6 +113,8 @@ const Reports: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
+  const [allSectionDetails, setAllSectionDetails] = useState<(StudentDetailsResponse & { selectedSectionId: string })[]>([])
+  const [loadingExcelDetails, setLoadingExcelDetails] = useState(false)
   const [previewSection, setPreviewSection] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -119,6 +122,7 @@ const Reports: React.FC = () => {
   const [generated, setGenerated] = useState(false)
   const [inlinePdfUrl, setInlinePdfUrl] = useState<string>('')
   const [reportType, setReportType] = useState<'summary' | 'detail'>('summary')
+  const [previewFormat, setPreviewFormat] = useState<'pdf' | 'excel'>('pdf')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
 
@@ -126,6 +130,40 @@ const Reports: React.FC = () => {
   const selectedDatesArray = useMemo(() => {
     return Array.from(selectedDates).sort().map((d) => new Date(d + 'T00:00:00'))
   }, [selectedDates])
+
+  // ── Holidays + Sundays ──────────────────────────────────────────────────────
+  const currentYear = new Date().getFullYear()
+  const { data: holidaysCurrentYear } = useHolidays(currentYear)
+  const { data: holidaysPrevYear } = useHolidays(currentYear - 1)
+  const { data: holidaysNextYear } = useHolidays(currentYear + 1)
+
+  const holidayDates = useMemo(() => {
+    const set = new Set<string>()
+    for (const h of [...(holidaysPrevYear || []), ...(holidaysCurrentYear || []), ...(holidaysNextYear || [])]) {
+      set.add(h.date)
+    }
+    return set
+  }, [holidaysCurrentYear, holidaysPrevYear, holidaysNextYear])
+
+  const isDisabledDate = useCallback((date: Date) => {
+    // Disable future dates
+    if (date > new Date()) return true
+    // Disable Sundays (day 0)
+    if (date.getDay() === 0) return true
+    // Disable holidays
+    if (holidayDates.has(toLocalDate(date))) return true
+    // Disable today until cutoff time (default 09:30) — sessions may still be in progress
+    const now = new Date()
+    const isToday = toLocalDate(date) === toLocalDate(now)
+    if (isToday) {
+      const cutoffStr = (settings?.report_cutoff_time as string) || '09:30'
+      const [cutoffH, cutoffM] = cutoffStr.split(':').map(Number)
+      const cutoff = new Date(now)
+      cutoff.setHours(cutoffH, cutoffM, 0, 0)
+      if (now < cutoff) return true
+    }
+    return false
+  }, [holidayDates, settings])
 
   // Group consecutive dates into ranges for display and API calls
   const groupedRanges = useMemo(() => {
@@ -179,7 +217,9 @@ const Reports: React.FC = () => {
     for (let i = daysBackStart; i >= daysBackEnd; i--) {
       const d = new Date(now)
       d.setDate(now.getDate() - i)
-      dates.add(toLocalDate(d))
+      if (!isDisabledDate(d)) {
+        dates.add(toLocalDate(d))
+      }
     }
     setSelectedDates(dates)
   }
@@ -191,7 +231,9 @@ const Reports: React.FC = () => {
     const dates = new Set<string>()
     const cur = new Date(start)
     while (cur <= end) {
-      dates.add(toLocalDate(cur))
+      if (!isDisabledDate(cur)) {
+        dates.add(toLocalDate(cur))
+      }
       cur.setDate(cur.getDate() + 1)
     }
     setSelectedDates(dates)
@@ -329,12 +371,42 @@ const Reports: React.FC = () => {
     }
   }
 
+  const loadAllSectionDetails = useCallback(async () => {
+    if (selectedSections.length === 0 || allSelectedDates.length === 0) return
+    setLoadingExcelDetails(true)
+    try {
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
+      const results = await Promise.all(
+        selectedSections.map(async (sectionId) => {
+          const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+            params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+          })
+          return { ...res.data as StudentDetailsResponse, selectedSectionId: sectionId }
+        }),
+      )
+      setAllSectionDetails(results)
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to load student details')
+    } finally {
+      setLoadingExcelDetails(false)
+    }
+  }, [selectedSections, allSelectedDates, studentFilter])
+
+  useEffect(() => {
+    if (generated && previewFormat === 'excel') {
+      loadAllSectionDetails()
+    }
+  }, [generated, previewFormat, loadAllSectionDetails])
+
   const loadPreview = useCallback(async () => {
     if (selectedSections.length === 0) { setError('Select at least one section'); return }
     if (allSelectedDates.length === 0) { setError('Select at least one date'); return }
     setLoadingPreview(true)
     setError('')
     setStudentDetails(null)
+    setAllSectionDetails([])
     setPreviewSection('')
     setInlinePdfUrl('')
     try {
@@ -618,7 +690,7 @@ const Reports: React.FC = () => {
                         bgcolor: headerBg
                       }}
                     >
-                      <Button variant="text" size="small" onClick={() => setSelectedDates(new Set([today()]))} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
+                      <Button variant="text" size="small" onClick={() => { const d = new Date(); if (!isDisabledDate(d)) setSelectedDates(new Set([today()])) }} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
                       <Button variant="text" size="small" onClick={() => applyPreset(29, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 30 days</Button>
@@ -739,7 +811,7 @@ const Reports: React.FC = () => {
                             setSelectedDates(new Set(days.map((d) => toLocalDate(d))))
                           }
                         }}
-                        disabled={{ after: new Date() }}
+                        disabled={isDisabledDate}
                       />
                     </Box>
                   </Box>
@@ -831,7 +903,6 @@ const Reports: React.FC = () => {
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1 }}>
                       {filteredSections.map((sec) => {
                         const isSelected = previewSection === sec.section_id
-                        const pct = sec.percentage
                         return (
                           <Box key={sec.section_id} onClick={() => reportType === 'detail' && loadStudentDetailsFor(sec.section_id)}
                             sx={{
@@ -844,10 +915,7 @@ const Reports: React.FC = () => {
                             {isSelected && <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, bgcolor: brandTeal }} />}
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
                               <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? brandTeal : 'text.primary' }}>
-                                {getShortSectionName(sec.section_name)}
-                              </Typography>
-                              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: sec.recorded === false ? '#94a3b8' : getPctColor(pct) }}>
-                                {sec.recorded === false ? '—' : `${pct}%`}
+                                {sec.section_name}
                               </Typography>
                             </Box>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -856,17 +924,12 @@ const Reports: React.FC = () => {
                                   Not Recorded
                                 </Typography>
                               ) : (
-                                <>
-                                  <Box sx={{ flex: 1, height: 3.5, borderRadius: 2, bgcolor: alpha('#000', 0.06), overflow: 'hidden' }}>
-                                    <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
-                                  </Box>
-                                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                                    {individualSummaries.length > 1
-                                      ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
-                                      : `${sec.present}/${sec.total_students}`
-                                    }
-                                  </Typography>
-                                </>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.68rem', color: 'text.secondary' }}>
+                                  {individualSummaries.length > 1
+                                    ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
+                                    : `${sec.present}/${sec.total_students}`
+                                  }
+                                </Typography>
                               )}
                             </Box>
                           </Box>
@@ -898,59 +961,38 @@ const Reports: React.FC = () => {
                           {copiedId ? <Check size={14} color={brandTeal} /> : <Copy size={14} />}
                         </IconButton>
                       </Tooltip>
-                      {reportType === 'summary' ? (
-                        <>
-                          <PdfHoverPreview
-                            buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
-                            cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
-                            label="PDF Report — Overview"
-                          >
-                            <Button variant="contained" size="small" onClick={() => {
-                              generateAttendancePdf(individualSummaries).catch(console.error)
-                            }}
-                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                              PDF Report
-                            </Button>
-                          </PdfHoverPreview>
-                          <Button variant="outlined" size="small"
-                            onClick={handleDownload}
-                            disabled={downloading || selectedSections.length === 0}
-                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
-                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
-                          </Button>
-                        </>
-                      ) : (
-                        <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
-                          <PdfHoverPreview
-                            buildUrl={async () => {
-                              const data = buildDetailedData()
-                              if (!data) return
-                              return generateDetailedAttendancePdf(data, { preview: true })
-                            }}
-                            cacheKey={`detail-${previewSection}`}
-                            label="PDF Dossier — Overview"
-                          >
-                          <Button variant="contained" size="small"
-                            disabled={!studentDetails}
-                            onClick={() => {
-                              if (!studentDetails) return
-                              const data = buildDetailedData()
-                              if (!data) return
-                              generateDetailedAttendancePdf(data).catch(console.error)
-                            }}
-                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}>
-                            <FileText size={12} style={{ marginRight: 4 }} /> PDF Dossier
-                          </Button>
-                          </PdfHoverPreview>
-                          <Button variant="outlined" size="small"
-                            onClick={handleDownload}
-                            disabled={downloading || selectedSections.length === 0}
-                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal, '&:hover': { borderColor: '#0f766e', bgcolor: alpha(brandTeal, 0.04) }, '&:disabled': { opacity: 0.5 } }}>
-                            {downloading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : <Download size={12} style={{ marginRight: 4 }} />} Excel
-                          </Button>
-                        </Box>
-                      )}
+                      <Button variant={previewFormat === 'pdf' ? 'contained' : 'outlined'} size="small"
+                        onClick={() => setPreviewFormat('pdf')}
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none',
+                          bgcolor: previewFormat === 'pdf' ? brandTeal : 'transparent',
+                          borderColor: brandTeal, color: previewFormat === 'pdf' ? '#fff' : brandTeal,
+                          '&:hover': { bgcolor: previewFormat === 'pdf' ? '#0f766e' : alpha(brandTeal, 0.08) } }}>
+                        PDF Report
+                      </Button>
+                      <Button variant={previewFormat === 'excel' ? 'contained' : 'outlined'} size="small"
+                        onClick={() => setPreviewFormat('excel')}
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none',
+                          bgcolor: previewFormat === 'excel' ? brandTeal : 'transparent',
+                          borderColor: brandTeal, color: previewFormat === 'excel' ? '#fff' : brandTeal,
+                          '&:hover': { bgcolor: previewFormat === 'excel' ? '#0f766e' : alpha(brandTeal, 0.08) } }}>
+                        Excel
+                      </Button>
                     </Box>
+                    <Button
+                      variant="contained" size="small"
+                      disabled={downloading || selectedSections.length === 0}
+                      onClick={() => {
+                        if (previewFormat === 'pdf') {
+                          generateAttendancePdf(individualSummaries).catch(console.error)
+                        } else {
+                          handleDownload()
+                        }
+                      }}
+                      startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
+                      sx={{ mt: 1, borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}
+                    >
+                      {downloading ? 'Generating...' : `Download ${previewFormat === 'pdf' ? 'PDF' : 'Excel'}`}
+                    </Button>
                   </>
                 )}
               </Box>
@@ -1141,25 +1183,135 @@ const Reports: React.FC = () => {
             {dailySummary && (
               <>
                 {reportType === 'summary' ? (
-                  <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                    <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1, bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
-                      <FileText size={16} color={brandTeal} />
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>PDF Report Preview</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', ml: 'auto' }}>Summary</Typography>
-                    </Box>
-                    {inlinePdfUrl ? (
-                      <iframe
-                        src={inlinePdfUrl}
-                        title="PDF Preview"
-                        style={{ width: '100%', flex: 1, minHeight: 500, border: 'none', background: '#525659' }}
-                      />
-                    ) : (
-                      <Box sx={{ p: 6, textAlign: 'center' }}>
-                        <CircularProgress size={28} />
-                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Generating PDF…</Typography>
+                  <>
+                    {/* Preview Content */}
+                    <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                      <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1, bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
+                        {previewFormat === 'pdf' ? <FileText size={16} color={brandTeal} /> : <Table2 size={16} color={brandTeal} />}
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                          {previewFormat === 'pdf' ? 'PDF Report Preview' : 'Excel Export Preview'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', ml: 'auto' }}>Summary</Typography>
                       </Box>
-                    )}
-                  </Card>
+
+                      {previewFormat === 'pdf' ? (
+                        inlinePdfUrl ? (
+                          <iframe
+                            src={inlinePdfUrl}
+                            title="PDF Preview"
+                            style={{ width: '100%', flex: 1, minHeight: 500, border: 'none', background: '#525659' }}
+                          />
+                        ) : (
+                          <Box sx={{ p: 6, textAlign: 'center' }}>
+                            <CircularProgress size={28} />
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Generating PDF…</Typography>
+                          </Box>
+                        )
+                      ) : (
+                        loadingExcelDetails ? (
+                          <Box sx={{ p: 6, textAlign: 'center' }}>
+                            <CircularProgress size={28} />
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Loading student details…</Typography>
+                          </Box>
+                        ) : allSectionDetails.length === 0 ? (
+                          <Box sx={{ p: 6, textAlign: 'center' }}>
+                            <Table2 size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+                            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>No student data available</Typography>
+                          </Box>
+                        ) : (
+                          <Box sx={{ overflow: 'auto', maxHeight: 560, display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
+                            {allSectionDetails.map((sectionData) => (
+                               <Card key={sectionData.selectedSectionId} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
+                                <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
+                                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
+                                    {sections.find((s) => s.id === sectionData.selectedSectionId)?.name || sectionData.selectedSectionId}
+                                  </Typography>
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                    <Chip label={`${sectionData.students.length} students`} size="small"
+                                      sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+                                    <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
+                                      <IconButton size="small" onClick={() => {
+                                        generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
+                                      }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
+                                        <Download size={14} />
+                                      </IconButton>
+                                    </Tooltip>
+                                  </Box>
+                                </Box>
+                                <TableContainer sx={{ maxHeight: 400 }}>
+                                  <Table stickyHeader size="small">
+                                    <TableHead>
+                                      <TableRow>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', width: 30, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>#</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Roll</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Name</TableCell>
+                                        {sectionData.dates.map((d) => (
+                                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.62rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 30, p: 0.5, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>
+                                            {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
+                                          </TableCell>
+                                        ))}
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
+                                        {sectionData.dates.length > 1 && (
+                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>
+                                        )}
+                                      </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                      {sectionData.students.map((s, idx) => (
+                                        <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 }, '&:hover': { bgcolor: alpha(brandTeal, 0.02) } }}>
+                                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.68rem', py: 0.75 }}>{idx + 1}</TableCell>
+                                          <TableCell sx={{ fontWeight: 600, fontSize: '0.7rem', fontFamily: '"SF Mono", "Fira Code", monospace', whiteSpace: 'nowrap', py: 0.75 }}>{s.roll}</TableCell>
+                                          <TableCell sx={{ fontWeight: 500, fontSize: '0.72rem', whiteSpace: 'nowrap', py: 0.75 }}>{s.name}</TableCell>
+                                          {sectionData.dates.map((d) => (
+                                            <TableCell key={d} sx={{ textAlign: 'center', p: 0.5, py: 0.75 }}>
+                                              {s.daily[d] === 'present' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#10b981', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><CheckCircle2 size={12} color="#10b981" /></Box>
+                                                : s.daily[d] === 'absent' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><UserX size={12} color="#ef4444" /></Box>
+                                                : <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>-</Typography>}
+                                            </TableCell>
+                                          ))}
+                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', py: 0.75 }}>{s.present_days}</TableCell>
+                                          {sectionData.dates.length > 1 && (
+                                            <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage), py: 0.75 }}>{s.percentage}%</TableCell>
+                                          )}
+                                        </TableRow>
+                                      ))}
+                                    </TableBody>
+                                  </Table>
+                                </TableContainer>
+                              </Card>
+                            ))}
+                          </Box>
+                        )
+                      )}
+                      {previewFormat === 'excel' && allSectionDetails.length > 0 && (
+                        <Box sx={{ px: 2.5, py: 1.5, borderTop: `1px solid ${border}` }}>
+                          <Button
+                            variant="contained" size="small"
+                            onClick={() => {
+                              const sorted = allSelectedDates
+                              const startDate = sorted[0]
+                              const endDate = sorted[sorted.length - 1]
+                              Promise.all(
+                                selectedSections.map(async (sectionId) => {
+                                  const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+                                    params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+                                  })
+                                  return res.data as SectionExcelData
+                                }),
+                              ).then((details) => {
+                                if (details.length === 1) generateStyledExcel(details[0], studentFilter)
+                                else generateMultiSectionExcel(details, studentFilter)
+                              }).catch(console.error)
+                            }}
+                            startIcon={<Download size={14} />}
+                            sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
+                          >
+                            Download Excel
+                          </Button>
+                        </Box>
+                      )}
+                    </Card>
+                  </>
                 ) : (
                   <>
                     {loadingDetails && (
@@ -1226,6 +1378,25 @@ const Reports: React.FC = () => {
                           </Table>
                         </TableContainer>
                       </Card>
+                    )}
+
+                    {/* Detail Download Button */}
+                    {studentDetails && (
+                      <Button
+                        variant="contained"
+                        size="small"
+                        disabled={downloading}
+                        onClick={() => {
+                          if (!studentDetails) return
+                          const data = buildDetailedData()
+                          if (!data) return
+                          generateDetailedAttendancePdf(data).catch(console.error)
+                        }}
+                        startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
+                        sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}
+                      >
+                        {downloading ? 'Generating...' : 'Download PDF Dossier'}
+                      </Button>
                     )}
                   </>
                 )}

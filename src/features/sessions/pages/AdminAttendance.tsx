@@ -24,6 +24,8 @@ import {
   useStudents,
   useSettings,
   useDashboardStats,
+  useSessions,
+  useSessionDetail,
   useSectionSessions,
   type SectionRecord,
   type SessionRecord,
@@ -314,7 +316,10 @@ const AdminAttendance: React.FC = () => {
   }, [preset, dateRange])
 
   const { data: sections } = useSections()
-  const { data: studentsList } = useStudents(2000)
+  // Student master list only powers the selected-section roster pills, pill→profile
+  // navigation, and the Defaulters modal — so load it lazily once one of those is
+  // actually needed instead of blocking the initial page load.
+  const { data: studentsList } = useStudents(2000, 0, defaulterModalOpen || !!selectedSectionId)
   // Configured defaulter attendance threshold (e.g. 75%)
   const { data: settings } = useSettings()
   const defaulterThreshold = useMemo(() => {
@@ -472,7 +477,11 @@ const AdminAttendance: React.FC = () => {
 
   const { data: allAdminSessions, isLoading: allAdminSessionsLoading } = useQuery<SessionRecord[]>({
     queryKey: ['admin', 'sessions', 'all'],
-    enabled: sectionIds.length > 0,
+    // Heavy full-session dump (limit 10000). Only needed to augment the selected
+    // section's exact per-section latest-recorded fallback or to derive the
+    // cumulative window for the on-demand Defaulters list — never to render the
+    // overview — so fire it lazily instead of blocking the initial page load.
+    enabled: sectionIds.length > 0 && (defaulterModalOpen || !!selectedSectionId),
     queryFn: async () => {
       const { data } = await apiClient.get<any>('/api/v2/admin/sessions', {
         params: { limit: 10000, offset: 0 },
@@ -483,6 +492,11 @@ const AdminAttendance: React.FC = () => {
     staleTime: 10 * 60_000,
     retry: 1,
   })
+
+  // Reuse the EXACT query the Admin Dashboard reads for section attendance
+  // (['admin','sessions',200,0]) so this panel and the Dashboard share one data
+  // source and stay in sync via the same key, invalidations, and 30s refetch.
+  const { data: dashboardSessions = [], isLoading: dashboardSessionsLoading } = useSessions(200)
 
   const earliestSessionDate = useMemo(() => {
     const dates = (allAdminSessions ?? [])
@@ -505,7 +519,10 @@ const AdminAttendance: React.FC = () => {
     isLoading: defaulterListLoading,
   } = useQuery<SectionStudentDetailsResponse[]>({
     queryKey: ['admin', 'attendance', 'students', 'by-section', sectionIds, cumulativeStart],
-    enabled: sectionIds.length > 0 && !!cumulativeStart,
+    // Attendance details for EVERY section over the cumulative window. Consumed
+    // only by the Defaulters modal, so fetch on demand rather than blocking the
+    // initial page load (the modal already renders a graceful loading state).
+    enabled: defaulterModalOpen && sectionIds.length > 0 && !!cumulativeStart,
     queryFn: async () => {
       return Promise.all(
         sectionIds.map((id) =>
@@ -1025,17 +1042,122 @@ const AdminAttendance: React.FC = () => {
     sessionsLoading ||
     reportSessionsLoading ||
     allAdminSessionsLoading ||
+    dashboardSessionsLoading ||
     sessionDetailLoading ||
     sessionDetailFetching
 
-  // Combine all sessions' aggregated attendance into the section roster.
-  // If no session has any attendance records, return empty lists (honest empty state).
+  // Per-section attendance mapping — mirrors the Admin Dashboard's exact lookup
+  // (latest CONDUCTED session that recorded attendance, keyed by the session's
+  // own section identifier). Keys are the exact section_id and exact
+  // section_name — never display labels, wildcards, or short names — so each
+  // section resolves independently and can never surface another section's data.
+  // Built from the SAME ['admin','sessions',200,0] cache the Dashboard reads and
+  // augmented with the page's already-loaded full session list for long ranges.
+  const sectionLatestRecorded = useMemo(() => {
+    const map = new Map<string, { inRange?: SessionRecord; overall?: SessionRecord }>()
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    const isConducted = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
+    const push = (key: string, s: SessionRecord) => {
+      if (!key) return
+      let entry = map.get(key)
+      if (!entry) {
+        entry = {}
+        map.set(key, entry)
+      }
+      if (!entry.overall || tsOf(s) > tsOf(entry.overall)) entry.overall = s
+      const d = toSessionDate(s.started_at) || toSessionDate((s as any).ended_at) || toSessionDate(s.slot_start_time)
+      if (d && selectedDates.has(d)) {
+        if (!entry.inRange || tsOf(s) > tsOf(entry.inRange)) entry.inRange = s
+      }
+    }
+    const index = (list: SessionRecord[]) => {
+      for (const s of list) {
+        if (!isConducted(s.status || '')) continue
+        if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
+        const sid = (s.section_id || '').trim().toLowerCase()
+        const sname = (s.section_name || '').trim().toLowerCase()
+        push(sid, s)
+        if (sname && sname !== sid) push(sname, s)
+      }
+    }
+    index(dashboardSessions)
+    index(allAdminSessions ?? [])
+    return map
+  }, [dashboardSessions, allAdminSessions, selectedDates])
+
+  // The selected section's OWN attendance, resolved through its real identifiers
+  // (the card id, the reports' section id, and the exact registered names)
+  // against the per-section mapping above. Within-range conducted sessions win;
+  // when the selected period has not started/recorded anything, the latest
+  // recorded session for THAT SAME section is used — never a global figure,
+  // never another section's value.
+  const selectedSectionDashboardTotals = useMemo(() => {
+    if (!selectedSectionId) return null
+    const card = sections?.find((s) => s.id === selectedSectionId)
+    const keys = new Set<string>(
+      [
+        (selectedSectionId || '').trim().toLowerCase(),
+        (reportSectionId || '').trim().toLowerCase(),
+        (card?.name || '').trim().toLowerCase(),
+        (selectedSectionSummary?.section_name || '').trim().toLowerCase(),
+      ].filter(Boolean)
+    )
+    const entries = Array.from(keys)
+      .map((k) => sectionLatestRecorded.get(k))
+      .filter((e): e is NonNullable<typeof e> => !!e)
+    if (entries.length === 0) return null
+    const chosen = entries.find((e) => e.inRange) ?? entries.find((e) => e.overall)
+    const s = chosen?.inRange ?? chosen?.overall
+    if (!s) return null
+    return {
+      present: s.present_count ?? 0,
+      absent: s.absent_count ?? 0,
+      total: (s.present_count ?? 0) + (s.absent_count ?? 0),
+      sessionId: s.id,
+    }
+  }, [selectedSectionId, reportSectionId, sections, selectedSectionSummary, sectionLatestRecorded])
+
+  // Single latest-session roster (roll pills) for the Dashboard-consistent fallback.
+  const { data: dashboardSessionDetail } = useSessionDetail(selectedSectionDashboardTotals?.sessionId)
+
+  const dashboardRoster = useMemo(() => {
+    const recs = dashboardSessionDetail?.attendance_records
+    if (!recs || recs.length === 0) return null
+    const present: string[] = []
+    const absent: string[] = []
+    const seen = new Set<string>()
+    for (const rec of recs) {
+      const key = rec.student_id?.trim() || rec.roll_number?.trim()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      const roll = (
+        rec.roll_number ||
+        idToRoll.get(rec.student_id) ||
+        nameToRoll.get(rec.student_name?.toLowerCase() ?? '') ||
+        rec.student_id ||
+        ''
+      ).trim().toUpperCase()
+      if (!roll) continue
+      ;((rec.status || '').toLowerCase() === 'present' ? present : absent).push(roll)
+    }
+    return present.length + absent.length > 0 ? { present, absent } : null
+  }, [dashboardSessionDetail, idToRoll, nameToRoll])
+
+  // Section roster (roll pills) — single latest CONDUCTED session for the selected
+  // section (the same one the counts come from, so pills and counts always agree).
+  // The union aggregation is only used as a last resort when the exact per-section
+  // mapping finds nothing, so the roster can never bring in another section's students.
   const sectionRoster = useMemo(() => {
-    if (sessionAttendance && hasRecordedAttendance) {
+    if (dashboardRoster) {
+      return dashboardRoster
+    }
+    if (!selectedSectionDashboardTotals && sessionAttendance && hasRecordedAttendance) {
       return { present: sessionAttendance.present, absent: sessionAttendance.absent }
     }
     return { present: [], absent: [] }
   }, [
+    dashboardRoster,
+    selectedSectionDashboardTotals,
     sessionAttendance,
     hasRecordedAttendance,
   ])
@@ -1384,17 +1506,19 @@ const AdminAttendance: React.FC = () => {
                   ? sectionSummary.sessions_count
                   : conductedSessions.length
 
-              const hasConductedSession =
-                Boolean(sessionAttendance && hasRecordedAttendance)
-              // Counts come directly from the aggregated deduplicated roster —
-              // sessionDetailData.summary only reflects one session and must not be used here.
-              const presentCount = hasConductedSession ? roster.present.length : 0
-              const absentCount = hasConductedSession ? roster.absent.length : 0
+              const dashTotals = selectedSectionDashboardTotals
+              // Present/Absent always come from the SELECTED section's own
+              // attended session (same section-to-attendance resolution as the
+              // Admin Dashboard). The union roster only fills in when the exact
+              // per-section mapping has nothing, so different sections can never
+              // show the same/stale values.
+              const presentCount = dashTotals ? dashTotals.present : roster.present.length
+              const absentCount = dashTotals ? dashTotals.absent : roster.absent.length
 
               const accounted = presentCount + absentCount
 
               const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
-              const studentsCount = enrolledCount > 0 ? enrolledCount : (sectionSummary?.total_students ?? accounted)
+              const studentsCount = dashTotals ? dashTotals.total : (enrolledCount > 0 ? enrolledCount : (sectionSummary?.total_students ?? accounted))
               const detailLoading = summaryLoading || rosterLoading
               const rosterList = rosterTab === 'present' ? roster.present : roster.absent
 

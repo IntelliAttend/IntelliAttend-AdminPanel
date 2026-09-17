@@ -1,11 +1,11 @@
-import React, { useMemo, useRef, useCallback, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react'
 import {
   Box, Typography, Card, Stack, Chip, TextField, MenuItem,
-  useTheme, alpha, Badge
+  useTheme, alpha
 } from '@mui/material'
 import {
   Users, AlertCircle, TrendingUp,
-  Clock, CheckCircle2, CircleDot, Calendar, ArrowRight
+  Clock, CircleDot, Calendar, ArrowRight
 } from 'lucide-react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
@@ -42,6 +42,85 @@ function shortSectionName(name: string) {
   const last = parts[parts.length - 1] || name
   const num = parts.find((p) => /^\d+$/.test(p)) || ''
   return num ? `${num}${last}` : last
+}
+
+// Converts a numeric study-year code to a Roman-numeral one: "2A" -> "II A",
+// "3B" -> "III B", "4C" -> "IV C". Non-matching compact names are unchanged.
+function romanSectionCode(name: string): string {
+  const short = shortSectionName(name)
+  const m = short.match(/^(\d{1,2})([A-E])$/i)
+  if (!m) return short
+  const year = Number(m[1])
+  const roman = ROMAN[year]
+  return roman ? `${roman} ${m[2].toUpperCase()}` : short
+}
+
+// ─── Human-readable section label ─────────────────────────────────────────────
+// Reconstructs "II CSE AIML B"-style labels from the section's own data name/id:
+//   * Roman numeral — the section's actual study year, taken from the digit
+//     that prefixes the section letter in its own code ("2B" -> II), exactly as
+//     the overview card does. Only when a code has no such digit (e.g.
+//     "CSE_AIML_A_2026") is the graduating _YYYY math used as a fallback.
+//   * Department words — from the full section name, or (when the name is only
+//     a bare code like "2B") from the section id.
+//   * Section letter — the trailing token, study-year digit stripped.
+// Names can be "CSE_AIML_4A_2026", "CSE_AIML_4A", "CSE-AIML-4A" or bare "4A";
+// ids like "CSE_AIML_4A_2026" / "CSE-AIML-A_2026" / "CSE_AIML_4A".
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
+const CURRENT_YEAR = new Date().getFullYear()
+
+function sectionLabelTokens(raw: string): string[] {
+  return raw
+    .replace(/[_-]?(\d{4})$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+}
+
+function sectionRoman(sectionId: string, codeDigit: string): string {
+  const digitStudyYear = Number(codeDigit)
+  if (digitStudyYear >= 1 && digitStudyYear <= 4) return ROMAN[digitStudyYear]
+  const yearMatch = (sectionId || '').match(/^(.+?)[_-]?(\d{4})$/)
+  if (yearMatch) {
+    const studyYear = CURRENT_YEAR - Number(yearMatch[2]) + 4
+    if (studyYear >= 1 && studyYear <= 4) return ROMAN[studyYear]
+  }
+  return ''
+}
+
+function sectionDisplayName(sectionId: string, sectionName?: string): string {
+  const name = sectionName && sectionName.trim() ? sectionName : sectionId
+  const nameTokens = sectionLabelTokens(name)
+
+  let dept: string
+  let letter: string
+  let codeDigit = ''
+
+  if (nameTokens.length > 1) {
+    const last = nameTokens[nameTokens.length - 1]
+    codeDigit = (last.match(/^(\d+)/) || [])[1] || ''
+    letter = last.replace(/^\d+/, '')
+    dept = nameTokens.slice(0, -1).join(' ')
+  } else {
+    const bare = nameTokens[0] || ''
+    letter = bare.replace(/^\d+/, '')
+    codeDigit = (bare.match(/^(\d+)/) || [])[1] || ''
+    const idTokens = sectionLabelTokens(sectionId || '')
+    if (idTokens.length > 1) {
+      if (!codeDigit) {
+        const last = idTokens[idTokens.length - 1]
+        codeDigit = (last.match(/^(\d+)/) || [])[1] || ''
+      }
+      dept = idTokens.slice(0, -1).join(' ')
+    } else {
+      dept = ''
+    }
+  }
+
+  const roman = sectionRoman(sectionId || '', codeDigit)
+  return [roman, dept, letter].filter(Boolean).join(' ')
 }
 
 const AttendanceTrendChart: React.FC<{ color: string; data: { avg_pct: number }[] }> = React.memo(({ color, data }) => (
@@ -81,6 +160,12 @@ const Dashboard: React.FC = () => {
     }
     return map
   }, [allFaculty])
+
+  const sectionById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const s of sections ?? []) map.set(s.id, s.name)
+    return map
+  }, [sections])
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -171,6 +256,39 @@ const Dashboard: React.FC = () => {
     return options.length > 0 ? options : fallback
   }, [slotDefinitions])
 
+  // ─── Auto-advance period dropdown ───────────────────────────────────────────
+  // Every 30 s, check the current IST clock against the timetable period
+  // definitions. When a new period boundary is crossed the dropdown is updated
+  // automatically. A manual selection by the user is preserved until the *next*
+  // boundary is reached, at which point auto-tracking takes over again.
+  const autoSetRef = useRef<string>('all')
+
+  useEffect(() => {
+    const checkPeriod = () => {
+      const now = new Date()
+      const currentTime = now.toLocaleTimeString('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+      let activePeriod = 'all'
+      for (const p of periodOptions) {
+        if (p.start <= currentTime && currentTime < p.end) {
+          activePeriod = p.value
+          break
+        }
+      }
+      if (activePeriod !== autoSetRef.current) {
+        autoSetRef.current = activePeriod
+        setPeriodFilter(activePeriod)
+      }
+    }
+    checkPeriod()
+    const id = setInterval(checkPeriod, 30_000)
+    return () => clearInterval(id)
+  }, [periodOptions])
+
   // Sessions actually conducted (or in progress) TODAY, using the app's IST
   // convention: naive datetimes are IST wall-clock, zoned ISO timestamps are
   // converted to their IST calendar date. Historical sessions are excluded.
@@ -225,12 +343,18 @@ const Dashboard: React.FC = () => {
     return map
   }, [todayConductedSessions, periodOptions])
 
-  const latestConductedTodayBySection = useMemo(() => {
+  // Most recent TODAY session per section that actually has attendance recorded
+  // (present + absent > 0). The "All" view shows a section's attendance as long
+  // as ANY period today recorded it — a later period with an empty attendance
+  // sheet must not mask an earlier period's record (NA is only shown when no
+  // period for that section has recorded attendance today).
+  const latestRecordedTodayBySection = useMemo(() => {
     const map = new Map<string, SessionRecord>()
     const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
     for (const s of todayConductedSessions ?? []) {
       const sid = s.section_id || ''
       if (!sid) continue
+      if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
       const existing = map.get(sid)
       if (!existing || tsOf(s) >= tsOf(existing)) map.set(sid, s)
     }
@@ -320,12 +444,9 @@ const Dashboard: React.FC = () => {
     isScheduled = false
   ) => {
     if (sectionSessions.length === 0) return null
-    const sectionParts = (sectionId || '').split('-')
-    const deptCode = sectionParts[0] || ''
-    const sectionLetter = sectionParts[sectionParts.length - 1] || ''
     const isHighlighted = activeSectionIds.includes(sectionId)
     const sectionColor = getSectionColor(sectionId)
-    const label = deptCode && sectionLetter ? `${deptCode} — ${sectionLetter}` : sectionId
+    const label = sectionDisplayName(sectionId, sectionById.get(sectionId))
     const accentColor = isHighlighted ? sectionColor : isActive ? '#10b981' : isScheduled ? '#f59e0b' : '#94a3b8'
 
     const formatScheduledTime = (slotTime: string | null | undefined) => {
@@ -421,33 +542,23 @@ const Dashboard: React.FC = () => {
                 }
               }}
             >
-              <Badge
-                variant="dot"
+              <Box
                 sx={{
-                  '& .MuiBadge-badge': {
-                    bgcolor: isActive ? '#10b981' : '#71717a',
-                    boxShadow: isActive ? `0 0 6px ${alpha('#10b981', 0.5)}` : 'none',
-                  }
+                  width: 32,
+                  height: 32,
+                  borderRadius: 1.5,
+                  bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
+                  color: isActive ? brandTeal : 'text.secondary',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  flexShrink: 0
                 }}
               >
-                <Box
-                  sx={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 1.5,
-                    bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
-                    color: isActive ? brandTeal : 'text.secondary',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    flexShrink: 0
-                  }}
-                >
-                  {session.subject_name?.[0] || 'S'}
-                </Box>
-              </Badge>
+                {session.subject_name?.[0] || 'S'}
+              </Box>
 
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
@@ -511,6 +622,10 @@ const Dashboard: React.FC = () => {
     day: 'numeric'
   })
 
+  // Today's sessions from the SAME ['admin','sessions',...] query the Sessions panel uses —
+  // keeps the "X sessions today" badge, the "Conducted / Total" pill and the Today list in sync.
+  const todaySessionCount = sessionsByDate.today.live.length + sessionsByDate.today.done.length
+
   return (
     <Box
       component={motion.div}
@@ -530,9 +645,9 @@ const Dashboard: React.FC = () => {
               <Calendar size={13} />
               {todayFormatted}
             </span>
-            {stats && stats.today_sessions > 0 && (
+            {todaySessionCount > 0 && (
               <Chip
-                label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
+                label={`${todaySessionCount} session${todaySessionCount === 1 ? '' : 's'} today`}
                 size="small"
                 sx={{
                   height: 18,
@@ -666,11 +781,6 @@ const Dashboard: React.FC = () => {
                   <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>
                 ))}
               </TextField>
-              <Chip
-                label={`${sections?.length ?? 0} sections`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-              />
             </Box>
           </Box>
 
@@ -693,8 +803,6 @@ const Dashboard: React.FC = () => {
                     </Typography>
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
                       {yearSections.map((section) => {
-                        const sectionSessions = activeBySection.get(section.id) || []
-                        const hasActive = sectionSessions.length > 0
                         const isHovered = hoveredSectionId === section.id
                         const isLocked = lockedSectionIds.includes(section.id)
                         const isActive = isHovered || isLocked
@@ -717,7 +825,7 @@ const Dashboard: React.FC = () => {
                             showAttendance = totalStudents > 0
                           }
                         } else {
-                          const latestSession = latestConductedTodayBySection.get(section.id)
+                          const latestSession = latestRecordedTodayBySection.get(section.id)
                           if (latestSession) {
                             const present = latestSession.present_count ?? 0
                             const absent = latestSession.absent_count ?? 0
@@ -747,15 +855,11 @@ const Dashboard: React.FC = () => {
                               '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
                             }}
                           >
-                            {hasActive && (
-                              <Box sx={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981', boxShadow: `0 0 6px ${alpha('#10b981', 0.5)}` }} />
-                            )}
-
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
                                 <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
-                                  {shortSectionName(section.name)}
+                                  {romanSectionCode(section.name)}
                                 </Typography>
                               </Box>
                               <Box
@@ -776,16 +880,10 @@ const Dashboard: React.FC = () => {
                               </Box>
                             </Box>
 
-                            {showAttendance && (
-                              <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                                <Users size={9} />
-                                {section.student_count}
-                              </Typography>
-                            )}
-
                             {showAttendance ? (
                               <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', ml: '13px' }}>
-                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                  <Users size={9} />
                                   {totalPresent}/{totalStudents}
                                 </Typography>
                                 <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
@@ -832,20 +930,11 @@ const Dashboard: React.FC = () => {
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {activeSessions.length > 0 && (
+              {(sessionsByDate.today.live.length + sessionsByDate.today.done.length) > 0 && (
                 <Chip
-                  label={`${activeSessions.length} live`}
+                  label={`${sessionsByDate.today.live.length + sessionsByDate.today.done.length} Conducted / ${sessionsByDate.today.live.length + sessionsByDate.today.done.length} Total Sessions`}
                   size="small"
-                  icon={<CircleDot style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
-                />
-              )}
-              {completedSessions.length > 0 && (
-                <Chip
-                  label={`${completedSessions.length} done`}
-                  size="small"
-                  icon={<CheckCircle2 style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#71717a', 0.1), color: 'text.secondary', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
                 />
               )}
               {otherSessions.length > 0 && (

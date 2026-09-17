@@ -177,7 +177,7 @@ export interface RoomRecord {
   geofence_radius?: number;
 }
 
-export const useStudents = (limit = 100, offset = 0) =>
+export const useStudents = (limit = 100, offset = 0, enabled = true) =>
   useQuery<StudentRecord[]>({
     queryKey: ['admin', 'students', limit, offset],
     queryFn: async () => {
@@ -186,6 +186,7 @@ export const useStudents = (limit = 100, offset = 0) =>
       });
       return assertArray<StudentRecord>(data, 'src/hooks/useApi.ts');
     },
+    enabled,
     staleTime: 120_000,
   });
 
@@ -248,6 +249,31 @@ export const useSessionDetail = (sessionId: string | undefined) =>
     enabled: !!sessionId,
     staleTime: 30_000,
   });
+
+export interface AttendanceUpdatePayload {
+  student_id: string;
+  status: 'present' | 'absent';
+}
+
+export const useUpdateSessionAttendance = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sessionId, attendance }: { sessionId: string; attendance: AttendanceUpdatePayload[] }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/sessions/${sessionId}/attendance`, { attendance });
+      return data;
+    },
+    onSuccess: (_data, { sessionId }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'session', sessionId], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sessions'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'section-sessions'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'section'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'sections'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'all-sessions-attendance'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'], exact: false });
+    },
+  });
+};
 
 export const useSectionSessions = (sectionId: string | undefined, dateFrom?: string, dateTo?: string) =>
   useQuery<SessionRecord[]>({
@@ -640,7 +666,7 @@ export const useResetSmartBoard = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (boardId: string) => {
-      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset`);
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset-password`);
       return data as {
         board_id: string;
         email: string;

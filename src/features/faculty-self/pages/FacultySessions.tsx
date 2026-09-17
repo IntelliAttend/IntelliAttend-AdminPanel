@@ -9,12 +9,12 @@ import {
 } from '@mui/material'
 import {
   Calendar, Clock, MapPin, Users,
-  Square, BookOpen, TrendingUp, Activity,
+  BookOpen, TrendingUp, Activity,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   useFacultySessionHistory,
-  useTerminateSession, useStartSession, useFacultyTimetable,
+  useStartSession, useFacultyTimetable,
 } from '../hooks/useFaculty'
 import apiClient from '@config/apiClient'
 import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
@@ -29,7 +29,7 @@ const formatSectionLabel = (sectionId: string | null | undefined): string => {
   if (!m) return sectionId
   const [, name, yearStr] = m
   const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 4
+  const studyYear = CURRENT_YEAR - gradYear + 5
   if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
   return sectionId
 }
@@ -84,7 +84,6 @@ const FacultySessions = () => {
 
   const { data: timetable = [] } = useFacultyTimetable()
   const startSession = useStartSession()
-  const terminateSession = useTerminateSession()
 
   const { data: apiData, isLoading } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
 
@@ -227,21 +226,6 @@ const FacultySessions = () => {
                   <Typography variant="h6" sx={{ fontWeight: 800, color: '#10B981', lineHeight: 1 }}>{liveSession.present}<Typography component="span" variant="caption" color="text.disabled">/{liveSession.total}</Typography></Typography>
                   <Typography variant="caption" color="text.secondary">present</Typography>
                 </Box>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<Square size={13} />}
-                  onClick={() =>
-                    terminateSession.mutate(liveSession.id, {
-                      onSuccess: () => setSnack('Session ended'),
-                      onError: () => setSnack('Failed to end session'),
-                    })
-                  }
-                  disabled={terminateSession.isPending}
-                  sx={{ borderColor: '#EF4444', color: '#EF4444', fontWeight: 700, borderRadius: 2, '&:hover': { bgcolor: alpha('#EF4444', 0.08) } }}
-                >
-                  End
-                </Button>
               </Box>
             </Card>
           </motion.div>
@@ -402,17 +386,7 @@ const FacultySessions = () => {
 
                     {/* Actions */}
                     <TableCell sx={{ py: 1.75, px: 2, verticalAlign: 'middle', boxSizing: 'border-box', overflow: 'hidden' }}>
-                      {isLive ? (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<Square size={12} />}
-                          onClick={(e) => { e.stopPropagation(); }}
-                          sx={{ borderColor: '#EF4444', color: '#EF4444', fontWeight: 700, borderRadius: 2, fontSize: '0.72rem', whiteSpace: 'nowrap', '&:hover': { bgcolor: alpha('#EF4444', 0.08) } }}
-                        >
-                          End
-                        </Button>
-                      ) : (
+                      {!isLive && (
                         <Button
                           size="small"
                           variant="outlined"
