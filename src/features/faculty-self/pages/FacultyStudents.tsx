@@ -14,20 +14,7 @@ import { useFacultyStudents, useFacultyProfile, useFacultyAssignedSections } fro
 import type { FacultyStudent } from '../types'
 import { CircleProgress } from '@/components/ui/circle-progress'
 import { useAuthStore } from '@store/authStore'
-
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 5
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 
 const getRollPriority = (roll: string): number => {
   const r = roll.trim().toUpperCase()

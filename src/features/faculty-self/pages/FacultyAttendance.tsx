@@ -1,23 +1,22 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
-  Box, Typography, Card, Grid, Chip, alpha, useTheme,
-  Table, TableHead, TableBody, TableRow, TableCell, TableContainer,
-  Skeleton
+  Box, Typography, Card, Grid, Skeleton, useTheme, alpha,
 } from '@mui/material'
-import {
-  CheckCircle2, Users, BarChart3, BookOpen,
-  TrendingUp
-} from 'lucide-react'
+import { Users, CheckCircle2, TrendingUp, BarChart3 } from 'lucide-react'
 import { motion, type Variants } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
-import { useAuthStore } from '@store/authStore'
 import apiClient from '@config/apiClient'
+import { useFacultyAllSessionHistory, useFacultyCohorts, useFacultyTimetable, useFacultyStudents } from '../hooks/useFaculty'
+import { getSessionId } from '@features/sessions/lib/sessionIdentity'
+import { toISTDate, sessionISTDate } from '../../../shared/utils/date'
+import { SectionOverview } from '@features/sessions/components/SectionOverview'
 import {
-  useFacultySessionHistory, useFacultyCohorts, useFacultyTimetable,
-  useFacultyStudents,
-} from '../hooks/useFaculty'
-import { CircleProgress } from '@/components/ui/circle-progress'
+  getPctColor,
+  type SectionOverviewDetail,
+  type SectionOverviewFooterStat,
+} from '@features/sessions/components/sectionOverviewUtils'
+import { formatSectionLabel, sectionStudyYear } from '@shared/utils/sectionLabel'
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -28,19 +27,14 @@ const item: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } }
 }
 
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
+// ─────────────────────────────────────────────────────────────────────────────
+// The Sections Overview card is the SHARED Admin Attendance implementation
+// (src/features/sessions/components/SectionOverview.tsx). Only the DATA below
+// is scoped to the logged-in faculty's assigned sections; the section label
+// formatting helpers stay here because they are faculty-specific.
+// ─────────────────────────────────────────────────────────────────────────────
 
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 5
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
+// ─── Human-readable section label (shared with the rest of the Faculty UI) ────
 
 /* ── Zero Layout Shift Skeleton ── */
 const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
@@ -49,13 +43,11 @@ const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
 
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* Header */}
       <Box>
         <Skeleton variant="text" width={240} height={34} sx={{ borderRadius: 1 }} />
         <Skeleton variant="text" width={340} height={20} sx={{ mt: 0.5, borderRadius: 1 }} />
       </Box>
 
-      {/* 3 KPI Cards */}
       <Grid container spacing={2}>
         {[...Array(3)].map((_, i) => (
           <Grid key={i} size={{ xs: 12, sm: 4 }}>
@@ -72,23 +64,13 @@ const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
         ))}
       </Grid>
 
-      {/* Table Skeleton */}
       <Card sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
         <Box sx={{ p: 2, bgcolor: headerBg, borderBottom: '1px solid', borderColor: border }}>
           <Skeleton variant="text" width={180} height={24} />
         </Box>
-        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {[...Array(4)].map((_, i) => (
-            <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.25 }}>
-              <Skeleton variant="rounded" width={36} height={36} sx={{ borderRadius: 1.75 }} />
-              <Box sx={{ flexGrow: 1 }}>
-                <Skeleton variant="text" width="35%" height={20} />
-                <Skeleton variant="text" width="20%" height={16} />
-              </Box>
-              <Skeleton variant="rounded" width={100} height={26} sx={{ borderRadius: 1.5 }} />
-              <Skeleton variant="rounded" width={60} height={24} sx={{ borderRadius: 1 }} />
-              <Skeleton variant="rounded" width={90} height={28} sx={{ borderRadius: 1.5 }} />
-            </Box>
+        <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 1 }}>
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} variant="rounded" height={54} sx={{ borderRadius: 2 }} />
           ))}
         </Box>
       </Card>
@@ -100,33 +82,121 @@ const FacultyAttendance = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const brandTeal = '#0d9488'
-  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const navigate = useNavigate()
 
-  const authUser = useAuthStore((s) => s.user)
-  const facultyKey = authUser?.uid || authUser?.email || ''
-
-  const { data: sessionHistory, isLoading: sessionsLoading } = useFacultySessionHistory(200, 0)
+  const { data: sessionHistory, isLoading: sessionsLoading } = useFacultyAllSessionHistory()
   const { data: cohorts = [] } = useFacultyCohorts()
   const { data: timetable = [] } = useFacultyTimetable()
   const { data: allStudents = [] } = useFacultyStudents()
 
+  // Canonical student lookups — the SAME mapping Admin Attendance uses to turn
+  // raw attendance records into real roll numbers (and to never render an
+  // internal student id). Built from the faculty's own student roster.
+  const { rollToStudentId, idToRoll, nameToRoll } = useMemo(() => {
+    const rollToId = new Map<string, string>()
+    const idToR = new Map<string, string>()
+    const nameToR = new Map<string, string>()
+    for (const st of allStudents as any[]) {
+      const id = String(st.student_id || st.id || '').trim()
+      const roll = String(st.roll_number || st.roll || st.roll_no || '').trim().toUpperCase()
+      const name = String(st.name || st.full_name || st.student_name || '').trim().toLowerCase()
+      if (!roll) continue
+      if (id && !rollToId.has(roll)) rollToId.set(roll, id)
+      if (id && !idToR.has(id)) idToR.set(id, roll)
+      if (name && !nameToR.has(name)) nameToR.set(name, roll)
+    }
+    return { rollToStudentId: rollToId, idToRoll: idToR, nameToRoll: nameToR }
+  }, [allStudents])
+
   const rawSessions: any[] = sessionHistory?.sessions || []
 
-  const timetableLookup = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const slot of timetable as any[]) {
-      map.set(`${slot.course_code}__${slot.section_id}`, slot.subject_name || '')
+  // ── Faculty-assigned sections only (from the faculty's own sync data) ─────
+  const assigned = useMemo(() => {
+    const byId = new Map<string, Set<string>>()
+    const add = (sectionId: string | null | undefined, subject: string | null | undefined) => {
+      if (!sectionId) return
+      const sid = String(sectionId).trim()
+      if (!byId.has(sid)) byId.set(sid, new Set())
+      if (subject) byId.get(sid)!.add(subject)
+    }
+    for (const c of cohorts as any[]) add(c.section_id, c.subject_name)
+    for (const t of timetable as any[]) add(t.section_id, t.subject_name)
+    return Array.from(byId.entries())
+  }, [cohorts, timetable])
+
+  const assignedSet = useMemo(() => new Set(assigned.map(([id]) => String(id).trim())), [assigned])
+
+  // Exact roster for each faculty-assigned section — the REAL enrolled students
+  // (roll + canonical id) the section-level attendance is computed against. Built
+  // from the faculty's own sync roster and keyed by the section's exact identifier
+  // so a section can never resolve another section's students.
+  const rosterBySection = useMemo(() => {
+    const map = new Map<string, Array<{ idKey: string; rollKey: string; roll: string }>>()
+    for (const st of allStudents as any[]) {
+      const sid = String(st.section_id ?? '').trim()
+      if (!sid || !assignedSet.has(sid)) continue
+      const id = String(st.student_id || st.id || '').trim()
+      const roll = String(
+        st.roll_number || st.roll || st.roll_no ||
+        idToRoll.get(id) ||
+        nameToRoll.get(String(st.name || st.full_name || st.student_name || '').trim().toLowerCase()) ||
+        ''
+      ).trim()
+      if (!roll) continue
+      if (!map.has(sid)) map.set(sid, [])
+      map.get(sid)!.push({ idKey: id.toLowerCase(), rollKey: roll.toLowerCase(), roll: roll.toUpperCase() })
     }
     return map
-  }, [timetable])
+  }, [allStudents, assignedSet, idToRoll, nameToRoll])
 
-  // Batch-fetch attendance summaries for all sessions (same pattern as FacultyCourseReport)
-  const sessionIds = useMemo(() => rawSessions.map((s: any) => s.id).filter(Boolean), [rawSessions])
+  const studentsBySection = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const [sid, list] of rosterBySection) map.set(sid, list.length)
+    return map
+  }, [rosterBySection])
+
+  // ADMIN-shaped `sections` ({ id, name, academic_year, student_count }) for the
+  // faculty's assigned sections only.
+  const sections = useMemo(() => {
+    return assigned.map(([id, subjects]) => {
+      // Use the shared sectionStudyYear() helper (from sectionLabel.ts) so the
+      // year logic is consistent with every other Faculty/Admin page.
+      const studyYear = sectionStudyYear(id)
+      const academicYear = studyYear ?? 1
+      return {
+        id: String(id),
+        name: formatSectionLabel(id),
+        academic_year: String(academicYear),
+        subjects: Array.from(subjects),
+        student_count: studentsBySection.get(String(id)) ?? 0,
+      }
+    })
+  }, [assigned, studentsBySection])
+
+  const sectionsByYear = useMemo(() => {
+    if (!sections) return []
+    const grouped = new Map<number, typeof sections>()
+    for (const s of sections) {
+      const year = parseInt(s.academic_year) || 1
+      if (!grouped.has(year)) grouped.set(year, [])
+      grouped.get(year)!.push(s)
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([year, secs]) => ({
+        year,
+        label: `Year ${year}`,
+        sections: secs.sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+  }, [sections])
+
+  // Batch-fetch attendance summaries (same pattern as the Faculty Sessions page)
+  const sessionIds = useMemo(() => rawSessions.map((s) => getSessionId(s)).filter(Boolean), [rawSessions])
 
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
-      queryKey: ['faculty-attendance-summary', facultyKey, id],
+      queryKey: ['faculty-attendance-summary', id],
       queryFn: async () => {
         const { data } = await apiClient.get(`/api/v1/faculty/attendance-summary/${id}`)
         return data as { present?: number; absent?: number; total_students?: number; records?: any[] } | null
@@ -151,86 +221,206 @@ const FacultyAttendance = () => {
     return map
   }, [attendanceResults, sessionIds])
 
-  const courseStats = useMemo(() => {
-    const statsMap = new Map<string, {
-      courseCode: string
-      subjectName: string
-      sectionId: string
-      total: number
-      completed: number
-      presentSum: number
-      totalStudentsSum: number
-    }>()
-
-    for (const s of rawSessions) {
-      const lastUnderscore = String(s.course_code || '').lastIndexOf('_')
-      const courseCode = lastUnderscore > 0
-        ? String(s.course_code).slice(0, lastUnderscore)
-        : s.course_code || ''
-      const sectionId = lastUnderscore > 0
-        ? String(s.course_code).slice(lastUnderscore + 1)
-        : s.section_id || ''
-
-      const key = `${courseCode}__${sectionId}`
-      if (!statsMap.has(key)) {
-        statsMap.set(key, {
-          courseCode,
-          subjectName: timetableLookup.get(`${courseCode}__${sectionId}`) || courseCode,
-          sectionId,
-          total: 0,
-          completed: 0,
-          presentSum: 0,
-          totalStudentsSum: 0,
-        })
-      }
-      const entry = statsMap.get(key)!
-
-      // Only count sessions that have valid attendance summary data
-      const att = sessionAttendanceMap.get(s.id)
-      if (att && att.total > 0) {
-        entry.total++
-        entry.completed++
-        entry.presentSum += att.present
-        entry.totalStudentsSum += att.total
-      }
-    }
-
-    const stats = Array.from(statsMap.values()).sort((a, b) => a.sectionId.localeCompare(b.sectionId, undefined, { numeric: true, sensitivity: 'base' }))
-    if (stats.length > 0) return stats
-
-    // Fallback: show assigned courses even if no sessions exist yet
-    return cohorts.map((c: any) => ({
-      courseCode: c.course_code || '',
-      subjectName: c.subject_name || c.course_code || '',
-      sectionId: c.section_id || '',
-      total: 0,
-      completed: 0,
-      presentSum: 0,
-      totalStudentsSum: 0,
-    }))
-  }, [rawSessions, timetableLookup, sessionAttendanceMap, cohorts])
-
-  const totalCompleted = useMemo(
-    () => courseStats.reduce((a, c) => a + c.completed, 0),
-    [courseStats],
+  // Faculty sessions for the assigned sections, merged with real attendance
+  // counts (the "present/absent" values the Admin Attendance reads off its data).
+  const conductedSessions = useMemo(
+    () =>
+      rawSessions
+        .filter((s) => assignedSet.has(String(s?.section_id ?? '').trim()))
+        .map((s) => {
+          const att = sessionAttendanceMap.get(getSessionId(s))
+          return {
+            ...s,
+            present_count: att?.present ?? s?.present_count ?? 0,
+            absent_count: att?.absent ?? s?.absent_count ?? 0,
+          }
+        }),
+    [rawSessions, assignedSet, sessionAttendanceMap]
   )
 
-  const overallAvg = useMemo(() => {
-    const totals = courseStats.filter(c => c.totalStudentsSum > 0)
-    if (totals.length === 0) return 0
-    const totalPresent = totals.reduce((a, c) => a + c.presentSum, 0)
-    const totalStudents = totals.reduce((a, c) => a + c.totalStudentsSum, 0)
-    return totalStudents ? (totalPresent / totalStudents) * 100 : 0
-  }, [courseStats])
-
+  // ── KPI values (from the faculty's own assigned-session data) ──────────────
+  const recordedSessions = useMemo(
+    () => conductedSessions.filter((s) => (s.present_count ?? 0) + (s.absent_count ?? 0) > 0),
+    [conductedSessions]
+  )
+  // Sessions actually conducted/recorded TODAY only (same IST date resolution
+  // Admin uses; a timetable slot alone never counts). No historical fallback.
+  const sessionsConductedToday = useMemo(() => {
+    const today = toISTDate(new Date())
+    return recordedSessions.filter((s) => {
+      const d =
+        sessionISTDate(s.started_at) ||
+        sessionISTDate(s.ended_at) ||
+        sessionISTDate(s.slot_start_time) ||
+        sessionISTDate(s.created_at)
+      return d === today
+    }).length
+  }, [recordedSessions])
   const uniqueStudents = useMemo(() => {
     const seen = new Set<string>()
     for (const s of allStudents as any[]) {
-      const id = s.student_id || s.id || ''
+      const id = String(s.student_id || s.id || '')
       if (id) seen.add(id)
     }
     return seen.size
   }, [allStudents])
+
+  // ── Section Overview state (Admin Attendance style) ────────────────────────
+  const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null)
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
+  const [rosterTab, setRosterTab] = useState<'present' | 'absent'>('present')
+
+  // Per-section attendance (roll pills + counts) for the SHARED Admin card.
+  //
+  // Exactly like Admin Attendance, each section is resolved from its OWN latest
+  // recorded session — never a present-wins union across every session, which is
+  // what let Faculty "Present" climb above the number of enrolled students.
+  // Scoped to TODAY only (Admin's 'today' preset compares the session's IST
+  // calendar date to today's IST date): a section with no conducted session today
+  // must not fall back to a previous day — it resolves to the Admin no-attendance
+  // fallback (empty roster, Present 0 / Absent 0, Students = roster total).
+  // Within today's session: Present = enrolled students marked present (matched by
+  // the SAME identifiers Admin uses — student_id then roll_number), and
+  // Absent = the remaining students on the section roster. So Present + Absent
+  // always equals the section's Students and one section can never surface
+  // another section's students.
+  const sectionAttendance = useMemo(() => {
+    const today = toISTDate(new Date())
+    const latestBySection = new Map<string, { ts: number; presentKeys: Set<string> }>()
+
+    for (const raw of rawSessions) {
+      const s: any = raw
+      const sid = String(s?.section_id ?? '').trim()
+      if (!sid || !assignedSet.has(sid)) continue
+
+      // Same session-date resolution Admin uses (started_at → ended_at →
+      // slot_start_time, plus created_at) via the shared IST date helper.
+      const sessionDate =
+        sessionISTDate(s?.started_at) ||
+        sessionISTDate(s?.ended_at) ||
+        sessionISTDate(s?.slot_start_time) ||
+        sessionISTDate(s?.created_at)
+      if (sessionDate !== today) continue
+
+      const att = sessionAttendanceMap.get(getSessionId(s))
+      if (!att) continue
+      if ((att.records?.length ?? 0) === 0 && att.present + att.absent <= 0) continue
+
+      const ts = Date.parse(s?.started_at || s?.created_at || s?.ended_at || s?.submitted_at || '') || 0
+      const prev = latestBySection.get(sid)
+      if (prev && prev.ts > ts) continue
+
+      const presentKeys = new Set<string>()
+      for (const rec of att.records || []) {
+        if (String(rec?.status ?? '').toLowerCase() !== 'present') continue
+        const id = String(rec?.student_id || '').trim()
+        const roll = String(
+          rec?.roll_number || rec?.roll || idToRoll.get(id) || id
+        ).trim()
+        if (id) presentKeys.add(id.toLowerCase())
+        if (roll) presentKeys.add(roll.toLowerCase())
+      }
+      latestBySection.set(sid, { ts, presentKeys })
+    }
+
+    const sorter = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    const out = new Map<string, { present: string[]; absent: string[] }>()
+    for (const [sid, students] of rosterBySection) {
+      const latest = latestBySection.get(sid)
+      if (!latest) {
+        out.set(sid, { present: [], absent: [] })
+        continue
+      }
+      const present: string[] = []
+      const absent: string[] = []
+      for (const st of students) {
+        if (latest.presentKeys.has(st.idKey) || latest.presentKeys.has(st.rollKey)) {
+          present.push(st.roll)
+        } else {
+          absent.push(st.roll)
+        }
+      }
+      present.sort(sorter)
+      absent.sort(sorter)
+      out.set(sid, { present, absent })
+    }
+    return out
+  }, [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll])
+
+  // Today's present count per section, for the section cards' "Present/Total"
+  // caption. A section with no conducted session today has an empty roster →
+  // 0, never yesterday's/historical attendance.
+  const presentBySection = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const [sid, roster] of sectionAttendance) map.set(sid, roster.present.length)
+    return map
+  }, [sectionAttendance])
+
+  // Attendance summaries still streaming in — drives the shared card's loader.
+  const attendanceLoading = attendanceResults.some((r) => r.isLoading)
+
+  // Selected-section detail for the shared Sections Overview card.
+  const selectedDetail = useMemo<SectionOverviewDetail | null>(() => {
+    if (!selectedSectionId) return null
+    const roster = sectionAttendance.get(selectedSectionId) ?? { present: [], absent: [] }
+    const presentCount = roster.present.length
+    const absentCount = roster.absent.length
+    const accounted = presentCount + absentCount
+    const enrolled = studentsBySection.get(selectedSectionId) ?? 0
+    const sectionLabel = sections?.find((s) => s.id === selectedSectionId)?.name ?? selectedSectionId
+    return {
+      sectionLabel,
+      presentCount,
+      absentCount,
+      studentsCount: enrolled > 0 ? enrolled : accounted,
+      sessionsCount: 0,
+      pct: accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0,
+      roster,
+    }
+  }, [selectedSectionId, sectionAttendance, sections, studentsBySection])
+
+  const footerTotals = useMemo(() => {
+    // Present/Absent are TODAY ONLY, aggregated across the faculty-assigned
+    // sections that actually conducted/recorded a session today
+    // (sectionAttendance already applies the exact section-ID + today's IST date
+    // filter) — never yesterday/historical values.
+    let present = 0
+    let absent = 0
+    for (const roster of sectionAttendance.values()) {
+      present += roster.present.length
+      absent += roster.absent.length
+    }
+    // Total Students is the COMBINED roster size of ALL faculty-assigned
+    // sections (not just the ones with a session today).
+    const enrolled = sections.reduce((a, s) => a + (s.student_count ?? 0), 0)
+    return { present, absent, enrolled }
+  }, [sectionAttendance, sections])
+
+  // Today's Overall % — Present over the COMBINED roster total (not
+  // Present + Absent): e.g. 51 / 342 * 100 = 14.9%. Shared by the top
+  // "Attendance" KPI and the Sections Overview bottom summary so they can
+  // never diverge.
+  const overallPct =
+    footerTotals.enrolled > 0 ? (footerTotals.present / footerTotals.enrolled) * 100 : 0
+
+  const footerStats = useMemo<SectionOverviewFooterStat[] | null>(() => {
+    if (sections.length === 0) return null
+    return [
+      { label: 'Total Students', value: footerTotals.enrolled, color: 'text.primary' },
+      { label: 'Present', value: footerTotals.present, color: '#10b981' },
+      { label: 'Absent', value: footerTotals.absent, color: '#ef4444' },
+      { label: 'Overall %', value: `${overallPct.toFixed(1)}%`, color: getPctColor(overallPct) },
+    ]
+  }, [sections, footerTotals, overallPct])
+
+  const handleSectionHover = useCallback((sectionId: string | null) => {
+    setHoveredSectionId(sectionId)
+  }, [])
+
+  const handleSectionClick = useCallback((sectionId: string) => {
+    setRosterTab('present')
+    setSelectedSectionId((prev) => (prev === sectionId ? null : sectionId))
+  }, [setRosterTab, setSelectedSectionId])
 
   if (sessionsLoading) {
     return <FacultyAttendanceSkeleton isDark={isDark} />
@@ -239,21 +429,21 @@ const FacultyAttendance = () => {
   const kpis = [
     {
       label: 'Sessions Conducted',
-      value: totalCompleted,
+      value: sessionsConductedToday,
       icon: CheckCircle2,
-      accent: brandTeal
+      accent: brandTeal,
     },
     {
       label: 'Attendance',
-      value: `${overallAvg.toFixed(1)}%`,
-      icon: overallAvg >= 75 ? TrendingUp : BarChart3,
-      accent: overallAvg >= 75 ? '#10B981' : '#F59E0B'
+      value: `${overallPct.toFixed(1)}%`,
+      icon: overallPct >= 75 ? TrendingUp : BarChart3,
+      accent: overallPct >= 75 ? '#10B981' : '#F59E0B',
     },
     {
       label: 'Students Managed',
       value: uniqueStudents,
       icon: Users,
-      accent: '#6366f1'
+      accent: '#6366f1',
     },
   ]
 
@@ -288,8 +478,8 @@ const FacultyAttendance = () => {
                 borderColor: border,
                 bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
                 display: 'flex',
-                alignItems: 'center',
-                gap: 2,
+                flexDirection: 'column',
+                gap: 1,
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                 '&:hover': {
                   borderColor: alpha(accent, 0.35),
@@ -298,245 +488,59 @@ const FacultyAttendance = () => {
                 },
               }}
             >
-              <Box
-                sx={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 2,
-                  bgcolor: alpha(accent, isDark ? 0.14 : 0.1),
-                  color: accent,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}
-              >
-                <Icon size={22} strokeWidth={2} />
-              </Box>
-              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
-                  {value}
-                </Typography>
-                <Typography variant="caption" sx={{ fontWeight: 600, mt: 0.25, display: 'block', fontSize: '0.72rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  {label}
-                </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box
+                  sx={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 2,
+                    bgcolor: alpha(accent, isDark ? 0.14 : 0.1),
+                    color: accent,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <Icon size={22} strokeWidth={2} />
+                </Box>
+                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                    {value}
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600, mt: 0.25, display: 'block', fontSize: '0.72rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    {label}
+                  </Typography>
+                </Box>
               </Box>
             </Card>
           </Grid>
         ))}
       </Grid>
 
-      {/* ── Course Breakdown Section ─────────────────────────────────── */}
-      <Box component={motion.div} variants={item} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
-          Course Breakdown & Performance
-        </Typography>
-
-        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
-          {/* Table */}
-          <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table sx={{ minWidth: 600, tableLayout: 'fixed' }}>
-              <TableHead>
-                <TableRow sx={{ bgcolor: isDark ? alpha('#fff', 0.025) : '#f8fafc' }}>
-                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '38%' }}>
-                    Subject & Course
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '22%' }}>
-                    Enrolled Section
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '20%', textAlign: 'center' }}>
-                    Sessions
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, width: '20%', textAlign: 'center' }}>
-                    Attendance
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-
-              <TableBody>
-                {courseStats.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} sx={{ textAlign: 'center', py: 8, borderBottom: 'none' }}>
-                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, maxWidth: 300, mx: 'auto' }}>
-                        <Box
-                          sx={{
-                            width: 48,
-                            height: 48,
-                            borderRadius: 3,
-                            bgcolor: alpha(theme.palette.text.disabled, 0.1),
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: 'text.disabled'
-                          }}
-                        >
-                          <BookOpen size={22} strokeWidth={1.6} />
-                        </Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                          No courses assigned
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
-                          You do not have any course cohorts assigned for attendance tracking.
-                        </Typography>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  courseStats.map((stat) => {
-                    const sectionLabel = formatSectionLabel(stat.sectionId)
-                    const courseAvg = stat.totalStudentsSum > 0
-                      ? (stat.presentSum / stat.totalStudentsSum) * 100
-                      : undefined
-
-                    return (
-                      <TableRow
-                        key={`${stat.courseCode}_${stat.sectionId}`}
-                        hover
-                        onClick={() => navigate(`/dashboard/faculty/attendance/${stat.courseCode}/${stat.sectionId}`)}
-                        sx={{
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          '&:hover': {
-                            bgcolor: isDark ? alpha('#0d9488', 0.06) : alpha('#0d9488', 0.03)
-                          },
-                          '&:last-child td': { borderBottom: 'none' }
-                        }}
-                      >
-                        {/* Subject & Code */}
-                        <TableCell sx={{ py: 1.75 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Box
-                              sx={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 2,
-                                bgcolor: isDark ? alpha('#0d9488', 0.12) : alpha('#0d9488', 0.08),
-                                color: '#0d9488',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                                border: `1px solid ${alpha('#0d9488', 0.2)}`
-                              }}
-                            >
-                              <BookOpen size={16} />
-                            </Box>
-                            <Box sx={{ minWidth: 0 }}>
-                              <Typography
-                                variant="body2"
-                                sx={{
-                                  fontWeight: 600,
-                                  fontSize: '0.86rem',
-                                  color: 'text.primary',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis'
-                                }}
-                              >
-                                {stat.subjectName}
-                              </Typography>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25 }}>
-                                <Typography
-                                  variant="caption"
-                                  sx={{
-                                    fontFamily: 'monospace',
-                                    fontWeight: 600,
-                                    fontSize: '0.7rem',
-                                    color: 'text.secondary',
-                                    bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
-                                    px: 0.75,
-                                    py: 0.2,
-                                    borderRadius: 1,
-                                    border: `1px solid ${border}`
-                                  }}
-                                >
-                                  {stat.courseCode}
-                                </Typography>
-                              </Box>
-                            </Box>
-                          </Box>
-                        </TableCell>
-
-                        {/* Section */}
-                        <TableCell sx={{ py: 1.75 }}>
-                          <Chip
-                            label={sectionLabel}
-                            size="small"
-                            sx={{
-                              height: 24,
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              borderRadius: 1.5,
-                              bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
-                              color: 'text.secondary',
-                              border: `1px solid ${border}`
-                            }}
-                          />
-                        </TableCell>
-
-                        {/* Sessions Count */}
-                        <TableCell sx={{ py: 1.75, textAlign: 'center' }}>
-                          <Box sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.1 }}>
-                              {stat.completed}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.68rem' }}>
-                              conducted
-                            </Typography>
-                          </Box>
-                        </TableCell>
-
-                        {/* Average Compliance with Mini Progress */}
-                        <TableCell sx={{ py: 1.75, textAlign: 'center' }}>
-                          {courseAvg !== undefined ? (
-                            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}>
-                              <CircleProgress
-                                value={Math.round(courseAvg)}
-                                maxValue={100}
-                                size={28}
-                                strokeWidth={3}
-                                trackColor={isDark ? "rgba(255, 255, 255, 0.2)" : "#e2e8f0"}
-                                useGradient={true}
-                                gradientColors={
-                                  courseAvg >= 75
-                                    ? ['#10b981', '#059669']
-                                    : courseAvg >= 60
-                                    ? ['#f59e0b', '#d97706']
-                                    : ['#ef4444', '#dc2626']
-                                }
-                              />
-                              <Box sx={{ textAlign: 'left' }}>
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    fontWeight: 700,
-                                    fontSize: '0.82rem',
-                                    lineHeight: 1.1,
-                                    color: courseAvg >= 75 ? '#10b981' : courseAvg >= 60 ? '#f59e0b' : '#ef4444'
-                                  }}
-                                >
-                                  {courseAvg.toFixed(1)}%
-                                </Typography>
-                                <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem', display: 'block' }}>
-                                  {courseAvg >= 75 ? 'Optimal' : 'Low Avg'}
-                                </Typography>
-                              </Box>
-                            </Box>
-                          ) : (
-                            <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-                              No Records
-                            </Typography>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Card>
+      {/* ── Sections Overview (shared Admin Attendance implementation) ─── */}
+      <Box component={motion.div} variants={item}>
+        <SectionOverview
+          sections={sections}
+          sectionsByYear={sectionsByYear}
+          selectedSectionId={selectedSectionId}
+          hoveredSectionId={hoveredSectionId}
+          onSectionHover={handleSectionHover}
+          onSectionClick={handleSectionClick}
+          onNavigateSectionClass={() => navigate('/dashboard/faculty/students')}
+          detail={selectedDetail}
+          presetLabel="All sessions"
+          detailLoading={attendanceLoading}
+          rosterTab={rosterTab}
+          onRosterTabChange={setRosterTab}
+          rollToStudentId={rollToStudentId}
+          onViewClass={() => navigate('/dashboard/faculty/students')}
+          showSessions={false}
+          footerStats={footerStats}
+          presentBySection={presentBySection}
+        />
       </Box>
+
     </Box>
   )
 }

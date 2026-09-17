@@ -182,6 +182,52 @@ export const useFacultySessionHistory = (limit = 50, offset = 0) => {
   })
 }
 
+// Fetch EVERY page of the Faculty Sessions history (the endpoint caps `limit` per
+// request, so a single offset=0 call only returns the tail of the list and the
+// most recent sessions are silently missing). Pages forward via `offset` until the
+// whole history has been collected; the caller's own filtering/sorting then runs
+// over the complete set, so no conducted session is ever cut off.
+export const useFacultyAllSessionHistory = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery({
+    queryKey: ['faculty-sessions-all', facultyKey],
+    queryFn: async () => {
+      const pageSize = 200
+      const sessions: unknown[] = []
+      const seen = new Set<string>()
+      const page = async (offset: number): Promise<unknown[]> => {
+        const { data } = await apiClient.get('/api/v1/faculty/sessions/history', { params: { limit: pageSize, offset } })
+        const rows = Array.isArray(data?.sessions) ? data.sessions : []
+        return rows
+      }
+      let offset = 0
+      for (let guard = 0; guard < 500; guard++) {
+        const rows = await page(offset)
+        if (rows.length === 0) break
+        let newCount = 0
+        for (const raw of rows) {
+          const s = raw as Record<string, unknown> | null | undefined
+          const id = (s && typeof s === 'object' ? s.session_id || s.id : '') as string
+          const key = id || `${s?.course_code}-${s?.section_id}-${s?.started_at}-${s?.created_at}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            sessions.push(s)
+            newCount++
+          }
+        }
+        // Stop only when the endpoint returns an empty page (offset past the
+        // end) or a repeat of pages already seen. Do NOT trust a `total` field
+        // or assume a short page is the last one — either assumption would
+        // truncate the newer sessions.
+        if (newCount === 0) break
+        offset += rows.length
+      }
+      return { sessions }
+    },
+    enabled: !!facultyKey,
+  })
+}
+
 export const useFacultyAttendanceSummary = (sessionId: string) => {
   const facultyKey = useCurrentFacultyKey()
   return useQuery<AttendanceSummaryData>({
@@ -458,6 +504,9 @@ export const useFacultyStudents = () => {
             if (!existing.student.father_phone && s.father_phone) {
               existing.student.father_phone = String(s.father_phone)
             }
+            if (!existing.student.phone && (s.phone || s.mobile || s.student_phone)) {
+              existing.student.phone = String(s.phone || s.mobile || s.student_phone)
+            }
             if (!existing.student.roll_number && roll) {
               existing.student.roll_number = roll
             }
@@ -476,6 +525,7 @@ export const useFacultyStudents = () => {
                 course_code: finalCourseCode,
                 subject_name: String(s.subject_name || ''),
                 attendance_pct: attPcts.length > 0 ? attPcts[0] : undefined,
+                phone: (s.phone || s.mobile || s.student_phone) ? String(s.phone || s.mobile || s.student_phone) : undefined,
                 father_name: s.father_name ? String(s.father_name) : undefined,
                 father_phone: s.father_phone ? String(s.father_phone) : undefined,
               } as FacultyStudent,
@@ -562,6 +612,12 @@ export const useStartSession = () => {
       // admin Academic Dashboard (key ['admin','sessions',...]) — revalidate it so the
       // "Conducted / Total Sessions" pill and Today list reflect the change immediately.
       qc.invalidateQueries({ queryKey: ['admin', 'sessions'] })
+      // The Faculty Attendance "Sessions Conducted" KPI and Sections Overview read the
+      // full faculty session history and per-session attendance summaries — revalidate
+      // them (existing invalidation mechanism, no polling) so a session conducted today
+      // updates the KPI without a manual page refresh.
+      qc.invalidateQueries({ queryKey: ['faculty-sessions-all'] })
+      qc.invalidateQueries({ queryKey: ['faculty-attendance-summary'] })
     },
   })
 }
@@ -605,6 +661,12 @@ export const useTerminateSession = () => {
       // Academic Dashboard reads (['admin','sessions',...]) so the Conducted/Total pill and
       // Today list update immediately, without a page refresh.
       qc.invalidateQueries({ queryKey: ['admin', 'sessions'] })
+      // Same for the Faculty Attendance "Sessions Conducted" KPI / Sections Overview: a
+      // session finishing today makes it conducted, so refresh the faculty session
+      // history + per-session attendance summaries via the existing invalidation
+      // mechanism (no polling).
+      qc.invalidateQueries({ queryKey: ['faculty-sessions-all'] })
+      qc.invalidateQueries({ queryKey: ['faculty-attendance-summary'] })
     },
   })
 }

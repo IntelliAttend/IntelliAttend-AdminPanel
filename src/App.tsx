@@ -47,9 +47,9 @@ import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
-import FacultySessionDetail from '@features/faculty-self/pages/FacultySessionDetail'
 import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
 import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
+import FacultyAbsentees from '@features/faculty-self/pages/FacultyAbsentees'
 import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseReport'
 import FacultyReports from '@features/faculty-self/pages/FacultyReports'
 import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
@@ -433,9 +433,10 @@ function App() {
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
+                <Route path="absentees"         element={<FacultyAbsentees />} />
                 <Route path="attendance/:courseId/:sectionId" element={<FacultyCourseReport />} />
                 <Route path="sessions"          element={<FacultySessions />} />
-                <Route path="sessions/:sessionId" element={<FacultySessionDetail />} />
+                <Route path="sessions/:sessionId" element={<SessionDetail />} />
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
                 <Route path="curriculum"        element={<FacultyCurriculum />} />
