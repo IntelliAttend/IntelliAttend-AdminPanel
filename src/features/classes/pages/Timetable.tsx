@@ -39,19 +39,18 @@ import {
   Clock,
   MapPin,
   User,
-  RefreshCw,
   BookOpen,
   Info,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
 import React, { useState, useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 
 import { AdminService } from '../../../shared/lib/adminService'
 import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
 import { useClasses, type ClassData } from '../hooks/useClasses'
+import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -126,7 +125,6 @@ const Timetable: React.FC = () => {
   const [selectedFacultyForAssign, setSelectedFacultyForAssign] = useState<any | null>(null)
   const [draggedOverSlotId, setDraggedOverSlotId] = useState<string | null>(null)
   const dragOverlayRef = useRef<HTMLDivElement | null>(null)
-  const [isConfirmPermanentOpen, setIsConfirmPermanentOpen] = useState(false)
   const [selectedFacultyDetails, setSelectedFacultyDetails] = useState<any>(null)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
 
@@ -187,7 +185,6 @@ const Timetable: React.FC = () => {
   }, [draggedFaculty]);
   const [dropSlot, setDropSlot] = useState<{slot: ClassData | null, day: string, col: any} | null>(null)
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
-  const [isConfirmTodayOpen, setIsConfirmTodayOpen] = useState(false)
 
   // Slot Definitions / Blueprint State
   const [slotDefinitions, setSlotDefinitions] = useState<SlotDef[]>([])
@@ -513,7 +510,7 @@ const Timetable: React.FC = () => {
 
   // Extract unique teaching faculties and courses for the selected section
   const courseMapping = React.useMemo(() => {
-    const mapping = new Map<string, { code: string; name: string; faculty: string }>()
+    const mapping = new Map<string, { code: string; name: string; faculty: string; shortName?: string }>()
     filteredClasses.forEach((c) => {
       if (c.subjectCode && c.classTeacher) {
         if (!mapping.has(c.subjectCode)) {
@@ -521,6 +518,7 @@ const Timetable: React.FC = () => {
             code: c.subjectCode,
             name: c.subjectName,
             faculty: c.classTeacher,
+            shortName: c.shortName,
           })
         }
       }
@@ -628,67 +626,6 @@ const Timetable: React.FC = () => {
     } catch (err) {
       console.error('Failed to save ad-hoc override:', err)
       setSnackbar({ message: 'Failed to save ad-hoc override', severity: 'error' })
-    }
-  }
-
-  const queryClient = useQueryClient();
-
-  const handleAssignDrop = async (isPermanent: boolean) => {
-    setIsAssignDialogOpen(false)
-    if (!dropSlot?.slot || !draggedFaculty) return
-
-    try {
-      if (isPermanent) {
-        const payload = {
-          ...dropSlot.slot,
-          classTeacher: draggedFaculty.faculty,
-          subjectCode: draggedFaculty.code,
-          subjectName: draggedFaculty.name,
-          faculty_emails: [draggedFaculty.faculty],
-          classroom_id: dropSlot.slot.room,
-          section_id: `${dropSlot.slot.department}-${dropSlot.slot.section}`,
-        }
-        await AdminService.updateTimetableSlot(dropSlot.slot.id, payload)
-        
-        // Optimistic update for mock data
-        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
-          if (!oldData) return oldData;
-          return oldData.map((cls: ClassData) => 
-            cls.id === dropSlot.slot!.id ? { ...cls, classTeacher: draggedFaculty.faculty, subjectCode: draggedFaculty.code, subjectName: draggedFaculty.name } : cls
-          );
-        });
-
-        setSnackbar({ message: 'Faculty and class assigned permanently', severity: 'success' })
-      } else {
-        const todayStr = new Date().toLocaleDateString('en-CA')
-        await AdminService.overrideTimetableSlot(
-          dropSlot.slot.id,
-          todayStr,
-          draggedFaculty.faculty,
-          dropSlot.slot.room,
-          draggedFaculty.code,
-          draggedFaculty.name
-        )
-        
-        // Optimistic update for override
-        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
-          if (!oldData) return oldData;
-          return oldData.map((cls: ClassData) => 
-            cls.id === dropSlot.slot!.id ? { 
-              ...cls, 
-              overrideFacultyName: draggedFaculty.faculty,
-              overrideSubjectCode: draggedFaculty.code,
-              overrideSubjectName: draggedFaculty.name
-            } : cls
-          );
-        });
-
-        setSnackbar({ message: 'Faculty assigned for today only', severity: 'success' })
-      }
-      // Removed refetch() to prevent overwriting optimistic updates with stateless mock data
-    } catch (err) {
-      console.error('Failed to assign faculty:', err)
-      setSnackbar({ message: 'Failed to assign faculty', severity: 'error' })
     }
   }
 
@@ -829,56 +766,6 @@ const Timetable: React.FC = () => {
 
   return (
     <Box sx={{ pb: 2 }}>
-      {/* Control Bar: Filters & Actions */}
-      <Box sx={{ mb: 3 }}>
-        <Box sx={{ 
-          p: { xs: 2, sm: 2.5 }, 
-          borderRadius: 4, 
-          bgcolor: 'background.paper', 
-          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-          border: '1px solid',
-          borderColor: 'divider',
-          display: 'flex',
-          flexDirection: { xs: 'column', lg: 'row' },
-          alignItems: { xs: 'stretch', lg: 'center' },
-          justifyContent: 'space-between',
-          gap: 2
-        }}>
-          {/* Filters & Actions */}
-          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flexGrow: 1 }}>
-
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="flex-end">
-              <Tooltip title="Refresh data">
-                <IconButton
-                  onClick={() => refetch()}
-                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5, p: 1 }}
-                >
-                  <RefreshCw size={18} />
-                </IconButton>
-              </Tooltip>
-              <Button
-                variant="contained"
-                startIcon={<Plus size={18} />}
-                onClick={() => handleOpen()}
-                sx={{
-                  borderRadius: 2.5,
-                  px: 2.5,
-                  py: 1,
-                  fontWeight: 700,
-                  boxShadow: '0 4px 14px rgba(20, 184, 166, 0.25)',
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                Add Slot
-              </Button>
-            </Stack>
-          </Box>
-        </Box>
-      </Box>
 
       {/* Main Content Area */}
       {currentTab === 'weekly' ? (
@@ -1402,7 +1289,7 @@ const Timetable: React.FC = () => {
                           }}
                         >
                           <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#14B8A6', 0.1), color: '#0f766e', fontWeight: 800, fontSize: '0.75rem', minWidth: 44, textAlign: 'center', flexShrink: 0 }}>
-                            {course.code}
+                            {getSubjectShortName(course.name, course.code, course.shortName)}
                           </Box>
                           <Box sx={{ minWidth: 0, flex: 1 }}>
                             <Typography variant="body2" noWrap sx={{ fontWeight: 700, lineHeight: 1.2, mb: 0.3 }}>
@@ -1822,9 +1709,10 @@ const Timetable: React.FC = () => {
               fullWidth
               options={facultyList}
               loading={facultyLoading}
-              getOptionLabel={(option) =>
-                option.full_name ? `${option.full_name} (${option.email})` : option.email
-              }
+              getOptionLabel={(option) => {
+                const label = option.full_name || option.name
+                return label ? `${label} (${option.email})` : option.email
+              }}
               value={facultyList.find((f: FacultyMember) => f.email === formData.classTeacher) || null}
               onChange={(_, newValue) => {
                 if (newValue) {
@@ -1839,7 +1727,7 @@ const Timetable: React.FC = () => {
               }}
               renderOption={(props, option) => {
                 const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }
-                const initials = (option.full_name || option.email || 'F').charAt(0).toUpperCase()
+                const initials = (option.full_name || option.name || option.email || 'F').charAt(0).toUpperCase()
                 return (
                   <Box
                     component="li"
@@ -1864,13 +1752,13 @@ const Timetable: React.FC = () => {
                         variant="body2"
                         sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.2 }}
                       >
-                        {option.full_name || option.email}
+                        {option.full_name || option.name || option.email}
                       </Typography>
                       <Typography
                         variant="caption"
                         sx={{ color: 'text.secondary', fontWeight: 500, mt: 0.5 }}
                       >
-                        {option.designation || 'Primary Instructor'}
+                        {option.designation || (option.full_name || option.name ? option.email : 'Primary Instructor')}
                       </Typography>
                     </Box>
                   </Box>
@@ -1889,7 +1777,7 @@ const Timetable: React.FC = () => {
             {formData.classTeacher &&
               (() => {
                 const selectedFaculty = facultyList.find((f: FacultyMember) => f.email === formData.classTeacher)
-                const initials = (selectedFaculty?.full_name || formData.classTeacher || 'F')
+                const initials = (selectedFaculty?.full_name || selectedFaculty?.name || formData.classTeacher || 'F')
                   .charAt(0)
                   .toUpperCase()
                 return (
@@ -1923,7 +1811,7 @@ const Timetable: React.FC = () => {
                         variant="subtitle2"
                         sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.95rem' }}
                       >
-                        {selectedFaculty?.full_name || formData.classTeacher}
+                        {selectedFaculty?.full_name || selectedFaculty?.name || formData.classTeacher}
                       </Typography>
                       <Typography
                         variant="caption"
@@ -2043,64 +1931,13 @@ const Timetable: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={isAssignDialogOpen} onClose={() => setIsAssignDialogOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Do you want to assign <strong>{draggedFaculty?.faculty}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for today only, or permanently?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmTodayOpen(true); }} variant="outlined" color="primary">
-            Today Only
-          </Button>
-          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmPermanentOpen(true); }} variant="contained" color="primary">
-            Permanently
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={isConfirmTodayOpen} onClose={() => setIsConfirmTodayOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Are you sure you want to assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for <strong>today only</strong>?
-            This will only affect the schedule for the current date.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setIsConfirmTodayOpen(false)} color="inherit">
-            Cancel
-          </Button>
-          <Button onClick={() => {
-            setIsConfirmTodayOpen(false);
-            handleAssignDrop(false);
-          }} variant="contained" color="primary">
-            Yes, Assign for Today
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={isConfirmPermanentOpen} onClose={() => setIsConfirmPermanentOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Are you absolutely sure you want to permanently assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'})?
-            This will update the core timetable blueprint for all future weeks.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setIsConfirmPermanentOpen(false)} color="inherit">
-            Cancel
-          </Button>
-          <Button onClick={() => {
-            setIsConfirmPermanentOpen(false);
-            handleAssignDrop(true);
-          }} variant="contained" color="error">
-            Yes, Assign Permanently
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <AssignFacultyDialog
+        open={isAssignDialogOpen}
+        onClose={() => setIsAssignDialogOpen(false)}
+        dropSlot={dropSlot}
+        faculty={draggedFaculty}
+        onNotify={(message, severity) => setSnackbar({ message, severity })}
+      />
 
       <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)}>
         <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>

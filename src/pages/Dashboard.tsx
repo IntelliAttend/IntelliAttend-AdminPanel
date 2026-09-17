@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react'
 import {
   Box, Typography, Card, Stack, Chip, TextField, MenuItem,
-  useTheme, alpha, Badge
+  useTheme, alpha
 } from '@mui/material'
 import {
   Users, AlertCircle, TrendingUp,
-  Clock, CheckCircle2, CircleDot, Calendar, ArrowRight
+  Clock, CircleDot, Calendar, ArrowRight
 } from 'lucide-react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
@@ -542,33 +542,23 @@ const Dashboard: React.FC = () => {
                 }
               }}
             >
-              <Badge
-                variant="dot"
+              <Box
                 sx={{
-                  '& .MuiBadge-badge': {
-                    bgcolor: isActive ? '#10b981' : '#71717a',
-                    boxShadow: isActive ? `0 0 6px ${alpha('#10b981', 0.5)}` : 'none',
-                  }
+                  width: 32,
+                  height: 32,
+                  borderRadius: 1.5,
+                  bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
+                  color: isActive ? brandTeal : 'text.secondary',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  flexShrink: 0
                 }}
               >
-                <Box
-                  sx={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 1.5,
-                    bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
-                    color: isActive ? brandTeal : 'text.secondary',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    flexShrink: 0
-                  }}
-                >
-                  {session.subject_name?.[0] || 'S'}
-                </Box>
-              </Badge>
+                {session.subject_name?.[0] || 'S'}
+              </Box>
 
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
@@ -632,6 +622,10 @@ const Dashboard: React.FC = () => {
     day: 'numeric'
   })
 
+  // Today's sessions from the SAME ['admin','sessions',...] query the Sessions panel uses —
+  // keeps the "X sessions today" badge, the "Conducted / Total" pill and the Today list in sync.
+  const todaySessionCount = sessionsByDate.today.live.length + sessionsByDate.today.done.length
+
   return (
     <Box
       component={motion.div}
@@ -651,9 +645,9 @@ const Dashboard: React.FC = () => {
               <Calendar size={13} />
               {todayFormatted}
             </span>
-            {stats && stats.today_sessions > 0 && (
+            {todaySessionCount > 0 && (
               <Chip
-                label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
+                label={`${todaySessionCount} session${todaySessionCount === 1 ? '' : 's'} today`}
                 size="small"
                 sx={{
                   height: 18,
@@ -787,11 +781,6 @@ const Dashboard: React.FC = () => {
                   <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>
                 ))}
               </TextField>
-              <Chip
-                label={`${sections?.length ?? 0} sections`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-              />
             </Box>
           </Box>
 
@@ -814,8 +803,6 @@ const Dashboard: React.FC = () => {
                     </Typography>
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
                       {yearSections.map((section) => {
-                        const sectionSessions = activeBySection.get(section.id) || []
-                        const hasActive = sectionSessions.length > 0
                         const isHovered = hoveredSectionId === section.id
                         const isLocked = lockedSectionIds.includes(section.id)
                         const isActive = isHovered || isLocked
@@ -868,10 +855,6 @@ const Dashboard: React.FC = () => {
                               '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
                             }}
                           >
-                            {hasActive && (
-                              <Box sx={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981', boxShadow: `0 0 6px ${alpha('#10b981', 0.5)}` }} />
-                            )}
-
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
@@ -897,16 +880,10 @@ const Dashboard: React.FC = () => {
                               </Box>
                             </Box>
 
-                            {showAttendance && (
-                              <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                                <Users size={9} />
-                                {section.student_count}
-                              </Typography>
-                            )}
-
                             {showAttendance ? (
                               <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', ml: '13px' }}>
-                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                  <Users size={9} />
                                   {totalPresent}/{totalStudents}
                                 </Typography>
                                 <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
@@ -953,20 +930,11 @@ const Dashboard: React.FC = () => {
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {activeSessions.length > 0 && (
+              {(sessionsByDate.today.live.length + sessionsByDate.today.done.length) > 0 && (
                 <Chip
-                  label={`${activeSessions.length} live`}
+                  label={`${sessionsByDate.today.live.length + sessionsByDate.today.done.length} Conducted / ${sessionsByDate.today.live.length + sessionsByDate.today.done.length} Total Sessions`}
                   size="small"
-                  icon={<CircleDot style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
-                />
-              )}
-              {completedSessions.length > 0 && (
-                <Chip
-                  label={`${completedSessions.length} done`}
-                  size="small"
-                  icon={<CheckCircle2 style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#71717a', 0.1), color: 'text.secondary', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
                 />
               )}
               {otherSessions.length > 0 && (

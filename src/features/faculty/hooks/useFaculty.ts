@@ -5,6 +5,7 @@ import { assertArray } from '@shared/lib/responseGuards';
 export interface FacultyMember {
   id: string
   full_name: string
+  name?: string
   email: string
   department_id?: string
   status?: string

@@ -558,6 +558,10 @@ export const useStartSession = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+      // A session becoming active/finished changes the conducted/total figures shown on the
+      // admin Academic Dashboard (key ['admin','sessions',...]) — revalidate it so the
+      // "Conducted / Total Sessions" pill and Today list reflect the change immediately.
+      qc.invalidateQueries({ queryKey: ['admin', 'sessions'] })
     },
   })
 }
@@ -597,6 +601,10 @@ export const useTerminateSession = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['faculty-current-session'] })
+      // Session terminated -> conducted/completed. Revalidate the admin session data the
+      // Academic Dashboard reads (['admin','sessions',...]) so the Conducted/Total pill and
+      // Today list update immediately, without a page refresh.
+      qc.invalidateQueries({ queryKey: ['admin', 'sessions'] })
     },
   })
 }

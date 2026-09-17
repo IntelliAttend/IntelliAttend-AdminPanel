@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import {
   ArrowLeft, BookOpen, User, MapPin, RefreshCw, Users, GraduationCap,
-  Copy, Check, UserCheck, UserX, Pencil,
+  Copy, Check, UserCheck, UserX, Pencil, X,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from '@mui/material';
@@ -54,6 +54,9 @@ const SessionDetail: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [savedEdited, setSavedEdited] = useState(false);
   const [modifiedRecords, setModifiedRecords] = useState<Map<string, 'present' | 'absent'>>(new Map());
+  // Snapshot of the attendance state the moment editing started — used to restore
+  // the exact original statuses when the user cancels (discards) the edits.
+  const [editingSnapshot, setEditingSnapshot] = useState<Map<string, 'present' | 'absent'>>(new Map());
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
   const updateAttendance = useUpdateSessionAttendance();
 
@@ -144,34 +147,68 @@ const SessionDetail: React.FC = () => {
     });
   }, [session]);
 
-  const handleToggleEditMode = useCallback(async () => {
-    if (isEditing && sessionId) {
-      if (modifiedRecords.size > 0) {
-        const attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
-          student_id,
-          status,
-        }));
-        try {
-          await updateAttendance.mutateAsync({ sessionId, attendance });
-          await refetch();
-          setSavedEdited(true);
-          setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
-        } catch (err: any) {
-          const detail =
-            err?.response?.data?.detail ||
-            err?.message ||
-            'Failed to save attendance. The attendance update endpoint is not available on the server.';
-          setSnackbar({ message: detail, severity: 'error' });
-          // Save failed — stay in edit mode so user can retry
-          return;
-        }
-      }
-      setModifiedRecords(new Map());
-    } else {
-      setSavedEdited(false);
+  const buildAttendanceSnapshot = useCallback(() => {
+    const snap = new Map<string, 'present' | 'absent'>()
+    for (const r of session?.attendance_records ?? []) {
+      snap.set(r.student_id, r.status === 'present' ? 'present' : 'absent')
     }
-    setIsEditing(!isEditing);
-  }, [isEditing, sessionId, modifiedRecords, updateAttendance, refetch]);
+    return snap
+  }, [session]);
+
+  const handleStartEditing = useCallback(() => {
+    // Capture the exact attendance state at edit-start so cancelling can restore it.
+    setEditingSnapshot(buildAttendanceSnapshot())
+    setModifiedRecords(new Map());
+    setSavedEdited(false);
+    setIsEditing(true);
+  }, [buildAttendanceSnapshot]);
+
+  const handleSaveEditing = useCallback(async () => {
+    if (sessionId && modifiedRecords.size > 0) {
+      const attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
+        student_id,
+        status,
+      }));
+      try {
+        await updateAttendance.mutateAsync({ sessionId, attendance });
+        await refetch();
+        setSavedEdited(true);
+        setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
+      } catch (err: any) {
+        const detail =
+          err?.response?.data?.detail ||
+          err?.message ||
+          'Failed to save attendance. The attendance update endpoint is not available on the server.';
+        setSnackbar({ message: detail, severity: 'error' });
+        // Save failed — stay in edit mode so user can retry
+        return;
+      }
+    }
+    setModifiedRecords(new Map());
+    setEditingSnapshot(new Map());
+    setIsEditing(false);
+  }, [sessionId, modifiedRecords, updateAttendance, refetch]);
+
+  const handleCancelEditing = useCallback(() => {
+    // Discard ALL edits made this session and restore the exact state captured
+    // when editing started. No save/update API is called.
+    const baseStatuses = new Map<string, string>()
+    for (const r of session?.attendance_records ?? []) {
+      baseStatuses.set(r.student_id, r.status)
+    }
+    // Re-apply the snapshot only where the current base has drifted (e.g. mid-edit
+    // refetch); students toggled by the user simply fall back to their snapshot
+    // status. Keeps modifiedRecords as pure deltas for any later save.
+    const restored = new Map<string, 'present' | 'absent'>()
+    for (const [studentId, snapshotStatus] of editingSnapshot) {
+      if (baseStatuses.get(studentId) !== snapshotStatus) {
+        restored.set(studentId, snapshotStatus)
+      }
+    }
+    setModifiedRecords(restored);
+    setEditingSnapshot(new Map());
+    setIsEditing(false);
+  }, [editingSnapshot, session]);
 
   if (error || (!isLoading && !session)) {
     return (
@@ -384,7 +421,7 @@ const SessionDetail: React.FC = () => {
                     <Tooltip title={isEditing ? (updateAttendance.isPending ? 'Saving...' : 'Save changes') : 'Edit attendance'}>
                       <IconButton
                         size="small"
-                        onClick={handleToggleEditMode}
+                        onClick={isEditing ? handleSaveEditing : handleStartEditing}
                         disabled={updateAttendance.isPending}
                         sx={{
                           color: isEditing ? 'warning.main' : '#A8A29E',
@@ -394,6 +431,21 @@ const SessionDetail: React.FC = () => {
                         {isEditing ? <Check size={18} /> : <Pencil size={18} />}
                       </IconButton>
                     </Tooltip>
+                    {isEditing && (
+                      <Tooltip title="Discard changes">
+                        <IconButton
+                          size="small"
+                          onClick={handleCancelEditing}
+                          disabled={updateAttendance.isPending}
+                          sx={{
+                            color: 'error.main',
+                            '&:hover': { color: 'error.dark' },
+                          }}
+                        >
+                          <X size={18} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
                       <IconButton size="small" onClick={() => copyList('all')}>
                         {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}

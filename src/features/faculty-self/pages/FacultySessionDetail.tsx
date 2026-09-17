@@ -21,7 +21,7 @@ const formatSectionLabel = (sectionId: string | null | undefined): string => {
   if (!m) return sectionId
   const [, name, yearStr] = m
   const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 4
+  const studyYear = CURRENT_YEAR - gradYear + 5
   if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
   return sectionId
 }

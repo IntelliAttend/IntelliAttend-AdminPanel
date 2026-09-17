@@ -177,7 +177,7 @@ export interface RoomRecord {
   geofence_radius?: number;
 }
 
-export const useStudents = (limit = 100, offset = 0) =>
+export const useStudents = (limit = 100, offset = 0, enabled = true) =>
   useQuery<StudentRecord[]>({
     queryKey: ['admin', 'students', limit, offset],
     queryFn: async () => {
@@ -186,6 +186,7 @@ export const useStudents = (limit = 100, offset = 0) =>
       });
       return assertArray<StudentRecord>(data, 'src/hooks/useApi.ts');
     },
+    enabled,
     staleTime: 120_000,
   });
 
