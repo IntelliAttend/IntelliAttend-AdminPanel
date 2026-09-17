@@ -15,7 +15,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import { useSections, useHolidays, type SectionRecord } from '../../../hooks/useApi'
+import { useSections, useHolidays, useSettings, type SectionRecord } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
 import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
@@ -96,6 +96,7 @@ const Reports: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const { data: apiSections } = useSections()
   const sections = apiSections || []
+  const { data: settings } = useSettings()
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -148,8 +149,18 @@ const Reports: React.FC = () => {
     if (date.getDay() === 0) return true
     // Disable holidays
     if (holidayDates.has(toLocalDate(date))) return true
+    // Disable today until cutoff time (default 09:30) — sessions may still be in progress
+    const now = new Date()
+    const isToday = toLocalDate(date) === toLocalDate(now)
+    if (isToday) {
+      const cutoffStr = (settings?.report_cutoff_time as string) || '09:30'
+      const [cutoffH, cutoffM] = cutoffStr.split(':').map(Number)
+      const cutoff = new Date(now)
+      cutoff.setHours(cutoffH, cutoffM, 0, 0)
+      if (now < cutoff) return true
+    }
     return false
-  }, [holidayDates])
+  }, [holidayDates, settings])
 
   // Group consecutive dates into ranges for display and API calls
   const groupedRanges = useMemo(() => {

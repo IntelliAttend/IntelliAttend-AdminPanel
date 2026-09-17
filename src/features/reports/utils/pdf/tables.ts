@@ -13,13 +13,14 @@ import {
   RED,
   MARGIN,
 } from './config'
-import { getShortSectionName, isNotRecorded, getPctColor } from './helpers'
+import { getShortSectionName, isNotRecorded, getPctColor, formatDateShort } from './helpers'
 import type { SectionSummary } from './types'
 
 // ─── HEIGHT ESTIMATION HELPERS ───────────────────────────────────────────────
-export function estimateTableHeight(numSections: number): number {
-  // autoTable header ~9mm, each row ~6.5mm + margin/padding
-  return 10 + numSections * 6.5 + 4
+export function estimateTableHeight(numSections: number, compact = false): number {
+  const rowH = compact ? 5.2 : 6.5
+  const headerH = compact ? 7 : 10
+  return headerH + numSections * rowH + 4
 }
 
 export function estimateDayTotalHeight(): number {
@@ -31,11 +32,17 @@ export function estimateSummaryHeight(): number {
   return 6 + 15 + 6
 }
 
+export function estimateTrendHeight(numDays: number): number {
+  // Title + bar chart area: each day gets ~4mm bar + label
+  if (numDays <= 0) return 0
+  return 6 + 4 + numDays * 4.5 + 4
+}
+
 export function estimateAttentionHeight(redCount: number, notRecCount: number): number {
   if (redCount === 0 && notRecCount === 0) return 0
   let h = 6
-  if (redCount > 0) h += 5 + redCount * 5
-  if (notRecCount > 0) h += 5 + notRecCount * 5
+  if (redCount > 0) h += 5 + redCount * 4.5
+  if (notRecCount > 0) h += 5 + notRecCount * 4.5
   return h + 6
 }
 
@@ -113,14 +120,12 @@ export function drawSectionTable(
         }
       }
       if (data.section === 'body' && data.column.index === 3) {
-        // Present count subtle green
         const sec = sections[data.row.index]
         if (sec && !isNotRecorded(sec) && sec.present > 0) {
           data.cell.styles.textColor = [16, 149, 106]
         }
       }
       if (data.section === 'body' && data.column.index === 4) {
-        // Absent count subtle red
         const sec = sections[data.row.index]
         if (sec && !isNotRecorded(sec) && sec.absent > 0) {
           data.cell.styles.textColor = [220, 38, 38]
@@ -130,6 +135,80 @@ export function drawSectionTable(
   })
 
   return (doc as any).lastAutoTable.finalY + 5
+}
+
+// ─── COMPACT SECTION TABLE (for appendix in 31+ day reports) ─────────────────
+export function drawCompactSectionTable(
+  doc: jsPDF,
+  sections: SectionSummary[],
+  startY: number,
+): number {
+  const headers = [['#', 'Section', 'P%', 'P', 'A']]
+
+  const body = sections.map((sec, idx) => {
+    const shortName = getShortSectionName(sec.section_name)
+    const nr = isNotRecorded(sec)
+    return [
+      String(idx + 1),
+      shortName,
+      nr ? 'N/R' : `${sec.percentage.toFixed(0)}%`,
+      nr ? '\u2014' : String(sec.present),
+      nr ? '\u2014' : String(sec.absent),
+    ]
+  })
+
+  autoTable(doc, {
+    startY,
+    head: headers,
+    body,
+    margin: { left: MARGIN.left, right: MARGIN.right },
+    styles: {
+      font: 'helvetica',
+      fontSize: 6.5,
+      cellPadding: { top: 1.2, bottom: 1.2, left: 2, right: 2 },
+      textColor: TEXT_PRIMARY,
+      lineColor: BORDER_LIGHT,
+      lineWidth: 0.15,
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: BRAND_TEAL,
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 6.5,
+      cellPadding: { top: 1.5, bottom: 1.5, left: 2, right: 2 },
+      halign: 'center',
+    },
+    alternateRowStyles: {
+      fillColor: BG_ALT_ROW,
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center' },
+      1: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' },
+      2: { cellWidth: 16, halign: 'center', fontStyle: 'bold' },
+      3: { cellWidth: 14, halign: 'center' },
+      4: { cellWidth: 14, halign: 'center' },
+    },
+    didParseCell(data) {
+      if (data.section === 'head') {
+        data.cell.styles.halign = 'center'
+      }
+      if (data.section === 'body' && data.column.index === 2) {
+        const sec = sections[data.row.index]
+        if (sec) {
+          if (isNotRecorded(sec)) {
+            data.cell.styles.textColor = TEXT_MUTED
+            data.cell.styles.fontStyle = 'italic'
+          } else {
+            data.cell.styles.textColor = getPctColor(sec.percentage)
+            data.cell.styles.fontStyle = 'bold'
+          }
+        }
+      }
+    },
+  })
+
+  return (doc as any).lastAutoTable.finalY + 3
 }
 
 // ─── DAY TOTAL ROW (For Multi-Date Reports) ──────────────────────────────────
@@ -230,6 +309,85 @@ export function drawSummaryBlock(
   })
 
   return y + cardH + 6
+}
+
+// ─── DAY-BY-DAY ATTENDANCE TREND (Horizontal Bar Chart) ──────────────────────
+export function drawTrendChart(
+  doc: jsPDF,
+  days: { date: string; pct: number }[],
+  y: number,
+): number {
+  if (days.length === 0) return y
+
+  const pw = doc.internal.pageSize.getWidth()
+  const contentW = pw - MARGIN.left - MARGIN.right
+
+  doc.setFontSize(8.5)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(...BRAND_NAVY)
+  doc.text('DAY-BY-DAY ATTENDANCE TREND', MARGIN.left, y)
+  y += 5
+
+  const barAreaW = contentW - 50 // leave room for date labels on left
+  const barH = 2.8
+  const rowH = 4.5
+  const maxPct = Math.max(...days.map((d) => d.pct), 100)
+
+  days.forEach((d, i) => {
+    const rowY = y + i * rowH
+
+    // Date label
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6)
+    doc.setTextColor(...TEXT_SECONDARY)
+    doc.text(formatDateShort(d.date), MARGIN.left + 38, rowY + barH, { align: 'right' })
+
+    // Bar background
+    const barX = MARGIN.left + 42
+    doc.setFillColor(241, 245, 249)
+    doc.roundedRect(barX, rowY, barAreaW, barH, 0.8, 0.8, 'F')
+
+    // Bar fill
+    const fillW = (d.pct / maxPct) * barAreaW
+    if (fillW > 0) {
+      doc.setFillColor(...getPctColor(d.pct))
+      doc.roundedRect(barX, rowY, Math.max(fillW, 1.5), barH, 0.8, 0.8, 'F')
+    }
+
+    // Percentage label
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(6)
+    doc.setTextColor(...getPctColor(d.pct))
+    doc.text(`${d.pct.toFixed(1)}%`, barX + barAreaW + 2, rowY + barH)
+  })
+
+  return y + days.length * rowH + 4
+}
+
+// ─── YEAR GROUP HEADER ────────────────────────────────────────────────────────
+export function drawYearGroupHeader(
+  doc: jsPDF,
+  yearLabel: string,
+  y: number,
+): number {
+  const pw = doc.internal.pageSize.getWidth()
+  const contentW = pw - MARGIN.left - MARGIN.right
+
+  doc.setFillColor(240, 253, 250) // Teal 50
+  doc.setDrawColor(...BORDER_COLOR)
+  doc.setLineWidth(0.25)
+  doc.roundedRect(MARGIN.left, y, contentW, 7, 1, 1, 'FD')
+
+  // Teal left accent bar
+  doc.setFillColor(...BRAND_TEAL)
+  doc.roundedRect(MARGIN.left, y, 2, 7, 0.5, 0.5, 'F')
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.setTextColor(...BRAND_NAVY)
+  doc.text(yearLabel, MARGIN.left + 6, y + 4.5)
+
+  return y + 9
 }
 
 // ─── ATTENTION SECTION (Actionable Insights) ─────────────────────────────────
