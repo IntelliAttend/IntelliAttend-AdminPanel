@@ -142,19 +142,21 @@ class WebSocketService {
     const freshToken = localStorage.getItem('ia_admin_token')
     if (freshToken) this.token = freshToken
 
-    // If token looks expired, force a Firebase refresh before connecting
-    if (this.token && this._isTokenLikelyExpired(this.token)) {
-      try {
-        const { auth } = await import('../lib/firebase')
-        if (auth.currentUser) {
-          const { getIdToken } = await import('firebase/auth')
-          const refreshed = await getIdToken(auth.currentUser, true)
-          this.token = refreshed
-          localStorage.setItem('ia_admin_token', refreshed)
-          console.log('[WS] Refreshed expired Firebase token before connect')
-        }
-      } catch (e) {
-        console.warn('[WS] Token refresh failed:', e)
+    // If token looks expired, force a Firebase refresh before connecting.
+    // NOTE: the dynamic import MUST point at the real firebase module
+    // (src/config/firebase.ts). A wrong path throws and the old code silently
+    // fell through to connect with the expired token, causing an infinite
+    // 'WS AUTH FAILED: Token expired' reconnect loop.
+    if (this.token && this._isTokenLikelyExpired(this.token, 5 * 60_000)) {
+      const refreshed = await this._refreshToken()
+      if (!refreshed) {
+        // We cannot obtain a valid token. Do NOT hammer the server with the
+        // dead token — stop reconnecting and surface a session-expired event
+        // so the app routes the user back to login.
+        console.warn('[WS] Token expired and refresh failed — stopping reconnect')
+        this._stopReconnecting()
+        window.dispatchEvent(new Event('ia:session-expired'))
+        return
       }
     }
 
@@ -218,11 +220,40 @@ class WebSocketService {
     } catch { /* WebSocket not available */ }
   }
 
-  /** Quick check if JWT exp claim is in the past (with 60s buffer). */
-  private _isTokenLikelyExpired(token: string): boolean {
+  /** Force a fresh Firebase ID token. Returns the token, or null on failure. */
+  private async _refreshToken(): Promise<string | null> {
+    try {
+      const { auth } = await import('../../config/firebase')
+      if (auth.currentUser) {
+        const { getIdToken } = await import('firebase/auth')
+        const refreshed = await getIdToken(auth.currentUser, true)
+        this.token = refreshed
+        localStorage.setItem('ia_admin_token', refreshed)
+        console.log('[WS] Refreshed expired Firebase token before connect')
+        return refreshed
+      }
+      console.warn('[WS] No Firebase currentUser to refresh token')
+    } catch (e) {
+      console.warn('[WS] Token refresh failed:', e)
+    }
+    return null
+  }
+
+  private _stopReconnecting() {
+    this.shouldReconnect = false
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.ws?.close()
+    this.ws = null
+  }
+
+  /** Quick check if JWT exp claim is in the past (with a safety buffer). */
+  private _isTokenLikelyExpired(token: string, bufferMs = 60_000): boolean {
     try {
       const payload = JSON.parse(atob(token.split('.')[1]))
-      return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now() - 60_000
+      return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now() - bufferMs
     } catch {
       return false
     }

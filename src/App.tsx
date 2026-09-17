@@ -305,6 +305,17 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
     }
   }, [token])
 
+  // When the WS layer cannot obtain a valid Firebase token (expired and
+  // refresh failed), surface the session-expired dialog instead of silently
+  // retrying forever with the dead token.
+  useEffect(() => {
+    const onWsSessionExpired = () => {
+      useAuthStore.getState().setSessionExpired(true)
+    }
+    window.addEventListener('ia:session-expired', onWsSessionExpired)
+    return () => window.removeEventListener('ia:session-expired', onWsSessionExpired)
+  }, [])
+
   // Disconnect only on real unmount
   useEffect(() => {
     return () => {
