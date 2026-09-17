@@ -666,7 +666,7 @@ export const useResetSmartBoard = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (boardId: string) => {
-      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset`);
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset-password`);
       return data as {
         board_id: string;
         email: string;
