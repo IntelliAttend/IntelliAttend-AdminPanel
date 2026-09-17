@@ -903,7 +903,6 @@ const Reports: React.FC = () => {
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1 }}>
                       {filteredSections.map((sec) => {
                         const isSelected = previewSection === sec.section_id
-                        const pct = sec.percentage
                         return (
                           <Box key={sec.section_id} onClick={() => reportType === 'detail' && loadStudentDetailsFor(sec.section_id)}
                             sx={{
@@ -916,10 +915,7 @@ const Reports: React.FC = () => {
                             {isSelected && <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, bgcolor: brandTeal }} />}
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
                               <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? brandTeal : 'text.primary' }}>
-                                {getShortSectionName(sec.section_name)}
-                              </Typography>
-                              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: sec.recorded === false ? '#94a3b8' : getPctColor(pct) }}>
-                                {sec.recorded === false ? '—' : `${pct}%`}
+                                {sec.section_name}
                               </Typography>
                             </Box>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -928,17 +924,12 @@ const Reports: React.FC = () => {
                                   Not Recorded
                                 </Typography>
                               ) : (
-                                <>
-                                  <Box sx={{ flex: 1, height: 3.5, borderRadius: 2, bgcolor: alpha('#000', 0.06), overflow: 'hidden' }}>
-                                    <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: getPctColor(pct), borderRadius: 2, transition: 'width 0.4s ease' }} />
-                                  </Box>
-                                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.62rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                                    {individualSummaries.length > 1
-                                      ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
-                                      : `${sec.present}/${sec.total_students}`
-                                    }
-                                  </Typography>
-                                </>
+                                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.68rem', color: 'text.secondary' }}>
+                                  {individualSummaries.length > 1
+                                    ? `Avg ${Math.round(sec.present / Math.max(individualSummaries.length, 1))}/${sec.total_students}`
+                                    : `${sec.present}/${sec.total_students}`
+                                  }
+                                </Typography>
                               )}
                             </Box>
                           </Box>
@@ -1230,13 +1221,22 @@ const Reports: React.FC = () => {
                         ) : (
                           <Box sx={{ overflow: 'auto', maxHeight: 560, display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
                             {allSectionDetails.map((sectionData) => (
-                              <Card key={sectionData.section_id} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
+                               <Card key={sectionData.section_id} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
                                 <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
                                   <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
                                     {sectionData.section_id}
                                   </Typography>
-                                  <Chip label={`${sectionData.students.length} students`} size="small"
-                                    sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                    <Chip label={`${sectionData.students.length} students`} size="small"
+                                      sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+                                    <Tooltip title={`Download ${sectionData.section_id}`}>
+                                      <IconButton size="small" onClick={() => {
+                                        generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
+                                      }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
+                                        <Download size={14} />
+                                      </IconButton>
+                                    </Tooltip>
+                                  </Box>
                                 </Box>
                                 <TableContainer sx={{ maxHeight: 400 }}>
                                   <Table stickyHeader size="small">
