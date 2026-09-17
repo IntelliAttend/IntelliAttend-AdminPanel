@@ -938,7 +938,38 @@ const Reports: React.FC = () => {
                           {copiedId ? <Check size={14} color={brandTeal} /> : <Copy size={14} />}
                         </IconButton>
                       </Tooltip>
+                      <Button variant={previewFormat === 'pdf' ? 'contained' : 'outlined'} size="small"
+                        onClick={() => setPreviewFormat('pdf')}
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none',
+                          bgcolor: previewFormat === 'pdf' ? brandTeal : 'transparent',
+                          borderColor: brandTeal, color: previewFormat === 'pdf' ? '#fff' : brandTeal,
+                          '&:hover': { bgcolor: previewFormat === 'pdf' ? '#0f766e' : alpha(brandTeal, 0.08) } }}>
+                        PDF Report
+                      </Button>
+                      <Button variant={previewFormat === 'excel' ? 'contained' : 'outlined'} size="small"
+                        onClick={() => setPreviewFormat('excel')}
+                        sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none',
+                          bgcolor: previewFormat === 'excel' ? brandTeal : 'transparent',
+                          borderColor: brandTeal, color: previewFormat === 'excel' ? '#fff' : brandTeal,
+                          '&:hover': { bgcolor: previewFormat === 'excel' ? '#0f766e' : alpha(brandTeal, 0.08) } }}>
+                        Excel
+                      </Button>
                     </Box>
+                    <Button
+                      variant="contained" size="small"
+                      disabled={downloading || selectedSections.length === 0}
+                      onClick={() => {
+                        if (previewFormat === 'pdf') {
+                          generateAttendancePdf(individualSummaries).catch(console.error)
+                        } else {
+                          handleDownload()
+                        }
+                      }}
+                      startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
+                      sx={{ mt: 1, borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}
+                    >
+                      {downloading ? 'Generating...' : `Download ${previewFormat === 'pdf' ? 'PDF' : 'Excel'}`}
+                    </Button>
                   </>
                 )}
               </Box>
@@ -1130,24 +1161,6 @@ const Reports: React.FC = () => {
               <>
                 {reportType === 'summary' ? (
                   <>
-                    {/* Format Toggle */}
-                    <Box sx={{ display: 'flex', gap: 0.5, p: 0.5, borderRadius: 2, bgcolor: isDark ? alpha('#fff', 0.04) : alpha('#000', 0.03), border: `1px solid ${border}` }}>
-                      <Box onClick={() => setPreviewFormat('pdf')}
-                        sx={{ flex: 1, py: 0.8, borderRadius: 1.5, textAlign: 'center', cursor: 'pointer', transition: 'all 0.15s ease',
-                          bgcolor: previewFormat === 'pdf' ? brandTeal : 'transparent',
-                          color: previewFormat === 'pdf' ? '#fff' : 'text.secondary',
-                          '&:hover': previewFormat !== 'pdf' ? { bgcolor: alpha(brandTeal, 0.08) } : {} }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.76rem' }}>PDF</Typography>
-                      </Box>
-                      <Box onClick={() => setPreviewFormat('excel')}
-                        sx={{ flex: 1, py: 0.8, borderRadius: 1.5, textAlign: 'center', cursor: 'pointer', transition: 'all 0.15s ease',
-                          bgcolor: previewFormat === 'excel' ? brandTeal : 'transparent',
-                          color: previewFormat === 'excel' ? '#fff' : 'text.secondary',
-                          '&:hover': previewFormat !== 'excel' ? { bgcolor: alpha(brandTeal, 0.08) } : {} }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.76rem' }}>Excel</Typography>
-                      </Box>
-                    </Box>
-
                     {/* Preview Content */}
                     <Card sx={{ p: 0, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                       <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1, bgcolor: isDark ? alpha('#fff', 0.02) : alpha(brandTeal, 0.03) }}>
@@ -1172,7 +1185,6 @@ const Reports: React.FC = () => {
                           </Box>
                         )
                       ) : (
-                        /* Excel spreadsheet-style preview */
                         <Box sx={{ overflow: 'auto', maxHeight: 560 }}>
                           <TableContainer>
                             <Table size="small" sx={{ '& .MuiTableCell-root': { border: `1px solid ${border}`, py: 0.6, px: 1.5 } }}>
@@ -1215,24 +1227,6 @@ const Reports: React.FC = () => {
                         </Box>
                       )}
                     </Card>
-
-                    {/* Download Button */}
-                    <Button
-                      variant="contained"
-                      size="small"
-                      disabled={downloading || selectedSections.length === 0}
-                      onClick={() => {
-                        if (previewFormat === 'pdf') {
-                          generateAttendancePdf(individualSummaries).catch(console.error)
-                        } else {
-                          handleDownload()
-                        }
-                      }}
-                      startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
-                      sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}
-                    >
-                      {downloading ? 'Generating...' : `Download ${previewFormat === 'pdf' ? 'PDF' : 'Excel'}`}
-                    </Button>
                   </>
                 ) : (
                   <>
