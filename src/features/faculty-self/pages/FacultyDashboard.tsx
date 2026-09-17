@@ -17,6 +17,7 @@ import {
 import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
 import apiClient from '@config/apiClient'
 import { formatDateShortIN } from '../../../shared/utils/date'
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 import { useAuthStore } from '@store/authStore'
 
 const containerVariants: Variants = {
@@ -26,20 +27,6 @@ const containerVariants: Variants = {
 const itemVariants: Variants = {
   hidden: { opacity: 0, y: 12 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } }
-}
-
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 5
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
 }
 
 const toMinutes = (t: string): number => {
@@ -379,7 +366,7 @@ const FacultyDashboard = () => {
       helper: todaySessions.length > 0 ? `From ${todaySessions.length} session${todaySessions.length !== 1 ? 's' : ''} today` : 'No sessions today yet',
       icon: UserX,
       accent: '#ef4444',
-      onClick: () => setStatModal('absentees'),
+      onClick: () => navigate('/dashboard/faculty/absentees'),
     },
   ]
 
@@ -1128,125 +1115,6 @@ const FacultyDashboard = () => {
             >
               View Curriculum & Syllabus
             </Button>
-          </Box>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── Today's Absentees Modal ── */}
-      <Dialog
-        open={statModal === 'absentees'}
-        onClose={() => setStatModal(null)}
-        maxWidth="sm"
-        fullWidth
-        PaperProps={{
-          sx: {
-            borderRadius: 3,
-            maxHeight: '80vh',
-            bgcolor: isDark ? '#141414' : '#ffffff',
-            border: `1px solid ${border}`,
-            boxShadow: isDark ? '0 20px 45px rgba(0,0,0,0.7)' : '0 20px 45px rgba(0,0,0,0.1)'
-          },
-        }}
-      >
-        <DialogContent sx={{ p: 0 }}>
-          <Box
-            sx={{
-              px: 3,
-              py: 2,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderBottom: '1px solid',
-              borderColor: border,
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box sx={{ width: 28, height: 28, borderRadius: 1.5, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <UserX size={16} />
-              </Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                Today's Absentees ({totalAbsentees})
-              </Typography>
-            </Box>
-            <IconButton size="small" onClick={() => setStatModal(null)}>
-              <X size={18} />
-            </IconButton>
-          </Box>
-
-          <Box sx={{ maxHeight: 380, overflowY: 'auto' }}>
-            {todayAbsentList.length === 0 ? (
-              <Box sx={{ py: 6, textAlign: 'center', px: 3 }}>
-                <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: alpha('#10b981', 0.1), display: 'inline-flex', mb: 1.5 }}>
-                  <CheckCircle2 size={28} color="#10b981" />
-                </Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                  {todaySessions.length > 0 ? 'No absentees recorded today!' : 'No sessions conducted today yet'}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                  {todaySessions.length > 0
-                    ? 'All students were marked present across today’s sessions.'
-                    : 'Absentees will automatically appear here once attendance sessions are held today.'}
-                </Typography>
-              </Box>
-            ) : (
-              <Box>
-                <Box
-                  sx={{
-                    px: 3,
-                    py: 1.25,
-                    display: 'grid',
-                    gridTemplateColumns: '1.2fr 130px 100px',
-                    gap: 1,
-                    borderBottom: '1px solid',
-                    borderColor: border,
-                    bgcolor: isDark ? alpha('#fff', 0.03) : '#f8fafc',
-                  }}
-                >
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.68rem', letterSpacing: '0.04em' }}>
-                    STUDENT
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.68rem', letterSpacing: '0.04em' }}>
-                    ROLL NUMBER
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.68rem', letterSpacing: '0.04em' }}>
-                    SECTION
-                  </Typography>
-                </Box>
-                {todayAbsentList.map((stu: any, i: number) => (
-                  <Box
-                    key={stu.student_id || i}
-                    sx={{
-                      px: 3,
-                      py: 1.35,
-                      display: 'grid',
-                      gridTemplateColumns: '1.2fr 130px 100px',
-                      gap: 1,
-                      borderBottom: i < todayAbsentList.length - 1 ? '1px solid' : 'none',
-                      borderColor: isDark ? alpha('#fff', 0.04) : '#f1f5f9',
-                      '&:hover': { bgcolor: isDark ? alpha('#fff', 0.02) : '#f8fafc' },
-                    }}
-                  >
-                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {stu.name || stu.student_id || '—'}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-                        fontSize: '0.74rem',
-                        alignSelf: 'center',
-                      }}
-                    >
-                      {stu.roll_number || '—'}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', alignSelf: 'center' }}>
-                      {formatSectionLabel(stu.section_id)}
-                    </Typography>
-                  </Box>
-                ))}
-              </Box>
-            )}
           </Box>
         </DialogContent>
       </Dialog>

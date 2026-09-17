@@ -6,20 +6,7 @@ import {
 import { Clock, MapPin, Zap, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable } from '../hooks/useFaculty'
-
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 5
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 
 const fmtTime = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'
 const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '--'

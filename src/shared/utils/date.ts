@@ -98,3 +98,31 @@ export function sessionISTDate(iso?: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? datePart : toISTDate(d);
 }
+
+/**
+ * Session calendar date as DD/MM/YYYY using the IST wall-clock convention:
+ * naive timestamps keep the date as written; timezone-qualified timestamps are
+ * converted to their IST calendar date. Never moves a session to the previous
+ * day because of the browser's local timezone. Returns 'N/A' when unparseable.
+ */
+export function formatSessionDateIN(iso?: string | null): string {
+  const d = sessionISTDate(iso ?? undefined);
+  if (!d) return 'N/A';
+  const [y, m, day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+/**
+ * "HH:MM" (24h wall-clock) → "9:30 AM". Returns '' when invalid. Used for
+ * scheduled timetable times (slot_start_time / slot_end_time).
+ */
+export function formatClockTime(hhmm?: string | null): string {
+  if (!hhmm) return '';
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(hhmm).trim());
+  if (!match) return '';
+  let hr = parseInt(match[1], 10);
+  const min = match[2];
+  const ampm = hr >= 12 ? 'PM' : 'AM';
+  hr = hr % 12 || 12;
+  return `${hr}:${min} ${ampm}`;
+}

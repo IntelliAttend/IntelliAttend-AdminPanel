@@ -1,13 +1,12 @@
 import React, { useState, useMemo } from 'react'
 import {
   Box, Typography, Card, CardContent, Stack, Chip,
-  CircularProgress, Alert, LinearProgress, Tabs, Tab,
-  alpha, useTheme, Button, Divider, ButtonGroup,
+  CircularProgress, alpha, useTheme, Button, ButtonGroup,
   Dialog, DialogTitle, DialogContent, IconButton,
 } from '@mui/material'
 import {
-  BarChart3, Users, AlertTriangle, TrendingUp,
-  Calendar, RefreshCw, ArrowRight, X,
+  Users, AlertTriangle, TrendingUp,
+  Calendar, RefreshCw, X,
 } from 'lucide-react'
 import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -31,6 +30,13 @@ import {
   type SessionRecord,
   type SessionDetailResponse,
 } from '@hooks/useApi'
+import { SectionOverview } from '../components/SectionOverview'
+import {
+  shortSectionName,
+  getPctColor,
+  type SectionOverviewDetail,
+  type SectionOverviewFooterStat,
+} from '../components/sectionOverviewUtils'
 
 // ─── Local types ─────────────────────────────────────────────────────────────
 
@@ -82,27 +88,6 @@ interface DefaulterRow {
 }
 
 // ─── Helpers (mirrors Dashboard.tsx) ─────────────────────────────────────────
-
-const SECTION_COLORS = [
-  '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
-  '#8b5cf6', '#0ea5e9', '#10b981', '#f97316', '#14b8a6',
-  '#a855f7', '#e11d48', '#0284c7', '#84cc16', '#d946ef',
-]
-
-function getSectionColor(sectionId: string): string {
-  let hash = 0
-  for (let i = 0; i < sectionId.length; i++) {
-    hash = sectionId.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return SECTION_COLORS[Math.abs(hash) % SECTION_COLORS.length]
-}
-
-function shortSectionName(name: string) {
-  const parts = name.split('_')
-  const last = parts[parts.length - 1] || name
-  const num = parts.find((p) => /^\d+$/.test(p)) || ''
-  return num ? `${num}${last}` : last
-}
 
 function extractSectionCode(str: string): string {
   if (!str) return ''
@@ -196,12 +181,6 @@ const daysBackRange = (n: number) => {
   return dates
 }
 
-
-const getPctColor = (pct: number) => {
-  if (pct >= 85) return '#10b981'
-  if (pct >= 75) return '#f59e0b'
-  return '#ef4444'
-}
 
 const formatDisplayDate = (d: string) => {
   const dt = new Date(d + 'T00:00:00')
@@ -1197,6 +1176,59 @@ const AdminAttendance: React.FC = () => {
     [customDates]
   )
 
+  // Props for the shared Sections Overview card (see ./SectionOverview). All
+  // values are derived exactly as the card previously computed them inline.
+  const adminSectionOverviewDetail = useMemo<SectionOverviewDetail | null>(() => {
+    if (!selectedSectionId) return null
+    const card = sections?.find((s) => s.id === selectedSectionId)
+    const roster = sectionRoster ?? { present: [], absent: [] }
+    const enrolledCount =
+      card?.student_count ??
+      (selectedSectionSummary?.total_students && selectedSectionSummary.total_students > 0 ? selectedSectionSummary.total_students : 0)
+    const sessionsCount =
+      selectedSectionSummary?.sessions_count && selectedSectionSummary.sessions_count > 0
+        ? selectedSectionSummary.sessions_count
+        : conductedSessions.length
+    const dashTotals = selectedSectionDashboardTotals
+    const presentCount = dashTotals ? dashTotals.present : roster.present.length
+    const absentCount = dashTotals ? dashTotals.absent : roster.absent.length
+    const accounted = presentCount + absentCount
+    const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
+    const studentsCount = dashTotals
+      ? dashTotals.total
+      : enrolledCount > 0
+        ? enrolledCount
+        : (selectedSectionSummary?.total_students ?? accounted)
+    return {
+      sectionLabel: card?.name ?? selectedSectionId,
+      presentCount,
+      absentCount,
+      studentsCount,
+      sessionsCount,
+      pct,
+      roster,
+    }
+  }, [
+    selectedSectionId,
+    sections,
+    selectedSectionSummary,
+    conductedSessions,
+    sectionRoster,
+    selectedSectionDashboardTotals,
+  ])
+
+  const adminFooterStats = useMemo<SectionOverviewFooterStat[] | null>(() => {
+    if (!summaryData || summaryData.sections.length === 0) return null
+    const tp = summaryData.sections.reduce((a, s) => a + s.present, 0)
+    const ta = summaryData.sections.reduce((a, s) => a + s.absent, 0)
+    return [
+      { label: 'Total Students', value: summaryData.total_students, color: 'text.primary' },
+      { label: 'Present', value: tp, color: '#10b981' },
+      { label: 'Absent', value: ta, color: '#ef4444' },
+      { label: 'Overall %', value: `${displayOverallPct.toFixed(1)}%`, color: getPctColor(displayOverallPct) },
+    ]
+  }, [summaryData, displayOverallPct])
+
   return (
     <Box
       component={motion.div}
@@ -1326,29 +1358,30 @@ const AdminAttendance: React.FC = () => {
       </Card>
 
       {/* ── Section-wise Attendance — Dashboard card layout ──────── */}
-      <Card
-        sx={{
-          borderRadius: 2.5,
-          boxShadow: 'none',
-          border: '1px solid',
-          borderColor: selectedSectionId ? brandTeal : border,
-          bgcolor: isDark ? '#121212' : '#ffffff',
-          transition: 'border-color 0.2s ease',
+      <SectionOverview
+        sections={sections ?? []}
+        sectionsByYear={sectionsByYear}
+        selectedSectionId={selectedSectionId}
+        hoveredSectionId={hoveredSectionId}
+        onSectionHover={setHoveredSectionId}
+        onSectionClick={(id) => {
+          setRosterTab('present')
+          setSelectedSectionId((prev) => (prev === id ? null : id))
         }}
-      >
-        {/* Card header */}
-        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-              Sections Overview
-            </Typography>
-            <Chip
-              label={`${sectionCount} sections`}
-              size="small"
-              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-            />
-          </Box>
-          {/* Date preset buttons */}
+        onNavigateSectionClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
+        detail={adminSectionOverviewDetail}
+        presetLabel={presetLabel}
+        detailLoading={summaryLoading || rosterLoading}
+        rosterTab={rosterTab}
+        onRosterTabChange={setRosterTab}
+        rollToStudentId={rollToStudentId}
+        onViewClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
+        loading={summaryLoading && !sections}
+        detailError={sessionsError && sectionsError}
+        noDateRange={!dateRange.length}
+        onOpenStudent={(studentId) => navigate(`/dashboard/academic/students/${studentId}`)}
+        footerStats={adminFooterStats}
+        headerExtra={
           <ButtonGroup size="small" variant="outlined">
             {PRESETS.map((p) => (
               <Button
@@ -1369,337 +1402,37 @@ const AdminAttendance: React.FC = () => {
               </Button>
             ))}
           </ButtonGroup>
-        </Box>
-
-        {/* Custom date summary — opens the calendar dialog */}
-        {preset === 'custom' && (
-          <Box sx={{ px: 2, py: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: isDark ? '#18181b' : '#fafafa' }}>
-            <Box sx={{ width: 26, height: 26, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Calendar size={14} />
-            </Box>
-            <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
-              {customDates.size === 0
-                ? 'No dates selected'
-                : customDates.size === 1
-                  ? formatDisplayDate(dateRange[0])
-                  : `${formatDisplayDate(dateRange[0])} — ${formatDisplayDate(dateRange[dateRange.length - 1])}`}
-            </Typography>
-            <Chip
-              label={`${customDates.size} day${customDates.size === 1 ? '' : 's'}`}
-              size="small"
-              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none' }}
-            />
-            <Button
-              size="small"
-              startIcon={<Calendar size={13} />}
-              onClick={() => setDatePickerOpen(true)}
-              sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
-            >
-              Choose Dates
-            </Button>
-          </Box>
-        )}
-
-        {/* Section cards grid — identical visual to Dashboard */}
-        <Box sx={{ p: 2 }}>
-          {summaryLoading && !sections ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
-          ) : !sections || sections.length === 0 ? (
-            <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
-              <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#71717a" />
+        }
+        headerBelow={
+          preset === 'custom' ? (
+            <Box sx={{ px: 2, py: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: isDark ? '#18181b' : '#fafafa' }}>
+              <Box sx={{ width: 26, height: 26, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Calendar size={14} />
               </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                No sections configured
+              <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
+                {customDates.size === 0
+                  ? 'No dates selected'
+                  : customDates.size === 1
+                    ? formatDisplayDate(dateRange[0])
+                    : `${formatDisplayDate(dateRange[0])} — ${formatDisplayDate(dateRange[dateRange.length - 1])}`}
               </Typography>
-            </Stack>
-          ) : (
-            <Stack spacing={2.5}>
-              {sectionsByYear.map(({ year, label, sections: yearSections }) => (
-                <Box key={year}>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary', mb: 1, display: 'block' }}>
-                    {label}
-                  </Typography>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 1 }}>
-                    {yearSections.map((section) => {
-                      const sectionColor = getSectionColor(section.id)
-                      const isHovered = hoveredSectionId === section.id
-                      const isSelected = selectedSectionId === section.id
-                      const isActive = isHovered || isSelected
-
-                      return (
-                        <Box
-                          key={section.id}
-                          onMouseEnter={() => setHoveredSectionId(section.id)}
-                          onMouseLeave={() => setHoveredSectionId(null)}
-                          onClick={() => {
-                            setRosterTab('present')
-                            setSelectedSectionId(selectedSectionId === section.id ? null : section.id)
-                          }}
-                          sx={{
-                            p: 1,
-                            borderRadius: 2,
-                            bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
-                            border: '1px solid',
-                            borderColor: isActive ? sectionColor : border,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                            '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
-                              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', lineHeight: 1.2 }}>
-                                {shortSectionName(section.name)}
-                              </Typography>
-                            </Box>
-                            <Box
-                              onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${section.id}`) }}
-                              sx={{
-                                width: 20, height: 20, borderRadius: 1,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: 'text.secondary',
-                                transition: 'all 0.15s',
-                                '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
-                              }}
-                            >
-                              <ArrowRight size={12} />
-                            </Box>
-                          </Box>
-
-                          <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                            <Users size={9} />
-                            {section.student_count}
-                          </Typography>
-                        </Box>
-                      )
-                    })}
-                  </Box>
-                </Box>
-              ))}
-            </Stack>
-          )}
-        </Box>
-
-        {/* ── Selected section detail panel ─────────────────── */}
-        {selectedSectionId && (
-          <Box
-            sx={{
-              borderTop: '1px solid', borderColor: alpha(brandTeal, 0.25),
-              bgcolor: isDark ? alpha(brandTeal, 0.04) : alpha(brandTeal, 0.02),
-              p: 2.5,
-            }}
-          >
-            {(() => {
-              const sectionColor = getSectionColor(selectedSectionId)
-              const sectionLabel = sections?.find((s) => s.id === selectedSectionId)?.name ?? selectedSectionId
-              const roster = sectionRoster ?? { present: [], absent: [] }
-
-              const sectionSummary = selectedSectionSummary
-              const enrolledCount =
-                sections?.find((s) => s.id === selectedSectionId)?.student_count ??
-                (sectionSummary?.total_students && sectionSummary.total_students > 0 ? sectionSummary.total_students : 0)
-
-              const sessionsCount =
-                sectionSummary?.sessions_count && sectionSummary.sessions_count > 0
-                  ? sectionSummary.sessions_count
-                  : conductedSessions.length
-
-              const dashTotals = selectedSectionDashboardTotals
-              // Present/Absent always come from the SELECTED section's own
-              // attended session (same section-to-attendance resolution as the
-              // Admin Dashboard). The union roster only fills in when the exact
-              // per-section mapping has nothing, so different sections can never
-              // show the same/stale values.
-              const presentCount = dashTotals ? dashTotals.present : roster.present.length
-              const absentCount = dashTotals ? dashTotals.absent : roster.absent.length
-
-              const accounted = presentCount + absentCount
-
-              const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
-              const studentsCount = dashTotals ? dashTotals.total : (enrolledCount > 0 ? enrolledCount : (sectionSummary?.total_students ?? accounted))
-              const detailLoading = summaryLoading || rosterLoading
-              const rosterList = rosterTab === 'present' ? roster.present : roster.absent
-
-              return (
-                <>
-                  {/* Detail header */}
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sectionColor }} />
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: sectionColor }}>
-                        {shortSectionName(sectionLabel)}
-                      </Typography>
-                      <Chip
-                        label={presetLabel}
-                        size="small"
-                        sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(sectionColor, 0.1), color: sectionColor, border: 'none' }}
-                      />
-                    </Box>
-                    <Button
-                      size="small" variant="text"
-                      onClick={() => navigate(`/dashboard/academic/classes/${selectedSectionId}`)}
-                      sx={{ textTransform: 'none', fontWeight: 700, color: sectionColor, fontSize: '0.78rem' }}
-                    >
-                      View class →
-                    </Button>
-                  </Box>
-
-                  {sessionsError && sectionsError ? (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                      Failed to load attendance for {shortSectionName(sectionLabel)}.
-                    </Alert>
-                  ) : !dateRange.length ? (
-                    <Alert severity="info" sx={{ borderRadius: 2 }}>
-                      Select a date range to view attendance for {shortSectionName(sectionLabel)}.
-                    </Alert>
-                  ) : detailLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                      <CircularProgress size={26} />
-                    </Box>
-                  ) : (
-                    <>
-                      {accounted === 0 && (
-                        <Box
-                          sx={{
-                            mb: 2, px: 1.5, py: 1.25, borderRadius: 2,
-                            display: 'flex', alignItems: 'center', gap: 1.5,
-                            bgcolor: alpha('#f59e0b', 0.08), border: '1px solid', borderColor: alpha('#f59e0b', 0.25),
-                          }}
-                        >
-                          <BarChart3 size={18} color="#f59e0b" />
-                          <Typography variant="body2" color="text.secondary">
-                            No attendance recorded for <strong>{shortSectionName(sectionLabel)}</strong> in the selected period.
-                          </Typography>
-                        </Box>
-                      )}
-                      {/* Stats row */}
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
-                        {[
-                          { label: 'Students', value: studentsCount, color: 'text.primary' },
-                          { label: 'Present', value: presentCount, color: '#10b981' },
-                          { label: 'Absent', value: absentCount, color: '#ef4444' },
-                          { label: 'Sessions', value: sessionsCount, color: '#6366f1' },
-                        ].map((item) => (
-                          <Box key={item.label} sx={{ minWidth: 64 }}>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', fontSize: '0.7rem' }}>
-                              {item.label}
-                            </Typography>
-                            <Typography variant="h6" sx={{ fontWeight: 800, color: item.color, lineHeight: 1.1, fontSize: '1.2rem' }}>
-                              {item.value}
-                            </Typography>
-                          </Box>
-                        ))}
-                      </Box>
-
-                      {/* Progress bar — real present-vs-absent rate */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                        <LinearProgress
-                          variant="determinate"
-                          value={Math.min(Math.round(pct), 100)}
-                          sx={{
-                            flex: 1, height: 8, borderRadius: 4,
-                            bgcolor: alpha(getPctColor(pct), 0.15),
-                            '& .MuiLinearProgress-bar': { bgcolor: getPctColor(pct), borderRadius: 4 },
-                          }}
-                        />
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: getPctColor(pct), minWidth: 40, textAlign: 'right' }}>
-                          {Math.round(pct)}%
-                        </Typography>
-                      </Box>
-
-                      {/* Present / Absent rosters */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                        <Tabs
-                          value={rosterTab}
-                          onChange={(_, v) => setRosterTab(v as 'present' | 'absent')}
-                          TabIndicatorProps={{ style: { backgroundColor: rosterTab === 'present' ? '#10b981' : '#ef4444', height: 2 } }}
-                          sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, fontSize: '0.72rem', fontWeight: 700, textTransform: 'none' } }}
-                        >
-                          <Tab value="present" label={`Present (${roster.present.length})`} sx={{ color: rosterTab === 'present' ? '#10b981 !important' : 'text.disabled', px: 0, mr: 2 }} />
-                          <Tab value="absent" label={`Absent (${roster.absent.length})`} sx={{ color: rosterTab === 'absent' ? '#ef4444 !important' : 'text.disabled', px: 0 }} />
-                        </Tabs>
-                      </Box>
-
-                      {rosterList.length === 0 ? (
-                        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', py: 2, textAlign: 'center' }}>
-                          No {rosterTab} students in this period.
-                        </Typography>
-                      ) : (
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
-                          {rosterList.map((roll) => {
-                            const isPresent = rosterTab === 'present'
-                            const pillColor = isPresent ? '#10b981' : '#ef4444'
-                            const studentId = rollToStudentId.get(roll.trim().toUpperCase())
-                            return (
-                              <Box
-                                key={roll}
-                                component={studentId ? 'button' : 'div'}
-                                type="button"
-                                onClick={studentId ? () => navigate(`/dashboard/academic/students/${studentId}`) : undefined}
-                                sx={{
-                                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                  py: 1.5, px: 1, borderRadius: 2, border: '1px solid',
-                                  borderColor: alpha(pillColor, 0.4),
-                                  bgcolor: alpha(pillColor, 0.08),
-                                  transition: 'all 0.15s ease',
-                                  cursor: studentId ? 'pointer' : 'default',
-                                  fontFamily: 'inherit',
-                                  '&:hover': studentId ? {
-                                    transform: 'translateY(-2px)',
-                                    boxShadow: `0 4px 12px ${alpha(pillColor, 0.2)}`,
-                                    borderColor: pillColor,
-                                    bgcolor: alpha(pillColor, 0.14),
-                                  } : {},
-                                }}
-                              >
-                                <Typography sx={{ fontWeight: 700, fontSize: '0.8rem', color: pillColor, fontFamily: 'monospace', lineHeight: 1.2, textAlign: 'center' }}>
-                                  {roll}
-                                </Typography>
-                              </Box>
-                            )
-                          })}
-                        </Box>
-                      )}
-                    </>
-                  )}
-                </>
-              )
-            })()}
-          </Box>
-        )}
-
-        {/* Overall summary footer (only when no section selected) */}
-        {!selectedSectionId && summaryData && summaryData.sections.length > 0 && (
-          <>
-            <Divider />
-            <Box sx={{ px: 2.5, py: 2, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-              {(() => {
-                // Present and Absent come from the same section-level records the cards display.
-                const tp = summaryData.sections.reduce((a, s) => a + s.present, 0)
-                const ta = summaryData.sections.reduce((a, s) => a + s.absent, 0)
-                // Total Students: institution-wide enrolled count from backend (e.g. 1040),
-                // independent of how many were recorded present/absent on the selected day.
-                const totalEnrolled = summaryData.total_students
-                // Overall %: matches the SAME data source and calculation that produces
-                // the 30-Day Attendance Trend graph (displayOverallPct).
-                return [
-                  { label: 'Total Students', value: totalEnrolled, color: 'text.primary' as const },
-                  { label: 'Present',        value: tp, color: '#10b981' },
-                  { label: 'Absent',         value: ta, color: '#ef4444' },
-                  { label: 'Overall %',      value: `${displayOverallPct.toFixed(1)}%`, color: getPctColor(displayOverallPct) },
-                ].map((item) => (
-                  <Box key={item.label}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', fontSize: '0.7rem' }}>{item.label}</Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: item.color, lineHeight: 1.2 }}>{item.value}</Typography>
-                  </Box>
-                ))
-              })()}
+              <Chip
+                label={`${customDates.size} day${customDates.size === 1 ? '' : 's'}`}
+                size="small"
+                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none' }}
+              />
+              <Button
+                size="small"
+                startIcon={<Calendar size={13} />}
+                onClick={() => setDatePickerOpen(true)}
+                sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
+              >
+                Choose Dates
+              </Button>
             </Box>
-          </>
-        )}
-      </Card>
+          ) : undefined
+        }
+      />
 
       {/* ── "Choose Date" calendar dialog ──────────────────────── */}
       <Dialog

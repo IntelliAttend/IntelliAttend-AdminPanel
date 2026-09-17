@@ -11,7 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from '@mui/material';
 import { useSessionDetail, useUpdateSessionAttendance } from '../../../hooks/useApi';
 import type { SessionAttendanceRecord } from '../../../hooks/useApi';
-import { formatDateIN, formatTimeIN } from '../../../shared/utils/date';
+import { formatSessionDateIN, formatClockTime, formatTimeIN } from '../../../shared/utils/date';
 
 const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
   ACTIVE: 'success',
@@ -104,7 +104,9 @@ const SessionDetail: React.FC = () => {
 
   const copyList = async (type: 'present' | 'absent' | 'all') => {
     if (!session) return;
-    const sessionDate = formatDateIN(session.started_at);
+    const sessionDate = formatSessionDateIN(session.created_at) === 'N/A'
+      ? formatSessionDateIN(session.started_at)
+      : formatSessionDateIN(session.created_at);
     const section = session.section_name || session.section_id;
 
     const lines = [section, sessionDate, ''];
@@ -229,6 +231,16 @@ const SessionDetail: React.FC = () => {
       : 0
     : 0;
 
+  // Session date using the SAME convention as the Faculty Sessions list: the
+  // record's created_at wall-clock date (started_at only as a fallback). This
+  // keeps Session Detail's date identical to the Faculty list row for the same
+  // session and never shifts it to the previous day via UTC/local conversion.
+  const sessionDisplayDate = (iso?: string | null): string => {
+    const created = formatSessionDateIN(session?.created_at ?? undefined);
+    if (created !== 'N/A') return created;
+    return formatSessionDateIN(iso ?? undefined);
+  };
+
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
@@ -317,38 +329,23 @@ const SessionDetail: React.FC = () => {
                   <InfoRow label="Building" value={session.room_building || '-'} />
                   <InfoRow label="Started At" value={
                     (() => {
-                      const parts: string[] = []
-                      if (session.started_at) {
-                        parts.push(`${formatDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`)
-                      }
-                      if (session.slot_start_time && session.started_at) {
-                        const [h, m] = session.slot_start_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`Scheduled: ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`)
-                      } else if (session.slot_start_time) {
-                        const [h, m] = session.slot_start_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`)
-                      }
-                      return parts.length ? parts.join(' → ') : '-'
+                      const sched = formatClockTime(session.slot_start_time)
+                      if (sched) return `${sessionDisplayDate(session.started_at)}, ${sched}`
+                      if (session.started_at) return `${formatSessionDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`
+                      return '-'
                     })()
                   } />
                   <InfoRow label="Ended At" value={
                     (() => {
-                      const parts: string[] = []
+                      const sched = formatClockTime(session.slot_end_time)
+                      if (sched) return `${sessionDisplayDate(session.ended_at)}, ${sched}`
                       if (session.ended_at) {
-                        parts.push(`${formatDateIN(session.ended_at)}, ${formatTimeIN(session.ended_at)}`)
+                        const date = formatSessionDateIN(session.ended_at)
+                        return date === 'N/A'
+                          ? formatTimeIN(session.ended_at)
+                          : `${date}, ${formatTimeIN(session.ended_at)}`
                       }
-                      if (session.slot_end_time && session.ended_at) {
-                        const [h, m] = session.slot_end_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`Scheduled: ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`)
-                      } else if (session.slot_end_time) {
-                        const [h, m] = session.slot_end_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`)
-                      }
-                      return parts.length ? parts.join(' → ') : '-'
+                      return '-'
                     })()
                   } />
                 </InfoTable>

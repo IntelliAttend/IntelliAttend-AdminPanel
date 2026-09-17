@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import {
   Box, Typography, Card, Chip, Table, TableBody, TableCell, TableContainer,
@@ -16,23 +16,9 @@ import {
   useFacultySessionHistory,
   useStartSession, useFacultyTimetable,
 } from '../hooks/useFaculty'
+import { getSessionId, toCanonicalSession } from '@features/sessions/lib/sessionIdentity'
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 import apiClient from '@config/apiClient'
-import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
-
-// ─── Section formatting ────────────────────────────────────────────────────────
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 5
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -58,6 +44,7 @@ const itemVariants = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 
 const FacultySessions = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPageState] = useState(() => {
     const p = parseInt(searchParams.get('page') || '0', 10)
@@ -67,7 +54,6 @@ const FacultySessions = () => {
     const r = parseInt(searchParams.get('rows') || '10', 10)
     return [10, 25, 50, 100].includes(r) ? r : 10
   })
-  const [selected, setSelected] = useState<any | null>(null)
   const [startOpen, setStartOpen] = useState(false)
   const [chosenSlot, setChosenSlot] = useState('')
   const [snack, setSnack] = useState<string | null>(null)
@@ -87,9 +73,10 @@ const FacultySessions = () => {
 
   const { data: apiData, isLoading } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
 
-  // Batch-fetch attendance summaries for each session on the current page
+  // Batch-fetch attendance summaries for each session on the current page,
+  // keyed by the real backend session ID (same identity Admin Sessions uses).
   const rawSessions: any[] = apiData?.sessions || []
-  const sessionIds = rawSessions.map((s: any) => s.id)
+  const sessionIds = rawSessions.map((s: any) => getSessionId(s))
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
       queryKey: ['faculty-attendance-summary', id],
@@ -100,6 +87,10 @@ const FacultySessions = () => {
       enabled: !!id,
       staleTime: 60_000,
     })),
+  })
+  const attendanceById = new Map<string, { present: number; absent: number; total_students: number } | null | undefined>()
+  sessionIds.forEach((id: string, idx: number) => {
+    if (id) attendanceById.set(id, attendanceResults[idx]?.data)
   })
 
   // Build timetable lookup to resolve subject_name (session history API doesn't return it)
@@ -114,18 +105,22 @@ const FacultySessions = () => {
     return map
   }, [timetable])
 
-  // Merge real attendance data from attendance-summary into sessions
-  const sessions: any[] = rawSessions.map((s: any, idx: number) => {
-    const key = `${s.course_code}__${s.section_id}`
+  // Merge real attendance data from attendance-summary into sessions.
+  // id is normalized from the real backend field (session_id ?? id) so every
+  // row resolves to the exact Admin Sessions record.
+  const sessions: any[] = rawSessions.map((s: any) => {
+    const canon = toCanonicalSession(s)
+    const key = `${canon.course_code}__${canon.section_id}`
     const timetableEntry = timetableLookup.get(key)
-    const att = attendanceResults[idx]?.data as any
+    const att = attendanceById.get(canon.id || getSessionId(s))
     return {
       ...s,
+      id: canon.id || s.id,
       present: att?.present ?? s.present_count ?? 0,
       absent: att?.absent ?? s.absent_count ?? 0,
       total: att?.total_students ?? s.total_count ?? 0,
-      subject_name: timetableEntry?.subject_name || s.course_code,
-      room_id: s.room_id ?? timetableEntry?.room_id ?? null,
+      subject_name: timetableEntry?.subject_name || canon.subject_name || s.course_code,
+      room_id: s.room_id ?? timetableEntry?.room_id ?? canon.room_id ?? null,
     }
   })
 
@@ -286,7 +281,7 @@ const FacultySessions = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.22, delay: idx * 0.04 }}
                     hover
-                    onClick={() => setSelected(s)}
+                    onClick={() => navigate(`/dashboard/faculty/sessions/${s.id}`)}
                     sx={{
                       cursor: 'pointer',
                       borderBottom: '1px solid', borderColor: isDark ? alpha('#fff', 0.06) : '#eef1f6',
@@ -390,7 +385,7 @@ const FacultySessions = () => {
                         <Button
                           size="small"
                           variant="outlined"
-                          onClick={(e) => { e.stopPropagation(); setSelected(s); }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/faculty/sessions/${s.id}`); }}
                           sx={{
                             fontWeight: 700, borderRadius: 2, fontSize: '0.72rem', textTransform: 'none', whiteSpace: 'nowrap',
                             borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0d9488', 0.3),
@@ -424,13 +419,6 @@ const FacultySessions = () => {
           />
         </TableContainer>
       </Box>
-
-      {/* ── Session Detail Dialog ───────────────────────────────────────────── */}
-      <FacultySessionDetailModal
-        open={!!selected}
-        sessionId={selected?.id || null}
-        onClose={() => setSelected(null)}
-      />
 
       {/* ── Start Session dialog ───────────────────────────────────────────── */}
       <Dialog open={startOpen} onClose={() => setStartOpen(false)} maxWidth="xs" fullWidth>
