@@ -1233,7 +1233,7 @@ const Reports: React.FC = () => {
                               <Card key={sectionData.section_id} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
                                 <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
                                   <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
-                                    {getShortSectionName(sectionData.section_id)}
+                                    {sectionData.section_id}
                                   </Typography>
                                   <Chip label={`${sectionData.students.length} students`} size="small"
                                     sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
