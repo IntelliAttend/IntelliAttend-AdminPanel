@@ -113,6 +113,8 @@ const Reports: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
+  const [allSectionDetails, setAllSectionDetails] = useState<StudentDetailsResponse[]>([])
+  const [loadingExcelDetails, setLoadingExcelDetails] = useState(false)
   const [previewSection, setPreviewSection] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -369,12 +371,42 @@ const Reports: React.FC = () => {
     }
   }
 
+  const loadAllSectionDetails = useCallback(async () => {
+    if (selectedSections.length === 0 || allSelectedDates.length === 0) return
+    setLoadingExcelDetails(true)
+    try {
+      const sorted = allSelectedDates
+      const startDate = sorted[0]
+      const endDate = sorted[sorted.length - 1]
+      const results = await Promise.all(
+        selectedSections.map(async (sectionId) => {
+          const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+            params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
+          })
+          return res.data as StudentDetailsResponse
+        }),
+      )
+      setAllSectionDetails(results)
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to load student details')
+    } finally {
+      setLoadingExcelDetails(false)
+    }
+  }, [selectedSections, allSelectedDates, studentFilter])
+
+  useEffect(() => {
+    if (generated && previewFormat === 'excel') {
+      loadAllSectionDetails()
+    }
+  }, [generated, previewFormat, loadAllSectionDetails])
+
   const loadPreview = useCallback(async () => {
     if (selectedSections.length === 0) { setError('Select at least one section'); return }
     if (allSelectedDates.length === 0) { setError('Select at least one date'); return }
     setLoadingPreview(true)
     setError('')
     setStudentDetails(null)
+    setAllSectionDetails([])
     setPreviewSection('')
     setInlinePdfUrl('')
     try {
@@ -1185,52 +1217,97 @@ const Reports: React.FC = () => {
                           </Box>
                         )
                       ) : (
-                        <Box sx={{ overflow: 'auto', maxHeight: 560 }}>
-                          <TableContainer>
-                            <Table size="small" sx={{ '& .MuiTableCell-root': { border: `1px solid ${border}`, py: 0.6, px: 1.5 } }}>
-                              <TableHead>
-                                <TableRow>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 36, textAlign: 'center' }}>#</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 100 }}>Section</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 72, textAlign: 'center' }}>Date</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Enrolled</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Present</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Absent</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 64, textAlign: 'center' }}>Att %</TableCell>
-                                </TableRow>
-                              </TableHead>
-                              <TableBody>
-                                {individualSummaries.flatMap((day, dayIdx) => {
-                                  const daySecs = day.sections.filter((s) => selectedSections.includes(s.section_id))
-                                  return daySecs.map((sec, secIdx) => {
-                                    const nr = sec.recorded === false
-                                    return (
-                                      <TableRow key={`${day.date}-${sec.section_id}`} sx={{ '&:nth-of-type(odd)': { bgcolor: alpha('#000', 0.01) } }}>
-                                        <TableCell sx={{ fontSize: '0.7rem', textAlign: 'center', color: 'text.secondary' }}>{dayIdx * daySecs.length + secIdx + 1}</TableCell>
-                                        <TableCell sx={{ fontSize: '0.72rem', fontWeight: 600 }}>{sec.section_name}</TableCell>
-                                        <TableCell sx={{ fontSize: '0.68rem', textAlign: 'center', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                                          {new Date(day.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-                                        </TableCell>
-                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center' }}>{sec.total_students}</TableCell>
-                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', color: !nr && sec.present > 0 ? '#10b981' : 'text.secondary', fontWeight: !nr && sec.present > 0 ? 600 : 400 }}>{nr ? '\u2014' : sec.present}</TableCell>
-                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', color: !nr && sec.absent > 0 ? '#ef4444' : 'text.secondary', fontWeight: !nr && sec.absent > 0 ? 600 : 400 }}>{nr ? '\u2014' : sec.absent}</TableCell>
-                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', fontWeight: 700, color: nr ? 'text.secondary' : getPctColor(sec.percentage) }}>
-                                          {nr ? 'N/R' : `${sec.percentage.toFixed(1)}%`}
-                                        </TableCell>
+                        loadingExcelDetails ? (
+                          <Box sx={{ p: 6, textAlign: 'center' }}>
+                            <CircularProgress size={28} />
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: '0.82rem' }}>Loading student details…</Typography>
+                          </Box>
+                        ) : allSectionDetails.length === 0 ? (
+                          <Box sx={{ p: 6, textAlign: 'center' }}>
+                            <Table2 size={32} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
+                            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>No student data available</Typography>
+                          </Box>
+                        ) : (
+                          <Box sx={{ overflow: 'auto', maxHeight: 560, display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
+                            {allSectionDetails.map((sectionData) => (
+                              <Card key={sectionData.section_id} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
+                                <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
+                                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
+                                    {getShortSectionName(sectionData.section_id)}
+                                  </Typography>
+                                  <Chip label={`${sectionData.students.length} students`} size="small"
+                                    sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+                                </Box>
+                                <TableContainer sx={{ maxHeight: 400 }}>
+                                  <Table stickyHeader size="small">
+                                    <TableHead>
+                                      <TableRow>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', width: 30, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>#</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Roll</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Name</TableCell>
+                                        {sectionData.dates.map((d) => (
+                                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.62rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 30, p: 0.5, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>
+                                            {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
+                                          </TableCell>
+                                        ))}
+                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
+                                        {sectionData.dates.length > 1 && (
+                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>
+                                        )}
                                       </TableRow>
-                                    )
+                                    </TableHead>
+                                    <TableBody>
+                                      {sectionData.students.map((s, idx) => (
+                                        <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 }, '&:hover': { bgcolor: alpha(brandTeal, 0.02) } }}>
+                                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.68rem', py: 0.75 }}>{idx + 1}</TableCell>
+                                          <TableCell sx={{ fontWeight: 600, fontSize: '0.7rem', fontFamily: '"SF Mono", "Fira Code", monospace', whiteSpace: 'nowrap', py: 0.75 }}>{s.roll}</TableCell>
+                                          <TableCell sx={{ fontWeight: 500, fontSize: '0.72rem', whiteSpace: 'nowrap', py: 0.75 }}>{s.name}</TableCell>
+                                          {sectionData.dates.map((d) => (
+                                            <TableCell key={d} sx={{ textAlign: 'center', p: 0.5, py: 0.75 }}>
+                                              {s.daily[d] === 'present' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#10b981', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><CheckCircle2 size={12} color="#10b981" /></Box>
+                                                : s.daily[d] === 'absent' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><UserX size={12} color="#ef4444" /></Box>
+                                                : <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>-</Typography>}
+                                            </TableCell>
+                                          ))}
+                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', py: 0.75 }}>{s.present_days}</TableCell>
+                                          {sectionData.dates.length > 1 && (
+                                            <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage), py: 0.75 }}>{s.percentage}%</TableCell>
+                                          )}
+                                        </TableRow>
+                                      ))}
+                                    </TableBody>
+                                  </Table>
+                                </TableContainer>
+                              </Card>
+                            ))}
+                          </Box>
+                        )
+                      )}
+                      {previewFormat === 'excel' && allSectionDetails.length > 0 && (
+                        <Box sx={{ px: 2.5, py: 1.5, borderTop: `1px solid ${border}` }}>
+                          <Button
+                            variant="contained" size="small"
+                            onClick={() => {
+                              const sorted = allSelectedDates
+                              const startDate = sorted[0]
+                              const endDate = sorted[sorted.length - 1]
+                              Promise.all(
+                                selectedSections.map(async (sectionId) => {
+                                  const res = await apiClient.get('/api/v2/admin/reports/student-details', {
+                                    params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
                                   })
-                                })}
-                                <TableRow sx={{ bgcolor: alpha(brandTeal, 0.04) }}>
-                                  <TableCell colSpan={3} sx={{ fontWeight: 700, fontSize: '0.72rem', color: brandTeal }}>TOTAL</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center' }}>{filteredTotal.total}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: '#10b981' }}>{filteredTotal.present}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: '#ef4444' }}>{filteredTotal.total - filteredTotal.present}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: getPctColor(parseFloat(filteredTotal.pct)) }}>{filteredTotal.pct}%</TableCell>
-                                </TableRow>
-                              </TableBody>
-                            </Table>
-                          </TableContainer>
+                                  return res.data as SectionExcelData
+                                }),
+                              ).then((details) => {
+                                if (details.length === 1) generateStyledExcel(details[0], studentFilter)
+                                else generateMultiSectionExcel(details, studentFilter)
+                              }).catch(console.error)
+                            }}
+                            startIcon={<Download size={14} />}
+                            sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
+                          >
+                            Download Excel
+                          </Button>
                         </Box>
                       )}
                     </Card>
