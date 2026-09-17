@@ -1190,36 +1190,43 @@ const Reports: React.FC = () => {
                             <Table size="small" sx={{ '& .MuiTableCell-root': { border: `1px solid ${border}`, py: 0.6, px: 1.5 } }}>
                               <TableHead>
                                 <TableRow>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 40, textAlign: 'center' }}>#</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 120 }}>Section</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 70, textAlign: 'center' }}>Enrolled</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 70, textAlign: 'center' }}>Present</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 70, textAlign: 'center' }}>Absent</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 80, textAlign: 'center' }}>Attendance %</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 36, textAlign: 'center' }}>#</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 100 }}>Section</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 72, textAlign: 'center' }}>Date</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Enrolled</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Present</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 56, textAlign: 'center' }}>Absent</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem', bgcolor: alpha(brandTeal, 0.08), color: brandTeal, minWidth: 64, textAlign: 'center' }}>Att %</TableCell>
                                 </TableRow>
                               </TableHead>
                               <TableBody>
-                                {filteredSections.map((sec, idx) => {
-                                  const nr = sec.recorded === false
-                                  return (
-                                    <TableRow key={sec.section_id} sx={{ '&:nth-of-type(odd)': { bgcolor: alpha('#000', 0.01) } }}>
-                                      <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', color: 'text.secondary' }}>{idx + 1}</TableCell>
-                                      <TableCell sx={{ fontSize: '0.74rem', fontWeight: 600 }}>{sec.section_name}</TableCell>
-                                      <TableCell sx={{ fontSize: '0.74rem', textAlign: 'center' }}>{sec.total_students}</TableCell>
-                                      <TableCell sx={{ fontSize: '0.74rem', textAlign: 'center', color: !nr && sec.present > 0 ? '#10b981' : 'text.secondary', fontWeight: !nr && sec.present > 0 ? 600 : 400 }}>{nr ? '—' : sec.present}</TableCell>
-                                      <TableCell sx={{ fontSize: '0.74rem', textAlign: 'center', color: !nr && sec.absent > 0 ? '#ef4444' : 'text.secondary', fontWeight: !nr && sec.absent > 0 ? 600 : 400 }}>{nr ? '—' : sec.absent}</TableCell>
-                                      <TableCell sx={{ fontSize: '0.74rem', textAlign: 'center', fontWeight: 700, color: nr ? 'text.secondary' : getPctColor(sec.percentage) }}>
-                                        {nr ? 'Not Recorded' : `${sec.percentage.toFixed(1)}%`}
-                                      </TableCell>
-                                    </TableRow>
-                                  )
+                                {individualSummaries.flatMap((day, dayIdx) => {
+                                  const daySecs = day.sections.filter((s) => selectedSections.includes(s.section_id))
+                                  return daySecs.map((sec, secIdx) => {
+                                    const nr = sec.recorded === false
+                                    return (
+                                      <TableRow key={`${day.date}-${sec.section_id}`} sx={{ '&:nth-of-type(odd)': { bgcolor: alpha('#000', 0.01) } }}>
+                                        <TableCell sx={{ fontSize: '0.7rem', textAlign: 'center', color: 'text.secondary' }}>{dayIdx * daySecs.length + secIdx + 1}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.72rem', fontWeight: 600 }}>{sec.section_name}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.68rem', textAlign: 'center', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                                          {new Date(day.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                                        </TableCell>
+                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center' }}>{sec.total_students}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', color: !nr && sec.present > 0 ? '#10b981' : 'text.secondary', fontWeight: !nr && sec.present > 0 ? 600 : 400 }}>{nr ? '\u2014' : sec.present}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', color: !nr && sec.absent > 0 ? '#ef4444' : 'text.secondary', fontWeight: !nr && sec.absent > 0 ? 600 : 400 }}>{nr ? '\u2014' : sec.absent}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.72rem', textAlign: 'center', fontWeight: 700, color: nr ? 'text.secondary' : getPctColor(sec.percentage) }}>
+                                          {nr ? 'N/R' : `${sec.percentage.toFixed(1)}%`}
+                                        </TableCell>
+                                      </TableRow>
+                                    )
+                                  })
                                 })}
                                 <TableRow sx={{ bgcolor: alpha(brandTeal, 0.04) }}>
-                                  <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.74rem', color: brandTeal }}>TOTAL</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', textAlign: 'center' }}>{filteredTotal.total}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', textAlign: 'center', color: '#10b981' }}>{filteredTotal.present}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', textAlign: 'center', color: '#ef4444' }}>{filteredTotal.total - filteredTotal.present}</TableCell>
-                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', textAlign: 'center', color: getPctColor(parseFloat(filteredTotal.pct)) }}>{filteredTotal.pct}%</TableCell>
+                                  <TableCell colSpan={3} sx={{ fontWeight: 700, fontSize: '0.72rem', color: brandTeal }}>TOTAL</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center' }}>{filteredTotal.total}</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: '#10b981' }}>{filteredTotal.present}</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: '#ef4444' }}>{filteredTotal.total - filteredTotal.present}</TableCell>
+                                  <TableCell sx={{ fontWeight: 700, fontSize: '0.72rem', textAlign: 'center', color: getPctColor(parseFloat(filteredTotal.pct)) }}>{filteredTotal.pct}%</TableCell>
                                 </TableRow>
                               </TableBody>
                             </Table>
