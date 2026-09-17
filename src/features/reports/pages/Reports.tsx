@@ -20,7 +20,7 @@ import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../utils/generatePdf'
 import { generateDetailedAttendancePdf } from '../utils/pdf/detailedPdf'
 import { generateStyledExcel, generateMultiSectionExcel, type SectionExcelData } from '../utils/excel/generateExcel'
-import { PdfHoverPreview } from '../components/PdfHoverPreview'
+
 
 interface DailySummary {
   date: string
@@ -928,18 +928,12 @@ const Reports: React.FC = () => {
                       </Tooltip>
                       {reportType === 'summary' ? (
                         <>
-                          <PdfHoverPreview
-                            buildUrl={() => generateAttendancePdf(individualSummaries, { preview: true })}
-                            cacheKey={`summary-${individualSummaries.map((d) => d.date).join('|')}`}
-                            label="PDF Report — Overview"
-                          >
-                            <Button variant="contained" size="small" onClick={() => {
-                              generateAttendancePdf(individualSummaries).catch(console.error)
-                            }}
-                              sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
-                              PDF Report
-                            </Button>
-                          </PdfHoverPreview>
+                          <Button variant="contained" size="small" onClick={() => {
+                            generateAttendancePdf(individualSummaries).catch(console.error)
+                          }}
+                            sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.76rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                            PDF Report
+                          </Button>
                           <Button variant="outlined" size="small"
                             onClick={handleDownload}
                             disabled={downloading || selectedSections.length === 0}
@@ -949,15 +943,6 @@ const Reports: React.FC = () => {
                         </>
                       ) : (
                         <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
-                          <PdfHoverPreview
-                            buildUrl={async () => {
-                              const data = buildDetailedData()
-                              if (!data) return
-                              return generateDetailedAttendancePdf(data, { preview: true })
-                            }}
-                            cacheKey={`detail-${previewSection}`}
-                            label="PDF Dossier — Overview"
-                          >
                           <Button variant="contained" size="small"
                             disabled={!studentDetails}
                             onClick={() => {
@@ -969,7 +954,6 @@ const Reports: React.FC = () => {
                             sx={{ flex: 1, borderRadius: 1.5, py: 0.7, fontWeight: 600, fontSize: '0.72rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}>
                             <FileText size={12} style={{ marginRight: 4 }} /> PDF Dossier
                           </Button>
-                          </PdfHoverPreview>
                           <Button variant="outlined" size="small"
                             onClick={handleDownload}
                             disabled={downloading || selectedSections.length === 0}
