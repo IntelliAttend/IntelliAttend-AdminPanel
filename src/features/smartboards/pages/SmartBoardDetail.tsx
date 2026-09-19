@@ -37,7 +37,7 @@ const SmartBoardDetail: React.FC = () => {
   const deleteBoardMutation = useDeleteSmartBoard();
   const resetBoardMutation = useResetSmartBoard();
   const toggleStatusMutation = useToggleSmartBoardStatus();
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' | 'warning' } | null>(null);
   const [powerDialog, setPowerDialog] = useState<{
     open: boolean;
     command: 'shutdown' | 'restart';
