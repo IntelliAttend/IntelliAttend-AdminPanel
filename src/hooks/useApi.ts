@@ -654,7 +654,7 @@ export const useDeleteSmartBoard = () => {
       const { data } = await apiClient.delete(`/api/v2/admin/smartboards/${boardId}`, {
         params: { hard },
       });
-      return data as { success: boolean; board_id: string; hard: boolean };
+      return data as { status: string; board_id: string };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
@@ -673,6 +673,7 @@ export const useResetSmartBoard = () => {
         new_temporary_password: string;
         device_name: string | null;
         room_id: string | null;
+        firebase_warning?: string;
       };
     },
     onSuccess: () => {
