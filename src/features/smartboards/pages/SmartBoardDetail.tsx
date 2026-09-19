@@ -178,7 +178,11 @@ const SmartBoardDetail: React.FC = () => {
     resetBoardMutation.mutate(board.board_id, {
       onSuccess: (data) => {
         setResetCredentials(data);
-        setSnackbar({ message: 'SmartBoard credentials reset. New password generated.', severity: 'success' });
+        if (data.firebase_warning) {
+          setSnackbar({ message: `Credentials reset. Firebase warning: ${data.firebase_warning}`, severity: 'warning' });
+        } else {
+          setSnackbar({ message: 'SmartBoard credentials reset. New password generated.', severity: 'success' });
+        }
       },
       onError: (err: any) => setSnackbar({ message: err?.response?.data?.detail || 'Failed to reset SmartBoard', severity: 'error' }),
     });
