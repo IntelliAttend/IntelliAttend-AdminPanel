@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import {
-  Box, Typography, Card, CardContent, Stack, Chip,
+  Box, Typography, Card, CardContent, Stack,
   CircularProgress, alpha, useTheme, Button, ButtonGroup,
   Dialog, DialogTitle, DialogContent, IconButton,
 } from '@mui/material'
@@ -89,28 +89,6 @@ interface DefaulterRow {
 
 // ─── Helpers (mirrors Dashboard.tsx) ─────────────────────────────────────────
 
-function extractSectionCode(str: string): string {
-  if (!str) return ''
-  const m = str.match(/(\d+)\s*[-_]?\s*([A-Za-z]+)/)
-  if (m) {
-    return `${m[1]}${m[2]}`.toLowerCase()
-  }
-  return str.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-function extractDepartment(str: string): string | null {
-  if (!str) return null
-  const cleaned = str.toLowerCase()
-  const depts = ['cse', 'aiml', 'ece', 'eee', 'mech', 'civil', 'it', 'ds']
-  for (const dept of depts) {
-    const regex = new RegExp(`(^|[_-]|\\b)${dept}([_-]|\\b)`)
-    if (regex.test(cleaned)) {
-      return dept
-    }
-  }
-  return null
-}
-
 const toLocalDate = (d: Date) => {
   const y = d.getFullYear()
   const mo = String(d.getMonth() + 1).padStart(2, '0')
@@ -189,7 +167,7 @@ const formatDisplayDate = (d: string) => {
 
 // ─── Preset types ─────────────────────────────────────────────────────────────
 
-type Preset = 'today' | 'yesterday' | '7d' | 'custom'
+type Preset = 'today' | 'yesterday' | 'custom'
 const PRESETS: { key: Preset; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
@@ -267,8 +245,9 @@ const AdminAttendance: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const [preset, setPreset] = useState<Preset>('today')
-  // Custom "Choose Date" selection (single date or range, chosen in a calendar dialog)
-  const [customDates, setCustomDates] = useState<Set<string>>(new Set())
+  // Custom "Choose Date" selection — always a SINGLE IST date (YYYY-MM-DD) or
+  // null when none picked; matches the Dashboard → Sections Overview picker.
+  const [customDate, setCustomDate] = useState<string | null>(null)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   // Selected section id for card highlight + detail panel
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
@@ -280,18 +259,15 @@ const AdminAttendance: React.FC = () => {
   const dateRange = useMemo<string[]>(() => {
     if (preset === 'today') return [todayStr()]
     if (preset === 'yesterday') return [yesterdayStr()]
-    if (preset === '7d')   return daysBackRange(7)
-    if (preset === 'custom') return Array.from(customDates).sort()
+    if (preset === 'custom') return customDate ? [customDate] : []
     return []
-  }, [preset, customDates])
+  }, [preset, customDate])
 
   const presetLabel = useMemo(() => {
     if (preset !== 'custom' || !dateRange.length) {
       return PRESETS.find((p) => p.key === preset)?.label ?? ''
     }
-    return dateRange.length === 1
-      ? formatDisplayDate(dateRange[0])
-      : `${formatDisplayDate(dateRange[0])} – ${formatDisplayDate(dateRange[dateRange.length - 1])}`
+    return formatDisplayDate(dateRange[0])
   }, [preset, dateRange])
 
   const { data: sections } = useSections()
@@ -659,33 +635,21 @@ const AdminAttendance: React.FC = () => {
 
   // Resolve the backend daily-summary row for the selected section. Section
   // identifiers are not always consistent across sources (some report rows are
-  // keyed by the internal id, others by the display name), so match against
-  // BOTH the card id and the card name.
+  // keyed by the internal id, others by the section name), so match against BOTH
+  // — but only as EXACT identifiers, exactly like the Admin Dashboard resolves
+  // a section. Short names, cleaned strings, or code guesses are display-label
+  // logic and can resolve a DIFFERENT section's row, which would feed that
+  // section's counts back into the selected section.
   const selectedSectionSummary = useMemo(() => {
     if (!summaryData || !selectedSectionId) return undefined
     const card = sections?.find((s) => s.id === selectedSectionId)
     const cardId = (selectedSectionId || '').trim().toLowerCase()
     const cardName = ((card?.name || '') || '').trim().toLowerCase()
-    const cardShort = (card?.name ? shortSectionName(card.name) : '').trim().toLowerCase()
-    const clean = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const cardClean = clean(card?.name || '')
-    const cardShortClean = clean(cardShort)
 
     return summaryData.sections.find((s) => {
       const sid = (s.section_id || '').trim().toLowerCase()
       const sname = (s.section_name || '').trim().toLowerCase()
-      const sShort = shortSectionName(s.section_name || s.section_id || '').trim().toLowerCase()
-      const sidClean = clean(sid)
-      const snameClean = clean(sname)
-      const sShortClean = clean(sShort)
-
-      return (
-        (cardId && (sid === cardId || sname === cardId)) ||
-        (cardName && (sname === cardName || sid === cardName)) ||
-        (cardShort && (sname === cardShort || sid === cardShort || sShort === cardShort)) ||
-        (cardClean && (snameClean === cardClean || sidClean === cardClean)) ||
-        (cardShortClean && (snameClean === cardShortClean || sidClean === cardShortClean || sShortClean === cardShortClean))
-      )
+      return sid === cardId || sname === cardId || (cardName && (sname === cardName || sid === cardName))
     })
   }, [summaryData, selectedSectionId, sections])
 
@@ -731,69 +695,30 @@ const AdminAttendance: React.FC = () => {
     return Array.from(map.values())
   }, [sectionSessions, reportSectionSessions, allAdminSessions])
 
-  // Filter to conducted sessions within the selected dates.
-  // CRITICAL: explicitly guard that the session belongs to the selected section
-  // (the sessions API may return all sessions when section_id filtering is not
-  // supported server-side, which would contaminate pills with students from
-  // other sections). Also use a soft date check — only reject when we can
-  // parse a date AND it falls outside the selected set; sessions with no
-  // parseable timestamp are kept because the backend date_from/date_to already
-  // scoped them.
+  // Conducted sessions FOR THE SELECTED SECTION within the selected dates,
+  // using the EXACT criteria the Admin Dashboard's Sections Overview uses
+  // (its `dateConductedSessions`): the session must carry the section's real
+  // identifier, its status must be conducted, and the IST calendar date of its
+  // `started_at` (`created_at` fallback) must lie inside the selected dates.
+  // No short names, cleaned labels, or code/department guessing — a section
+  // with no conducted session on the selected date yields an EMPTY list, so it
+  // can never surface another section's or another day's attendance.
   const conductedSessions = useMemo(() => {
     if (!selectedSectionId) return []
     const card = sections?.find((s) => s.id === selectedSectionId)
-    const cardId = (selectedSectionId || '').trim().toLowerCase()
-    const cardName = ((card?.name || '') || '').trim().toLowerCase()
-    const cardShort = (card?.name ? shortSectionName(card.name) : '').trim().toLowerCase()
-    const repId = (reportSectionId || '').trim().toLowerCase()
-    const repShort = (reportSectionId ? shortSectionName(reportSectionId) : '').trim().toLowerCase()
-    const summarySecName = (selectedSectionSummary?.section_name || '').trim().toLowerCase()
-    const summaryShort = (selectedSectionSummary?.section_name ? shortSectionName(selectedSectionSummary.section_name) : '').trim().toLowerCase()
-
-    const clean = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const targetSet = new Set([cardId, cardName, cardShort, repId, repShort, summarySecName, summaryShort].filter(Boolean))
-    const cleanTargetSet = new Set(Array.from(targetSet).map(clean).filter(Boolean))
-
-    const cardCode = extractSectionCode(card?.name || '') || extractSectionCode(selectedSectionId)
-    const cardDept = ((card as any)?.department || '').toLowerCase() || extractDepartment(card?.name || '') || extractDepartment(selectedSectionId)
+    const sectionIds = new Set([selectedSectionId, reportSectionId].filter(Boolean))
+    const sectionNames = new Set([card?.name, selectedSectionSummary?.section_name].filter(Boolean))
+    const isConducted = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
 
     return (combinedSectionSessions ?? []).filter((s) => {
-      // Section guard: must belong to the selected section
-      const sid = (s.section_id || '').trim().toLowerCase()
-      const sname = (s.section_name || '').trim().toLowerCase()
-      const sShort = shortSectionName(s.section_name || s.section_id || '').trim().toLowerCase()
-      const sidClean = clean(sid)
-      const snameClean = clean(sname)
-
-      let matches =
-        (sid && targetSet.has(sid)) ||
-        (sname && targetSet.has(sname)) ||
-        (sShort && (sShort === cardShort || (summaryShort && sShort === summaryShort) || (repShort && sShort === repShort) || targetSet.has(sShort))) ||
-        (sidClean && cleanTargetSet.has(sidClean)) ||
-        (snameClean && cleanTargetSet.has(snameClean))
-
-      if (!matches && cardCode) {
-        const sessionCode = extractSectionCode(s.section_name || '') || extractSectionCode(s.section_id || '')
-        if (sessionCode && sessionCode === cardCode) {
-          const sessionDept = ((s as any)?.department || '').toLowerCase() || extractDepartment(s.section_name || '') || extractDepartment(s.section_id || '')
-          if (!cardDept || !sessionDept || cardDept === sessionDept) {
-            matches = true
-          }
-        }
-      }
-
-      if (!matches) return false
-
-      const st = (s.status || '').toLowerCase()
-      if (st === 'cancelled') return false
-      // Soft date check: only reject when we can parse an actual conduct/start date
-      // AND it is outside the selected set. Do not use created_at to reject sessions.
-      const d =
-        toSessionDate(s.started_at) ||
-        toSessionDate((s as any).ended_at) ||
-        toSessionDate(s.slot_start_time)
-      if (d && !selectedDates.has(d)) return false
-      return true
+      // Section guard — exact real identifiers only (never display labels).
+      if (!sectionIds.has((s.section_id || '').trim()) && !sectionNames.has((s.section_name || '').trim())) return false
+      if (!isConducted(s.status || '')) return false
+      // Date guard — the Dashboard's convention: IST date of started_at /
+      // created_at must be inside the selected set. Strict: sessions whose date
+      // cannot be resolved are excluded rather than kept.
+      const d = toSessionDate(s.started_at || s.created_at)
+      return !!d && selectedDates.has(d)
     })
   }, [
     combinedSectionSessions,
@@ -874,10 +799,24 @@ const AdminAttendance: React.FC = () => {
     })
   }, [conductedSessions, dateTo, dateFrom])
 
-  // Candidate sessions ordered from newest to oldest for the selected section and date
+  // Candidate sessions ordered from newest to oldest for the selected section and date.
+  // ONLY sessions that are genuinely CONDUCTED and whose session date is confirmed
+  // within the selected dates qualify as attendance sources: a scheduled/placeholder
+  // session, or a session with no parseable date, is never treated as
+  // conducted-in-range — so a section with no conducted session on the selected
+  // date contributes zero attendance (no fallback to another day).
+  const conductedInRangeSessions = useMemo(() => {
+    const isConductedStatus = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
+    return sortedConductedSessions.filter((s) => {
+      if (!isConductedStatus(s.status || '')) return false
+      const d = toSessionDate(s.started_at || s.created_at)
+      return !!d && selectedDates.has(d)
+    })
+  }, [sortedConductedSessions, selectedDates])
+
   const candidateSessionIds = useMemo(() => {
-    return sortedConductedSessions.map((s) => s.id).filter(Boolean)
-  }, [sortedConductedSessions])
+    return conductedInRangeSessions.map((s) => s.id).filter(Boolean)
+  }, [conductedInRangeSessions])
 
   // Fetch ALL conducted sessions for the selected section/date and aggregate
   // their attendance_records. Uses cache-first (queryClient.getQueryData) and
@@ -892,7 +831,7 @@ const AdminAttendance: React.FC = () => {
     queryFn: async () => {
       // Collect session details for every candidate session (cache-first).
       const allDetails: SessionDetailResponse[] = []
-      for (const s of sortedConductedSessions) {
+      for (const s of conductedInRangeSessions) {
         try {
           const cached = queryClient.getQueryData<SessionDetailResponse>(['admin', 'session', s.id])
           if (cached) {
@@ -1030,23 +969,21 @@ const AdminAttendance: React.FC = () => {
   // own section identifier). Keys are the exact section_id and exact
   // section_name — never display labels, wildcards, or short names — so each
   // section resolves independently and can never surface another section's data.
+  // Only sessions conducted within the selected date range are recorded: a
+  // section with no conducted session in the range resolves to nothing, so a
+  // selected section never falls back to a previous day's attendance.
   // Built from the SAME ['admin','sessions',200,0] cache the Dashboard reads and
   // augmented with the page's already-loaded full session list for long ranges.
   const sectionLatestRecorded = useMemo(() => {
-    const map = new Map<string, { inRange?: SessionRecord; overall?: SessionRecord }>()
+    const map = new Map<string, SessionRecord>()
     const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
     const isConducted = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
     const push = (key: string, s: SessionRecord) => {
       if (!key) return
-      let entry = map.get(key)
-      if (!entry) {
-        entry = {}
-        map.set(key, entry)
-      }
-      if (!entry.overall || tsOf(s) > tsOf(entry.overall)) entry.overall = s
-      const d = toSessionDate(s.started_at) || toSessionDate((s as any).ended_at) || toSessionDate(s.slot_start_time)
+      const d = toSessionDate(s.started_at || s.created_at)
       if (d && selectedDates.has(d)) {
-        if (!entry.inRange || tsOf(s) > tsOf(entry.inRange)) entry.inRange = s
+        const entry = map.get(key)
+        if (!entry || tsOf(s) > tsOf(entry)) map.set(key, s)
       }
     }
     const index = (list: SessionRecord[]) => {
@@ -1066,10 +1003,9 @@ const AdminAttendance: React.FC = () => {
 
   // The selected section's OWN attendance, resolved through its real identifiers
   // (the card id, the reports' section id, and the exact registered names)
-  // against the per-section mapping above. Within-range conducted sessions win;
-  // when the selected period has not started/recorded anything, the latest
-  // recorded session for THAT SAME section is used — never a global figure,
-  // never another section's value.
+  // against the per-section mapping above. Only a conducted session WITHIN the
+  // selected date range is shown for the section — never a previous day's
+  // recorded session when the selected period has none.
   const selectedSectionDashboardTotals = useMemo(() => {
     if (!selectedSectionId) return null
     const card = sections?.find((s) => s.id === selectedSectionId)
@@ -1081,18 +1017,17 @@ const AdminAttendance: React.FC = () => {
         (selectedSectionSummary?.section_name || '').trim().toLowerCase(),
       ].filter(Boolean)
     )
-    const entries = Array.from(keys)
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    const chosen = Array.from(keys)
       .map((k) => sectionLatestRecorded.get(k))
-      .filter((e): e is NonNullable<typeof e> => !!e)
-    if (entries.length === 0) return null
-    const chosen = entries.find((e) => e.inRange) ?? entries.find((e) => e.overall)
-    const s = chosen?.inRange ?? chosen?.overall
-    if (!s) return null
+      .filter((s): s is SessionRecord => !!s)
+      .sort((a, b) => tsOf(b) - tsOf(a))[0]
+    if (!chosen) return null
     return {
-      present: s.present_count ?? 0,
-      absent: s.absent_count ?? 0,
-      total: (s.present_count ?? 0) + (s.absent_count ?? 0),
-      sessionId: s.id,
+      present: chosen.present_count ?? 0,
+      absent: chosen.absent_count ?? 0,
+      total: (chosen.present_count ?? 0) + (chosen.absent_count ?? 0),
+      sessionId: chosen.id,
     }
   }, [selectedSectionId, reportSectionId, sections, selectedSectionSummary, sectionLatestRecorded])
 
@@ -1142,38 +1077,11 @@ const AdminAttendance: React.FC = () => {
   ])
 
 
-  // Presets inside the "Choose Date" calendar dialog (IST calendar, same as the
-  // preset dateRange — so custom ranges and presets always agree on dates).
-  const applyCustomPreset = (daysBackStart: number, daysBackEnd: number) => {
-    const next = new Set<string>()
-    for (let i = daysBackStart; i >= daysBackEnd; i--) {
-      next.add(shiftISODate(todayStr(), -i))
-    }
-    setCustomDates(next)
-  }
-
-  const applyCustomMonthPreset = (monthsBack: number) => {
-    const current = todayStr()
-    let year = Number(current.slice(0, 4))
-    let month = Number(current.slice(5, 7)) - monthsBack
-    while (month <= 0) {
-      year -= 1
-      month += 12
-    }
-    const mo = String(month).padStart(2, '0')
-    const first = `${year}-${mo}-01`
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    const end = `${year}-${mo}-${String(lastDay).padStart(2, '0')}`
-    const next = new Set<string>()
-    for (let d = first; d <= end; d = shiftISODate(d, 1)) {
-      next.add(d)
-    }
-    setCustomDates(next)
-  }
-
-  const customDatesArray = useMemo(
-    () => Array.from(customDates).sort().map((d) => new Date(d + 'T00:00:00')),
-    [customDates]
+  // The single picked IST date as a Date for the calendar (single-date mode,
+  // mirroring the Dashboard → Sections Overview picker; no range selection).
+  const customSelectedDate = useMemo(
+    () => (customDate ? new Date(customDate + 'T00:00:00') : undefined),
+    [customDate]
   )
 
   // Props for the shared Sections Overview card (see ./SectionOverview). All
@@ -1185,13 +1093,27 @@ const AdminAttendance: React.FC = () => {
     const enrolledCount =
       card?.student_count ??
       (selectedSectionSummary?.total_students && selectedSectionSummary.total_students > 0 ? selectedSectionSummary.total_students : 0)
-    const sessionsCount =
-      selectedSectionSummary?.sessions_count && selectedSectionSummary.sessions_count > 0
-        ? selectedSectionSummary.sessions_count
-        : conductedSessions.length
-    const dashTotals = selectedSectionDashboardTotals
-    const presentCount = dashTotals ? dashTotals.present : roster.present.length
-    const absentCount = dashTotals ? dashTotals.absent : roster.absent.length
+
+    // GUARD: if no conducted session exists for this section on the selected
+    // date(s), treat ALL attendance as zero — never fall back to a stale
+    // dashboard session or a previous day's summary row.
+    const hasConductedInRange = conductedInRangeSessions.length > 0
+
+    const sessionsCount = hasConductedInRange
+      ? (selectedSectionSummary?.sessions_count && selectedSectionSummary.sessions_count > 0
+          ? selectedSectionSummary.sessions_count
+          : conductedInRangeSessions.length)
+      : 0
+
+    // Only use dashTotals when there are confirmed conducted sessions for this
+    // section on the selected date — never when conductedInRangeSessions is empty.
+    const dashTotals = hasConductedInRange ? selectedSectionDashboardTotals : null
+    const presentCount = hasConductedInRange
+      ? (dashTotals ? dashTotals.present : roster.present.length)
+      : 0
+    const absentCount = hasConductedInRange
+      ? (dashTotals ? dashTotals.absent : roster.absent.length)
+      : 0
     const accounted = presentCount + absentCount
     const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
     const studentsCount = dashTotals
@@ -1206,13 +1128,13 @@ const AdminAttendance: React.FC = () => {
       studentsCount,
       sessionsCount,
       pct,
-      roster,
+      roster: hasConductedInRange ? roster : { present: [], absent: [] },
     }
   }, [
     selectedSectionId,
     sections,
     selectedSectionSummary,
-    conductedSessions,
+    conductedInRangeSessions,
     sectionRoster,
     selectedSectionDashboardTotals,
   ])
@@ -1316,43 +1238,47 @@ const AdminAttendance: React.FC = () => {
               <Typography color="text.secondary" variant="body2">No trend data available.</Typography>
             </Box>
           ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor={brandTeal} stopOpacity={0.2} />
-                    <stop offset="95%" stopColor={brandTeal} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={border} vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
-                  tickLine={false} axisLine={false}
-                  interval={Math.max(0, Math.floor(chartData.length / 8) - 1)}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
-                  tickLine={false} axisLine={false}
-                  tickFormatter={(v: number) => `${v}%`}
-                />
-                <RechartsTooltip
-                  contentStyle={{
-                    borderRadius: 10, border: `1px solid ${theme.palette.divider}`,
-                    background: theme.palette.background.paper as string, fontSize: 12,
-                  }}
-                  formatter={(v) => [typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}`, 'Avg Attendance']}
-                  labelStyle={{ fontWeight: 700, color: theme.palette.text.primary as string }}
-                />
-                <Area
-                  type="monotone" dataKey="avg_pct"
-                  stroke={brandTeal} strokeWidth={2.5}
-                  fill="url(#trendGrad)" dot={false}
-                  activeDot={{ r: 4, fill: brandTeal }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <Box sx={{ width: { xs: 720, sm: '100%' } }}>
+                <ResponsiveContainer width="100%" height={200}>
+                  <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={brandTeal} stopOpacity={0.2} />
+                        <stop offset="95%" stopColor={brandTeal} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={border} vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
+                      tickLine={false} axisLine={false}
+                      interval={Math.max(0, Math.floor(chartData.length / 8) - 1)}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
+                      tickLine={false} axisLine={false}
+                      tickFormatter={(v: number) => `${v}%`}
+                    />
+                    <RechartsTooltip
+                      contentStyle={{
+                        borderRadius: 10, border: `1px solid ${theme.palette.divider}`,
+                        background: theme.palette.background.paper as string, fontSize: 12,
+                      }}
+                      formatter={(v) => [typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}`, 'Avg Attendance']}
+                      labelStyle={{ fontWeight: 700, color: theme.palette.text.primary as string }}
+                    />
+                    <Area
+                      type="monotone" dataKey="avg_pct"
+                      stroke={brandTeal} strokeWidth={2.5}
+                      fill="url(#trendGrad)" dot={false}
+                      activeDot={{ r: 4, fill: brandTeal }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </Box>
+            </Box>
           )}
         </CardContent>
       </Card>
@@ -1410,35 +1336,26 @@ const AdminAttendance: React.FC = () => {
                 <Calendar size={14} />
               </Box>
               <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
-                {customDates.size === 0
-                  ? 'No dates selected'
-                  : customDates.size === 1
-                    ? formatDisplayDate(dateRange[0])
-                    : `${formatDisplayDate(dateRange[0])} — ${formatDisplayDate(dateRange[dateRange.length - 1])}`}
+                {customDate ? formatDisplayDate(customDate) : 'No date selected'}
               </Typography>
-              <Chip
-                label={`${customDates.size} day${customDates.size === 1 ? '' : 's'}`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none' }}
-              />
               <Button
                 size="small"
                 startIcon={<Calendar size={13} />}
                 onClick={() => setDatePickerOpen(true)}
                 sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
               >
-                Choose Dates
+                Choose Date
               </Button>
             </Box>
           ) : undefined
         }
       />
 
-      {/* ── "Choose Date" calendar dialog ──────────────────────── */}
+      {/* ── "Choose Date" calendar dialog (single date only) ───── */}
       <Dialog
         open={datePickerOpen}
         onClose={() => setDatePickerOpen(false)}
-        maxWidth="md"
+        maxWidth="xs"
         PaperProps={{
           sx: {
             borderRadius: 2.5,
@@ -1449,118 +1366,61 @@ const AdminAttendance: React.FC = () => {
           },
         }}
       >
-        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
-          <Box
-            sx={{
-              width: { xs: '100%', sm: 160 },
-              borderRight: { sm: '1px solid' },
-              borderBottom: { xs: '1px solid', sm: 'none' },
-              borderColor: border,
-              p: 2,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.5,
-              bgcolor: headerBg,
-            }}
-          >
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(0, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomMonthPreset(0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>This month</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomMonthPreset(1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last month</Button>
-            <Button variant="text" size="small" onClick={() => setCustomDates(new Set())} sx={{ justifyContent: 'flex-start', color: '#ef4444', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Clear All</Button>
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Calendar size={15} color={brandTeal} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              Select Date
+            </Typography>
           </Box>
-
-          <Box
-            sx={{
-              p: 2.5,
-              display: 'flex',
-              justifyContent: 'center',
-              '& .rdp': {
-                '--rdp-accent-color': '#10b981 !important',
-                '--rdp-background-color': 'transparent !important',
-                '--rdp-accent-color-dark': '#059669 !important',
-                '--rdp-selected-color': '#ffffff !important',
-                '--rdp-range_start-color': '#ffffff !important',
-                '--rdp-range_end-color': '#ffffff !important',
-                '--rdp-range_start-background': 'transparent !important',
-                '--rdp-range_end-background': 'transparent !important',
-                '--rdp-range_middle-background-color': isDark ? 'rgba(16, 185, 129, 0.2)' : '#d1fae5',
-                '--rdp-range_middle-color': isDark ? '#a7f3d0' : '#065f46',
-                color: 'text.primary',
-                margin: 0,
-              },
-              '& .rdp-button': { border: 'none !important', outline: 'none !important' },
-              '& td.rdp-day_range_start': {
-                background: isDark
-                  ? 'linear-gradient(to right, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important'
-                  : 'linear-gradient(to right, transparent 50%, #d1fae5 50%) !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_start .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-                width: '36px !important',
-                height: '36px !important',
-              },
-              '& td.rdp-day_range_end': {
-                background: isDark
-                  ? 'linear-gradient(to left, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important'
-                  : 'linear-gradient(to left, transparent 50%, #d1fae5 50%) !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_end .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-                width: '36px !important',
-                height: '36px !important',
-              },
-              '& td.rdp-day_range_middle, & .rdp-day_range_middle': {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2) !important' : '#d1fae5 !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_middle .rdp-button': {
-                backgroundColor: 'transparent !important',
-                color: isDark ? '#a7f3d0 !important' : '#065f46 !important',
-                fontWeight: '600 !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_selected:not(.rdp-day_range_middle):not(.rdp-day_range_start):not(.rdp-day_range_end) .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-              },
-              '& .rdp-button:hover:not(.rdp-day_selected):not(.rdp-day_range_start):not(.rdp-day_range_end)': {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15) !important' : 'rgba(16, 185, 129, 0.1) !important',
-                borderRadius: '50% !important',
-              },
-              '& .rdp-head_cell': { color: 'text.secondary', fontWeight: 500, fontSize: '0.8rem' },
-            }}
-          >
-            <DayPicker
-              mode="multiple"
-              selected={customDatesArray}
-              onSelect={(days) => {
-                if (!days) {
-                  setCustomDates(new Set())
-                } else {
-                  const next = new Set(days.map((d) => toLocalDate(d)))
-                  if (next.size > 60) return
-                  setCustomDates(next)
-                }
-              }}
-              disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
-            />
-          </Box>
+          <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
+            <X size={16} />
+          </IconButton>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
-          <Button onClick={() => setDatePickerOpen(false)} variant="contained" size="small" sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}>
-            Done ({customDates.size} day{customDates.size !== 1 ? 's' : ''})
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            '& .rdp': {
+              '--rdp-accent-color': brandTeal,
+              '--rdp-background-color': 'transparent',
+              margin: 0,
+            },
+            '& .rdp-button': { border: 'none !important', outline: 'none !important' },
+          }}
+        >
+          <DayPicker
+            mode="single"
+            selected={customSelectedDate}
+            onSelect={(day) => {
+              if (day) {
+                setCustomDate(toLocalDate(day))
+                setDatePickerOpen(false)
+              }
+            }}
+            disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
+            defaultMonth={customSelectedDate ?? new Date()}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
+          <Button
+            size="small"
+            onClick={() => {
+              setCustomDate(null)
+              setDatePickerOpen(false)
+            }}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}
+          >
+            Clear
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setDatePickerOpen(false)}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}
+          >
+            Done
           </Button>
         </Box>
       </Dialog>

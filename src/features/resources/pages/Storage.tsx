@@ -114,7 +114,7 @@ const Storage = () => {
 
       {/* Filters */}
       <Card sx={{ mb: 3, p: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'center' }}>
           <Filter size={18} />
           <TextField
             select label="Scope" size="small" value={scopeFilter}

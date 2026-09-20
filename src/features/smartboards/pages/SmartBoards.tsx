@@ -501,10 +501,11 @@ const SmartBoards: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 2,
+                              flexWrap: 'wrap',
                               '&:hover': { borderColor: brandTeal, bgcolor: isDark ? '#202024' : '#f1f5f9' },
                             }}
                           >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 180 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: { xs: '1 1 100%', sm: 1 }, minWidth: { xs: 0, sm: 180 } }}>
                               <Avatar sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: online ? alpha('#10b981', 0.12) : alpha('#71717a', 0.12), color: online ? '#10b981' : '#71717a' }}>
                                 <Monitor size={16} />
                               </Avatar>
@@ -518,7 +519,7 @@ const SmartBoards: React.FC = () => {
                               </Box>
                             </Box>
 
-                            <Box sx={{ flex: 1, minWidth: 140 }}>
+                            <Box sx={{ flex: { xs: '1 1 100%', sm: 1 }, minWidth: { xs: 0, sm: 140 } }}>
                               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                                 <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary', fontSize: '0.68rem', textTransform: 'uppercase' }}>Health</Typography>
                                 <Typography variant="caption" sx={{ fontWeight: 600, color: healthColor, fontSize: '0.7rem' }}>{health}%</Typography>

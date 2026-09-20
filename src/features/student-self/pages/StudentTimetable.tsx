@@ -498,7 +498,7 @@ const StudentTimetable = () => {
                 </Box>
 
                 <Grid container spacing={2}>
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -521,7 +521,7 @@ const StudentTimetable = () => {
                     </Typography>
                   </Grid>
 
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"

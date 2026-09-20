@@ -232,7 +232,7 @@ const FacultySessions = () => {
         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
           All Sessions
         </Typography>
-        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border }}>
+        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, overflowX: 'auto', display: { xs: 'none', sm: 'block' } }}>
           <Table sx={{ tableLayout: 'fixed' }}>
             {/* thead */}
             <TableHead>
@@ -418,6 +418,145 @@ const FacultySessions = () => {
             sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
           />
         </TableContainer>
+
+        {/* ── Mobile session cards (xs only) ─────────────────────────────── */}
+        <Box sx={{ display: { xs: 'flex', sm: 'none' }, flexDirection: 'column', gap: 1.5 }}>
+          {isLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : sessions.length === 0 ? (
+            <Box sx={{ textAlign: 'center', py: 6 }}>
+              <Typography variant="body2" color="text.secondary">No sessions found.</Typography>
+            </Box>
+          ) : (
+            sessions.map((s: any) => {
+              const cfg    = STATUS[s.status] ?? STATUS.CLOSED
+              const isLive = s.status === 'ACTIVE'
+              const pct    = s.total ? (s.present / s.total) * 100 : 0
+              const barColor = pct >= 80 ? '#10B981' : pct >= 60 ? '#F59E0B' : '#EF4444'
+              return (
+                <Card
+                  key={s.id}
+                  onClick={() => navigate(`/dashboard/faculty/sessions/${s.id}`)}
+                  sx={{
+                    p: 1.75, borderRadius: 2.5, boxShadow: 'none', cursor: 'pointer',
+                    border: '1px solid', borderColor: border,
+                    bgcolor: isLive ? (isDark ? alpha('#10B981', 0.03) : alpha('#10B981', 0.02)) : 'background.paper',
+                    transition: 'background-color 0.2s',
+                    '&:hover': { bgcolor: isDark ? alpha('#fff', 0.03) : alpha('#0d9488', 0.03) },
+                  }}
+                >
+                  {/* Date + status */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                      <Calendar size={13} color={theme.palette.text.disabled} strokeWidth={1.8} />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: 'nowrap', display: 'block' }}>{fmtDate(s.created_at)}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                          <Clock size={10} strokeWidth={2} />
+                          {fmtTime(s.started_at)}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Chip
+                      size="small"
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          {isLive && (
+                            <motion.div
+                              animate={{ scale: [1, 1.3, 1], opacity: [1, 0.5, 1] }}
+                              transition={{ repeat: Infinity, duration: 1.4 }}
+                              style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: cfg.color }}
+                            />
+                          )}
+                          {cfg.label}
+                        </Box>
+                      }
+                      sx={{
+                        fontWeight: 700, fontSize: '0.7rem', height: 24, borderRadius: 1.5,
+                        bgcolor: cfg.bg, color: cfg.color, border: 'none', flexShrink: 0,
+                      }}
+                    />
+                  </Box>
+
+                  {/* Course & section */}
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{s.subject_name}</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5, flexWrap: 'wrap' }}>
+                    <Box sx={{
+                      display: 'inline-flex', px: 1, py: 0.25, borderRadius: 1,
+                      bgcolor: isDark ? alpha('#fff', 0.06) : alpha('#0d9488', 0.06),
+                      border: '1px solid', borderColor: isDark ? alpha('#fff', 0.08) : alpha('#0d9488', 0.12),
+                    }}>
+                      <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', color: isDark ? alpha('#fff', 0.7) : 'text.secondary', whiteSpace: 'nowrap' }}>
+                        {formatSectionLabel(s.section_id)}
+                      </Typography>
+                    </Box>
+                    <Box sx={{
+                      display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 1,
+                      bgcolor: isDark ? alpha('#fff', 0.06) : alpha('#0d9488', 0.06),
+                      border: '1px solid', borderColor: isDark ? alpha('#fff', 0.08) : alpha('#0d9488', 0.12),
+                      maxWidth: '100%',
+                    }}>
+                      <MapPin size={11} color={isDark ? alpha('#fff', 0.4) : theme.palette.text.disabled} />
+                      <Typography variant="caption" sx={{ whiteSpace: 'nowrap', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', color: isDark ? alpha('#fff', 0.7) : 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {s.room_id ?? '—'}
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  {/* Attendance */}
+                  <Box sx={{ mt: 1.25 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap' }}>
+                        {s.present}<Typography component="span" variant="caption" color="text.disabled"> / {s.total}</Typography>
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: barColor, whiteSpace: 'nowrap' }}>{pct.toFixed(0)}%</Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={pct}
+                      sx={{
+                        height: 4, borderRadius: 99,
+                        bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0',
+                        '& .MuiLinearProgress-bar': { bgcolor: barColor, borderRadius: 99 },
+                      }}
+                    />
+                  </Box>
+
+                  {/* View Details */}
+                  {!isLive && (
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="outlined"
+                      onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/faculty/sessions/${s.id}`); }}
+                      sx={{
+                        mt: 1.25, fontWeight: 700, borderRadius: 2, fontSize: '0.72rem', textTransform: 'none',
+                        borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0d9488', 0.3),
+                        color: isDark ? alpha('#fff', 0.8) : '#0d9488',
+                        '&:hover': { borderColor: '#0d9488', bgcolor: alpha('#0d9488', 0.08), color: '#0d9488' },
+                      }}
+                    >
+                      View Details
+                    </Button>
+                  )}
+                </Card>
+              )
+            })
+          )}
+
+          {/* Mobile pagination */}
+          <TablePagination
+            component="div"
+            count={apiData?.total ?? sessions.length}
+            page={page}
+            onPageChange={(_, p) => setPage(p)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={e => { setRowsPerPage(+e.target.value); setPage(0) }}
+            sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
+          />
+        </Box>
       </Box>
 
       {/* ── Start Session dialog ───────────────────────────────────────────── */}

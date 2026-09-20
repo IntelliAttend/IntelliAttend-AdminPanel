@@ -1,8 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Grid, Skeleton, useTheme, alpha,
+  Button, ButtonGroup, IconButton, Dialog,
 } from '@mui/material'
-import { Users, CheckCircle2, TrendingUp, BarChart3 } from 'lucide-react'
+import { Users, CheckCircle2, TrendingUp, BarChart3, Calendar, X } from 'lucide-react'
+import { DayPicker } from 'react-day-picker'
+import 'react-day-picker/dist/style.css'
 import { motion, type Variants } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
@@ -26,6 +29,45 @@ const item: Variants = {
   hidden: { opacity: 0, y: 14 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } }
 }
+
+// ─── Date helpers (mirrors Admin Attendance) ──────────────────────────────────
+// Session dates are derived in the IST (Asia/Kolkata) calendar independent of
+// the browser's timezone, and the presets compute their date strings from that
+// same calendar — so "Today", "Yesterday" and the "Choose Date" calendar always
+// agree with the session-date filter below.
+const shiftISODate = (iso: string, days: number) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  if (!y || !m || !d) return iso
+  const shifted = new Date(Date.UTC(y, m - 1, d + days))
+  const mo = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(shifted.getUTCDate()).padStart(2, '0')
+  return `${shifted.getUTCFullYear()}-${mo}-${day}`
+}
+
+const todayStr = () => toISTDate(new Date())
+
+const yesterdayStr = () => shiftISODate(todayStr(), -1)
+
+const formatDisplayDate = (d: string) => {
+  const dt = new Date(d + 'T00:00:00')
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+}
+
+const toLocalDate = (d: Date) => {
+  const y = d.getFullYear()
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${mo}-${day}`
+}
+
+// ─── Preset types ─────────────────────────────────────────────────────────────
+
+type Preset = 'today' | 'yesterday' | 'custom'
+const PRESETS: { key: Preset; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'custom', label: 'Choose Date' },
+]
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The Sections Overview card is the SHARED Admin Attendance implementation
@@ -83,6 +125,7 @@ const FacultyAttendance = () => {
   const isDark = theme.palette.mode === 'dark'
   const brandTeal = '#0d9488'
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const navigate = useNavigate()
 
   const { data: sessionHistory, isLoading: sessionsLoading } = useFacultyAllSessionHistory()
@@ -238,24 +281,57 @@ const FacultyAttendance = () => {
     [rawSessions, assignedSet, sessionAttendanceMap]
   )
 
+  // Date filter (Today / Yesterday / Choose Date) — same presets as Admin
+  // Attendance; the section cards are limited to the selected IST date(s) only.
+  const [preset, setPreset] = useState<Preset>('today')
+  // Custom "Choose Date" selection — always a SINGLE IST date (YYYY-MM-DD) or
+  // null when none picked; matches the Dashboard → Sections Overview picker.
+  const [customDate, setCustomDate] = useState<string | null>(null)
+  const [datePickerOpen, setDatePickerOpen] = useState(false)
+
+  const dateRange = useMemo<string[]>(() => {
+    if (preset === 'today') return [todayStr()]
+    if (preset === 'yesterday') return [yesterdayStr()]
+    if (preset === 'custom') return customDate ? [customDate] : []
+    return []
+  }, [preset, customDate])
+
+  // Exact calendar dates the section cards must be limited to — a session not
+  // recorded on one of these dates is never used (no historical fallback).
+  const selectedDates = useMemo(() => new Set(dateRange), [dateRange])
+
+  const presetLabel = useMemo(() => {
+    if (preset !== 'custom' || !dateRange.length) {
+      return PRESETS.find((p) => p.key === preset)?.label ?? ''
+    }
+    return formatDisplayDate(dateRange[0])
+  }, [preset, dateRange])
+
+  // The single picked IST date as a Date for the calendar (single-date mode,
+  // mirroring the Dashboard → Sections Overview picker; no range selection).
+  const customSelectedDate = useMemo(
+    () => (customDate ? new Date(customDate + 'T00:00:00') : undefined),
+    [customDate]
+  )
+
   // ── KPI values (from the faculty's own assigned-session data) ──────────────
   const recordedSessions = useMemo(
     () => conductedSessions.filter((s) => (s.present_count ?? 0) + (s.absent_count ?? 0) > 0),
     [conductedSessions]
   )
-  // Sessions actually conducted/recorded TODAY only (same IST date resolution
-  // Admin uses; a timetable slot alone never counts). No historical fallback.
-  const sessionsConductedToday = useMemo(() => {
-    const today = toISTDate(new Date())
+  // Sessions actually conducted/recorded on the SELECTED date(s) only (same IST
+  // date resolution Admin uses; a timetable slot alone never counts). A session
+  // on any other date is never counted — no historical fallback.
+  const sessionsConductedInRange = useMemo(() => {
     return recordedSessions.filter((s) => {
       const d =
         sessionISTDate(s.started_at) ||
         sessionISTDate(s.ended_at) ||
         sessionISTDate(s.slot_start_time) ||
         sessionISTDate(s.created_at)
-      return d === today
+      return !!d && selectedDates.has(d)
     }).length
-  }, [recordedSessions])
+  }, [recordedSessions, selectedDates])
   const uniqueStudents = useMemo(() => {
     const seen = new Set<string>()
     for (const s of allStudents as any[]) {
@@ -275,17 +351,17 @@ const FacultyAttendance = () => {
   // Exactly like Admin Attendance, each section is resolved from its OWN latest
   // recorded session — never a present-wins union across every session, which is
   // what let Faculty "Present" climb above the number of enrolled students.
-  // Scoped to TODAY only (Admin's 'today' preset compares the session's IST
-  // calendar date to today's IST date): a section with no conducted session today
-  // must not fall back to a previous day — it resolves to the Admin no-attendance
-  // fallback (empty roster, Present 0 / Absent 0, Students = roster total).
-  // Within today's session: Present = enrolled students marked present (matched by
-  // the SAME identifiers Admin uses — student_id then roll_number), and
-  // Absent = the remaining students on the section roster. So Present + Absent
-  // always equals the section's Students and one section can never surface
-  // another section's students.
+  // Scoped to the SELECTED date(s) (Today / Yesterday / Choose Date — the same
+  // IST calendar presets Admin uses; a section's session is included only when
+  // its IST calendar date is in the selected set): a section with no conducted
+  // session on the selected date must not fall back to another day — it resolves
+  // to the Admin no-attendance fallback (empty roster, Present 0 / Absent 0,
+  // Students = roster total). Within a selected-day session: Present = enrolled
+  // students marked present (matched by the SAME identifiers Admin uses —
+  // student_id then roll_number), and Absent = the remaining students on the
+  // section roster. So Present + Absent always equals the section's Students and
+  // one section can never surface another section's students.
   const sectionAttendance = useMemo(() => {
-    const today = toISTDate(new Date())
     const latestBySection = new Map<string, { ts: number; presentKeys: Set<string> }>()
 
     for (const raw of rawSessions) {
@@ -300,7 +376,7 @@ const FacultyAttendance = () => {
         sessionISTDate(s?.ended_at) ||
         sessionISTDate(s?.slot_start_time) ||
         sessionISTDate(s?.created_at)
-      if (sessionDate !== today) continue
+      if (!sessionDate || !selectedDates.has(sessionDate)) continue
 
       const att = sessionAttendanceMap.get(getSessionId(s))
       if (!att) continue
@@ -345,11 +421,11 @@ const FacultyAttendance = () => {
       out.set(sid, { present, absent })
     }
     return out
-  }, [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll])
+  }, [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, selectedDates])
 
-  // Today's present count per section, for the section cards' "Present/Total"
-  // caption. A section with no conducted session today has an empty roster →
-  // 0, never yesterday's/historical attendance.
+  // Selected date(s)' present count per section, for the section cards'
+  // "Present/Total" caption. A section with no conducted session on the selected
+  // date(s) has an empty roster → 0, never another day's attendance.
   const presentBySection = useMemo(() => {
     const map = new Map<string, number>()
     for (const [sid, roster] of sectionAttendance) map.set(sid, roster.present.length)
@@ -380,10 +456,10 @@ const FacultyAttendance = () => {
   }, [selectedSectionId, sectionAttendance, sections, studentsBySection])
 
   const footerTotals = useMemo(() => {
-    // Present/Absent are TODAY ONLY, aggregated across the faculty-assigned
-    // sections that actually conducted/recorded a session today
-    // (sectionAttendance already applies the exact section-ID + today's IST date
-    // filter) — never yesterday/historical values.
+    // Present/Absent are for the SELECTED date(s) only, aggregated across the
+    // faculty-assigned sections that actually conducted/recorded a session on
+    // those dates (sectionAttendance already applies the exact section-ID +
+    // selected IST date(s) filter) — never another day's values.
     let present = 0
     let absent = 0
     for (const roster of sectionAttendance.values()) {
@@ -396,7 +472,7 @@ const FacultyAttendance = () => {
     return { present, absent, enrolled }
   }, [sectionAttendance, sections])
 
-  // Today's Overall % — Present over the COMBINED roster total (not
+  // Selected date(s)' Overall % — Present over the COMBINED roster total (not
   // Present + Absent): e.g. 51 / 342 * 100 = 14.9%. Shared by the top
   // "Attendance" KPI and the Sections Overview bottom summary so they can
   // never diverge.
@@ -429,7 +505,7 @@ const FacultyAttendance = () => {
   const kpis = [
     {
       label: 'Sessions Conducted',
-      value: sessionsConductedToday,
+      value: sessionsConductedInRange,
       icon: CheckCircle2,
       accent: brandTeal,
     },
@@ -529,7 +605,8 @@ const FacultyAttendance = () => {
           onSectionClick={handleSectionClick}
           onNavigateSectionClass={() => navigate('/dashboard/faculty/students')}
           detail={selectedDetail}
-          presetLabel="All sessions"
+          presetLabel={presetLabel}
+          noDateRange={!dateRange.length}
           detailLoading={attendanceLoading}
           rosterTab={rosterTab}
           onRosterTabChange={setRosterTab}
@@ -538,8 +615,116 @@ const FacultyAttendance = () => {
           showSessions={false}
           footerStats={footerStats}
           presentBySection={presentBySection}
+          headerExtra={
+            <ButtonGroup size="small" variant="outlined">
+              {PRESETS.map((p) => (
+                <Button
+                  key={p.key}
+                  onClick={() => {
+                    setPreset(p.key)
+                    if (p.key === 'custom') setDatePickerOpen(true)
+                  }}
+                  variant={preset === p.key ? 'contained' : 'outlined'}
+                  sx={{
+                    textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', px: 1.25,
+                    ...(preset === p.key
+                      ? { bgcolor: brandTeal, borderColor: brandTeal, color: '#fff', '&:hover': { bgcolor: '#0b7a70' } }
+                      : {}),
+                  }}
+                >
+                  {p.label}
+                </Button>
+              ))}
+            </ButtonGroup>
+          }
+          headerBelow={
+            preset === 'custom' ? (
+              <Box sx={{ px: 2, py: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: isDark ? '#18181b' : '#fafafa' }}>
+                <Box sx={{ width: 26, height: 26, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Calendar size={14} />
+                </Box>
+                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
+                  {customDate ? formatDisplayDate(customDate) : 'No date selected'}
+                </Typography>
+              </Box>
+            ) : undefined
+          }
         />
       </Box>
+
+      {/* ── "Choose Date" calendar dialog (single date only) ───── */}
+      <Dialog
+        open={datePickerOpen}
+        onClose={() => setDatePickerOpen(false)}
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            borderRadius: 2.5,
+            border: '1px solid',
+            borderColor: border,
+            bgcolor: isDark ? '#121212' : '#ffffff',
+            overflow: 'hidden',
+          },
+        }}
+      >
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Calendar size={15} color={brandTeal} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              Select Date
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
+            <X size={16} />
+          </IconButton>
+        </Box>
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            '& .rdp': {
+              '--rdp-accent-color': brandTeal,
+              '--rdp-background-color': 'transparent',
+              margin: 0,
+            },
+            '& .rdp-button': { border: 'none !important', outline: 'none !important' },
+          }}
+        >
+          <DayPicker
+            mode="single"
+            selected={customSelectedDate}
+            onSelect={(day) => {
+              if (day) {
+                setCustomDate(toLocalDate(day))
+                setDatePickerOpen(false)
+              }
+            }}
+            disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
+            defaultMonth={customSelectedDate ?? new Date()}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
+          <Button
+            size="small"
+            onClick={() => {
+              setCustomDate(null)
+              setDatePickerOpen(false)
+            }}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}
+          >
+            Clear
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setDatePickerOpen(false)}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}
+          >
+            Done
+          </Button>
+        </Box>
+      </Dialog>
 
     </Box>
   )

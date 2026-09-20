@@ -314,6 +314,7 @@ export const Sessions: React.FC = () => {
                 mx: 'auto',
                 alignSelf: 'center',
                 width: 'fit-content',
+                maxWidth: '100%',
                 p: 0.5,
                 px: 1,
                 borderRadius: 2,
@@ -360,10 +361,12 @@ export const Sessions: React.FC = () => {
                     gap: 8,
                     paddingLeft: 8,
                     paddingRight: 8,
+                    minWidth: 0,
+                    overflow: 'hidden',
                     cursor: 'grab'
                   }}
                 >
-                  <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary' }}>
+                  <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary', maxWidth: { xs: 100, sm: 260 }, textOverflow: 'ellipsis' }}>
                     {activeSubject.name}
                   </Typography>
                   <Chip
@@ -470,7 +473,7 @@ export const Sessions: React.FC = () => {
                       </Box>
 
                       {/* Metadata row */}
-                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 1, pt: 1.5, borderTop: '1px solid', borderColor: border }}>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 1, pt: 1.5, borderTop: '1px solid', borderColor: border }}>
                         <Box>
                           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>FACULTY</Typography>
                           <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.76rem', display: 'block', mt: 0.25 }}>{session.faculty_id || '-'}</Typography>

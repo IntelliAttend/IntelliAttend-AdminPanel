@@ -240,22 +240,24 @@ const FacultySessionDetail = () => {
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, maxWidth: 1400, mx: 'auto' }}>
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ minWidth: 0, flexGrow: { xs: 1, sm: 0 } }}>
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back" sx={{ flexShrink: 0 }}>
               <ArrowLeft size={24} />
             </IconButton>
-            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <BookOpen size={24} color="#fff" />
             </Box>
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.subject_name || session.course_code}</Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h5" sx={{ fontWeight: 700, whiteSpace: { xs: 'nowrap', sm: 'normal' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {session.subject_name || session.course_code}
+              </Typography>
               <Typography variant="body2" color="text.secondary">
                 {formatSectionLabel(session.section_id)} &bull; {session.course_code}
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
             <Chip
               label={session.status?.toUpperCase() === 'ACTIVE' ? 'Live' : session.status?.toUpperCase() === 'CLOSED' ? 'Completed' : session.status}
               size="medium"
@@ -361,8 +363,8 @@ const FacultySessionDetail = () => {
           {/* Student Grid */}
           <Grid size={{ xs: 12 }}>
             <Card sx={{ borderRadius: 3 }}>
-              <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ p: 3, pb: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: { xs: '1 1 auto', sm: 'initial' } }}>
                   <GraduationCap size={20} color={brandTeal} />
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
                     Student Attendance ({summary?.records?.length ?? 0})
@@ -513,8 +515,8 @@ const InfoTable = ({ children }: { children: React.ReactNode }) => (
 
 const InfoRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: 110, sm: 160 }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', minWidth: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 )
 

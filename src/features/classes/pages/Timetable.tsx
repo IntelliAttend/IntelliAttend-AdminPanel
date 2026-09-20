@@ -125,6 +125,7 @@ const Timetable: React.FC = () => {
   const [selectedFacultyForAssign, setSelectedFacultyForAssign] = useState<any | null>(null)
   const [draggedOverSlotId, setDraggedOverSlotId] = useState<string | null>(null)
   const dragOverlayRef = useRef<HTMLDivElement | null>(null)
+  const sectionScrollRef = useRef<HTMLDivElement | null>(null)
   const [selectedFacultyDetails, setSelectedFacultyDetails] = useState<any>(null)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
 
@@ -342,6 +343,26 @@ const Timetable: React.FC = () => {
     }
   }, [selectedDept, years, selectedYear, selectedSec, sections])
 
+  // Keep the active Section pill centered in the scrollable nav on mobile.
+  // No-op on desktop where all sections already fit (no horizontal overflow).
+  useEffect(() => {
+    const container = sectionScrollRef.current
+    if (!container) return
+    if (container.scrollWidth <= container.clientWidth) return
+    const active = container.querySelector<HTMLElement>('[data-section-active="true"]')
+    if (!active) return
+    const containerRect = container.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
+    const target =
+      container.scrollLeft +
+      (activeRect.left - containerRect.left) -
+      (container.clientWidth - activeRect.width) / 2
+    container.scrollTo({
+      left: Math.max(0, Math.min(target, container.scrollWidth - container.clientWidth)),
+      behavior: 'smooth',
+    })
+  }, [selectedSec, selectedYear])
+
   // Filtered classes
   const filteredClasses = React.useMemo(() => {
     if (!selectedDept || !selectedYear || !selectedSec) return [];
@@ -459,35 +480,31 @@ const Timetable: React.FC = () => {
 
         // Find classes matching this day+column (across all filtered sections)
         // Match if: slotDefId matches, OR class time range covers this period
-        const matching = filteredClasses.filter((c) => {
+        const coversColumn = (c: ClassData, tc: { slotDefId?: string | number; startTime: string; endTime: string }) => {
           if (c.dayOfWeek !== day) return false
-          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) return true
-          return c.startTime <= col.startTime && c.endTime >= col.endTime
-        })
+          if (c.slotDefId && tc.slotDefId && c.slotDefId === tc.slotDefId) return true
+          return c.startTime <= tc.startTime && c.endTime >= tc.endTime
+        }
+        const matching = filteredClasses.filter((c) => coversColumn(c, col))
 
         if (matching.length === 0) {
           dayPlan.push({ type: 'single', colIdx, col })
           continue
         }
 
-        // Detect multi-hour lab group: consecutive slot columns with same subject
+        // Lab visual span — computed from the class's own start/end times against
+        // the period grid (not the start period or subject name). Absorb every
+        // contiguous, non-break period column owned by this same lab class, so a
+        // lab renders green whether it starts at Period 1, 2, 3, 4, etc. Single
+        // period labs keep span 1 and still get the green lab styling below.
         let labSpan = 1
-        const firstSubj = matching[0].subjectCode || matching[0].subjectName
         if (matching[0].slotType === 'lab') {
           for (let next = colIdx + 1; next < gridColumns.length; next++) {
             const nextCol = gridColumns[next]
             if (nextCol.type === 'break') break
-            const nextMatch = filteredClasses.find((c) => {
-              if (c.dayOfWeek !== day) return false
-              if (c.slotDefId && nextCol.slotDefId && c.slotDefId === nextCol.slotDefId) return true
-              return c.startTime <= nextCol.startTime && c.endTime >= nextCol.endTime
-            })
-            if (nextMatch && nextMatch.slotType === 'lab' &&
-                (nextMatch.subjectCode || nextMatch.subjectName) === firstSubj) {
-              labSpan++
-            } else {
-              break
-            }
+            const owner = filteredClasses.find((c) => coversColumn(c, nextCol))
+            if (owner !== matching[0]) break
+            labSpan++
           }
         }
 
@@ -774,7 +791,7 @@ const Timetable: React.FC = () => {
             <Box>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
               <TextField
                 select
                 size="small"
@@ -784,7 +801,7 @@ const Timetable: React.FC = () => {
                   setSelectedYear(e.target.value)
                   setSelectedSec('')
                 }}
-                sx={{ minWidth: { xs: 140, sm: 180 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
+                sx={{ minWidth: { xs: 140, sm: 180 }, flexGrow: { xs: 1, sm: 0 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
               >
                 <MenuItem value="" disabled>Select Year</MenuItem>
                 {years.map((year) => (
@@ -793,20 +810,21 @@ const Timetable: React.FC = () => {
                   </MenuItem>
                 ))}
               </TextField>
-              <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)' }}>
+              <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)', flex: { xs: '1 1 100%', sm: '0 1 auto' }, minWidth: 0, maxWidth: '100%' }}>
                     <IconButton 
                       onClick={handlePrevSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) <= 0}
                       size="small"
-                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronLeft size={20} />
                     </IconButton>
-                    <Box sx={{
-                      display: 'flex', alignItems: 'center', gap: 1,
+                    <Box ref={sectionScrollRef} sx={{
+                      display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap',
                       overflowX: 'auto', flexShrink: 1, minWidth: 0,
                       px: 1,
                       scrollbarWidth: 'none',
+                      WebkitOverflowScrolling: 'touch',
                       '&::-webkit-scrollbar': { display: 'none' },
                     }}>
                       {sections.map((sec) => {
@@ -815,6 +833,7 @@ const Timetable: React.FC = () => {
                           <Box
                             key={sec}
                             component="button"
+                            data-section-active={isActive ? 'true' : undefined}
                             onClick={() => setSelectedSec(sec)}
                             sx={{
                               flexShrink: 0,
@@ -845,7 +864,7 @@ const Timetable: React.FC = () => {
                       onClick={handleNextSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) >= navSequence.length - 1}
                       size="small"
-                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronRight size={20} />
                     </IconButton>
@@ -878,7 +897,7 @@ const Timetable: React.FC = () => {
                     WebkitOverflowScrolling: 'touch',
                   }}
                 >
-              <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 650, sm: 800 } }}>
+              <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
                 <TableHead>
                   <TableRow>
                     <TableCell
@@ -1011,6 +1030,7 @@ const Timetable: React.FC = () => {
 
                         const slot = entry.slot || null
                         const col = entry.col || gridColumns[entry.colIdx]
+                        const isLab = !!slot && slot.slotType === 'lab'
                         const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1
 
                         return (
@@ -1069,7 +1089,7 @@ const Timetable: React.FC = () => {
                               bgcolor: slot
                                 ? alpha(theme.palette.primary.main, 0.01)
                                 : 'transparent',
-                              ...(isLabGroup && {
+                              ...(isLab && {
                                 bgcolor: '#f7fee7',
                                 border: `1px solid #84cc16`,
                                 borderRadius: 0,
@@ -1121,12 +1141,12 @@ const Timetable: React.FC = () => {
                                       {entry.span}h Lab
                                     </Typography>
                                   )}
-                                  <Box
-                                    sx={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      bgcolor: isLab ? '#ecfccb' : '#F3F4F6',
+                                    <Box
+                                      sx={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        bgcolor: isLab ? '#ecfccb' : '#F3F4F6',
                                       color: isLab ? '#65a30d' : '#6B7280',
                                       borderRadius: '12px',
                                       px: 1,
@@ -1470,7 +1490,7 @@ const Timetable: React.FC = () => {
                 </Box>
 
                 <Grid container spacing={2}>
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -1493,7 +1513,7 @@ const Timetable: React.FC = () => {
                     </Typography>
                   </Grid>
 
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -1903,18 +1923,19 @@ const Timetable: React.FC = () => {
             </Stack>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 3, display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-          <Button onClick={handleClose} color="inherit" sx={{ borderRadius: 3 }}>
+        <DialogActions sx={{ p: 3, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', width: '100%', gap: 1.5 }}>
+          <Button onClick={handleClose} color="inherit" sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}>
             Cancel
           </Button>
-          <Stack direction="row" spacing={1.5}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             {editingSlot && (
               <Button
                 onClick={handleSaveOverride}
                 variant="outlined"
                 color="secondary"
+                fullWidth
                 disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
-                sx={{ borderRadius: 3, px: 2, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
+                sx={{ borderRadius: 3, px: 2, width: { xs: '100%', sm: 'auto' }, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
               >
                 Update for Today Only
               </Button>
@@ -1922,8 +1943,9 @@ const Timetable: React.FC = () => {
             <Button
               onClick={handleSave}
               variant="contained"
+              fullWidth
               disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
-              sx={{ borderRadius: 3, px: 3 }}
+              sx={{ borderRadius: 3, px: 3, width: { xs: '100%', sm: 'auto' } }}
             >
               {editingSlot ? 'Update Permanently' : 'Create Slot'}
             </Button>
@@ -1939,12 +1961,12 @@ const Timetable: React.FC = () => {
         onNotify={(message, severity) => setSnackbar({ message, severity })}
       />
 
-      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)}>
+      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <User size={24} />
           Faculty Details
         </DialogTitle>
-        <DialogContent dividers sx={{ minWidth: 320 }}>
+        <DialogContent dividers sx={{ minWidth: { xs: 260, sm: 320 } }}>
           {selectedFacultyDetails && (() => {
             const matchedFaculty = facultyList.find(f => f.email === selectedFacultyDetails.faculty || f.full_name === selectedFacultyDetails.faculty);
             return (

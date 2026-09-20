@@ -96,11 +96,11 @@ const SectionDetail: React.FC = () => {
           >
             Back to Classes
           </Button>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
             <Avatar sx={{ width: 48, height: 48, bgcolor: theme.palette.primary.light, color: theme.palette.primary.main, fontSize: '1rem', fontWeight: 700 }}>
               {section.name.slice(0, 3).toUpperCase()}
             </Avatar>
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
                 {section.name}
               </Typography>
@@ -117,6 +117,8 @@ const SectionDetail: React.FC = () => {
         <Tabs
           value={activeTab}
           onChange={(_, v) => setActiveTab(v)}
+          variant="scrollable"
+          scrollButtons={false}
           sx={{
             px: 1,
             '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.85rem', minHeight: 44 },
@@ -196,7 +198,7 @@ const SectionDetail: React.FC = () => {
                     ].map(([label, value]) => (
                       <Box component="tr" key={label}>
                         <Box component="td" sx={{ py: 1, pr: 2, color: 'text.secondary', fontSize: '0.82rem', whiteSpace: 'nowrap', borderBottom: '1px solid #F0F0F0' }}>{label}</Box>
-                        <Box component="td" sx={{ py: 1, fontWeight: 600, fontSize: '0.82rem', borderBottom: '1px solid #F0F0F0' }}>{value}</Box>
+                        <Box component="td" sx={{ py: 1, fontWeight: 600, fontSize: '0.82rem', borderBottom: '1px solid #F0F0F0', minWidth: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>{value}</Box>
                       </Box>
                     ))}
                   </Box>
@@ -299,7 +301,7 @@ const SectionDetail: React.FC = () => {
                         <Avatar sx={{ width: 32, height: 32, bgcolor: '#F5F3FF', color: '#7C3AED', fontSize: '0.65rem', fontWeight: 700 }}>
                           {subject.course_code}
                         </Avatar>
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
                             {subject.course_name || subject.course_code}
                           </Typography>
@@ -433,13 +435,13 @@ const SectionDetail: React.FC = () => {
                 label="From"
                 value={dateFrom}
                 onChange={(v) => setDateFrom(v)}
-                slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+                slotProps={{ textField: { size: 'small', sx: { minWidth: { xs: '100%', sm: 140 } } } }}
               />
               <DatePicker
                 label="To"
                 value={dateTo}
                 onChange={(v) => setDateTo(v)}
-                slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+                slotProps={{ textField: { size: 'small', sx: { minWidth: { xs: '100%', sm: 140 } } } }}
               />
               {(dateFrom || dateTo) && (
                 <Button size="small" onClick={() => { setDateFrom(null); setDateTo(null) }} sx={{ textTransform: 'none', fontSize: '0.78rem' }}>
@@ -489,7 +491,7 @@ const SectionDetail: React.FC = () => {
                         <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }} noWrap>
                           {session.subject_name || 'Session'}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 1, mt: 0.25 }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 0.25 }}>
                           {session.course_code && <span>{session.course_code}</span>}
                           {session.faculty_id && facultyMap.get(session.faculty_id) && (
                             <span>&bull; {facultyMap.get(session.faculty_id)}</span>

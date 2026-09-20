@@ -1957,7 +1957,7 @@ const SlotDefinitions: React.FC = () => {
               placeholder="e.g. Period 1, Tea Break, LAB"
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
-            <Stack direction="row" spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField
                 label="Start Time"
                 type="time"
@@ -2303,18 +2303,19 @@ const SlotDefinitions: React.FC = () => {
             </Stack>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 3, display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-          <Button onClick={handleTimetableSlotClose} color="inherit" sx={{ borderRadius: 3 }}>
+        <DialogActions sx={{ p: 3, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', width: '100%', gap: 1.5 }}>
+          <Button onClick={handleTimetableSlotClose} color="inherit" sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}>
             Cancel
           </Button>
-          <Stack direction="row" spacing={1.5}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             {timetableEditing && (
               <Button
                 onClick={handleTimetableSlotSaveOverride}
                 variant="outlined"
                 color="secondary"
+                fullWidth
                 disabled={!timetableForm.subjectName || !timetableForm.room || !timetableForm.classTeacher}
-                sx={{ borderRadius: 3, px: 2, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
+                sx={{ borderRadius: 3, px: 2, width: { xs: '100%', sm: 'auto' }, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
               >
                 Update for Today Only
               </Button>
@@ -2322,8 +2323,9 @@ const SlotDefinitions: React.FC = () => {
             <Button
               onClick={handleTimetableSlotSave}
               variant="contained"
+              fullWidth
               disabled={!timetableForm.subjectName || !timetableForm.room || !timetableForm.classTeacher}
-              sx={{ borderRadius: 3, px: 3 }}
+              sx={{ borderRadius: 3, px: 3, width: { xs: '100%', sm: 'auto' } }}
             >
               {timetableEditing ? 'Update Permanently' : 'Create Slot'}
             </Button>

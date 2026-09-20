@@ -358,7 +358,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 component={Link}
                 to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
                 onClick={handleProfileClose}
-                sx={{ py: 1.5, px: 2, gap: 1.5 }}
+                sx={{ py: 1.5, px: 2, gap: 1.5, display: { xs: 'none', sm: 'flex' } }}
               >
                 <Settings size={18} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>Account Settings</Typography>

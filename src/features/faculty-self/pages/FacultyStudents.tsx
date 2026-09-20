@@ -301,6 +301,7 @@ const FacultyStudents = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
+              flex: { xs: 1, sm: 'none' },
               boxShadow: 'none',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
@@ -346,6 +347,7 @@ const FacultyStudents = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
+              flex: { xs: 1, sm: 'none' },
               boxShadow: 'none',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
@@ -391,6 +393,7 @@ const FacultyStudents = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
+              flex: { xs: 1, sm: 'none' },
               boxShadow: 'none',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
@@ -463,7 +466,7 @@ const FacultyStudents = () => {
             size="small"
             value={filterSection}
             onChange={(e) => { setFilterSection(e.target.value); setPage(0) }}
-            sx={{ minWidth: 180 }}
+            sx={{ minWidth: { xs: '100%', sm: 180 } }}
             slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}
           >
             <MenuItem value="all">
@@ -502,7 +505,7 @@ const FacultyStudents = () => {
 
       {/* ── Data Table ───────────────────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
-        <TableContainer>
+        <TableContainer sx={{ display: { xs: 'none', sm: 'block' }, overflowX: 'auto' }}>
           <Table>
             <TableHead sx={{ bgcolor: headerBg }}>
               <TableRow>
@@ -747,6 +750,250 @@ const FacultyStudents = () => {
             </TableBody>
           </Table>
         </TableContainer>
+
+        {/* ── Mobile Student Cards (xs only) ─────────────────────────── */}
+        <Box sx={{ display: { xs: 'block', sm: 'none' } }}>
+          <Box sx={{
+            px: 2,
+            py: 1.75,
+            bgcolor: headerBg,
+            borderBottom: '1px solid',
+            borderColor: border,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1
+          }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.7 }}>
+              Students
+            </Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.secondary' }}>
+              {filtered.length}
+            </Typography>
+          </Box>
+
+          {filtered.length === 0 ? (
+            <Box sx={{ py: 8, px: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, textAlign: 'center' }}>
+              <Box sx={{
+                width: 48,
+                height: 48,
+                borderRadius: 3,
+                bgcolor: alpha(theme.palette.text.disabled, 0.1),
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'text.disabled'
+              }}>
+                <Search size={22} />
+              </Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                No students found
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
+                {isFiltered
+                  ? 'No student matches your current search or section filter criteria.'
+                  : 'There are currently no students assigned to your faculty profile.'}
+              </Typography>
+              {isFiltered && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={handleResetFilters}
+                  startIcon={<RotateCcw size={14} />}
+                  sx={{ mt: 0.5, borderRadius: 2, fontSize: '0.78rem', textTransform: 'none' }}
+                >
+                  Clear Filters
+                </Button>
+              )}
+            </Box>
+          ) : (
+            <Box sx={{ p: 1.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {paged.map((s) => {
+                const color = getAttendanceColor(s.attendance_pct)
+
+                return (
+                  <Card
+                    key={s.student_id || s.roll_number || `${s.name}-${s.section_id}`}
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 2,
+                      boxShadow: 'none',
+                      border: '1px solid',
+                      borderColor: border,
+                      bgcolor: isDark ? alpha('#fff', 0.015) : 'background.paper'
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Avatar
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1),
+                          color: '#0d9488',
+                          border: `1px solid ${isDark ? alpha('#0d9488', 0.3) : alpha('#0d9488', 0.2)}`,
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.02em',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                          flexShrink: 0
+                        }}
+                      >
+                        {getInitials(s.name)}
+                      </Avatar>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: 600,
+                            fontSize: '0.86rem',
+                            color: 'text.primary',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {s.name}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'text.secondary',
+                            fontSize: '0.74rem',
+                            display: 'block',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {s.email}
+                        </Typography>
+                      </Box>
+                    </Box>
+
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.25 }}>
+                      <Box
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          fontFamily: 'monospace',
+                          fontWeight: 600,
+                          fontSize: '0.78rem',
+                          color: 'text.primary',
+                          bgcolor: isDark ? alpha('#fff', 0.04) : '#f1f5f9',
+                          px: 1.1,
+                          py: 0.45,
+                          borderRadius: 1.5,
+                          border: '1px solid',
+                          borderColor: border,
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {s.roll_number}
+                      </Box>
+                      <Chip
+                        label={formatSectionLabel(s.section_id)}
+                        size="small"
+                        sx={{
+                          height: 24,
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          borderRadius: 1.5,
+                          bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+                          color: 'text.secondary',
+                          border: `1px solid ${border}`
+                        }}
+                      />
+                    </Box>
+
+                    {s.attendance_pct !== undefined ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.5 }}>
+                        <CircleProgress
+                          value={Math.round(s.attendance_pct)}
+                          maxValue={100}
+                          size={34}
+                          strokeWidth={3.5}
+                          trackColor={isDark ? "rgba(255, 255, 255, 0.2)" : "#e2e8f0"}
+                          useGradient={true}
+                          gradientColors={
+                            s.attendance_pct >= 80
+                              ? ['#10b981', '#059669']
+                              : s.attendance_pct >= 65
+                              ? ['#f59e0b', '#d97706']
+                              : ['#ef4444', '#dc2626']
+                          }
+                        />
+                        <Box>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color, fontSize: '0.86rem', lineHeight: 1.1 }}>
+                            {s.attendance_pct.toFixed(1)}%
+                          </Typography>
+                          <Box sx={{ mt: 0.35 }}>
+                            <Chip
+                              label={s.attendance_pct >= 75 ? 'Good Standing' : 'At Risk (<75%)'}
+                              size="small"
+                              sx={{
+                                height: 20,
+                                fontSize: '0.63rem',
+                                fontWeight: 600,
+                                borderRadius: 1,
+                                bgcolor: s.attendance_pct >= 75
+                                  ? alpha('#10b981', 0.1)
+                                  : alpha('#ef4444', 0.1),
+                                color: s.attendance_pct >= 75 ? '#10b981' : '#ef4444'
+                              }}
+                            />
+                          </Box>
+                        </Box>
+                      </Box>
+                    ) : (
+                      <Box sx={{ mt: 1.5 }}>
+                        <Typography variant="caption" sx={{ color: 'text.disabled' }}>—</Typography>
+                      </Box>
+                    )}
+
+                    <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<Mail size={14} />}
+                        onClick={() => handleOpenEmailDialog(s)}
+                        sx={{
+                          flex: 1,
+                          fontWeight: 600,
+                          fontSize: '0.75rem',
+                          textTransform: 'none',
+                          borderRadius: 2,
+                          borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0d9488', 0.3),
+                          color: isDark ? alpha('#fff', 0.8) : '#0d9488',
+                          '&:hover': { borderColor: '#0d9488', bgcolor: alpha('#0d9488', 0.08), color: '#0d9488' }
+                        }}
+                      >
+                        Email
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<Phone size={14} />}
+                        onClick={() => setParentStudent(s)}
+                        sx={{
+                          flex: 1,
+                          fontWeight: 600,
+                          fontSize: '0.75rem',
+                          textTransform: 'none',
+                          borderRadius: 2,
+                          borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0284c7', 0.3),
+                          color: isDark ? alpha('#fff', 0.8) : '#0284c7',
+                          '&:hover': { borderColor: '#0284c7', bgcolor: alpha('#0284c7', 0.08), color: '#0284c7' }
+                        }}
+                      >
+                        Guardian
+                      </Button>
+                    </Box>
+                  </Card>
+                )
+              })}
+            </Box>
+          )}
+        </Box>
 
         <TablePagination
           component="div"
