@@ -9,13 +9,13 @@ import {
 } from 'lucide-react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
 import type { SessionRecord } from '../hooks/useApi'
 import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
 import { toISTDate, sessionISTDate } from '../shared/utils/date'
+import { Reveal } from '@shared/components/Reveal'
 
 const SECTION_COLORS = [
   '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
@@ -633,14 +633,9 @@ const Dashboard: React.FC = () => {
   })
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -686,7 +681,9 @@ const Dashboard: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {statsError && (
         <Box
           sx={{
@@ -702,8 +699,10 @@ const Dashboard: React.FC = () => {
           Sign in to view live statistics.
         </Box>
       )}
+      </Reveal>
 
       {/* ── KPI Metrics ──────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box
         sx={{
           display: 'grid',
@@ -744,8 +743,10 @@ const Dashboard: React.FC = () => {
           loading={isLoading}
         />
       </Box>
+      </Reveal>
 
       {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Box
         sx={{
           display: 'grid',
@@ -1092,6 +1093,7 @@ const Dashboard: React.FC = () => {
           </Box>
         </Card>
       </Box>
+      </Reveal>
     </Box>
   )
 }

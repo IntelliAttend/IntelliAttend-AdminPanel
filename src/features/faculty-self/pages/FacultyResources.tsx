@@ -9,7 +9,7 @@ import {
   UploadCloud, Trash2, FileText, Smartphone, FolderSync,
   ShieldCheck, Search, PlayCircle, HardDrive, FileCode, Send, X
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
 import { useAuthStore } from '@store/authStore'
 
@@ -200,13 +200,8 @@ const FacultyResources = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Header ──────────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
@@ -236,7 +231,9 @@ const FacultyResources = () => {
           Upload Material
         </Button>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Storage Strip ───────────────────────────────────────────── */}
       <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
@@ -278,7 +275,9 @@ const FacultyResources = () => {
           </Box>
         </Box>
       </Card>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       {/* ── Filters & Tabs ──────────────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, px: 2, py: 1.25, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
@@ -476,6 +475,7 @@ const FacultyResources = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* ── Upload Modal ────────────────────────────────────────────── */}
       <Dialog

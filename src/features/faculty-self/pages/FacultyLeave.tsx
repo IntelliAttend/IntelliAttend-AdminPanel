@@ -8,7 +8,7 @@ import {
 import {
   Calendar, Plus, X, Trash2
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { DayPicker } from 'react-day-picker'
 import type { DateRange } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
@@ -121,13 +121,8 @@ const FacultyLeave = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Header ──────────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
@@ -157,7 +152,9 @@ const FacultyLeave = () => {
           Apply for Leave
         </Button>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Leave History Table Card ─────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         {/* Tab bar */}
@@ -320,6 +317,7 @@ const FacultyLeave = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* ── Apply Leave Modal ────────────────────────────────────────── */}
       <Dialog

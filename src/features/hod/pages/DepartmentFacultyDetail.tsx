@@ -7,6 +7,7 @@ import {
 import { ArrowLeft, User, Briefcase, RefreshCw } from 'lucide-react'
 import { useHodFaculty } from '../hooks/useHod'
 import { useHodAllocations } from '../hooks/useHod'
+import { Reveal } from '@shared/components/Reveal'
 
 const DepartmentFacultyDetail = () => {
   const { facultyId } = useParams<{ facultyId: string }>()
@@ -35,6 +36,7 @@ const DepartmentFacultyDetail = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
@@ -59,7 +61,9 @@ const DepartmentFacultyDetail = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}><CircularProgress /></Box>
@@ -99,6 +103,7 @@ const DepartmentFacultyDetail = () => {
           </Grid>
         ) : null}
       </Box>
+      </Reveal>
     </Box>
   )
 }

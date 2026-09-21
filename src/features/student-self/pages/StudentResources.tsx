@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { renderAsync } from 'docx-preview'
 import JSZip from 'jszip'
 import { useStudentResources } from '../hooks/useStudent'
@@ -928,10 +929,6 @@ const StudentResources = () => {
     <>
       {/* ── Normal View: Resources list + preview panel ──────────────── */}
       <Box
-        component={motion.div}
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
         sx={{
           pb: 6,
           display: 'flex',
@@ -941,6 +938,7 @@ const StudentResources = () => {
         }}
       >
         {/* ── Page Header ── */}
+        <Reveal as="div" delay={0.05} y={9}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
           <Box>
             <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -965,8 +963,10 @@ const StudentResources = () => {
             />
           )}
         </Box>
+        </Reveal>
 
         {/* ── Split View: Resources List + Preview Panel ── */}
+        <Reveal as="div" delay={0.12} y={9}>
         <Box sx={{ display: 'flex', gap: 0, alignItems: 'stretch', minHeight: 500, position: 'relative' }}>
           <Card
             sx={{
@@ -1183,6 +1183,7 @@ const StudentResources = () => {
 
           {splitViewPreviewPanel}
         </Box>
+        </Reveal>
       </Box>
 
       {/* ── Application-Level Fullscreen Preview Dialog ── */}

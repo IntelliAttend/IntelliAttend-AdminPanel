@@ -7,6 +7,7 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import { Plus, Trash2, RefreshCw, Link2 } from 'lucide-react'
 import { useHodAllocations } from '../hooks/useHod'
+import { Reveal } from '@shared/components/Reveal'
 import {
   useCreateAllocation, useBulkAllocate, useDeleteAllocation,
   useFacultyList, useSections, useSubjects
@@ -205,6 +206,7 @@ const DepartmentAllocation = () => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
       {/* Header */}
+<Reveal as="div" delay={0.05} y={9}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
         <Box>
           <Typography variant="h4" fontWeight="800" sx={{ letterSpacing: '-0.025em' }}>Faculty Allocations</Typography>
@@ -216,10 +218,15 @@ const DepartmentAllocation = () => {
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setAddDialogOpen(true)} sx={{ borderRadius: 3, px: 3, bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>Add Allocation</Button>
         </Stack>
       </Stack>
+      </Reveal>
 
-      {error && <Alert severity="error">Failed to load allocations.</Alert>}
+      {error && (
+        <Reveal as="div" delay={0.12} y={9}>
+        <Alert severity="error">Failed to load allocations.</Alert>
+        </Reveal>
+      )}
 
-      {/* Filters */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ p: 2, borderRadius: 3 }}>
         <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap alignItems="center">
           <Select size="small" value={filterSem} onChange={(e) => setFilterSem(e.target.value)} displayEmpty sx={{ minWidth: 150, height: 36, borderRadius: 2, fontSize: '0.8rem', '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' } }}>
@@ -235,7 +242,9 @@ const DepartmentAllocation = () => {
           <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center', ml: 1, fontSize: '0.8rem' }}>{filteredRows.length} of {allocations.length} allocations</Typography>
         </Stack>
       </Card>
+      </Reveal>
 
+      <Reveal as="div" delay={0.26} y={9}>
       {/* DataGrid */}
       <Card sx={{ height: 650, position: 'relative', borderRadius: 3 }}>
         {isLoading && (
@@ -243,6 +252,7 @@ const DepartmentAllocation = () => {
         )}
         <DataGrid rows={filteredRows} columns={columns} initialState={{ pagination: { paginationModel: { page: 0, pageSize: 20 } } }} pageSizeOptions={[10, 20, 50, 100]} disableRowSelectionOnClick sx={{ border: 0 }} />
       </Card>
+      </Reveal>
 
       {/* Add Allocation Dialog */}
       <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>

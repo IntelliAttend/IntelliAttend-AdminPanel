@@ -5,6 +5,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { Building2, DoorOpen, Monitor, Wifi as WifiIcon, ArrowUpRight } from 'lucide-react';
 import { useRooms, useSmartBoards } from '../../../hooks/useApi';
+import { Reveal } from '@shared/components/Reveal';
 
 import { useTheme } from '@mui/material/styles';
 
@@ -66,6 +67,7 @@ const InfrastructureDashboard: React.FC = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
           Infrastructure Overview
@@ -74,8 +76,10 @@ const InfrastructureDashboard: React.FC = () => {
           Manage rooms, buildings, and board assignments
         </Typography>
       </Box>
+      </Reveal>
 
       {/* Metric Cards */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
         {METRIC_CARDS.map((m) => (
           <Paper
@@ -101,8 +105,10 @@ const InfrastructureDashboard: React.FC = () => {
           </Paper>
         ))}
       </Box>
+      </Reveal>
 
       {/* Quick Actions */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Stack direction="row" spacing={1.5} sx={{ mb: 3 }}>
         <Button
           variant="contained"
@@ -131,8 +137,10 @@ const InfrastructureDashboard: React.FC = () => {
           SmartBoards
         </Button>
       </Stack>
+      </Reveal>
 
       {/* Building Overview */}
+      <Reveal as="div" delay={0.26} y={9}>
       {buildingStats.length > 0 && (
         <Card variant="outlined" sx={{ borderRadius: 2 }}>
           <Box sx={{ px: 2.5, py: 2 }}>
@@ -175,6 +183,7 @@ const InfrastructureDashboard: React.FC = () => {
           </Box>
         </Card>
       )}
+      </Reveal>
     </Box>
   );
 };

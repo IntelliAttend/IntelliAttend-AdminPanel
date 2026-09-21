@@ -5,7 +5,7 @@ import {
   DialogActions, CircularProgress, Stack, IconButton, Paper, Chip,
 } from '@mui/material'
 import { Calendar, Clock, MapPin, BookOpen, Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useFacultyTimetable } from '../hooks/useFaculty'
 import type { TimetableSlot } from '../types'
 import { getSubjectShortName } from '@shared/lib/subjectUtils'
@@ -284,9 +284,8 @@ const { slots: slotDefinitions } = useSlotDefinitions()
 
 
   return (
-    <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }} sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
-
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Page Header ─────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2 }}>
         <Box>
@@ -296,7 +295,9 @@ const { slots: slotDefinitions } = useSlotDefinitions()
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Timetable Grid ──────────────────────────────────────────── */}
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
@@ -489,6 +490,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
         </Box>
 
       )}
+      </Reveal>
 
       {/* ── Slot Detail Dialog ───────────────────────────────────────── */}
       <Dialog open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth

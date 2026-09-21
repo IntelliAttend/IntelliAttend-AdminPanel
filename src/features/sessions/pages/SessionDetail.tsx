@@ -8,6 +8,7 @@ import {
   Copy, Check, UserCheck, UserX, Pencil,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Reveal } from '@shared/components/Reveal';
 import { useTheme } from '@mui/material';
 import { useSessionDetail, useUpdateSessionAttendance } from '../../../hooks/useApi';
 import type { SessionAttendanceRecord } from '../../../hooks/useApi';
@@ -195,6 +196,7 @@ const SessionDetail: React.FC = () => {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
@@ -229,8 +231,10 @@ const SessionDetail: React.FC = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
       {/* Content */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}><CircularProgress /></Box>
@@ -458,6 +462,7 @@ const SessionDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+      </Reveal>
 
       <Snackbar open={!!snackbar} autoHideDuration={4000} onClose={() => setSnackbar(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         <Alert severity={snackbar?.severity || 'info'} onClose={() => setSnackbar(null)} sx={{ borderRadius: 2, fontSize: '0.82rem' }}>

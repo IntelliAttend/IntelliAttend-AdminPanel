@@ -11,6 +11,7 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useSessions } from '../hooks/useApi'
 
 export const Sessions: React.FC = () => {
@@ -200,14 +201,9 @@ export const Sessions: React.FC = () => {
   const basePath = location.pathname.replace(/\/sessions\/?$/, '')
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ─────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -235,14 +231,18 @@ export const Sessions: React.FC = () => {
           {isFetching ? 'Syncing...' : 'Sync Data'}
         </Button>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
           Failed to load sessions. {(error as Error)?.message || 'Sign in to view data.'}
         </Alert>
+        </Reveal>
       )}
 
       {/* ── Metrics Grid ─────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => {
           const isSelected = (m.key === 'total' && filterStatus === 'All') || filterStatus.toLowerCase() === m.key
@@ -296,8 +296,10 @@ export const Sessions: React.FC = () => {
           )
         })}
       </Box>
+      </Reveal>
 
       {/* ── Main 2-Column Content ────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Grid container spacing={2.5}>
         {/* Left Column: Session Feed */}
         <Grid size={{ xs: 12, lg: 8 }}>
@@ -579,6 +581,7 @@ export const Sessions: React.FC = () => {
           )}
         </Grid>
       </Grid>
+      </Reveal>
     </Box>
   )
 }

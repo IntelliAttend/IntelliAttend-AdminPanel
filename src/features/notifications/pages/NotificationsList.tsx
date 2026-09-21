@@ -45,7 +45,7 @@ import {
   FileText
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useNotificationsList, useUpdateNotificationStatus } from '../hooks/useNotifications'
 import { useNotificationStore } from '../store/notificationStore'
 import type { NotificationMaster } from '../types'
@@ -171,14 +171,9 @@ const NotificationsList: React.FC = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
@@ -227,8 +222,10 @@ const NotificationsList: React.FC = () => {
           New Notification
         </Button>
       </Box>
+      </Reveal>
 
       {/* ── KPI Metric Strip ─────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
         <Card
           sx={{
@@ -334,8 +331,10 @@ const NotificationsList: React.FC = () => {
           </Typography>
         </Card>
       </Box>
+      </Reveal>
 
       {/* ── Status Tabs (Flush With Bottom Border) ───────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
         <Tabs
           value={tabFilter}
@@ -365,8 +364,10 @@ const NotificationsList: React.FC = () => {
           <Tab value="ARCHIVED" label={`Archived (${stats.archived})`} />
         </Tabs>
       </Box>
+      </Reveal>
 
       {/* ── Filter Toolbar ───────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card
         sx={{
           borderRadius: 2,
@@ -450,8 +451,10 @@ const NotificationsList: React.FC = () => {
           </Box>
         </Box>
       </Card>
+      </Reveal>
 
       {/* ── Main Data Table ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -712,6 +715,7 @@ const NotificationsList: React.FC = () => {
           </Box>
         )}
       </Card>
+      </Reveal>
 
       {/* ── Detail Modal ─────────────────────────────────────────────── */}
       <NotificationDetailModal

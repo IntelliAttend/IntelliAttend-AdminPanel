@@ -12,6 +12,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { Bell } from 'lucide-react'
+import { Reveal } from '@shared/components/Reveal'
 import {
   useNotificationPreferences,
   useUpdatePreference,
@@ -52,6 +53,7 @@ const NotificationPreferences = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
           Notification Preferences
@@ -60,7 +62,9 @@ const NotificationPreferences = () => {
           Configure how and when you receive notifications.
         </Typography>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
@@ -119,6 +123,7 @@ const NotificationPreferences = () => {
         )}
       </Stack>
       )}
+      </Reveal>
     </Box>
   )
 }

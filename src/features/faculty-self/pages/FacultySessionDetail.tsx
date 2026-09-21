@@ -11,6 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
 import type { AttendanceRecord } from '../types'
 import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
+import { Reveal } from '@shared/components/Reveal'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
@@ -152,6 +153,7 @@ const FacultySessionDetail = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* Header */}
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
@@ -179,7 +181,9 @@ const FacultySessionDetail = () => {
           </Stack>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* Content */}
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         <Grid container spacing={3}>
@@ -342,6 +346,7 @@ const FacultySessionDetail = () => {
           </Grid>
         </Grid>
       </Box>
+      </Reveal>
     </Box>
   )
 }

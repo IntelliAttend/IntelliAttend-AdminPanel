@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
+import { Reveal } from "@shared/components/Reveal";
 import {
   ChevronsUpDown,
   LogOut,
@@ -136,9 +137,14 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       // Only highlight if the pathname matches exactly, or starts with it (basic logic)
                       const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
                       return (
-                        <Link
+                        <Reveal
                           key={index}
-                          to={route.path}
+                          as="div"
+                          delay={0.05 + index * 0.09}
+                          y={9}
+                        >
+                          <Link
+                            to={route.path}
                           className={cn(
                             "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
                             isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
@@ -156,6 +162,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             )}
                           </motion.li>
                         </Link>
+                        </Reveal>
                       );
                     })}
                   </div>

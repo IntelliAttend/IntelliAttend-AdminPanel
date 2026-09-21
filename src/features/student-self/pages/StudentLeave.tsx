@@ -8,13 +8,13 @@ import {
 import {
   Calendar, Plus, X, Trash2
 } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import type { DateRange } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { format, isValid } from 'date-fns'
 import { useStudentLeaves, useApplyStudentLeave, useCancelStudentLeave } from '../hooks/useStudent'
 import type { StudentLeaveRequest } from '../types'
+import { Reveal } from '@shared/components/Reveal'
 
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   CL: 'Casual Leave',
@@ -113,14 +113,9 @@ const StudentLeave = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ──────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -149,8 +144,10 @@ const StudentLeave = () => {
           Apply for Leave
         </Button>
       </Box>
+      </Reveal>
 
       {/* ── Leave Balances Strip ────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {balanceCards.map((leave) => {
           const remaining = Math.max(leave.total - leave.used, 0)
@@ -217,8 +214,10 @@ const StudentLeave = () => {
           )
         })}
       </Box>
+      </Reveal>
 
       {/* ── Leave History Table Card ─────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         {/* Tab bar */}
         <Box sx={{ px: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
@@ -370,6 +369,7 @@ const StudentLeave = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* ── Apply Leave Modal ────────────────────────────────────────── */}
       <Dialog

@@ -15,6 +15,7 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import type { Dayjs } from 'dayjs';
+import { Reveal } from '@shared/components/Reveal';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -87,6 +88,7 @@ const SectionDetail: React.FC = () => {
   return (
     <Box>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
         <Box>
           <Button
@@ -111,8 +113,10 @@ const SectionDetail: React.FC = () => {
           </Box>
         </Box>
       </Box>
+      </Reveal>
 
       {/* Tabs */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Paper variant="outlined" sx={{ mb: 3, borderRadius: 2 }}>
         <Tabs
           value={activeTab}
@@ -128,8 +132,10 @@ const SectionDetail: React.FC = () => {
           ))}
         </Tabs>
       </Paper>
+      </Reveal>
 
       {/* ═══ OVERVIEW TAB ═══ */}
+      <Reveal as="div" delay={0.19} y={9}>
       <TabPanel value={activeTab} index={0}>
         <Grid container spacing={2}>
           {/* Stats */}
@@ -272,8 +278,10 @@ const SectionDetail: React.FC = () => {
           )}
         </Paper>
       </TabPanel>
+      </Reveal>
 
       {/* ═══ SUBJECTS TAB ═══ */}
+      <Reveal as="div" delay={0.26} y={9}>
       <TabPanel value={activeTab} index={2}>
         <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
           {section.subjects.length === 0 ? (
@@ -371,8 +379,10 @@ const SectionDetail: React.FC = () => {
           </Box>
         )}
       </TabPanel>
+      </Reveal>
 
       {/* ═══ FACULTY TAB ═══ */}
+      <Reveal as="div" delay={0.33} y={9}>
       <TabPanel value={activeTab} index={4}>
         <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
           {section.faculty.length === 0 ? (
@@ -543,6 +553,7 @@ const SectionDetail: React.FC = () => {
           </Stack>
         )}
       </TabPanel>
+      </Reveal>
     </Box>
   );
 };

@@ -7,7 +7,7 @@ import {
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { UserPlus, User, Search, Users, ShieldCheck, GraduationCap, Layers } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi'
 import { ResponsiveDataContainer } from '@shared/components'
 
@@ -281,14 +281,9 @@ const Students: React.FC = () => {
   ]
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -317,14 +312,18 @@ const Students: React.FC = () => {
           Add Student
         </Button>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
           Failed to load student registry. {(error as Error)?.message || 'Sign in to view data.'}
         </Alert>
+        </Reveal>
       )}
 
       {/* ── Metric Strip ─────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
         {METRICS_CARDS.map((m) => (
           <Card
@@ -367,8 +366,10 @@ const Students: React.FC = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
       {/* ── Filters Toolbar ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
           <TextField
@@ -491,8 +492,10 @@ const Students: React.FC = () => {
           )}
         </Box>
       </Card>
+      </Reveal>
 
       {/* ── Main DataGrid Registry Table ─────────────────────────────── */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -583,6 +586,7 @@ const Students: React.FC = () => {
           )}
         />
       </Card>
+      </Reveal>
 
       {/* ── Add Student Dialog ───────────────────────────────────────── */}
       <Dialog

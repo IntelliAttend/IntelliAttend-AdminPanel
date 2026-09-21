@@ -9,7 +9,7 @@ import {
   Search, Users, Mail, Phone, AlertTriangle, X, Send, PhoneCall,
   CheckCircle2, RotateCcw, Sparkles
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useFacultyStudents, useFacultyProfile, useFacultyAssignedSections } from '../hooks/useFaculty'
 import type { FacultyStudent } from '../types'
 import { CircleProgress } from '@/components/ui/circle-progress'
@@ -282,13 +282,8 @@ const FacultyStudents = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, justifyContent: 'space-between', alignItems: 'center' }}>
         <Box>
@@ -438,7 +433,9 @@ const FacultyStudents = () => {
           </Card>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Filter & Search Bar ───────────────────────────────────────── */}
       <Card sx={{ p: 1.75, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
@@ -512,7 +509,9 @@ const FacultyStudents = () => {
           )}
         </Box>
       </Card>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       {/* ── Data Table ───────────────────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
         <TableContainer>
@@ -771,7 +770,9 @@ const FacultyStudents = () => {
           rowsPerPageOptions={[10, 25, 50]}
           sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
         />
+
       </Card>
+      </Reveal>
 
       {/* ── Direct Mail Dialog ───────────────────────────────────────── */}
       <Dialog

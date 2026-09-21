@@ -5,6 +5,7 @@ import {
   useTheme, TextField, MenuItem, Grid, Snackbar
 } from '@mui/material'
 import { Filter, FileText, Table2, RefreshCw } from 'lucide-react'
+import { Reveal } from '@shared/components/Reveal'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
 import { useSections } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
@@ -81,6 +82,7 @@ const CollegeReports = () => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
         <Box>
           <Typography variant="h4" fontWeight="800" sx={{ letterSpacing: '-0.025em' }}>College Reports</Typography>
@@ -95,8 +97,10 @@ const CollegeReports = () => {
           )}
         </Stack>
       </Stack>
+      </Reveal>
 
       {/* Filters */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Card sx={{ p: 3, borderRadius: 3 }}>
         <Stack direction="row" spacing={2} alignItems="center" mb={2}>
           <Filter size={18} color={brandTeal} />
@@ -125,10 +129,12 @@ const CollegeReports = () => {
           </Grid>
         </Grid>
       </Card>
+      </Reveal>
 
       {error && <Alert severity="error">{error}</Alert>}
 
       {/* Department Overview */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ borderRadius: 3 }}>
         <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>Department Overview</Typography>
@@ -164,8 +170,10 @@ const CollegeReports = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* Generated Report */}
+      <Reveal as="div" delay={0.26} y={9}>
       {summary && (
         <Card sx={{ borderRadius: 3 }}>
           <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -205,6 +213,7 @@ const CollegeReports = () => {
           </TableContainer>
         </Card>
       )}
+      </Reveal>
 
       <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar((s) => ({ ...s, open: false }))}>
         <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>

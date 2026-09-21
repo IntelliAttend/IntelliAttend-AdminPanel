@@ -6,7 +6,7 @@ import {
   useTheme, useMediaQuery, Menu, MenuItem, ListItemIcon, ListItemText,
   alpha,
 } from '@mui/material';
-import { motion } from 'framer-motion';
+import { Reveal } from '@shared/components/Reveal';
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
@@ -209,14 +209,9 @@ const SmartBoardDetail: React.FC = () => {
 
   // ─── Reusable Section Card ──────────────────────────────────────────────────
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ minHeight: '100vh', bgcolor: 'background.default', pb: 6 }}
-    >
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', pb: 6 }}>
       {/* ─── Header ──────────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ px: { xs: 1.5, sm: 3 }, py: { xs: 1.5, sm: 2 }, borderBottom: `1px solid ${border}`, bgcolor: 'background.paper' }}>
         <Box sx={{ maxWidth: { xs: '100%', lg: 1400 }, mx: 'auto' }}>
           {/* Row 1: Back + Avatar + Title + Refresh */}
@@ -394,8 +389,10 @@ const SmartBoardDetail: React.FC = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
       {/* ─── Content ─────────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: { xs: 1.5, sm: 3 }, maxWidth: { xs: '100%', lg: 1400 }, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
@@ -604,6 +601,7 @@ const SmartBoardDetail: React.FC = () => {
           </Stack>
         ) : null}
       </Box>
+      </Reveal>
 
       {/* ─── Dialogs ─────────────────────────────────────────────────────── */}
       <Dialog open={powerDialog.open} onClose={() => { setPowerDialog({ open: false, command: 'shutdown' }); setPowerReason(''); setPowerDelay(60); }} maxWidth="xs" fullWidth>

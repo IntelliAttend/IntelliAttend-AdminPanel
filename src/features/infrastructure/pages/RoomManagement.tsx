@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Plus, Pencil, Trash2, RefreshCw, Layers, Building2 } from 'lucide-react';
+import { Reveal } from '@shared/components/Reveal';
 import { useSearchParams } from 'react-router-dom';
 import {
   useRooms, useDeleteRoom, type RoomRecord,
@@ -200,6 +201,7 @@ const RoomManagement: React.FC = () => {
   return (
     <Box>
       {/* Page Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -246,8 +248,10 @@ const RoomManagement: React.FC = () => {
           )}
         </Stack>
       </Box>
+      </Reveal>
 
       {/* Tabs */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Tabs
         value={activeTab}
         onChange={(_, val) => setActiveTab(val)}
@@ -261,8 +265,10 @@ const RoomManagement: React.FC = () => {
         <Tab icon={<Building2 size={18} />} iconPosition="start" label="Rooms" />
         <Tab icon={<Layers size={18} />} iconPosition="start" label="Departments" />
       </Tabs>
+      </Reveal>
 
       {/* Tab Panel: Rooms */}
+      <Reveal as="div" delay={0.19} y={9}>
       {activeTab === 0 && (
         <Box>
           {roomsError && (
@@ -330,8 +336,10 @@ const RoomManagement: React.FC = () => {
           </Card>
         </Box>
       )}
+      </Reveal>
 
       {/* Tab Panel: Departments */}
+      <Reveal as="div" delay={0.26} y={9}>
       {activeTab === 1 && (
         <Box>
           {deptsError && (
@@ -357,6 +365,7 @@ const RoomManagement: React.FC = () => {
           </Card>
         </Box>
       )}
+      </Reveal>
 
       {/* Dialogs: Rooms */}
       <AddRoomDialog open={addRoomOpen} onClose={() => setAddRoomOpen(false)} />

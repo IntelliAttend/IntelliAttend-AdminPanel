@@ -9,6 +9,7 @@ import {
   CheckCheck, Send, ShieldAlert, BookOpen, X, Info
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useInbox, useMarkRead, useDismiss } from '../../notifications/hooks/useNotifications'
 import { useFacultyCohorts } from '../hooks/useFaculty'
 
@@ -94,13 +95,8 @@ const FacultyNotifications = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Header ──────────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
@@ -151,7 +147,9 @@ const FacultyNotifications = () => {
           </Button>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Metric Summary Strip ────────────────────────────────────── */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {[
@@ -190,7 +188,9 @@ const FacultyNotifications = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       {/* ── Notification Feed Card ──────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         {/* Filter Tabs */}
@@ -338,6 +338,7 @@ const FacultyNotifications = () => {
           )}
         </Box>
       </Card>
+      </Reveal>
 
       {/* ── Post Class Announcement Dialog ───────────────────────────── */}
       <Dialog

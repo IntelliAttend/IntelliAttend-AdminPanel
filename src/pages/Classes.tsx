@@ -14,7 +14,7 @@ import {
   useEnrollments,
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -249,14 +249,9 @@ const Classes: React.FC = () => {
   ]
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -267,8 +262,10 @@ const Classes: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {/* ── Global Metrics Strip ─────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => (
           <Card
@@ -311,8 +308,10 @@ const Classes: React.FC = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
       {/* ── Tabs Navigation ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
         <Tabs
           value={activeTab}
@@ -340,6 +339,7 @@ const Classes: React.FC = () => {
           <Tab label="Enrollments" icon={<GraduationCap size={15} />} iconPosition="start" />
         </Tabs>
       </Box>
+      </Reveal>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
       {/* SECTIONS TAB                                                  */}

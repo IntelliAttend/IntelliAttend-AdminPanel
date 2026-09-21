@@ -34,7 +34,6 @@ import {
   Check,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { useCreateNotification } from '../hooks/useNotifications'
 import type { NotificationPriority, NotificationType, SourceType, NotificationMaster } from '../types'
 

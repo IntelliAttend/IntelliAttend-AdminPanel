@@ -29,6 +29,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import apiClient from '@shared/lib/apiClient'
 import { Plus, Edit, Trash2, RefreshCw, Save, Info } from 'lucide-react'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { Reveal } from '@shared/components/Reveal'
 
 interface SlotDef {
   id: number
@@ -270,13 +271,7 @@ const SlotDefinitions: React.FC = () => {
   const dayLabs = useMemo(() => slots.filter(s => s.slot_type?.startsWith('lab:')), [slots])
 
   return (
-    <Box 
-      component={motion.div}
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      sx={{ pb: 6 }}
-    >
+    <Box sx={{ pb: 6 }}>
       {/* Floating Lab Selection Banner */}
       <AnimatePresence>
         {isLabSelectionMode && (
@@ -333,6 +328,7 @@ const SlotDefinitions: React.FC = () => {
       </AnimatePresence>
 
       {/* Header Section */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box
         sx={{
           display: 'flex',
@@ -429,13 +425,17 @@ const SlotDefinitions: React.FC = () => {
           </Button>
         </Box>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="error" sx={{ mb: 4, borderRadius: 3 }}>
           Failed to load blueprint: {error.message}
         </Alert>
+        </Reveal>
       )}
 
+      <Reveal as="div" delay={0.19} y={9}>
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
@@ -801,6 +801,7 @@ const SlotDefinitions: React.FC = () => {
           </Table>
         </TableContainer>
       )}
+      </Reveal>
 
       {/* Add / Edit Dialog */}
       <Dialog

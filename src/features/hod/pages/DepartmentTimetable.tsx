@@ -1,5 +1,6 @@
 import { Box, Typography, Card, CardContent, Stack, Chip, CircularProgress, alpha, useTheme } from '@mui/material'
 import { useHodTimetable } from '../hooks/useHod'
+import { Reveal } from '@shared/components/Reveal'
 
 const dayNames = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -19,9 +20,12 @@ const DepartmentTimetable = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Department Timetable</Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>Weekly class schedule for your department.</Typography>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
       ) : timetable?.length === 0 ? (
@@ -54,6 +58,7 @@ const DepartmentTimetable = () => {
           })}
         </Box>
       )}
+      </Reveal>
     </Box>
   )
 }

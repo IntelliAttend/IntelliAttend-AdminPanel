@@ -58,6 +58,7 @@ import {
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import logoSquare from '@assets/logo_square.png'
 import { SessionNavBar } from '@/components/ui/sidebar'
 
@@ -373,8 +374,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <Divider sx={{ mb: 1 }} />
 
-      <List sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item) => {
+      <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
+        {accessibleRoutes.map((item, index) => {
           const isRootDashboard = [
             '/dashboard/academic',
             '/dashboard/infrastructure',
@@ -400,7 +401,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
 
           return (
-            <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4 }}>
+            <Reveal key={`${item.text}-${item.path}`} as="div" delay={0.05 + index * 0.09} y={9}>
+              <ListItem disablePadding sx={{ mb: 0.4 }}>
               <ListItemButton
                 component={Link}
                 to={item.path}
@@ -446,6 +448,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 />
               </ListItemButton>
             </ListItem>
+            </Reveal>
           )
         })}
       </List>
@@ -545,6 +548,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           zIndex: (t) => t.zIndex.drawer + 1,
         }}
       >
+        <Reveal as="div" delay={0.05} duration={0.45} y={-8} blur={2}>
         <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 1.5, sm: 3 } }}>
           <IconButton aria-label="Open navigation menu" color="inherit" edge="start" onClick={handleDrawerToggle}
             sx={{ mr: 1, display: { sm: 'none' }, color: 'text.primary' }}>
@@ -579,6 +583,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             </Box>
           </Box>
         </Toolbar>
+        </Reveal>
       </AppBar>
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}

@@ -3,6 +3,7 @@ import { Box, CircularProgress } from '@mui/material'
 import { useQueries } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import Curriculum from '@features/curriculum/pages/Curriculum'
+import { Reveal } from '@shared/components/Reveal'
 import { useFacultyTimetable, useFacultyCohorts } from '../hooks/useFaculty'
 
 const REGULATION = 'R22'
@@ -67,7 +68,11 @@ const FacultyCurriculum: React.FC = () => {
     )
   }
 
-  return <Curriculum assignedCourseCodes={assignedCourseCodes} initialSemester={assignedSemester} />
+  return (
+    <Reveal as="div" delay={0.05} y={9}>
+      <Curriculum assignedCourseCodes={assignedCourseCodes} initialSemester={assignedSemester} />
+    </Reveal>
+  )
 }
 
 export default FacultyCurriculum

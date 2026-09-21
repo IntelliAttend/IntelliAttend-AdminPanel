@@ -7,6 +7,7 @@ import {
 import { BarChart3, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useStudentAttendance, useStudentAttendanceDetail, useStudentTimetable } from '../hooks/useStudent'
+import { Reveal } from '@shared/components/Reveal'
 
 const brandTeal = '#0d9488'
 
@@ -139,14 +140,9 @@ const StudentAttendance = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* Page Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Box
           sx={{
@@ -170,7 +166,9 @@ const StudentAttendance = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         /* ── Skeleton Shimmer Loading ────────────────────────────── */
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -540,6 +538,7 @@ const StudentAttendance = () => {
           </Dialog>
         </Box>
       )}
+      </Reveal>
     </Box>
   )
 }

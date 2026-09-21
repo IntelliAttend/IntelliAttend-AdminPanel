@@ -11,6 +11,7 @@ import {
   CalendarDays, Plus, X,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore, mapRoleToAxis } from '@store/authStore'
 import { useSettings, useUpdateSettings, useHolidays, useCreateHoliday, useDeleteHoliday } from '@hooks/useApi'
@@ -622,14 +623,9 @@ const Settings: React.FC = () => {
   ]
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ──────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -659,6 +655,7 @@ const Settings: React.FC = () => {
           {saving ? 'Saving...' : 'Save Changes'}
         </Button>
       </Box>
+      </Reveal>
 
       {/* Success Alert */}
       <AnimatePresence>
@@ -672,6 +669,7 @@ const Settings: React.FC = () => {
       </AnimatePresence>
 
       {/* ── Tab Navigation ───────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ px: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg }}>
           <Tabs
@@ -694,6 +692,7 @@ const Settings: React.FC = () => {
           </AnimatePresence>
         </Box>
       </Card>
+      </Reveal>
     </Box>
   )
 }

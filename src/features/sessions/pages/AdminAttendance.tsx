@@ -13,7 +13,7 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
   Area, AreaChart, CartesianGrid, XAxis, YAxis,
 } from 'recharts'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { useNavigate } from 'react-router-dom'
@@ -1076,14 +1076,9 @@ const AdminAttendance: React.FC = () => {
   )
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page header ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -1113,8 +1108,10 @@ const AdminAttendance: React.FC = () => {
           Refresh
         </Button>
       </Box>
+      </Reveal>
 
       {/* ── KPI strip ────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
         <KpiCard
           icon={<TrendingUp size={20} />}
@@ -1147,8 +1144,10 @@ const AdminAttendance: React.FC = () => {
           accent="#f59e0b"
         />
       </Box>
+      </Reveal>
 
       {/* ── Trend chart ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ borderRadius: 3, border: `1px solid ${theme.palette.divider}` }}>
         <CardContent sx={{ p: 3, '&:last-child': { pb: 3 } }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>30-Day Attendance Trend</Typography>
@@ -1202,8 +1201,10 @@ const AdminAttendance: React.FC = () => {
           )}
         </CardContent>
       </Card>
+      </Reveal>
 
       {/* ── Section-wise Attendance — Dashboard card layout ──────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -1576,6 +1577,7 @@ const AdminAttendance: React.FC = () => {
           </>
         )}
       </Card>
+      </Reveal>
 
       {/* ── "Choose Date" calendar dialog ──────────────────────── */}
       <Dialog

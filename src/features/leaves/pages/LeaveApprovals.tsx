@@ -10,6 +10,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { useAdminLeaves, useReviewLeave } from '../hooks/useLeaves'
+import { Reveal } from '@shared/components/Reveal'
 
 export interface LeaveItem {
   id: string
@@ -181,6 +182,7 @@ const LeaveApprovals: React.FC = () => {
   return (
     <Box sx={{ pb: 6 }}>
       {/* ── Header ───────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 3 }}>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
@@ -206,8 +208,10 @@ const LeaveApprovals: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {/* ── KPI Summary Cards ────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box
         sx={{
           display: 'grid',
@@ -323,8 +327,10 @@ const LeaveApprovals: React.FC = () => {
           </Typography>
         </Card>
       </Box>
+      </Reveal>
 
       {/* ── Navigation Tabs (Flush With Bottom Border) ───────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ borderBottom: '1px solid', borderColor: border, mb: 2.5 }}>
         <Tabs
           value={tabFilter}
@@ -350,8 +356,10 @@ const LeaveApprovals: React.FC = () => {
           <Tab value="Rejected" label={`Rejected (${stats.rejected})`} />
         </Tabs>
       </Box>
+      </Reveal>
 
       {/* ── Filters Toolbar Card ─────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card
         sx={{
           borderRadius: 2,
@@ -428,8 +436,10 @@ const LeaveApprovals: React.FC = () => {
           </Box>
         </Box>
       </Card>
+      </Reveal>
 
       {/* ── Main Leave Requests Table ────────────────────────────────── */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -641,6 +651,7 @@ const LeaveApprovals: React.FC = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* ── Decision Confirmation Dialog ─────────────────────────────── */}
       <Dialog

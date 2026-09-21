@@ -53,6 +53,7 @@ import { AdminService } from '../../../shared/lib/adminService'
 import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
 import { useClasses, type ClassData } from '../hooks/useClasses'
 import { useSubjects } from '../hooks/useSubjects'
+import { Reveal } from '@shared/components/Reveal'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -830,6 +831,7 @@ const Timetable: React.FC = () => {
   return (
     <Box sx={{ pb: 2 }}>
       {/* Control Bar: Filters & Actions */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ mb: 3 }}>
         <Box sx={{ 
           p: { xs: 2, sm: 2.5 }, 
@@ -879,8 +881,10 @@ const Timetable: React.FC = () => {
           </Box>
         </Box>
       </Box>
+      </Reveal>
 
       {/* Main Content Area */}
+      <Reveal as="div" delay={0.12} y={9}>
       {currentTab === 'weekly' ? (
         <>
           {selectedDept !== '' && (
@@ -1509,6 +1513,7 @@ const Timetable: React.FC = () => {
           />
         </Card>
       )}
+      </Reveal>
 
       {/* Class Details Modal */}
       <Dialog
