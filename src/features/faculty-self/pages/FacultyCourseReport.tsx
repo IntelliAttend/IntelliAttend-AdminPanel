@@ -9,23 +9,10 @@ import { ArrowLeft, BarChart3, TrendingUp, ChevronLeft, ChevronRight, Clock, Use
 import { Reveal } from '@shared/components/Reveal'
 import { useQueries } from '@tanstack/react-query'
 import { useFacultyCourseReport, useFacultyTimetable, useFacultySessionHistory, useFacultyStudents, useFacultyCohorts } from '../hooks/useFaculty'
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 import apiClient from '@config/apiClient'
 
 const brandTeal = '#0d9488'
-
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 4
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
 
 const cleanRoll = (val?: string | null, fallbackId?: string): string => {
   const str = String(val || '').trim().toUpperCase()

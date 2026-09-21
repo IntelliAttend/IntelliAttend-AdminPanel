@@ -1,21 +1,23 @@
 import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react'
 import {
   Box, Typography, Card, Stack, Chip, TextField, MenuItem,
-  useTheme, alpha, Badge
+  useTheme, alpha, IconButton, Tooltip, Dialog, Button
 } from '@mui/material'
 import {
   Users, AlertCircle, TrendingUp,
-  Clock, CheckCircle2, CircleDot, Calendar, ArrowRight
+  Clock, CircleDot, Calendar, ArrowRight, X
 } from 'lucide-react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { DayPicker } from 'react-day-picker'
+import 'react-day-picker/dist/style.css'
 import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
 import type { SessionRecord } from '../hooks/useApi'
 import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
-import { toISTDate, sessionISTDate } from '../shared/utils/date'
-import { Reveal } from '@shared/components/Reveal'
+import { toISTDate, sessionISTDate, formatDateShortIN } from '../shared/utils/date'
 
 const SECTION_COLORS = [
   '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
@@ -44,15 +46,13 @@ function shortSectionName(name: string) {
   return num ? `${num}${last}` : last
 }
 
-// Converts a numeric study-year code to a Roman-numeral one: "2A" -> "II A",
-// "3B" -> "III B", "4C" -> "IV C". Non-matching compact names are unchanged.
-function romanSectionCode(name: string): string {
-  const short = shortSectionName(name)
-  const m = short.match(/^(\d{1,2})([A-E])$/i)
-  if (!m) return short
-  const year = Number(m[1])
-  const roman = ROMAN[year]
-  return roman ? `${roman} ${m[2].toUpperCase()}` : short
+// Naive YYYY-MM-DD of a Date — the same calendar-string convention the session
+// data uses (see sessionISTDate), so a picked date matches sessions directly.
+function toLocalDate(d: Date) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 // ─── Human-readable section label ─────────────────────────────────────────────
@@ -174,7 +174,17 @@ const Dashboard: React.FC = () => {
   const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null)
   const [lockedSectionIds, setLockedSectionIds] = useState<string[]>([])
   const [periodFilter, setPeriodFilter] = useState('all')
-  const activeSectionIds = lockedSectionIds.length > 0 ? lockedSectionIds : hoveredSectionId ? [hoveredSectionId] : []
+  // Optional calendar date override (YYYY-MM-DD). null = "All" / the current
+  // default date (today IST), exactly as before. When set, both the Sections
+  // Overview and the Sessions panel are scoped to that date's data.
+  const [viewDate, setViewDate] = useState<string | null>(null)
+  const [dateDialogOpen, setDateDialogOpen] = useState(false)
+  const [dateDraft, setDateDraft] = useState<Date | undefined>(undefined)
+  const effectiveDate = viewDate ?? toISTDate(new Date())
+  const activeSectionIds = useMemo(
+    () => (lockedSectionIds.length > 0 ? lockedSectionIds : hoveredSectionId ? [hoveredSectionId] : []),
+    [lockedSectionIds, hoveredSectionId]
+  )
   const sessionsListRef = useRef<HTMLDivElement>(null)
   const sessionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
 
@@ -289,27 +299,27 @@ const Dashboard: React.FC = () => {
     return () => clearInterval(id)
   }, [periodOptions])
 
-  // Sessions actually conducted (or in progress) TODAY, using the app's IST
+  // Sessions actually conducted (or in progress) on the viewed date (IST
   // convention: naive datetimes are IST wall-clock, zoned ISO timestamps are
-  // converted to their IST calendar date. Historical sessions are excluded.
-  const todayConductedSessions = useMemo(() => {
+  // converted to their IST calendar date). The default date is today — picking
+  // a calendar date simply re-scopes the same query data to that date.
+  const dateConductedSessions = useMemo(() => {
     if (!allSessions) return null
-    const today = toISTDate(new Date())
     const isConducted = (status: string) => {
       const st = status.toLowerCase()
       return st === 'active' || st === 'in_progress' || st === 'completed' || st === 'ended' || st === 'closed'
     }
     return allSessions.filter((s) => {
       if (!isConducted(s.status || '')) return false
-      return sessionISTDate(s.started_at || s.created_at) === today
+      return sessionISTDate(s.started_at || s.created_at) === effectiveDate
     })
-  }, [allSessions])
+  }, [allSessions, effectiveDate])
 
   const latestConductedBySectionAndPeriod = useMemo(() => {
     const map = new Map<string, Map<string, SessionRecord>>()
     const startToValue = new Map(periodOptions.map((p) => [p.start, p.value]))
     const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
-    for (const s of todayConductedSessions ?? []) {
+    for (const s of dateConductedSessions ?? []) {
       const sid = s.section_id || ''
       if (!sid) continue
       const sessionStart = (s.slot_start_time || '').slice(0, 5)
@@ -341,17 +351,18 @@ const Dashboard: React.FC = () => {
       }
     }
     return map
-  }, [todayConductedSessions, periodOptions])
+  }, [dateConductedSessions, periodOptions])
 
-  // Most recent TODAY session per section that actually has attendance recorded
-  // (present + absent > 0). The "All" view shows a section's attendance as long
-  // as ANY period today recorded it — a later period with an empty attendance
-  // sheet must not mask an earlier period's record (NA is only shown when no
-  // period for that section has recorded attendance today).
-  const latestRecordedTodayBySection = useMemo(() => {
+  // Most recent session on the viewed date per section that actually has
+  // attendance recorded (present + absent > 0). The "All" view shows a
+  // section's attendance as long as ANY period on that date recorded it — a
+  // later period with an empty attendance sheet must not mask an earlier
+  // period's record (NA is only shown when no period for that section has
+  // recorded attendance on the viewed date).
+  const latestRecordedBySection = useMemo(() => {
     const map = new Map<string, SessionRecord>()
     const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
-    for (const s of todayConductedSessions ?? []) {
+    for (const s of dateConductedSessions ?? []) {
       const sid = s.section_id || ''
       if (!sid) continue
       if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
@@ -359,7 +370,7 @@ const Dashboard: React.FC = () => {
       if (!existing || tsOf(s) >= tsOf(existing)) map.set(sid, s)
     }
     return map
-  }, [todayConductedSessions])
+  }, [dateConductedSessions])
 
   const completedBySection = useMemo(() => {
     const map = new Map<string, typeof completedSessions>()
@@ -386,36 +397,46 @@ const Dashboard: React.FC = () => {
     return { active: activeSessions, completed: completedSessions, other: otherSessions }
   }, [activeSectionIds, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
 
+  // Calendar day before the viewed date (used for the Sessions panel's
+  // Yesterday bucket when no specific date override is active).
+  const priorDate = useMemo(
+    () => toISTDate(new Date(new Date(`${effectiveDate}T00:00:00`).getTime() - 86400000)),
+    [effectiveDate]
+  )
+
   // Sessions panel: bucket the currently displayed sessions by their actual
-  // date (IST convention). Only "Today" and "Yesterday" are shown; sessions on
-  // any other date are hidden from this view.
-  const sessionsByDate = useMemo(() => {
-    const today = toISTDate(new Date())
-    const yesterday = toISTDate(new Date(new Date().getTime() - 86400000))
+  // date (IST convention). Default view keeps "Today" and "Yesterday" exactly
+  // as before; when a specific calendar date is picked, the panel is scoped to
+  // that date (companion bucket still mirrors the day before it).
+  const sessionsByDate = useMemo<Record<string, { live: SessionRecord[]; done: SessionRecord[] }>>(() => {
     const all: SessionRecord[] = [
       ...(displayedSessions.active ?? []),
       ...(displayedSessions.completed ?? []),
       ...(displayedSessions.other ?? []),
     ]
-    const buckets = {
-      today: { live: [] as SessionRecord[], done: [] as SessionRecord[] },
-      yesterday: { live: [] as SessionRecord[], done: [] as SessionRecord[] },
+    const buckets: Record<string, { live: SessionRecord[]; done: SessionRecord[] }> = {
+      [effectiveDate]: { live: [], done: [] },
+      [priorDate]: { live: [], done: [] },
     }
     for (const s of all) {
       const date = sessionISTDate(s.started_at || s.created_at)
-      const bucket = date === today ? buckets.today : date === yesterday ? buckets.yesterday : null
+      const bucket = buckets[date]
       if (!bucket) continue
       const st = (s.status || '').toLowerCase()
       const isLive = st === 'active' || st === 'in_progress'
       if (isLive) { bucket.live.push(s) } else { bucket.done.push(s) }
     }
     return buckets
-  }, [displayedSessions])
+  }, [displayedSessions, effectiveDate, priorDate])
 
-  const dateGroups = [
-    { key: 'today', label: 'Today', pillar: '#10b981', live: sessionsByDate.today.live, done: sessionsByDate.today.done },
-    { key: 'yesterday', label: 'Yesterday', pillar: '#6366f1', live: sessionsByDate.yesterday.live, done: sessionsByDate.yesterday.done },
-  ]
+  const focusBucket = sessionsByDate[effectiveDate] ?? { live: [], done: [] as SessionRecord[] }
+  const priorBucket = sessionsByDate[priorDate] ?? { live: [], done: [] as SessionRecord[] }
+  const dateGroups = viewDate
+    ? [{ key: viewDate, label: formatDateShortIN(viewDate) || viewDate, pillar: '#6366f1', live: focusBucket.live, done: focusBucket.done }]
+    : [
+        { key: 'today', label: 'Today', pillar: '#10b981', live: focusBucket.live, done: focusBucket.done },
+        { key: 'yesterday', label: 'Yesterday', pillar: '#6366f1', live: priorBucket.live, done: priorBucket.done },
+      ]
   const hasDateSessions = dateGroups.some((g) => g.live.length > 0 || g.done.length > 0)
 
   const handleSectionHover = useCallback((sectionId: string | null) => {
@@ -542,33 +563,23 @@ const Dashboard: React.FC = () => {
                 }
               }}
             >
-              <Badge
-                variant="dot"
+              <Box
                 sx={{
-                  '& .MuiBadge-badge': {
-                    bgcolor: isActive ? '#10b981' : '#71717a',
-                    boxShadow: isActive ? `0 0 6px ${alpha('#10b981', 0.5)}` : 'none',
-                  }
+                  width: 32,
+                  height: 32,
+                  borderRadius: 1.5,
+                  bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
+                  color: isActive ? brandTeal : 'text.secondary',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  flexShrink: 0
                 }}
               >
-                <Box
-                  sx={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 1.5,
-                    bgcolor: isActive ? alpha(brandTeal, 0.12) : alpha('#71717a', 0.12),
-                    color: isActive ? brandTeal : 'text.secondary',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    flexShrink: 0
-                  }}
-                >
-                  {session.subject_name?.[0] || 'S'}
-                </Box>
-              </Badge>
+                {session.subject_name?.[0] || 'S'}
+              </Box>
 
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: '0.82rem', color: 'text.primary' }}>
@@ -632,10 +643,20 @@ const Dashboard: React.FC = () => {
     day: 'numeric'
   })
 
+  // Sessions for the viewed date from the SAME ['admin','sessions',...] query the
+  // Sessions panel uses — keeps the "X sessions today" badge, the "Conducted /
+  // Total" pill and the date-scoped list in sync.
+  const todaySessionCount = focusBucket.live.length + focusBucket.done.length
+
   return (
-    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
       {/* ── Page Header ──────────────────────────────────────────────── */}
-      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -646,9 +667,11 @@ const Dashboard: React.FC = () => {
               <Calendar size={13} />
               {todayFormatted}
             </span>
-            {stats && stats.today_sessions > 0 && (
+            {todaySessionCount > 0 && (
               <Chip
-                label={`${stats.today_sessions} session${stats.today_sessions === 1 ? '' : 's'} today`}
+                label={viewDate
+                  ? `${todaySessionCount} session${todaySessionCount === 1 ? '' : 's'} on ${formatDateShortIN(viewDate)}`
+                  : `${todaySessionCount} session${todaySessionCount === 1 ? '' : 's'} today`}
                 size="small"
                 sx={{
                   height: 18,
@@ -681,9 +704,7 @@ const Dashboard: React.FC = () => {
           </Typography>
         </Box>
       </Box>
-      </Reveal>
 
-      <Reveal as="div" delay={0.12} y={9}>
       {statsError && (
         <Box
           sx={{
@@ -699,10 +720,8 @@ const Dashboard: React.FC = () => {
           Sign in to view live statistics.
         </Box>
       )}
-      </Reveal>
 
       {/* ── KPI Metrics ──────────────────────────────────────── */}
-      <Reveal as="div" delay={0.19} y={9}>
       <Box
         sx={{
           display: 'grid',
@@ -743,10 +762,8 @@ const Dashboard: React.FC = () => {
           loading={isLoading}
         />
       </Box>
-      </Reveal>
 
       {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
-      <Reveal as="div" delay={0.26} y={9}>
       <Box
         sx={{
           display: 'grid',
@@ -788,11 +805,42 @@ const Dashboard: React.FC = () => {
                   <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>
                 ))}
               </TextField>
-              <Chip
-                label={`${sections?.length ?? 0} sections`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-              />
+              {viewDate && (
+                <Chip
+                  label={formatDateShortIN(viewDate) || viewDate}
+                  size="small"
+                  onDelete={() => setViewDate(null)}
+                  sx={{
+                    height: 24,
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    bgcolor: alpha(brandTeal, 0.12),
+                    color: brandTeal,
+                    border: 'none',
+                    '& .MuiChip-deleteIcon': { color: brandTeal, width: 14, height: 14 },
+                  }}
+                />
+              )}
+              <Tooltip title="Select date">
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    setDateDraft(viewDate ? new Date(`${viewDate}T00:00:00`) : new Date())
+                    setDateDialogOpen(true)
+                  }}
+                  sx={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 1.5,
+                    color: viewDate ? brandTeal : 'text.secondary',
+                    bgcolor: viewDate ? alpha(brandTeal, 0.1) : 'transparent',
+                    transition: 'all 0.15s',
+                    '&:hover': { bgcolor: alpha(brandTeal, 0.15), color: brandTeal },
+                  }}
+                >
+                  <Calendar size={15} />
+                </IconButton>
+              </Tooltip>
             </Box>
           </Box>
 
@@ -815,8 +863,6 @@ const Dashboard: React.FC = () => {
                     </Typography>
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
                       {yearSections.map((section) => {
-                        const sectionSessions = activeBySection.get(section.id) || []
-                        const hasActive = sectionSessions.length > 0
                         const isHovered = hoveredSectionId === section.id
                         const isLocked = lockedSectionIds.includes(section.id)
                         const isActive = isHovered || isLocked
@@ -839,7 +885,7 @@ const Dashboard: React.FC = () => {
                             showAttendance = totalStudents > 0
                           }
                         } else {
-                          const latestSession = latestRecordedTodayBySection.get(section.id)
+                          const latestSession = latestRecordedBySection.get(section.id)
                           if (latestSession) {
                             const present = latestSession.present_count ?? 0
                             const absent = latestSession.absent_count ?? 0
@@ -869,15 +915,11 @@ const Dashboard: React.FC = () => {
                               '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
                             }}
                           >
-                            {hasActive && (
-                              <Box sx={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981', boxShadow: `0 0 6px ${alpha('#10b981', 0.5)}` }} />
-                            )}
-
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
                                 <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
-                                  {romanSectionCode(section.name)}
+                                  {shortSectionName(section.name)}
                                 </Typography>
                               </Box>
                               <Box
@@ -898,16 +940,10 @@ const Dashboard: React.FC = () => {
                               </Box>
                             </Box>
 
-                            {showAttendance && (
-                              <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                                <Users size={9} />
-                                {section.student_count}
-                              </Typography>
-                            )}
-
                             {showAttendance ? (
                               <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', ml: '13px' }}>
-                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>
+                                <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                  <Users size={9} />
                                   {totalPresent}/{totalStudents}
                                 </Typography>
                                 <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
@@ -954,20 +990,11 @@ const Dashboard: React.FC = () => {
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {activeSessions.length > 0 && (
+              {(focusBucket.live.length + focusBucket.done.length) > 0 && (
                 <Chip
-                  label={`${activeSessions.length} live`}
+                  label={`${focusBucket.live.length + focusBucket.done.length} Conducted / ${focusBucket.live.length + focusBucket.done.length} Total Sessions`}
                   size="small"
-                  icon={<CircleDot style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
-                />
-              )}
-              {completedSessions.length > 0 && (
-                <Chip
-                  label={`${completedSessions.length} done`}
-                  size="small"
-                  icon={<CheckCircle2 style={{ width: 8, height: 8 }} />}
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#71717a', 0.1), color: 'text.secondary', border: 'none', '& .MuiChip-icon': { color: 'inherit' } }}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
                 />
               )}
               {otherSessions.length > 0 && (
@@ -1093,7 +1120,80 @@ const Dashboard: React.FC = () => {
           </Box>
         </Card>
       </Box>
-      </Reveal>
+
+      {/* ── Select calendar date dialog ─────────────────────────── */}
+      <Dialog
+        open={dateDialogOpen}
+        onClose={() => setDateDialogOpen(false)}
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            borderRadius: 2.5,
+            border: '1px solid',
+            borderColor: border,
+            bgcolor: isDark ? '#121212' : '#ffffff',
+            overflow: 'hidden',
+          },
+        }}
+      >
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Calendar size={15} color={brandTeal} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              Select Date
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setDateDialogOpen(false)}>
+            <X size={16} />
+          </IconButton>
+        </Box>
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            '& .rdp': {
+              '--rdp-accent-color': brandTeal,
+              '--rdp-background-color': 'transparent',
+              margin: 0,
+            },
+          }}
+        >
+          <DayPicker
+            mode="single"
+            selected={dateDraft}
+            onSelect={(day) => {
+              if (day) {
+                setViewDate(toLocalDate(day))
+                setDateDraft(day)
+                setDateDialogOpen(false)
+              }
+            }}
+            disabled={{ after: new Date(`${toISTDate(new Date())}T23:59:59`) }}
+            defaultMonth={dateDraft ?? (viewDate ? new Date(`${viewDate}T00:00:00`) : new Date())}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
+          <Button
+            size="small"
+            onClick={() => {
+              setViewDate(null)
+              setDateDialogOpen(false)
+            }}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}
+          >
+            Today
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setDateDialogOpen(false)}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}
+          >
+            Done
+          </Button>
+        </Box>
+      </Dialog>
     </Box>
   )
 }

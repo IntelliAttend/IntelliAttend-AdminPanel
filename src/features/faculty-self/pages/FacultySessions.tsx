@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import {
   Box, Typography, Card, Chip, Table, TableBody, TableCell, TableContainer,
@@ -16,23 +16,9 @@ import {
   useFacultySessionHistory,
   useStartSession, useFacultyTimetable,
 } from '../hooks/useFaculty'
+import { getSessionId, toCanonicalSession } from '@features/sessions/lib/sessionIdentity'
+import { formatSectionLabel } from '@shared/utils/sectionLabel'
 import apiClient from '@config/apiClient'
-import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
-
-// ─── Section formatting ────────────────────────────────────────────────────────
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
-const CURRENT_YEAR = new Date().getFullYear()
-
-const formatSectionLabel = (sectionId: string | null | undefined): string => {
-  if (!sectionId) return '—'
-  const m = String(sectionId).match(/^(.+?)_(\d{4})$/)
-  if (!m) return sectionId
-  const [, name, yearStr] = m
-  const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 4
-  if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
-  return sectionId
-}
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -58,6 +44,7 @@ const itemVariants = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 
 const FacultySessions = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPageState] = useState(() => {
     const p = parseInt(searchParams.get('page') || '0', 10)
@@ -67,7 +54,6 @@ const FacultySessions = () => {
     const r = parseInt(searchParams.get('rows') || '10', 10)
     return [10, 25, 50, 100].includes(r) ? r : 10
   })
-  const [selected, setSelected] = useState<any | null>(null)
   const [startOpen, setStartOpen] = useState(false)
   const [chosenSlot, setChosenSlot] = useState('')
   const [snack, setSnack] = useState<string | null>(null)
@@ -87,9 +73,10 @@ const FacultySessions = () => {
 
   const { data: apiData, isLoading } = useFacultySessionHistory(rowsPerPage, page * rowsPerPage)
 
-  // Batch-fetch attendance summaries for each session on the current page
+  // Batch-fetch attendance summaries for each session on the current page,
+  // keyed by the real backend session ID (same identity Admin Sessions uses).
   const rawSessions: any[] = apiData?.sessions || []
-  const sessionIds = rawSessions.map((s: any) => s.id)
+  const sessionIds = rawSessions.map((s: any) => getSessionId(s))
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
       queryKey: ['faculty-attendance-summary', id],
@@ -100,6 +87,10 @@ const FacultySessions = () => {
       enabled: !!id,
       staleTime: 60_000,
     })),
+  })
+  const attendanceById = new Map<string, { present: number; absent: number; total_students: number } | null | undefined>()
+  sessionIds.forEach((id: string, idx: number) => {
+    if (id) attendanceById.set(id, attendanceResults[idx]?.data)
   })
 
   // Build timetable lookup to resolve subject_name (session history API doesn't return it)
@@ -114,18 +105,22 @@ const FacultySessions = () => {
     return map
   }, [timetable])
 
-  // Merge real attendance data from attendance-summary into sessions
-  const sessions: any[] = rawSessions.map((s: any, idx: number) => {
-    const key = `${s.course_code}__${s.section_id}`
+  // Merge real attendance data from attendance-summary into sessions.
+  // id is normalized from the real backend field (session_id ?? id) so every
+  // row resolves to the exact Admin Sessions record.
+  const sessions: any[] = rawSessions.map((s: any) => {
+    const canon = toCanonicalSession(s)
+    const key = `${canon.course_code}__${canon.section_id}`
     const timetableEntry = timetableLookup.get(key)
-    const att = attendanceResults[idx]?.data as any
+    const att = attendanceById.get(canon.id || getSessionId(s))
     return {
       ...s,
+      id: canon.id || s.id,
       present: att?.present ?? s.present_count ?? 0,
       absent: att?.absent ?? s.absent_count ?? 0,
       total: att?.total_students ?? s.total_count ?? 0,
-      subject_name: timetableEntry?.subject_name || s.course_code,
-      room_id: s.room_id ?? timetableEntry?.room_id ?? null,
+      subject_name: timetableEntry?.subject_name || canon.subject_name || s.course_code,
+      room_id: s.room_id ?? timetableEntry?.room_id ?? canon.room_id ?? null,
     }
   })
 
@@ -237,7 +232,7 @@ const FacultySessions = () => {
         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.7rem' }}>
           All Sessions
         </Typography>
-        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border }}>
+        <TableContainer component={Card} sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, overflowX: 'auto', display: { xs: 'none', sm: 'block' } }}>
           <Table sx={{ tableLayout: 'fixed' }}>
             {/* thead */}
             <TableHead>
@@ -286,7 +281,7 @@ const FacultySessions = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.22, delay: idx * 0.04 }}
                     hover
-                    onClick={() => setSelected(s)}
+                    onClick={() => navigate(`/dashboard/faculty/sessions/${s.id}`)}
                     sx={{
                       cursor: 'pointer',
                       borderBottom: '1px solid', borderColor: isDark ? alpha('#fff', 0.06) : '#eef1f6',
@@ -390,7 +385,7 @@ const FacultySessions = () => {
                         <Button
                           size="small"
                           variant="outlined"
-                          onClick={(e) => { e.stopPropagation(); setSelected(s); }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/faculty/sessions/${s.id}`); }}
                           sx={{
                             fontWeight: 700, borderRadius: 2, fontSize: '0.72rem', textTransform: 'none', whiteSpace: 'nowrap',
                             borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0d9488', 0.3),
@@ -423,14 +418,146 @@ const FacultySessions = () => {
             sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
           />
         </TableContainer>
-      </Box>
 
-      {/* ── Session Detail Dialog ───────────────────────────────────────────── */}
-      <FacultySessionDetailModal
-        open={!!selected}
-        sessionId={selected?.id || null}
-        onClose={() => setSelected(null)}
-      />
+        {/* ── Mobile session cards (xs only) ─────────────────────────────── */}
+        <Box sx={{ display: { xs: 'flex', sm: 'none' }, flexDirection: 'column', gap: 1.5 }}>
+          {isLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : sessions.length === 0 ? (
+            <Box sx={{ textAlign: 'center', py: 6 }}>
+              <Typography variant="body2" color="text.secondary">No sessions found.</Typography>
+            </Box>
+          ) : (
+            sessions.map((s: any) => {
+              const cfg    = STATUS[s.status] ?? STATUS.CLOSED
+              const isLive = s.status === 'ACTIVE'
+              const pct    = s.total ? (s.present / s.total) * 100 : 0
+              const barColor = pct >= 80 ? '#10B981' : pct >= 60 ? '#F59E0B' : '#EF4444'
+              return (
+                <Card
+                  key={s.id}
+                  onClick={() => navigate(`/dashboard/faculty/sessions/${s.id}`)}
+                  sx={{
+                    p: 1.75, borderRadius: 2.5, boxShadow: 'none', cursor: 'pointer',
+                    border: '1px solid', borderColor: border,
+                    bgcolor: isLive ? (isDark ? alpha('#10B981', 0.03) : alpha('#10B981', 0.02)) : 'background.paper',
+                    transition: 'background-color 0.2s',
+                    '&:hover': { bgcolor: isDark ? alpha('#fff', 0.03) : alpha('#0d9488', 0.03) },
+                  }}
+                >
+                  {/* Date + status */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                      <Calendar size={13} color={theme.palette.text.disabled} strokeWidth={1.8} />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: 'nowrap', display: 'block' }}>{fmtDate(s.created_at)}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                          <Clock size={10} strokeWidth={2} />
+                          {fmtTime(s.started_at)}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Chip
+                      size="small"
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          {isLive && (
+                            <motion.div
+                              animate={{ scale: [1, 1.3, 1], opacity: [1, 0.5, 1] }}
+                              transition={{ repeat: Infinity, duration: 1.4 }}
+                              style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: cfg.color }}
+                            />
+                          )}
+                          {cfg.label}
+                        </Box>
+                      }
+                      sx={{
+                        fontWeight: 700, fontSize: '0.7rem', height: 24, borderRadius: 1.5,
+                        bgcolor: cfg.bg, color: cfg.color, border: 'none', flexShrink: 0,
+                      }}
+                    />
+                  </Box>
+
+                  {/* Course & section */}
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{s.subject_name}</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5, flexWrap: 'wrap' }}>
+                    <Box sx={{
+                      display: 'inline-flex', px: 1, py: 0.25, borderRadius: 1,
+                      bgcolor: isDark ? alpha('#fff', 0.06) : alpha('#0d9488', 0.06),
+                      border: '1px solid', borderColor: isDark ? alpha('#fff', 0.08) : alpha('#0d9488', 0.12),
+                    }}>
+                      <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', color: isDark ? alpha('#fff', 0.7) : 'text.secondary', whiteSpace: 'nowrap' }}>
+                        {formatSectionLabel(s.section_id)}
+                      </Typography>
+                    </Box>
+                    <Box sx={{
+                      display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 1,
+                      bgcolor: isDark ? alpha('#fff', 0.06) : alpha('#0d9488', 0.06),
+                      border: '1px solid', borderColor: isDark ? alpha('#fff', 0.08) : alpha('#0d9488', 0.12),
+                      maxWidth: '100%',
+                    }}>
+                      <MapPin size={11} color={isDark ? alpha('#fff', 0.4) : theme.palette.text.disabled} />
+                      <Typography variant="caption" sx={{ whiteSpace: 'nowrap', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', color: isDark ? alpha('#fff', 0.7) : 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {s.room_id ?? '—'}
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  {/* Attendance */}
+                  <Box sx={{ mt: 1.25 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap' }}>
+                        {s.present}<Typography component="span" variant="caption" color="text.disabled"> / {s.total}</Typography>
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: barColor, whiteSpace: 'nowrap' }}>{pct.toFixed(0)}%</Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={pct}
+                      sx={{
+                        height: 4, borderRadius: 99,
+                        bgcolor: isDark ? alpha('#fff', 0.06) : '#e2e8f0',
+                        '& .MuiLinearProgress-bar': { bgcolor: barColor, borderRadius: 99 },
+                      }}
+                    />
+                  </Box>
+
+                  {/* View Details */}
+                  {!isLive && (
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="outlined"
+                      onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/faculty/sessions/${s.id}`); }}
+                      sx={{
+                        mt: 1.25, fontWeight: 700, borderRadius: 2, fontSize: '0.72rem', textTransform: 'none',
+                        borderColor: isDark ? alpha('#fff', 0.15) : alpha('#0d9488', 0.3),
+                        color: isDark ? alpha('#fff', 0.8) : '#0d9488',
+                        '&:hover': { borderColor: '#0d9488', bgcolor: alpha('#0d9488', 0.08), color: '#0d9488' },
+                      }}
+                    >
+                      View Details
+                    </Button>
+                  )}
+                </Card>
+              )
+            })
+          )}
+
+          {/* Mobile pagination */}
+          <TablePagination
+            component="div"
+            count={apiData?.total ?? sessions.length}
+            page={page}
+            onPageChange={(_, p) => setPage(p)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={e => { setRowsPerPage(+e.target.value); setPage(0) }}
+            sx={{ borderTop: '1px solid', borderColor: border, bgcolor: headerBg }}
+          />
+        </Box>
+      </Box>
 
       {/* ── Start Session dialog ───────────────────────────────────────────── */}
       <Dialog open={startOpen} onClose={() => setStartOpen(false)} maxWidth="xs" fullWidth>

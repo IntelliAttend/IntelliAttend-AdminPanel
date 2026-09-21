@@ -5,7 +5,6 @@ import {
   DialogContent, DialogActions, IconButton, Tooltip, LinearProgress, Alert, Snackbar,
 } from '@mui/material'
 import { Upload, Trash2, FileText, Copy, Smartphone, Users } from 'lucide-react'
-import { Reveal } from '@shared/components/Reveal'
 import {
   useMyResources, useCollegeResources, useBulkUploadResource, usePresignedUrl,
   useDeleteResource, usePushToSession, usePushToSection, useCourses,
@@ -259,8 +258,7 @@ const FacultyResources = () => {
 
   return (
     <Box>
-      <Reveal as="div" delay={0.05} y={9}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2, mb: 4 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>Resources</Typography>
           <Typography variant="body1" color="text.secondary">
@@ -271,24 +269,19 @@ const FacultyResources = () => {
           Upload Resource
         </Button>
       </Box>
-      </Reveal>
 
-      <Reveal as="div" delay={0.12} y={9}>
       <ResourceTable
         resources={myResources}
         isLoading={myLoading}
         title="My Private Resources"
         scope="faculty_private"
       />
-      </Reveal>
-      <Reveal as="div" delay={0.19} y={9}>
       <ResourceTable
         resources={collegeResources}
         isLoading={collegeLoading}
         title="College Shared Resources"
         scope="college_shared"
       />
-      </Reveal>
 
       <UploadDialog />
 

@@ -1,17 +1,18 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
-  Grid, IconButton, Tooltip, LinearProgress,
+  Grid, IconButton, Tooltip, LinearProgress, Snackbar,
 } from '@mui/material'
 import {
   ArrowLeft, BookOpen, User, MapPin, Users, GraduationCap,
-  Copy, Check, UserCheck, UserX,
+  Copy, Check, UserCheck, UserX, Pencil, X,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
+import { useUpdateSessionAttendance } from '../../../hooks/useApi'
 import type { AttendanceRecord } from '../types'
 import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
-import { Reveal } from '@shared/components/Reveal'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
@@ -22,7 +23,7 @@ const formatSectionLabel = (sectionId: string | null | undefined): string => {
   if (!m) return sectionId
   const [, name, yearStr] = m
   const gradYear = Number(yearStr)
-  const studyYear = CURRENT_YEAR - gradYear + 4
+  const studyYear = CURRENT_YEAR - gradYear + 5
   if (studyYear >= 1 && studyYear <= 4) return `${ROMAN[studyYear]} ${name}`
   return sectionId
 }
@@ -37,8 +38,14 @@ const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
 const FacultySessionDetail = () => {
   const { sessionId } = useParams<{ sessionId: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const brandTeal = '#0d9488'
   const [copiedType, setCopiedType] = useState<string | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
+  const [modifiedRecords, setModifiedRecords] = useState<Map<string, 'present' | 'absent'>>(new Map())
+  const [editingSnapshot, setEditingSnapshot] = useState<Map<string, 'present' | 'absent'>>(new Map())
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+  const updateAttendance = useUpdateSessionAttendance()
 
   const { data: profile } = useFacultyProfile()
   const { data: timetable = [] } = useFacultyTimetable()
@@ -77,16 +84,24 @@ const FacultySessionDetail = () => {
   const presentRecords = useMemo(() => {
     if (!summary?.records) return []
     return (summary.records as AttendanceRecord[])
-      .filter((r) => r.status === 'present')
+      .filter((r) => {
+        const over = modifiedRecords.get(r.student_id)
+        if (over) return over === 'present'
+        return r.status === 'present'
+      })
       .sort((a, b) => (a.roll_number || a.student_id || '').localeCompare(b.roll_number || b.student_id || ''))
-  }, [summary])
+  }, [summary, modifiedRecords])
 
   const absentRecords = useMemo(() => {
     if (!summary?.records) return []
     return (summary.records as AttendanceRecord[])
-      .filter((r) => r.status === 'absent')
+      .filter((r) => {
+        const over = modifiedRecords.get(r.student_id)
+        if (over) return over === 'absent'
+        return r.status === 'absent'
+      })
       .sort((a, b) => (a.roll_number || a.student_id || '').localeCompare(b.roll_number || b.student_id || ''))
-  }, [summary])
+  }, [summary, modifiedRecords])
 
   const presentCount = summary?.present ?? 0
   const absentCount = summary?.absent ?? 0
@@ -128,6 +143,76 @@ const FacultySessionDetail = () => {
     })
   }
 
+  const buildAttendanceSnapshot = useCallback(() => {
+    const snap = new Map<string, 'present' | 'absent'>()
+    for (const r of summary?.records ?? []) {
+      snap.set(r.student_id, r.status === 'present' ? 'present' : 'absent')
+    }
+    return snap
+  }, [summary])
+
+  const handleStartEditing = useCallback(() => {
+    setEditingSnapshot(buildAttendanceSnapshot())
+    setModifiedRecords(new Map())
+    setIsEditing(true)
+  }, [buildAttendanceSnapshot])
+
+  const handleSaveEditing = useCallback(async () => {
+    if (sessionId && modifiedRecords.size > 0) {
+      const attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
+        student_id,
+        status,
+      }))
+      try {
+        await updateAttendance.mutateAsync({ sessionId, attendance })
+        await queryClient.invalidateQueries({ queryKey: ['faculty-attendance-summary'], exact: false })
+        setSnackbar({ message: 'Attendance updated successfully', severity: 'success' })
+      } catch (err: any) {
+        const detail =
+          err?.response?.data?.detail ||
+          err?.message ||
+          'Failed to save attendance.'
+        setSnackbar({ message: detail, severity: 'error' })
+        return // stay in edit mode so the user can retry
+      }
+    }
+    setModifiedRecords(new Map())
+    setEditingSnapshot(new Map())
+    setIsEditing(false)
+  }, [sessionId, modifiedRecords, updateAttendance, queryClient])
+
+  const handleCancelEditing = useCallback(() => {
+    const baseStatuses = new Map<string, string>()
+    for (const r of summary?.records ?? []) {
+      baseStatuses.set(r.student_id, r.status)
+    }
+    const restored = new Map<string, 'present' | 'absent'>()
+    for (const [studentId, snapshotStatus] of editingSnapshot) {
+      if (baseStatuses.get(studentId) !== snapshotStatus) {
+        restored.set(studentId, snapshotStatus)
+      }
+    }
+    setModifiedRecords(restored)
+    setEditingSnapshot(new Map())
+    setIsEditing(false)
+  }, [editingSnapshot, summary])
+
+  const toggleStudent = useCallback((studentId: string, currentStatus: string) => {
+    const newStatus: 'present' | 'absent' = currentStatus === 'present' ? 'absent' : 'present'
+    setModifiedRecords((prev) => {
+      const next = new Map(prev)
+      // If the toggled value matches the snapshot (original), drop the delta;
+      // otherwise record the change.
+      const original = editingSnapshot.get(studentId)
+      if (original === newStatus) {
+        next.delete(studentId)
+      } else {
+        next.set(studentId, newStatus)
+      }
+      return next
+    })
+  }, [editingSnapshot])
+
   if (isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
@@ -153,25 +238,26 @@ const FacultySessionDetail = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Reveal as="div" delay={0.05} y={9}>
       {/* Header */}
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, maxWidth: 1400, mx: 'auto' }}>
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ minWidth: 0, flexGrow: { xs: 1, sm: 0 } }}>
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back" sx={{ flexShrink: 0 }}>
               <ArrowLeft size={24} />
             </IconButton>
-            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <BookOpen size={24} color="#fff" />
             </Box>
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.subject_name || session.course_code}</Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h5" sx={{ fontWeight: 700, whiteSpace: { xs: 'nowrap', sm: 'normal' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {session.subject_name || session.course_code}
+              </Typography>
               <Typography variant="body2" color="text.secondary">
                 {formatSectionLabel(session.section_id)} &bull; {session.course_code}
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
             <Chip
               label={session.status?.toUpperCase() === 'ACTIVE' ? 'Live' : session.status?.toUpperCase() === 'CLOSED' ? 'Completed' : session.status}
               size="medium"
@@ -181,9 +267,7 @@ const FacultySessionDetail = () => {
           </Stack>
         </Box>
       </Box>
-      </Reveal>
 
-      <Reveal as="div" delay={0.12} y={9}>
       {/* Content */}
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         <Grid container spacing={3}>
@@ -279,18 +363,42 @@ const FacultySessionDetail = () => {
           {/* Student Grid */}
           <Grid size={{ xs: 12 }}>
             <Card sx={{ borderRadius: 3 }}>
-              <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ p: 3, pb: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: { xs: '1 1 auto', sm: 'initial' } }}>
                   <GraduationCap size={20} color={brandTeal} />
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
                     Student Attendance ({summary?.records?.length ?? 0})
                   </Typography>
                 </Box>
-                <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
-                  <IconButton size="small" onClick={() => copyList('all')}>
-                    {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
-                  </IconButton>
-                </Tooltip>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  {isEditing ? (
+                    <>
+                      <Tooltip title="Save changes">
+                        <IconButton size="small" onClick={handleSaveEditing} disabled={updateAttendance.isPending}
+                          sx={{ color: 'success.main', '&:hover': { color: 'success.dark' } }}>
+                          <Check size={18} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Discard changes">
+                        <IconButton size="small" onClick={handleCancelEditing} disabled={updateAttendance.isPending}
+                          sx={{ color: 'error.main', '&:hover': { color: 'error.dark' } }}>
+                          <X size={18} />
+                        </IconButton>
+                      </Tooltip>
+                    </>
+                  ) : (
+                    <Tooltip title="Edit attendance">
+                      <IconButton size="small" onClick={handleStartEditing}>
+                        <Pencil size={18} color="#A8A29E" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
+                    <IconButton size="small" onClick={() => copyList('all')}>
+                      {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
+                    </IconButton>
+                  </Tooltip>
+                </Stack>
               </Box>
 
               {(!summary?.records || summary.records.length === 0) ? (
@@ -314,7 +422,10 @@ const FacultySessionDetail = () => {
                       </Box>
                       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                         {presentRecords.map((record) => (
-                          <StudentBox key={record.student_id} record={record} />
+                          <StudentBox key={record.student_id} record={record}
+                            editing={isEditing}
+                            toggled={modifiedRecords.has(record.student_id)}
+                            onToggle={() => toggleStudent(record.student_id, 'present')} />
                         ))}
                       </Box>
                     </Box>
@@ -335,7 +446,10 @@ const FacultySessionDetail = () => {
                       </Box>
                       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                         {absentRecords.map((record) => (
-                          <StudentBox key={record.student_id} record={record} />
+                          <StudentBox key={record.student_id} record={record}
+                            editing={isEditing}
+                            toggled={modifiedRecords.has(record.student_id)}
+                            onToggle={() => toggleStudent(record.student_id, 'absent')} />
                         ))}
                       </Box>
                     </Box>
@@ -346,12 +460,17 @@ const FacultySessionDetail = () => {
           </Grid>
         </Grid>
       </Box>
-      </Reveal>
+
+      <Snackbar open={!!snackbar} autoHideDuration={4000} onClose={() => setSnackbar(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        {snackbar ? <Alert severity={snackbar.severity} onClose={() => setSnackbar(null)}>{snackbar.message}</Alert> : undefined}
+      </Snackbar>
     </Box>
   )
 }
 
-const StudentBox = ({ record }: { record: AttendanceRecord }) => {
+const StudentBox = ({ record, editing = false, toggled = false, onToggle }: {
+  record: AttendanceRecord; editing?: boolean; toggled?: boolean; onToggle?: () => void;
+}) => {
   const roll = record.roll_number || record.student_id || ''
   const isLateral = roll.toUpperCase().includes('N35')
   const digits = roll.slice(-2)
@@ -359,12 +478,18 @@ const StudentBox = ({ record }: { record: AttendanceRecord }) => {
   const isPresent = record.status === 'present'
   return (
     <Box
+      onClick={editing ? onToggle : undefined}
       sx={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         p: 1, borderRadius: 2,
         border: '1px solid',
         borderColor: isPresent ? 'success.light' : 'error.light',
         bgcolor: isPresent ? 'success.50' : 'error.50',
+        ...(editing && {
+          cursor: 'pointer',
+          boxShadow: toggled ? '0 0 0 2px #0d9488 inset' : 'none',
+          '&:hover': { filter: 'brightness(0.94)' },
+        }),
       }}
     >
       <Typography variant="h6" sx={{ fontWeight: 700, color: isPresent ? 'success.main' : 'error.main', lineHeight: 1 }}>
@@ -373,6 +498,11 @@ const StudentBox = ({ record }: { record: AttendanceRecord }) => {
       <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
         {record.student_name || record.roll_number || record.student_id}
       </Typography>
+      {editing && (
+        <Typography variant="caption" sx={{ fontSize: '0.6rem', color: '#0d9488', fontWeight: 700, mt: 0.25 }}>
+          {toggled ? 'Changed' : 'Tap to toggle'}
+        </Typography>
+      )}
     </Box>
   )
 }
@@ -385,8 +515,8 @@ const InfoTable = ({ children }: { children: React.ReactNode }) => (
 
 const InfoRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: 110, sm: 160 }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', minWidth: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 )
 

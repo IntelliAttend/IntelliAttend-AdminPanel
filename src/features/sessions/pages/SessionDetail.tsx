@@ -5,14 +5,14 @@ import {
 } from '@mui/material';
 import {
   ArrowLeft, BookOpen, User, MapPin, RefreshCw, Users, GraduationCap,
-  Copy, Check, UserCheck, UserX, Pencil,
+  Copy, Check, UserCheck, UserX, Pencil, X,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Reveal } from '@shared/components/Reveal';
 import { useTheme } from '@mui/material';
-import { useSessionDetail, useUpdateSessionAttendance } from '../../../hooks/useApi';
-import type { SessionAttendanceRecord } from '../../../hooks/useApi';
-import { formatDateIN, formatTimeIN } from '../../../shared/utils/date';
+import { useSessionDetail, useUpdateSessionAttendance, useSectionDetail, useStudents } from '../../../hooks/useApi';
+import type { SessionAttendanceRecord, AttendanceUpdatePayload } from '../../../hooks/useApi';
+import { formatSessionDateIN, formatClockTime, formatTimeIN } from '../../../shared/utils/date';
 
 const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
   ACTIVE: 'success',
@@ -55,10 +55,65 @@ const SessionDetail: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [savedEdited, setSavedEdited] = useState(false);
   const [modifiedRecords, setModifiedRecords] = useState<Map<string, 'present' | 'absent'>>(new Map());
+  // Snapshot of the attendance state the moment editing started — used to restore
+  // the exact original statuses when the user cancels (discards) the edits.
+  const [editingSnapshot, setEditingSnapshot] = useState<Map<string, 'present' | 'absent'>>(new Map());
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
   const updateAttendance = useUpdateSessionAttendance();
 
   const { data: session, isLoading, error, refetch } = useSessionDetail(sessionId);
+
+  // When the session has no attendance records yet, load the complete class roster
+  // for the session's exact section (existing section-detail source) so the admin
+  // can manually record attendance for every student. Once records exist, the
+  // roster query is disabled and the current record-driven UI is used unchanged.
+  const noAttendanceRecords = (session?.attendance_records?.length ?? 0) === 0;
+  const { data: sectionDetail, isLoading: rosterLoading } = useSectionDetail(
+    noAttendanceRecords ? session?.section_id : undefined,
+  );
+
+  // Roll-number resolution for the manual-init roster: reuse the SAME mapping the
+  // rest of the app uses for attendance pills (see AdminAttendance) — the students
+  // master list keyed by student id / name — so the roster pills show the student's
+  // actual roll number, never the section roster's internal id or a derived value.
+  const { data: studentsList } = useStudents(2000, 0, noAttendanceRecords);
+
+  const { rollByStudentId, rollByName } = useMemo(() => {
+    const byId = new Map<string, string>()
+    const byName = new Map<string, string>()
+    for (const st of studentsList || []) {
+      const id = st.id || st.student_id
+      const roll = (st.roll_number || '').trim()
+      if (!roll) continue
+      if (id && !byId.has(id)) byId.set(id, roll)
+      const name = (st.name || st.full_name || '').trim().toLowerCase()
+      if (name && !byName.has(name)) byName.set(name, roll)
+    }
+    return { rollByStudentId: byId, rollByName: byName }
+  }, [studentsList]);
+
+  const rosterBaseRecords = useMemo<SessionAttendanceRecord[]>(() => {
+    if (!sectionDetail) return [];
+    return sectionDetail.students.map((st) => ({
+      student_id: st.student_id,
+      student_name: st.name || st.student_id,
+      roll_number:
+        rollByStudentId.get(st.student_id) ??
+        rollByName.get((st.name || '').trim().toLowerCase()) ??
+        st.roll_number ??
+        st.student_id,
+      status: 'present',
+      confidence_score: null,
+      scanned_at: null,
+    }));
+  }, [sectionDetail, rollByStudentId, rollByName]);
+
+  const baseRecords = useMemo<SessionAttendanceRecord[]>(() => {
+    if (!session) return [];
+    return noAttendanceRecords ? rosterBaseRecords : session.attendance_records;
+  }, [session, noAttendanceRecords, rosterBaseRecords]);
+
+  const effectiveEditing = isEditing || noAttendanceRecords;
 
   const sortByRoll = (a: SessionAttendanceRecord, b: SessionAttendanceRecord) => {
     const ra = (a.roll_number || a.student_id).toUpperCase();
@@ -72,26 +127,24 @@ const SessionDetail: React.FC = () => {
   };
 
   const presentRecords = useMemo(() => {
-    if (!session) return [];
-    return session.attendance_records
+    return baseRecords
       .filter((r) => {
         const modifiedStatus = modifiedRecords.get(r.student_id);
         if (modifiedStatus !== undefined) return modifiedStatus === 'present';
         return r.status === 'present';
       })
       .sort(sortByRoll);
-  }, [session, modifiedRecords]);
+  }, [baseRecords, modifiedRecords]);
 
   const absentRecords = useMemo(() => {
-    if (!session) return [];
-    return session.attendance_records
+    return baseRecords
       .filter((r) => {
         const modifiedStatus = modifiedRecords.get(r.student_id);
         if (modifiedStatus !== undefined) return modifiedStatus === 'absent';
         return r.status === 'absent';
       })
       .sort(sortByRoll);
-  }, [session, modifiedRecords]);
+  }, [baseRecords, modifiedRecords]);
 
   const getRollDisplay = (r: SessionAttendanceRecord) => {
     const roll = r.roll_number || r.student_id;
@@ -102,7 +155,9 @@ const SessionDetail: React.FC = () => {
 
   const copyList = async (type: 'present' | 'absent' | 'all') => {
     if (!session) return;
-    const sessionDate = formatDateIN(session.started_at);
+    const sessionDate = formatSessionDateIN(session.created_at) === 'N/A'
+      ? formatSessionDateIN(session.started_at)
+      : formatSessionDateIN(session.created_at);
     const section = session.section_name || session.section_id;
 
     const lines = [section, sessionDate, ''];
@@ -133,7 +188,7 @@ const SessionDetail: React.FC = () => {
     setModifiedRecords((prev) => {
       const next = new Map(prev);
       const currentStatus = next.get(studentId);
-      const originalRecord = session?.attendance_records.find((r) => r.student_id === studentId);
+      const originalRecord = baseRecords.find((r) => r.student_id === studentId);
       const originalStatus = originalRecord?.status as 'present' | 'absent' | undefined;
       const effectiveCurrent = currentStatus ?? originalStatus;
       if (effectiveCurrent === 'present') {
@@ -143,36 +198,85 @@ const SessionDetail: React.FC = () => {
       }
       return next;
     });
-  }, [session]);
+  }, [baseRecords]);
 
-  const handleToggleEditMode = useCallback(async () => {
-    if (isEditing && sessionId) {
-      if (modifiedRecords.size > 0) {
-        const attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
-          student_id,
-          status,
-        }));
-        try {
-          await updateAttendance.mutateAsync({ sessionId, attendance });
-          await refetch();
-          setSavedEdited(true);
-          setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
-        } catch (err: any) {
-          const detail =
-            err?.response?.data?.detail ||
-            err?.message ||
-            'Failed to save attendance. The attendance update endpoint is not available on the server.';
-          setSnackbar({ message: detail, severity: 'error' });
-          // Save failed — stay in edit mode so user can retry
-          return;
-        }
-      }
-      setModifiedRecords(new Map());
-    } else {
-      setSavedEdited(false);
+const buildAttendanceSnapshot = useCallback(() => {
+    const snap = new Map<string, 'present' | 'absent'>()
+    for (const r of baseRecords) {
+      snap.set(r.student_id, r.status as 'present' | 'absent')
     }
-    setIsEditing(!isEditing);
-  }, [isEditing, sessionId, modifiedRecords, updateAttendance, refetch]);
+    return snap
+  }, [baseRecords]);
+
+  const handleStartEditing = useCallback(() => {
+    // Capture the exact attendance state at edit-start so cancelling can restore it.
+    setEditingSnapshot(buildAttendanceSnapshot())
+    setModifiedRecords(new Map());
+    setSavedEdited(false);
+    setIsEditing(true);
+  }, [buildAttendanceSnapshot]);
+
+  const handleSaveEditing = useCallback(async () => {
+    if (!sessionId) return;
+    let attendance: AttendanceUpdatePayload[];
+    if (noAttendanceRecords) {
+      // No server records yet — submit the full roster state (defaults + toggles)
+      // so the backend creates attendance for every student.
+      attendance = baseRecords.map((r) => ({
+        student_id: r.student_id,
+        status: modifiedRecords.get(r.student_id) ?? (r.status === 'present' ? 'present' : 'absent'),
+      }));
+    } else {
+      attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
+        student_id,
+        status,
+      }));
+    }
+    if (attendance.length === 0) {
+      setModifiedRecords(new Map());
+      setEditingSnapshot(new Map());
+      setIsEditing(false);
+      return;
+    }
+    try {
+      await updateAttendance.mutateAsync({ sessionId, attendance });
+      await refetch();
+      setSavedEdited(true);
+      setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Failed to save attendance. The attendance update endpoint is not available on the server.';
+      setSnackbar({ message: detail, severity: 'error' });
+      // Save failed — stay in edit mode so user can retry
+      return;
+    }
+    setModifiedRecords(new Map());
+    setEditingSnapshot(new Map());
+    setIsEditing(false);
+  }, [sessionId, noAttendanceRecords, baseRecords, modifiedRecords, updateAttendance, refetch]);
+
+  const handleCancelEditing = useCallback(() => {
+    // Discard ALL edits made this session and restore the exact state captured
+    // when editing started. No save/update API is called.
+    const baseStatuses = new Map<string, string>()
+    for (const r of baseRecords) {
+      baseStatuses.set(r.student_id, r.status)
+    }
+    // Re-apply the snapshot only where the current base has drifted (e.g. mid-edit
+    // refetch); students toggled by the user simply fall back to their snapshot
+    // status. Keeps modifiedRecords as pure deltas for any later save.
+    const restored = new Map<string, 'present' | 'absent'>()
+    for (const [studentId, snapshotStatus] of editingSnapshot) {
+      if (baseStatuses.get(studentId) !== snapshotStatus) {
+        restored.set(studentId, snapshotStatus)
+      }
+    }
+    setModifiedRecords(restored);
+    setEditingSnapshot(new Map());
+    setIsEditing(false);
+  }, [editingSnapshot, baseRecords]);
 
   if (error || (!isLoading && !session)) {
     return (
@@ -187,18 +291,36 @@ const SessionDetail: React.FC = () => {
     );
   }
 
+  const summaryTotal = noAttendanceRecords ? baseRecords.length : session?.summary.total_students ?? 0;
+
+  // Attendance Summary must reflect ACTUAL saved attendance counts. Until an empty
+  // session's attendance is initialized (saved), the roster's default-present rows
+  // must NOT count — 0/70 present shows 0%, never a default 100%.
+  const summaryPresentCount = noAttendanceRecords ? 0 : presentRecords.length;
+  const summaryAbsentCount = noAttendanceRecords ? 0 : absentRecords.length;
+
   const presentPct = session
-    ? session.summary.total_students > 0
-      ? Math.round((presentRecords.length / session.summary.total_students) * 100)
+    ? summaryTotal > 0
+      ? Math.round((summaryPresentCount / summaryTotal) * 100)
       : 0
     : 0;
+
+  // Session date using the SAME convention as the Faculty Sessions list: the
+  // record's created_at wall-clock date (started_at only as a fallback). This
+  // keeps Session Detail's date identical to the Faculty list row for the same
+  // session and never shifts it to the previous day via UTC/local conversion.
+  const sessionDisplayDate = (iso?: string | null): string => {
+    const created = formatSessionDateIN(session?.created_at ?? undefined);
+    if (created !== 'N/A') return created;
+    return formatSessionDateIN(iso ?? undefined);
+  };
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
       <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
             <IconButton onClick={() => navigate(-1)} aria-label="Go back">
               <ArrowLeft size={24} />
@@ -223,7 +345,7 @@ const SessionDetail: React.FC = () => {
             ) : null}
           </Stack>
           {!isLoading && session && (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
               <Chip label={session.status} color={statusColors[session.status] || 'default'} size="medium" sx={{ textTransform: 'capitalize', fontWeight: 750 }} />
               <Chip label={session.session_type} variant="outlined" size="medium" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
               <Tooltip title="Refresh data"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
@@ -284,38 +406,23 @@ const SessionDetail: React.FC = () => {
                   <InfoRow label="Building" value={session.room_building || '-'} />
                   <InfoRow label="Started At" value={
                     (() => {
-                      const parts: string[] = []
-                      if (session.started_at) {
-                        parts.push(`${formatDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`)
-                      }
-                      if (session.slot_start_time && session.started_at) {
-                        const [h, m] = session.slot_start_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`Scheduled: ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`)
-                      } else if (session.slot_start_time) {
-                        const [h, m] = session.slot_start_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`)
-                      }
-                      return parts.length ? parts.join(' → ') : '-'
+                      const sched = formatClockTime(session.slot_start_time)
+                      if (sched) return `${sessionDisplayDate(session.started_at)}, ${sched}`
+                      if (session.started_at) return `${formatSessionDateIN(session.started_at)}, ${formatTimeIN(session.started_at)}`
+                      return '-'
                     })()
                   } />
                   <InfoRow label="Ended At" value={
                     (() => {
-                      const parts: string[] = []
+                      const sched = formatClockTime(session.slot_end_time)
+                      if (sched) return `${sessionDisplayDate(session.ended_at)}, ${sched}`
                       if (session.ended_at) {
-                        parts.push(`${formatDateIN(session.ended_at)}, ${formatTimeIN(session.ended_at)}`)
+                        const date = formatSessionDateIN(session.ended_at)
+                        return date === 'N/A'
+                          ? formatTimeIN(session.ended_at)
+                          : `${date}, ${formatTimeIN(session.ended_at)}`
                       }
-                      if (session.slot_end_time && session.ended_at) {
-                        const [h, m] = session.slot_end_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`Scheduled: ${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`)
-                      } else if (session.slot_end_time) {
-                        const [h, m] = session.slot_end_time.split(':')
-                        const hr = parseInt(h, 10)
-                        parts.push(`${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'} (Scheduled)`)
-                      }
-                      return parts.length ? parts.join(' → ') : '-'
+                      return '-'
                     })()
                   } />
                 </InfoTable>
@@ -332,7 +439,7 @@ const SessionDetail: React.FC = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Present</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>{presentRecords.length}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>{summaryPresentCount}</Typography>
                       <Tooltip title={copiedType === 'present' ? 'Copied!' : 'Copy present list'}>
                         <IconButton size="small" onClick={() => copyList('present')}>
                           {copiedType === 'present' ? <Check size={16} color="#16A34A" /> : <Copy size={16} color="#A8A29E" />}
@@ -343,7 +450,7 @@ const SessionDetail: React.FC = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Absent</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>{absentRecords.length}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>{summaryAbsentCount}</Typography>
                       <Tooltip title={copiedType === 'absent' ? 'Copied!' : 'Copy absent list'}>
                         <IconButton size="small" onClick={() => copyList('absent')}>
                           {copiedType === 'absent' ? <Check size={16} color="#DC2626" /> : <Copy size={16} color="#A8A29E" />}
@@ -353,7 +460,7 @@ const SessionDetail: React.FC = () => {
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Total</Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.summary.total_students}</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>{summaryTotal}</Typography>
                   </Box>
                   <Box sx={{ mt: 1 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
@@ -371,24 +478,36 @@ const SessionDetail: React.FC = () => {
             {/* Student Grid - sorted by status */}
             <Grid size={{ xs: 12 }}>
               <Card sx={{ borderRadius: 3 }}>
-                <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <GraduationCap size={20} color={theme.palette.primary.main} />
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                      Student Attendance ({session.attendance_records.length})
+                      Student Attendance ({baseRecords.length})
                     </Typography>
-                    {isEditing && (
+                    {effectiveEditing && (
                       <Chip label="Editing" size="small" color="warning" sx={{ fontWeight: 600, ml: 1 }} />
                     )}
-                    {savedEdited && !isEditing && (
+                    {savedEdited && !effectiveEditing && (
                       <Chip label="Edited" size="small" color="success" sx={{ fontWeight: 600, ml: 1 }} />
                     )}
                   </Box>
+                  {noAttendanceRecords ? (
+                    <Button
+                      variant="contained"
+                      color="warning"
+                      size="small"
+                      startIcon={updateAttendance.isPending ? <CircularProgress size={14} color="inherit" /> : <Check size={16} />}
+                      onClick={handleSaveEditing}
+                      disabled={updateAttendance.isPending || baseRecords.length === 0}
+                    >
+                      Save Attendance
+                    </Button>
+                  ) : (
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <Tooltip title={isEditing ? (updateAttendance.isPending ? 'Saving...' : 'Save changes') : 'Edit attendance'}>
                       <IconButton
                         size="small"
-                        onClick={handleToggleEditMode}
+                        onClick={isEditing ? handleSaveEditing : handleStartEditing}
                         disabled={updateAttendance.isPending}
                         sx={{
                           color: isEditing ? 'warning.main' : '#A8A29E',
@@ -398,20 +517,53 @@ const SessionDetail: React.FC = () => {
                         {isEditing ? <Check size={18} /> : <Pencil size={18} />}
                       </IconButton>
                     </Tooltip>
+                    {isEditing && (
+                      <Tooltip title="Discard changes">
+                        <IconButton
+                          size="small"
+                          onClick={handleCancelEditing}
+                          disabled={updateAttendance.isPending}
+                          sx={{
+                            color: 'error.main',
+                            '&:hover': { color: 'error.dark' },
+                          }}
+                        >
+                          <X size={18} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
                       <IconButton size="small" onClick={() => copyList('all')}>
                         {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}
                       </IconButton>
                     </Tooltip>
                   </Stack>
+                  )}
                 </Box>
 
-                {session.attendance_records.length === 0 ? (
+                {baseRecords.length === 0 ? (
                   <Box sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">No attendance records found</Typography>
+                    {rosterLoading ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
+                        <CircularProgress size={20} />
+                        <Typography variant="body2" color="text.secondary">Loading class roster...</Typography>
+                      </Box>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        {noAttendanceRecords
+                          ? 'No students are enrolled in this section yet.'
+                          : 'No attendance records found'}
+                      </Typography>
+                    )}
                   </Box>
                 ) : (
                   <Box sx={{ px: 3, pb: 3 }}>
+                    {noAttendanceRecords && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                        No attendance recorded yet — {baseRecords.length} student(s) loaded from the class roster.
+                        Toggle Present/Absent for each student, then click &quot;Save Attendance&quot;.
+                      </Typography>
+                    )}
                     {/* Present Section */}
                     {presentRecords.length > 0 && (
                       <Box sx={{ mb: 3 }}>
@@ -428,7 +580,7 @@ const SessionDetail: React.FC = () => {
                         </Box>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                           {presentRecords.map((record) => (
-                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={isEditing} onToggle={handleToggleAttendance} effectiveStatus="present" />
+                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={effectiveEditing} onToggle={handleToggleAttendance} effectiveStatus="present" />
                           ))}
                         </Box>
                       </Box>
@@ -450,7 +602,7 @@ const SessionDetail: React.FC = () => {
                         </Box>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                           {absentRecords.map((record) => (
-                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={isEditing} onToggle={handleToggleAttendance} effectiveStatus="absent" />
+                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={effectiveEditing} onToggle={handleToggleAttendance} effectiveStatus="absent" />
                           ))}
                         </Box>
                       </Box>
@@ -513,7 +665,7 @@ const StudentBox: React.FC<{
         {display}
       </Typography>
       <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
-        {record.student_name || record.roll_number || record.student_id}
+        {record.roll_number || record.student_id}
       </Typography>
     </Box>
   );
@@ -528,8 +680,8 @@ const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: 104, sm: 160 }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', minWidth: 0, wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 );
 

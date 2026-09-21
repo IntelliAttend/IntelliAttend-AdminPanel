@@ -177,7 +177,7 @@ export interface RoomRecord {
   geofence_radius?: number;
 }
 
-export const useStudents = (limit = 100, offset = 0) =>
+export const useStudents = (limit = 100, offset = 0, enabled = true) =>
   useQuery<StudentRecord[]>({
     queryKey: ['admin', 'students', limit, offset],
     queryFn: async () => {
@@ -186,6 +186,7 @@ export const useStudents = (limit = 100, offset = 0) =>
       });
       return assertArray<StudentRecord>(data, 'src/hooks/useApi.ts');
     },
+    enabled,
     staleTime: 120_000,
   });
 
@@ -653,7 +654,7 @@ export const useDeleteSmartBoard = () => {
       const { data } = await apiClient.delete(`/api/v2/admin/smartboards/${boardId}`, {
         params: { hard },
       });
-      return data as { success: boolean; board_id: string; hard: boolean };
+      return data as { status: string; board_id: string };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'smartboards'] });
@@ -665,13 +666,14 @@ export const useResetSmartBoard = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (boardId: string) => {
-      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset`);
+      const { data } = await apiClient.post(`/api/v2/admin/smartboards/${boardId}/reset-password`);
       return data as {
         board_id: string;
         email: string;
         new_temporary_password: string;
         device_name: string | null;
         room_id: string | null;
+        firebase_warning?: string;
       };
     },
     onSuccess: () => {
@@ -812,6 +814,7 @@ export const useSections = () =>
 export interface SectionDetailStudent {
   student_id: string;
   name: string;
+  roll_number: string | null;
   course_count: number;
 }
 

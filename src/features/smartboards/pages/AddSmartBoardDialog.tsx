@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   MenuItem, Stack, Alert, CircularProgress, Typography, Box, IconButton,
-  Stepper, Step, StepLabel, Chip, Divider,
+  Stepper, Step, StepLabel, Chip, Divider, useTheme, alpha,
 } from '@mui/material';
 import { Copy, Check, Eye, EyeOff, MapPin, Building2 } from 'lucide-react';
 import { useRooms, useCreateSmartBoard, useCheckRoomSlots, useRoomSections, type RoomRecord, type SmartBoardProvisionResponse } from '../../../hooks/useApi';
@@ -23,6 +23,8 @@ const YEAR_OPTIONS = [
 const SECTIONS = ['A', 'B', 'C', 'D', 'E'];
 
 const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const { data: rooms, isLoading: roomsLoading } = useRooms();
   const createSmartBoard = useCreateSmartBoard();
   const checkSlots = useCheckRoomSlots();
@@ -187,7 +189,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
             </TextField>
 
             {selectedRoom && (
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', border: '1px solid #E5E5E5' }}>
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? '#18181b' : '#F8FAFC', border: '1px solid', borderColor: isDark ? alpha('#fff', 0.08) : '#E5E5E5' }}>
                 <Stack spacing={1}>
                   <Stack direction="row" spacing={1} alignItems="center">
                     <MapPin size={14} color="#666" />
@@ -415,7 +417,7 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
         )}
       </DialogContent>
 
-      <DialogActions sx={{ p: 3, px: 4 }}>
+      <DialogActions sx={{ p: 3, px: 4, flexWrap: 'wrap', gap: 1 }}>
         {activeStep < 3 ? (
           <>
             <Button onClick={activeStep === 0 ? handleClose : () => setActiveStep(activeStep - 1)} variant="text" color="inherit" sx={{ fontWeight: 600, borderRadius: 2 }}>

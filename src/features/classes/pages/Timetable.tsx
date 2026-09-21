@@ -39,21 +39,19 @@ import {
   Clock,
   MapPin,
   User,
-  RefreshCw,
   BookOpen,
   Info,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
 import React, { useState, useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 
 import { AdminService } from '../../../shared/lib/adminService'
 import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
 import { useClasses, type ClassData } from '../hooks/useClasses'
+import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
-import { Reveal } from '@shared/components/Reveal'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -127,7 +125,7 @@ const Timetable: React.FC = () => {
   const [selectedFacultyForAssign, setSelectedFacultyForAssign] = useState<any | null>(null)
   const [draggedOverSlotId, setDraggedOverSlotId] = useState<string | null>(null)
   const dragOverlayRef = useRef<HTMLDivElement | null>(null)
-  const [isConfirmPermanentOpen, setIsConfirmPermanentOpen] = useState(false)
+  const sectionScrollRef = useRef<HTMLDivElement | null>(null)
   const [selectedFacultyDetails, setSelectedFacultyDetails] = useState<any>(null)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
 
@@ -188,7 +186,6 @@ const Timetable: React.FC = () => {
   }, [draggedFaculty]);
   const [dropSlot, setDropSlot] = useState<{slot: ClassData | null, day: string, col: any} | null>(null)
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
-  const [isConfirmTodayOpen, setIsConfirmTodayOpen] = useState(false)
 
   // Slot Definitions / Blueprint State
   const [slotDefinitions, setSlotDefinitions] = useState<SlotDef[]>([])
@@ -346,6 +343,26 @@ const Timetable: React.FC = () => {
     }
   }, [selectedDept, years, selectedYear, selectedSec, sections])
 
+  // Keep the active Section pill centered in the scrollable nav on mobile.
+  // No-op on desktop where all sections already fit (no horizontal overflow).
+  useEffect(() => {
+    const container = sectionScrollRef.current
+    if (!container) return
+    if (container.scrollWidth <= container.clientWidth) return
+    const active = container.querySelector<HTMLElement>('[data-section-active="true"]')
+    if (!active) return
+    const containerRect = container.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
+    const target =
+      container.scrollLeft +
+      (activeRect.left - containerRect.left) -
+      (container.clientWidth - activeRect.width) / 2
+    container.scrollTo({
+      left: Math.max(0, Math.min(target, container.scrollWidth - container.clientWidth)),
+      behavior: 'smooth',
+    })
+  }, [selectedSec, selectedYear])
+
   // Filtered classes
   const filteredClasses = React.useMemo(() => {
     if (!selectedDept || !selectedYear || !selectedSec) return [];
@@ -463,35 +480,31 @@ const Timetable: React.FC = () => {
 
         // Find classes matching this day+column (across all filtered sections)
         // Match if: slotDefId matches, OR class time range covers this period
-        const matching = filteredClasses.filter((c) => {
+        const coversColumn = (c: ClassData, tc: { slotDefId?: string | number; startTime: string; endTime: string }) => {
           if (c.dayOfWeek !== day) return false
-          if (c.slotDefId && col.slotDefId && c.slotDefId === col.slotDefId) return true
-          return c.startTime <= col.startTime && c.endTime >= col.endTime
-        })
+          if (c.slotDefId && tc.slotDefId && c.slotDefId === tc.slotDefId) return true
+          return c.startTime <= tc.startTime && c.endTime >= tc.endTime
+        }
+        const matching = filteredClasses.filter((c) => coversColumn(c, col))
 
         if (matching.length === 0) {
           dayPlan.push({ type: 'single', colIdx, col })
           continue
         }
 
-        // Detect multi-hour lab group: consecutive slot columns with same subject
+        // Lab visual span — computed from the class's own start/end times against
+        // the period grid (not the start period or subject name). Absorb every
+        // contiguous, non-break period column owned by this same lab class, so a
+        // lab renders green whether it starts at Period 1, 2, 3, 4, etc. Single
+        // period labs keep span 1 and still get the green lab styling below.
         let labSpan = 1
-        const firstSubj = matching[0].subjectCode || matching[0].subjectName
         if (matching[0].slotType === 'lab') {
           for (let next = colIdx + 1; next < gridColumns.length; next++) {
             const nextCol = gridColumns[next]
             if (nextCol.type === 'break') break
-            const nextMatch = filteredClasses.find((c) => {
-              if (c.dayOfWeek !== day) return false
-              if (c.slotDefId && nextCol.slotDefId && c.slotDefId === nextCol.slotDefId) return true
-              return c.startTime <= nextCol.startTime && c.endTime >= nextCol.endTime
-            })
-            if (nextMatch && nextMatch.slotType === 'lab' &&
-                (nextMatch.subjectCode || nextMatch.subjectName) === firstSubj) {
-              labSpan++
-            } else {
-              break
-            }
+            const owner = filteredClasses.find((c) => coversColumn(c, nextCol))
+            if (owner !== matching[0]) break
+            labSpan++
           }
         }
 
@@ -514,7 +527,7 @@ const Timetable: React.FC = () => {
 
   // Extract unique teaching faculties and courses for the selected section
   const courseMapping = React.useMemo(() => {
-    const mapping = new Map<string, { code: string; name: string; faculty: string }>()
+    const mapping = new Map<string, { code: string; name: string; faculty: string; shortName?: string }>()
     filteredClasses.forEach((c) => {
       if (c.subjectCode && c.classTeacher) {
         if (!mapping.has(c.subjectCode)) {
@@ -522,6 +535,7 @@ const Timetable: React.FC = () => {
             code: c.subjectCode,
             name: c.subjectName,
             faculty: c.classTeacher,
+            shortName: c.shortName,
           })
         }
       }
@@ -629,67 +643,6 @@ const Timetable: React.FC = () => {
     } catch (err) {
       console.error('Failed to save ad-hoc override:', err)
       setSnackbar({ message: 'Failed to save ad-hoc override', severity: 'error' })
-    }
-  }
-
-  const queryClient = useQueryClient();
-
-  const handleAssignDrop = async (isPermanent: boolean) => {
-    setIsAssignDialogOpen(false)
-    if (!dropSlot?.slot || !draggedFaculty) return
-
-    try {
-      if (isPermanent) {
-        const payload = {
-          ...dropSlot.slot,
-          classTeacher: draggedFaculty.faculty,
-          subjectCode: draggedFaculty.code,
-          subjectName: draggedFaculty.name,
-          faculty_emails: [draggedFaculty.faculty],
-          classroom_id: dropSlot.slot.room,
-          section_id: `${dropSlot.slot.department}-${dropSlot.slot.section}`,
-        }
-        await AdminService.updateTimetableSlot(dropSlot.slot.id, payload)
-        
-        // Optimistic update for mock data
-        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
-          if (!oldData) return oldData;
-          return oldData.map((cls: ClassData) => 
-            cls.id === dropSlot.slot!.id ? { ...cls, classTeacher: draggedFaculty.faculty, subjectCode: draggedFaculty.code, subjectName: draggedFaculty.name } : cls
-          );
-        });
-
-        setSnackbar({ message: 'Faculty and class assigned permanently', severity: 'success' })
-      } else {
-        const todayStr = new Date().toLocaleDateString('en-CA')
-        await AdminService.overrideTimetableSlot(
-          dropSlot.slot.id,
-          todayStr,
-          draggedFaculty.faculty,
-          dropSlot.slot.room,
-          draggedFaculty.code,
-          draggedFaculty.name
-        )
-        
-        // Optimistic update for override
-        queryClient.setQueryData(['admin', 'classes'], (oldData: any) => {
-          if (!oldData) return oldData;
-          return oldData.map((cls: ClassData) => 
-            cls.id === dropSlot.slot!.id ? { 
-              ...cls, 
-              overrideFacultyName: draggedFaculty.faculty,
-              overrideSubjectCode: draggedFaculty.code,
-              overrideSubjectName: draggedFaculty.name
-            } : cls
-          );
-        });
-
-        setSnackbar({ message: 'Faculty assigned for today only', severity: 'success' })
-      }
-      // Removed refetch() to prevent overwriting optimistic updates with stateless mock data
-    } catch (err) {
-      console.error('Failed to assign faculty:', err)
-      setSnackbar({ message: 'Failed to assign faculty', severity: 'error' })
     }
   }
 
@@ -830,68 +783,15 @@ const Timetable: React.FC = () => {
 
   return (
     <Box sx={{ pb: 2 }}>
-      {/* Control Bar: Filters & Actions */}
-      <Reveal as="div" delay={0.05} y={9}>
-      <Box sx={{ mb: 3 }}>
-        <Box sx={{ 
-          p: { xs: 2, sm: 2.5 }, 
-          borderRadius: 4, 
-          bgcolor: 'background.paper', 
-          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-          border: '1px solid',
-          borderColor: 'divider',
-          display: 'flex',
-          flexDirection: { xs: 'column', lg: 'row' },
-          alignItems: { xs: 'stretch', lg: 'center' },
-          justifyContent: 'space-between',
-          gap: 2
-        }}>
-          {/* Filters & Actions */}
-          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flexGrow: 1 }}>
-
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="flex-end">
-              <Tooltip title="Refresh data">
-                <IconButton
-                  onClick={() => refetch()}
-                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5, p: 1 }}
-                >
-                  <RefreshCw size={18} />
-                </IconButton>
-              </Tooltip>
-              <Button
-                variant="contained"
-                startIcon={<Plus size={18} />}
-                onClick={() => handleOpen()}
-                sx={{
-                  borderRadius: 2.5,
-                  px: 2.5,
-                  py: 1,
-                  fontWeight: 700,
-                  boxShadow: '0 4px 14px rgba(20, 184, 166, 0.25)',
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                Add Slot
-              </Button>
-            </Stack>
-          </Box>
-        </Box>
-      </Box>
-      </Reveal>
 
       {/* Main Content Area */}
-      <Reveal as="div" delay={0.12} y={9}>
       {currentTab === 'weekly' ? (
         <>
           {selectedDept !== '' && (
             <Box>
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
               <TextField
                 select
                 size="small"
@@ -901,7 +801,7 @@ const Timetable: React.FC = () => {
                   setSelectedYear(e.target.value)
                   setSelectedSec('')
                 }}
-                sx={{ minWidth: { xs: 140, sm: 180 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
+                sx={{ minWidth: { xs: 140, sm: 180 }, flexGrow: { xs: 1, sm: 0 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
               >
                 <MenuItem value="" disabled>Select Year</MenuItem>
                 {years.map((year) => (
@@ -910,20 +810,21 @@ const Timetable: React.FC = () => {
                   </MenuItem>
                 ))}
               </TextField>
-              <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)' }}>
+              <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)', flex: { xs: '1 1 100%', sm: '0 1 auto' }, minWidth: 0, maxWidth: '100%' }}>
                     <IconButton 
                       onClick={handlePrevSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) <= 0}
                       size="small"
-                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronLeft size={20} />
                     </IconButton>
-                    <Box sx={{
-                      display: 'flex', alignItems: 'center', gap: 1,
+                    <Box ref={sectionScrollRef} sx={{
+                      display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap',
                       overflowX: 'auto', flexShrink: 1, minWidth: 0,
                       px: 1,
                       scrollbarWidth: 'none',
+                      WebkitOverflowScrolling: 'touch',
                       '&::-webkit-scrollbar': { display: 'none' },
                     }}>
                       {sections.map((sec) => {
@@ -932,6 +833,7 @@ const Timetable: React.FC = () => {
                           <Box
                             key={sec}
                             component="button"
+                            data-section-active={isActive ? 'true' : undefined}
                             onClick={() => setSelectedSec(sec)}
                             sx={{
                               flexShrink: 0,
@@ -962,7 +864,7 @@ const Timetable: React.FC = () => {
                       onClick={handleNextSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) >= navSequence.length - 1}
                       size="small"
-                      sx={{ bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
                       <ChevronRight size={20} />
                     </IconButton>
@@ -995,7 +897,7 @@ const Timetable: React.FC = () => {
                     WebkitOverflowScrolling: 'touch',
                   }}
                 >
-              <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 650, sm: 800 } }}>
+              <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
                 <TableHead>
                   <TableRow>
                     <TableCell
@@ -1128,6 +1030,7 @@ const Timetable: React.FC = () => {
 
                         const slot = entry.slot || null
                         const col = entry.col || gridColumns[entry.colIdx]
+                        const isLab = !!slot && slot.slotType === 'lab'
                         const isLabGroup = entry.type === 'lab-start' && (entry.span || 1) > 1
 
                         return (
@@ -1186,7 +1089,7 @@ const Timetable: React.FC = () => {
                               bgcolor: slot
                                 ? alpha(theme.palette.primary.main, 0.01)
                                 : 'transparent',
-                              ...(isLabGroup && {
+                              ...(isLab && {
                                 bgcolor: '#f7fee7',
                                 border: `1px solid #84cc16`,
                                 borderRadius: 0,
@@ -1238,12 +1141,12 @@ const Timetable: React.FC = () => {
                                       {entry.span}h Lab
                                     </Typography>
                                   )}
-                                  <Box
-                                    sx={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      bgcolor: isLab ? '#ecfccb' : '#F3F4F6',
+                                    <Box
+                                      sx={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        bgcolor: isLab ? '#ecfccb' : '#F3F4F6',
                                       color: isLab ? '#65a30d' : '#6B7280',
                                       borderRadius: '12px',
                                       px: 1,
@@ -1406,7 +1309,7 @@ const Timetable: React.FC = () => {
                           }}
                         >
                           <Box sx={{ p: 1, borderRadius: 2, bgcolor: alpha('#14B8A6', 0.1), color: '#0f766e', fontWeight: 800, fontSize: '0.75rem', minWidth: 44, textAlign: 'center', flexShrink: 0 }}>
-                            {course.code}
+                            {getSubjectShortName(course.name, course.code, course.shortName)}
                           </Box>
                           <Box sx={{ minWidth: 0, flex: 1 }}>
                             <Typography variant="body2" noWrap sx={{ fontWeight: 700, lineHeight: 1.2, mb: 0.3 }}>
@@ -1513,7 +1416,6 @@ const Timetable: React.FC = () => {
           />
         </Card>
       )}
-      </Reveal>
 
       {/* Class Details Modal */}
       <Dialog
@@ -1588,7 +1490,7 @@ const Timetable: React.FC = () => {
                 </Box>
 
                 <Grid container spacing={2}>
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -1611,7 +1513,7 @@ const Timetable: React.FC = () => {
                     </Typography>
                   </Grid>
 
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -1827,9 +1729,10 @@ const Timetable: React.FC = () => {
               fullWidth
               options={facultyList}
               loading={facultyLoading}
-              getOptionLabel={(option) =>
-                option.full_name ? `${option.full_name} (${option.email})` : option.email
-              }
+              getOptionLabel={(option) => {
+                const label = option.full_name || option.name
+                return label ? `${label} (${option.email})` : option.email
+              }}
               value={facultyList.find((f: FacultyMember) => f.email === formData.classTeacher) || null}
               onChange={(_, newValue) => {
                 if (newValue) {
@@ -1844,7 +1747,7 @@ const Timetable: React.FC = () => {
               }}
               renderOption={(props, option) => {
                 const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }
-                const initials = (option.full_name || option.email || 'F').charAt(0).toUpperCase()
+                const initials = (option.full_name || option.name || option.email || 'F').charAt(0).toUpperCase()
                 return (
                   <Box
                     component="li"
@@ -1869,13 +1772,13 @@ const Timetable: React.FC = () => {
                         variant="body2"
                         sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.2 }}
                       >
-                        {option.full_name || option.email}
+                        {option.full_name || option.name || option.email}
                       </Typography>
                       <Typography
                         variant="caption"
                         sx={{ color: 'text.secondary', fontWeight: 500, mt: 0.5 }}
                       >
-                        {option.designation || 'Primary Instructor'}
+                        {option.designation || (option.full_name || option.name ? option.email : 'Primary Instructor')}
                       </Typography>
                     </Box>
                   </Box>
@@ -1894,7 +1797,7 @@ const Timetable: React.FC = () => {
             {formData.classTeacher &&
               (() => {
                 const selectedFaculty = facultyList.find((f: FacultyMember) => f.email === formData.classTeacher)
-                const initials = (selectedFaculty?.full_name || formData.classTeacher || 'F')
+                const initials = (selectedFaculty?.full_name || selectedFaculty?.name || formData.classTeacher || 'F')
                   .charAt(0)
                   .toUpperCase()
                 return (
@@ -1928,7 +1831,7 @@ const Timetable: React.FC = () => {
                         variant="subtitle2"
                         sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.95rem' }}
                       >
-                        {selectedFaculty?.full_name || formData.classTeacher}
+                        {selectedFaculty?.full_name || selectedFaculty?.name || formData.classTeacher}
                       </Typography>
                       <Typography
                         variant="caption"
@@ -2020,18 +1923,19 @@ const Timetable: React.FC = () => {
             </Stack>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 3, display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-          <Button onClick={handleClose} color="inherit" sx={{ borderRadius: 3 }}>
+        <DialogActions sx={{ p: 3, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', width: '100%', gap: 1.5 }}>
+          <Button onClick={handleClose} color="inherit" sx={{ borderRadius: 3, width: { xs: '100%', sm: 'auto' } }}>
             Cancel
           </Button>
-          <Stack direction="row" spacing={1.5}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             {editingSlot && (
               <Button
                 onClick={handleSaveOverride}
                 variant="outlined"
                 color="secondary"
+                fullWidth
                 disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
-                sx={{ borderRadius: 3, px: 2, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
+                sx={{ borderRadius: 3, px: 2, width: { xs: '100%', sm: 'auto' }, borderColor: 'secondary.main', borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}
               >
                 Update for Today Only
               </Button>
@@ -2039,8 +1943,9 @@ const Timetable: React.FC = () => {
             <Button
               onClick={handleSave}
               variant="contained"
+              fullWidth
               disabled={!formData.subjectName || !formData.room || !formData.classTeacher}
-              sx={{ borderRadius: 3, px: 3 }}
+              sx={{ borderRadius: 3, px: 3, width: { xs: '100%', sm: 'auto' } }}
             >
               {editingSlot ? 'Update Permanently' : 'Create Slot'}
             </Button>
@@ -2048,71 +1953,20 @@ const Timetable: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={isAssignDialogOpen} onClose={() => setIsAssignDialogOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Do you want to assign <strong>{draggedFaculty?.faculty}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for today only, or permanently?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmTodayOpen(true); }} variant="outlined" color="primary">
-            Today Only
-          </Button>
-          <Button onClick={() => { setIsAssignDialogOpen(false); setIsConfirmPermanentOpen(true); }} variant="contained" color="primary">
-            Permanently
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <AssignFacultyDialog
+        open={isAssignDialogOpen}
+        onClose={() => setIsAssignDialogOpen(false)}
+        dropSlot={dropSlot}
+        faculty={draggedFaculty}
+        onNotify={(message, severity) => setSnackbar({ message, severity })}
+      />
 
-      <Dialog open={isConfirmTodayOpen} onClose={() => setIsConfirmTodayOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Are you sure you want to assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'}) for <strong>today only</strong>?
-            This will only affect the schedule for the current date.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setIsConfirmTodayOpen(false)} color="inherit">
-            Cancel
-          </Button>
-          <Button onClick={() => {
-            setIsConfirmTodayOpen(false);
-            handleAssignDrop(false);
-          }} variant="contained" color="primary">
-            Yes, Assign for Today
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={isConfirmPermanentOpen} onClose={() => setIsConfirmPermanentOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
-        <DialogContent dividers>
-          <Typography>
-            Are you absolutely sure you want to permanently assign <strong>{draggedFaculty?.faculty || dropSlot?.slot?.classTeacher}</strong> to this class ({dropSlot?.slot ? dropSlot.slot.subjectName : 'New Slot'})?
-            This will update the core timetable blueprint for all future weeks.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setIsConfirmPermanentOpen(false)} color="inherit">
-            Cancel
-          </Button>
-          <Button onClick={() => {
-            setIsConfirmPermanentOpen(false);
-            handleAssignDrop(true);
-          }} variant="contained" color="error">
-            Yes, Assign Permanently
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)}>
+      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <User size={24} />
           Faculty Details
         </DialogTitle>
-        <DialogContent dividers sx={{ minWidth: 320 }}>
+        <DialogContent dividers sx={{ minWidth: { xs: 260, sm: 320 } }}>
           {selectedFacultyDetails && (() => {
             const matchedFaculty = facultyList.find(f => f.email === selectedFacultyDetails.faculty || f.full_name === selectedFacultyDetails.faculty);
             return (

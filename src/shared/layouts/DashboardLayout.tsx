@@ -55,6 +55,7 @@ import {
   CalendarClock,
   Maximize2,
   Minimize2,
+  UserX,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -104,6 +105,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
   { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'] },
+  { text: "Today's Absentees",   icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'] },
@@ -357,7 +359,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 component={Link}
                 to={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
                 onClick={handleProfileClose}
-                sx={{ py: 1.5, px: 2, gap: 1.5 }}
+                sx={{ py: 1.5, px: 2, gap: 1.5, display: { xs: 'none', sm: 'flex' } }}
               >
                 <Settings size={18} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>Account Settings</Typography>

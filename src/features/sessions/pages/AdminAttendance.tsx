@@ -1,19 +1,18 @@
 import React, { useState, useMemo } from 'react'
 import {
-  Box, Typography, Card, CardContent, Stack, Chip,
-  CircularProgress, Alert, LinearProgress, Tabs, Tab,
-  alpha, useTheme, Button, Divider, ButtonGroup,
+  Box, Typography, Card, CardContent, Stack,
+  CircularProgress, alpha, useTheme, Button, ButtonGroup,
   Dialog, DialogTitle, DialogContent, IconButton,
 } from '@mui/material'
 import {
-  BarChart3, Users, AlertTriangle, TrendingUp,
-  Calendar, RefreshCw, ArrowRight, X,
+  Users, AlertTriangle, TrendingUp,
+  Calendar, RefreshCw, X,
 } from 'lucide-react'
 import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
   Area, AreaChart, CartesianGrid, XAxis, YAxis,
 } from 'recharts'
-import { Reveal } from '@shared/components/Reveal'
+import { motion } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { useNavigate } from 'react-router-dom'
@@ -24,11 +23,20 @@ import {
   useStudents,
   useSettings,
   useDashboardStats,
+  useSessions,
+  useSessionDetail,
   useSectionSessions,
   type SectionRecord,
   type SessionRecord,
   type SessionDetailResponse,
 } from '@hooks/useApi'
+import { SectionOverview } from '../components/SectionOverview'
+import {
+  shortSectionName,
+  getPctColor,
+  type SectionOverviewDetail,
+  type SectionOverviewFooterStat,
+} from '../components/sectionOverviewUtils'
 
 // ─── Local types ─────────────────────────────────────────────────────────────
 
@@ -80,49 +88,6 @@ interface DefaulterRow {
 }
 
 // ─── Helpers (mirrors Dashboard.tsx) ─────────────────────────────────────────
-
-const SECTION_COLORS = [
-  '#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#ec4899',
-  '#8b5cf6', '#0ea5e9', '#10b981', '#f97316', '#14b8a6',
-  '#a855f7', '#e11d48', '#0284c7', '#84cc16', '#d946ef',
-]
-
-function getSectionColor(sectionId: string): string {
-  let hash = 0
-  for (let i = 0; i < sectionId.length; i++) {
-    hash = sectionId.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return SECTION_COLORS[Math.abs(hash) % SECTION_COLORS.length]
-}
-
-function shortSectionName(name: string) {
-  const parts = name.split('_')
-  const last = parts[parts.length - 1] || name
-  const num = parts.find((p) => /^\d+$/.test(p)) || ''
-  return num ? `${num}${last}` : last
-}
-
-function extractSectionCode(str: string): string {
-  if (!str) return ''
-  const m = str.match(/(\d+)\s*[-_]?\s*([A-Za-z]+)/)
-  if (m) {
-    return `${m[1]}${m[2]}`.toLowerCase()
-  }
-  return str.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-function extractDepartment(str: string): string | null {
-  if (!str) return null
-  const cleaned = str.toLowerCase()
-  const depts = ['cse', 'aiml', 'ece', 'eee', 'mech', 'civil', 'it', 'ds']
-  for (const dept of depts) {
-    const regex = new RegExp(`(^|[_-]|\\b)${dept}([_-]|\\b)`)
-    if (regex.test(cleaned)) {
-      return dept
-    }
-  }
-  return null
-}
 
 const toLocalDate = (d: Date) => {
   const y = d.getFullYear()
@@ -195,12 +160,6 @@ const daysBackRange = (n: number) => {
 }
 
 
-const getPctColor = (pct: number) => {
-  if (pct >= 85) return '#10b981'
-  if (pct >= 75) return '#f59e0b'
-  return '#ef4444'
-}
-
 const formatDisplayDate = (d: string) => {
   const dt = new Date(d + 'T00:00:00')
   return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
@@ -208,7 +167,7 @@ const formatDisplayDate = (d: string) => {
 
 // ─── Preset types ─────────────────────────────────────────────────────────────
 
-type Preset = 'today' | 'yesterday' | '7d' | 'custom'
+type Preset = 'today' | 'yesterday' | 'custom'
 const PRESETS: { key: Preset; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
@@ -286,8 +245,9 @@ const AdminAttendance: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const [preset, setPreset] = useState<Preset>('today')
-  // Custom "Choose Date" selection (single date or range, chosen in a calendar dialog)
-  const [customDates, setCustomDates] = useState<Set<string>>(new Set())
+  // Custom "Choose Date" selection — always a SINGLE IST date (YYYY-MM-DD) or
+  // null when none picked; matches the Dashboard → Sections Overview picker.
+  const [customDate, setCustomDate] = useState<string | null>(null)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   // Selected section id for card highlight + detail panel
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
@@ -299,22 +259,22 @@ const AdminAttendance: React.FC = () => {
   const dateRange = useMemo<string[]>(() => {
     if (preset === 'today') return [todayStr()]
     if (preset === 'yesterday') return [yesterdayStr()]
-    if (preset === '7d')   return daysBackRange(7)
-    if (preset === 'custom') return Array.from(customDates).sort()
+    if (preset === 'custom') return customDate ? [customDate] : []
     return []
-  }, [preset, customDates])
+  }, [preset, customDate])
 
   const presetLabel = useMemo(() => {
     if (preset !== 'custom' || !dateRange.length) {
       return PRESETS.find((p) => p.key === preset)?.label ?? ''
     }
-    return dateRange.length === 1
-      ? formatDisplayDate(dateRange[0])
-      : `${formatDisplayDate(dateRange[0])} – ${formatDisplayDate(dateRange[dateRange.length - 1])}`
+    return formatDisplayDate(dateRange[0])
   }, [preset, dateRange])
 
   const { data: sections } = useSections()
-  const { data: studentsList } = useStudents(2000)
+  // Student master list only powers the selected-section roster pills, pill→profile
+  // navigation, and the Defaulters modal — so load it lazily once one of those is
+  // actually needed instead of blocking the initial page load.
+  const { data: studentsList } = useStudents(2000, 0, defaulterModalOpen || !!selectedSectionId)
   // Configured defaulter attendance threshold (e.g. 75%)
   const { data: settings } = useSettings()
   const defaulterThreshold = useMemo(() => {
@@ -472,7 +432,11 @@ const AdminAttendance: React.FC = () => {
 
   const { data: allAdminSessions, isLoading: allAdminSessionsLoading } = useQuery<SessionRecord[]>({
     queryKey: ['admin', 'sessions', 'all'],
-    enabled: sectionIds.length > 0,
+    // Heavy full-session dump (limit 10000). Only needed to augment the selected
+    // section's exact per-section latest-recorded fallback or to derive the
+    // cumulative window for the on-demand Defaulters list — never to render the
+    // overview — so fire it lazily instead of blocking the initial page load.
+    enabled: sectionIds.length > 0 && (defaulterModalOpen || !!selectedSectionId),
     queryFn: async () => {
       const { data } = await apiClient.get<any>('/api/v2/admin/sessions', {
         params: { limit: 10000, offset: 0 },
@@ -483,6 +447,11 @@ const AdminAttendance: React.FC = () => {
     staleTime: 10 * 60_000,
     retry: 1,
   })
+
+  // Reuse the EXACT query the Admin Dashboard reads for section attendance
+  // (['admin','sessions',200,0]) so this panel and the Dashboard share one data
+  // source and stay in sync via the same key, invalidations, and 30s refetch.
+  const { data: dashboardSessions = [], isLoading: dashboardSessionsLoading } = useSessions(200)
 
   const earliestSessionDate = useMemo(() => {
     const dates = (allAdminSessions ?? [])
@@ -505,7 +474,10 @@ const AdminAttendance: React.FC = () => {
     isLoading: defaulterListLoading,
   } = useQuery<SectionStudentDetailsResponse[]>({
     queryKey: ['admin', 'attendance', 'students', 'by-section', sectionIds, cumulativeStart],
-    enabled: sectionIds.length > 0 && !!cumulativeStart,
+    // Attendance details for EVERY section over the cumulative window. Consumed
+    // only by the Defaulters modal, so fetch on demand rather than blocking the
+    // initial page load (the modal already renders a graceful loading state).
+    enabled: defaulterModalOpen && sectionIds.length > 0 && !!cumulativeStart,
     queryFn: async () => {
       return Promise.all(
         sectionIds.map((id) =>
@@ -663,33 +635,21 @@ const AdminAttendance: React.FC = () => {
 
   // Resolve the backend daily-summary row for the selected section. Section
   // identifiers are not always consistent across sources (some report rows are
-  // keyed by the internal id, others by the display name), so match against
-  // BOTH the card id and the card name.
+  // keyed by the internal id, others by the section name), so match against BOTH
+  // — but only as EXACT identifiers, exactly like the Admin Dashboard resolves
+  // a section. Short names, cleaned strings, or code guesses are display-label
+  // logic and can resolve a DIFFERENT section's row, which would feed that
+  // section's counts back into the selected section.
   const selectedSectionSummary = useMemo(() => {
     if (!summaryData || !selectedSectionId) return undefined
     const card = sections?.find((s) => s.id === selectedSectionId)
     const cardId = (selectedSectionId || '').trim().toLowerCase()
     const cardName = ((card?.name || '') || '').trim().toLowerCase()
-    const cardShort = (card?.name ? shortSectionName(card.name) : '').trim().toLowerCase()
-    const clean = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const cardClean = clean(card?.name || '')
-    const cardShortClean = clean(cardShort)
 
     return summaryData.sections.find((s) => {
       const sid = (s.section_id || '').trim().toLowerCase()
       const sname = (s.section_name || '').trim().toLowerCase()
-      const sShort = shortSectionName(s.section_name || s.section_id || '').trim().toLowerCase()
-      const sidClean = clean(sid)
-      const snameClean = clean(sname)
-      const sShortClean = clean(sShort)
-
-      return (
-        (cardId && (sid === cardId || sname === cardId)) ||
-        (cardName && (sname === cardName || sid === cardName)) ||
-        (cardShort && (sname === cardShort || sid === cardShort || sShort === cardShort)) ||
-        (cardClean && (snameClean === cardClean || sidClean === cardClean)) ||
-        (cardShortClean && (snameClean === cardShortClean || sidClean === cardShortClean || sShortClean === cardShortClean))
-      )
+      return sid === cardId || sname === cardId || (cardName && (sname === cardName || sid === cardName))
     })
   }, [summaryData, selectedSectionId, sections])
 
@@ -735,69 +695,30 @@ const AdminAttendance: React.FC = () => {
     return Array.from(map.values())
   }, [sectionSessions, reportSectionSessions, allAdminSessions])
 
-  // Filter to conducted sessions within the selected dates.
-  // CRITICAL: explicitly guard that the session belongs to the selected section
-  // (the sessions API may return all sessions when section_id filtering is not
-  // supported server-side, which would contaminate pills with students from
-  // other sections). Also use a soft date check — only reject when we can
-  // parse a date AND it falls outside the selected set; sessions with no
-  // parseable timestamp are kept because the backend date_from/date_to already
-  // scoped them.
+  // Conducted sessions FOR THE SELECTED SECTION within the selected dates,
+  // using the EXACT criteria the Admin Dashboard's Sections Overview uses
+  // (its `dateConductedSessions`): the session must carry the section's real
+  // identifier, its status must be conducted, and the IST calendar date of its
+  // `started_at` (`created_at` fallback) must lie inside the selected dates.
+  // No short names, cleaned labels, or code/department guessing — a section
+  // with no conducted session on the selected date yields an EMPTY list, so it
+  // can never surface another section's or another day's attendance.
   const conductedSessions = useMemo(() => {
     if (!selectedSectionId) return []
     const card = sections?.find((s) => s.id === selectedSectionId)
-    const cardId = (selectedSectionId || '').trim().toLowerCase()
-    const cardName = ((card?.name || '') || '').trim().toLowerCase()
-    const cardShort = (card?.name ? shortSectionName(card.name) : '').trim().toLowerCase()
-    const repId = (reportSectionId || '').trim().toLowerCase()
-    const repShort = (reportSectionId ? shortSectionName(reportSectionId) : '').trim().toLowerCase()
-    const summarySecName = (selectedSectionSummary?.section_name || '').trim().toLowerCase()
-    const summaryShort = (selectedSectionSummary?.section_name ? shortSectionName(selectedSectionSummary.section_name) : '').trim().toLowerCase()
-
-    const clean = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const targetSet = new Set([cardId, cardName, cardShort, repId, repShort, summarySecName, summaryShort].filter(Boolean))
-    const cleanTargetSet = new Set(Array.from(targetSet).map(clean).filter(Boolean))
-
-    const cardCode = extractSectionCode(card?.name || '') || extractSectionCode(selectedSectionId)
-    const cardDept = ((card as any)?.department || '').toLowerCase() || extractDepartment(card?.name || '') || extractDepartment(selectedSectionId)
+    const sectionIds = new Set([selectedSectionId, reportSectionId].filter(Boolean))
+    const sectionNames = new Set([card?.name, selectedSectionSummary?.section_name].filter(Boolean))
+    const isConducted = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
 
     return (combinedSectionSessions ?? []).filter((s) => {
-      // Section guard: must belong to the selected section
-      const sid = (s.section_id || '').trim().toLowerCase()
-      const sname = (s.section_name || '').trim().toLowerCase()
-      const sShort = shortSectionName(s.section_name || s.section_id || '').trim().toLowerCase()
-      const sidClean = clean(sid)
-      const snameClean = clean(sname)
-
-      let matches =
-        (sid && targetSet.has(sid)) ||
-        (sname && targetSet.has(sname)) ||
-        (sShort && (sShort === cardShort || (summaryShort && sShort === summaryShort) || (repShort && sShort === repShort) || targetSet.has(sShort))) ||
-        (sidClean && cleanTargetSet.has(sidClean)) ||
-        (snameClean && cleanTargetSet.has(snameClean))
-
-      if (!matches && cardCode) {
-        const sessionCode = extractSectionCode(s.section_name || '') || extractSectionCode(s.section_id || '')
-        if (sessionCode && sessionCode === cardCode) {
-          const sessionDept = ((s as any)?.department || '').toLowerCase() || extractDepartment(s.section_name || '') || extractDepartment(s.section_id || '')
-          if (!cardDept || !sessionDept || cardDept === sessionDept) {
-            matches = true
-          }
-        }
-      }
-
-      if (!matches) return false
-
-      const st = (s.status || '').toLowerCase()
-      if (st === 'cancelled') return false
-      // Soft date check: only reject when we can parse an actual conduct/start date
-      // AND it is outside the selected set. Do not use created_at to reject sessions.
-      const d =
-        toSessionDate(s.started_at) ||
-        toSessionDate((s as any).ended_at) ||
-        toSessionDate(s.slot_start_time)
-      if (d && !selectedDates.has(d)) return false
-      return true
+      // Section guard — exact real identifiers only (never display labels).
+      if (!sectionIds.has((s.section_id || '').trim()) && !sectionNames.has((s.section_name || '').trim())) return false
+      if (!isConducted(s.status || '')) return false
+      // Date guard — the Dashboard's convention: IST date of started_at /
+      // created_at must be inside the selected set. Strict: sessions whose date
+      // cannot be resolved are excluded rather than kept.
+      const d = toSessionDate(s.started_at || s.created_at)
+      return !!d && selectedDates.has(d)
     })
   }, [
     combinedSectionSessions,
@@ -878,10 +799,24 @@ const AdminAttendance: React.FC = () => {
     })
   }, [conductedSessions, dateTo, dateFrom])
 
-  // Candidate sessions ordered from newest to oldest for the selected section and date
+  // Candidate sessions ordered from newest to oldest for the selected section and date.
+  // ONLY sessions that are genuinely CONDUCTED and whose session date is confirmed
+  // within the selected dates qualify as attendance sources: a scheduled/placeholder
+  // session, or a session with no parseable date, is never treated as
+  // conducted-in-range — so a section with no conducted session on the selected
+  // date contributes zero attendance (no fallback to another day).
+  const conductedInRangeSessions = useMemo(() => {
+    const isConductedStatus = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
+    return sortedConductedSessions.filter((s) => {
+      if (!isConductedStatus(s.status || '')) return false
+      const d = toSessionDate(s.started_at || s.created_at)
+      return !!d && selectedDates.has(d)
+    })
+  }, [sortedConductedSessions, selectedDates])
+
   const candidateSessionIds = useMemo(() => {
-    return sortedConductedSessions.map((s) => s.id).filter(Boolean)
-  }, [sortedConductedSessions])
+    return conductedInRangeSessions.map((s) => s.id).filter(Boolean)
+  }, [conductedInRangeSessions])
 
   // Fetch ALL conducted sessions for the selected section/date and aggregate
   // their attendance_records. Uses cache-first (queryClient.getQueryData) and
@@ -896,7 +831,7 @@ const AdminAttendance: React.FC = () => {
     queryFn: async () => {
       // Collect session details for every candidate session (cache-first).
       const allDetails: SessionDetailResponse[] = []
-      for (const s of sortedConductedSessions) {
+      for (const s of conductedInRangeSessions) {
         try {
           const cached = queryClient.getQueryData<SessionDetailResponse>(['admin', 'session', s.id])
           if (cached) {
@@ -1025,60 +960,206 @@ const AdminAttendance: React.FC = () => {
     sessionsLoading ||
     reportSessionsLoading ||
     allAdminSessionsLoading ||
+    dashboardSessionsLoading ||
     sessionDetailLoading ||
     sessionDetailFetching
 
-  // Combine all sessions' aggregated attendance into the section roster.
-  // If no session has any attendance records, return empty lists (honest empty state).
+  // Per-section attendance mapping — mirrors the Admin Dashboard's exact lookup
+  // (latest CONDUCTED session that recorded attendance, keyed by the session's
+  // own section identifier). Keys are the exact section_id and exact
+  // section_name — never display labels, wildcards, or short names — so each
+  // section resolves independently and can never surface another section's data.
+  // Only sessions conducted within the selected date range are recorded: a
+  // section with no conducted session in the range resolves to nothing, so a
+  // selected section never falls back to a previous day's attendance.
+  // Built from the SAME ['admin','sessions',200,0] cache the Dashboard reads and
+  // augmented with the page's already-loaded full session list for long ranges.
+  const sectionLatestRecorded = useMemo(() => {
+    const map = new Map<string, SessionRecord>()
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    const isConducted = (st: string) => ['active', 'in_progress', 'completed', 'ended', 'closed'].includes((st || '').toLowerCase())
+    const push = (key: string, s: SessionRecord) => {
+      if (!key) return
+      const d = toSessionDate(s.started_at || s.created_at)
+      if (d && selectedDates.has(d)) {
+        const entry = map.get(key)
+        if (!entry || tsOf(s) > tsOf(entry)) map.set(key, s)
+      }
+    }
+    const index = (list: SessionRecord[]) => {
+      for (const s of list) {
+        if (!isConducted(s.status || '')) continue
+        if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
+        const sid = (s.section_id || '').trim().toLowerCase()
+        const sname = (s.section_name || '').trim().toLowerCase()
+        push(sid, s)
+        if (sname && sname !== sid) push(sname, s)
+      }
+    }
+    index(dashboardSessions)
+    index(allAdminSessions ?? [])
+    return map
+  }, [dashboardSessions, allAdminSessions, selectedDates])
+
+  // The selected section's OWN attendance, resolved through its real identifiers
+  // (the card id, the reports' section id, and the exact registered names)
+  // against the per-section mapping above. Only a conducted session WITHIN the
+  // selected date range is shown for the section — never a previous day's
+  // recorded session when the selected period has none.
+  const selectedSectionDashboardTotals = useMemo(() => {
+    if (!selectedSectionId) return null
+    const card = sections?.find((s) => s.id === selectedSectionId)
+    const keys = new Set<string>(
+      [
+        (selectedSectionId || '').trim().toLowerCase(),
+        (reportSectionId || '').trim().toLowerCase(),
+        (card?.name || '').trim().toLowerCase(),
+        (selectedSectionSummary?.section_name || '').trim().toLowerCase(),
+      ].filter(Boolean)
+    )
+    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
+    const chosen = Array.from(keys)
+      .map((k) => sectionLatestRecorded.get(k))
+      .filter((s): s is SessionRecord => !!s)
+      .sort((a, b) => tsOf(b) - tsOf(a))[0]
+    if (!chosen) return null
+    return {
+      present: chosen.present_count ?? 0,
+      absent: chosen.absent_count ?? 0,
+      total: (chosen.present_count ?? 0) + (chosen.absent_count ?? 0),
+      sessionId: chosen.id,
+    }
+  }, [selectedSectionId, reportSectionId, sections, selectedSectionSummary, sectionLatestRecorded])
+
+  // Single latest-session roster (roll pills) for the Dashboard-consistent fallback.
+  const { data: dashboardSessionDetail } = useSessionDetail(selectedSectionDashboardTotals?.sessionId)
+
+  const dashboardRoster = useMemo(() => {
+    const recs = dashboardSessionDetail?.attendance_records
+    if (!recs || recs.length === 0) return null
+    const present: string[] = []
+    const absent: string[] = []
+    const seen = new Set<string>()
+    for (const rec of recs) {
+      const key = rec.student_id?.trim() || rec.roll_number?.trim()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      const roll = (
+        rec.roll_number ||
+        idToRoll.get(rec.student_id) ||
+        nameToRoll.get(rec.student_name?.toLowerCase() ?? '') ||
+        rec.student_id ||
+        ''
+      ).trim().toUpperCase()
+      if (!roll) continue
+      ;((rec.status || '').toLowerCase() === 'present' ? present : absent).push(roll)
+    }
+    return present.length + absent.length > 0 ? { present, absent } : null
+  }, [dashboardSessionDetail, idToRoll, nameToRoll])
+
+  // Section roster (roll pills) — single latest CONDUCTED session for the selected
+  // section (the same one the counts come from, so pills and counts always agree).
+  // The union aggregation is only used as a last resort when the exact per-section
+  // mapping finds nothing, so the roster can never bring in another section's students.
   const sectionRoster = useMemo(() => {
-    if (sessionAttendance && hasRecordedAttendance) {
+    if (dashboardRoster) {
+      return dashboardRoster
+    }
+    if (!selectedSectionDashboardTotals && sessionAttendance && hasRecordedAttendance) {
       return { present: sessionAttendance.present, absent: sessionAttendance.absent }
     }
     return { present: [], absent: [] }
   }, [
+    dashboardRoster,
+    selectedSectionDashboardTotals,
     sessionAttendance,
     hasRecordedAttendance,
   ])
 
 
-  // Presets inside the "Choose Date" calendar dialog (IST calendar, same as the
-  // preset dateRange — so custom ranges and presets always agree on dates).
-  const applyCustomPreset = (daysBackStart: number, daysBackEnd: number) => {
-    const next = new Set<string>()
-    for (let i = daysBackStart; i >= daysBackEnd; i--) {
-      next.add(shiftISODate(todayStr(), -i))
-    }
-    setCustomDates(next)
-  }
-
-  const applyCustomMonthPreset = (monthsBack: number) => {
-    const current = todayStr()
-    let year = Number(current.slice(0, 4))
-    let month = Number(current.slice(5, 7)) - monthsBack
-    while (month <= 0) {
-      year -= 1
-      month += 12
-    }
-    const mo = String(month).padStart(2, '0')
-    const first = `${year}-${mo}-01`
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    const end = `${year}-${mo}-${String(lastDay).padStart(2, '0')}`
-    const next = new Set<string>()
-    for (let d = first; d <= end; d = shiftISODate(d, 1)) {
-      next.add(d)
-    }
-    setCustomDates(next)
-  }
-
-  const customDatesArray = useMemo(
-    () => Array.from(customDates).sort().map((d) => new Date(d + 'T00:00:00')),
-    [customDates]
+  // The single picked IST date as a Date for the calendar (single-date mode,
+  // mirroring the Dashboard → Sections Overview picker; no range selection).
+  const customSelectedDate = useMemo(
+    () => (customDate ? new Date(customDate + 'T00:00:00') : undefined),
+    [customDate]
   )
 
+  // Props for the shared Sections Overview card (see ./SectionOverview). All
+  // values are derived exactly as the card previously computed them inline.
+  const adminSectionOverviewDetail = useMemo<SectionOverviewDetail | null>(() => {
+    if (!selectedSectionId) return null
+    const card = sections?.find((s) => s.id === selectedSectionId)
+    const roster = sectionRoster ?? { present: [], absent: [] }
+    const enrolledCount =
+      card?.student_count ??
+      (selectedSectionSummary?.total_students && selectedSectionSummary.total_students > 0 ? selectedSectionSummary.total_students : 0)
+
+    // GUARD: if no conducted session exists for this section on the selected
+    // date(s), treat ALL attendance as zero — never fall back to a stale
+    // dashboard session or a previous day's summary row.
+    const hasConductedInRange = conductedInRangeSessions.length > 0
+
+    const sessionsCount = hasConductedInRange
+      ? (selectedSectionSummary?.sessions_count && selectedSectionSummary.sessions_count > 0
+          ? selectedSectionSummary.sessions_count
+          : conductedInRangeSessions.length)
+      : 0
+
+    // Only use dashTotals when there are confirmed conducted sessions for this
+    // section on the selected date — never when conductedInRangeSessions is empty.
+    const dashTotals = hasConductedInRange ? selectedSectionDashboardTotals : null
+    const presentCount = hasConductedInRange
+      ? (dashTotals ? dashTotals.present : roster.present.length)
+      : 0
+    const absentCount = hasConductedInRange
+      ? (dashTotals ? dashTotals.absent : roster.absent.length)
+      : 0
+    const accounted = presentCount + absentCount
+    const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
+    const studentsCount = dashTotals
+      ? dashTotals.total
+      : enrolledCount > 0
+        ? enrolledCount
+        : (selectedSectionSummary?.total_students ?? accounted)
+    return {
+      sectionLabel: card?.name ?? selectedSectionId,
+      presentCount,
+      absentCount,
+      studentsCount,
+      sessionsCount,
+      pct,
+      roster: hasConductedInRange ? roster : { present: [], absent: [] },
+    }
+  }, [
+    selectedSectionId,
+    sections,
+    selectedSectionSummary,
+    conductedInRangeSessions,
+    sectionRoster,
+    selectedSectionDashboardTotals,
+  ])
+
+  const adminFooterStats = useMemo<SectionOverviewFooterStat[] | null>(() => {
+    if (!summaryData || summaryData.sections.length === 0) return null
+    const tp = summaryData.sections.reduce((a, s) => a + s.present, 0)
+    const ta = summaryData.sections.reduce((a, s) => a + s.absent, 0)
+    return [
+      { label: 'Total Students', value: summaryData.total_students, color: 'text.primary' },
+      { label: 'Present', value: tp, color: '#10b981' },
+      { label: 'Absent', value: ta, color: '#ef4444' },
+      { label: 'Overall %', value: `${displayOverallPct.toFixed(1)}%`, color: getPctColor(displayOverallPct) },
+    ]
+  }, [summaryData, displayOverallPct])
+
   return (
-    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+    >
       {/* ── Page header ──────────────────────────────────────────── */}
-      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -1108,10 +1189,8 @@ const AdminAttendance: React.FC = () => {
           Refresh
         </Button>
       </Box>
-      </Reveal>
 
       {/* ── KPI strip ────────────────────────────────────────────── */}
-      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
         <KpiCard
           icon={<TrendingUp size={20} />}
@@ -1144,10 +1223,8 @@ const AdminAttendance: React.FC = () => {
           accent="#f59e0b"
         />
       </Box>
-      </Reveal>
 
       {/* ── Trend chart ──────────────────────────────────────────── */}
-      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ borderRadius: 3, border: `1px solid ${theme.palette.divider}` }}>
         <CardContent sx={{ p: 3, '&:last-child': { pb: 3 } }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>30-Day Attendance Trend</Typography>
@@ -1161,73 +1238,76 @@ const AdminAttendance: React.FC = () => {
               <Typography color="text.secondary" variant="body2">No trend data available.</Typography>
             </Box>
           ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor={brandTeal} stopOpacity={0.2} />
-                    <stop offset="95%" stopColor={brandTeal} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={border} vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
-                  tickLine={false} axisLine={false}
-                  interval={Math.max(0, Math.floor(chartData.length / 8) - 1)}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
-                  tickLine={false} axisLine={false}
-                  tickFormatter={(v: number) => `${v}%`}
-                />
-                <RechartsTooltip
-                  contentStyle={{
-                    borderRadius: 10, border: `1px solid ${theme.palette.divider}`,
-                    background: theme.palette.background.paper as string, fontSize: 12,
-                  }}
-                  formatter={(v) => [typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}`, 'Avg Attendance']}
-                  labelStyle={{ fontWeight: 700, color: theme.palette.text.primary as string }}
-                />
-                <Area
-                  type="monotone" dataKey="avg_pct"
-                  stroke={brandTeal} strokeWidth={2.5}
-                  fill="url(#trendGrad)" dot={false}
-                  activeDot={{ r: 4, fill: brandTeal }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <Box sx={{ width: { xs: 720, sm: '100%' } }}>
+                <ResponsiveContainer width="100%" height={200}>
+                  <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={brandTeal} stopOpacity={0.2} />
+                        <stop offset="95%" stopColor={brandTeal} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={border} vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
+                      tickLine={false} axisLine={false}
+                      interval={Math.max(0, Math.floor(chartData.length / 8) - 1)}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tick={{ fontSize: 11, fill: theme.palette.text.secondary as string }}
+                      tickLine={false} axisLine={false}
+                      tickFormatter={(v: number) => `${v}%`}
+                    />
+                    <RechartsTooltip
+                      contentStyle={{
+                        borderRadius: 10, border: `1px solid ${theme.palette.divider}`,
+                        background: theme.palette.background.paper as string, fontSize: 12,
+                      }}
+                      formatter={(v) => [typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}`, 'Avg Attendance']}
+                      labelStyle={{ fontWeight: 700, color: theme.palette.text.primary as string }}
+                    />
+                    <Area
+                      type="monotone" dataKey="avg_pct"
+                      stroke={brandTeal} strokeWidth={2.5}
+                      fill="url(#trendGrad)" dot={false}
+                      activeDot={{ r: 4, fill: brandTeal }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </Box>
+            </Box>
           )}
         </CardContent>
       </Card>
-      </Reveal>
 
       {/* ── Section-wise Attendance — Dashboard card layout ──────── */}
-      <Reveal as="div" delay={0.26} y={9}>
-      <Card
-        sx={{
-          borderRadius: 2.5,
-          boxShadow: 'none',
-          border: '1px solid',
-          borderColor: selectedSectionId ? brandTeal : border,
-          bgcolor: isDark ? '#121212' : '#ffffff',
-          transition: 'border-color 0.2s ease',
+      <SectionOverview
+        sections={sections ?? []}
+        sectionsByYear={sectionsByYear}
+        selectedSectionId={selectedSectionId}
+        hoveredSectionId={hoveredSectionId}
+        onSectionHover={setHoveredSectionId}
+        onSectionClick={(id) => {
+          setRosterTab('present')
+          setSelectedSectionId((prev) => (prev === id ? null : id))
         }}
-      >
-        {/* Card header */}
-        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
-              Sections Overview
-            </Typography>
-            <Chip
-              label={`${sectionCount} sections`}
-              size="small"
-              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }}
-            />
-          </Box>
-          {/* Date preset buttons */}
+        onNavigateSectionClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
+        detail={adminSectionOverviewDetail}
+        presetLabel={presetLabel}
+        detailLoading={summaryLoading || rosterLoading}
+        rosterTab={rosterTab}
+        onRosterTabChange={setRosterTab}
+        rollToStudentId={rollToStudentId}
+        onViewClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
+        loading={summaryLoading && !sections}
+        detailError={sessionsError && sectionsError}
+        noDateRange={!dateRange.length}
+        onOpenStudent={(studentId) => navigate(`/dashboard/academic/students/${studentId}`)}
+        footerStats={adminFooterStats}
+        headerExtra={
           <ButtonGroup size="small" variant="outlined">
             {PRESETS.map((p) => (
               <Button
@@ -1248,342 +1328,34 @@ const AdminAttendance: React.FC = () => {
               </Button>
             ))}
           </ButtonGroup>
-        </Box>
-
-        {/* Custom date summary — opens the calendar dialog */}
-        {preset === 'custom' && (
-          <Box sx={{ px: 2, py: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: isDark ? '#18181b' : '#fafafa' }}>
-            <Box sx={{ width: 26, height: 26, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Calendar size={14} />
-            </Box>
-            <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
-              {customDates.size === 0
-                ? 'No dates selected'
-                : customDates.size === 1
-                  ? formatDisplayDate(dateRange[0])
-                  : `${formatDisplayDate(dateRange[0])} — ${formatDisplayDate(dateRange[dateRange.length - 1])}`}
-            </Typography>
-            <Chip
-              label={`${customDates.size} day${customDates.size === 1 ? '' : 's'}`}
-              size="small"
-              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, border: 'none' }}
-            />
-            <Button
-              size="small"
-              startIcon={<Calendar size={13} />}
-              onClick={() => setDatePickerOpen(true)}
-              sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
-            >
-              Choose Dates
-            </Button>
-          </Box>
-        )}
-
-        {/* Section cards grid — identical visual to Dashboard */}
-        <Box sx={{ p: 2 }}>
-          {summaryLoading && !sections ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
-          ) : !sections || sections.length === 0 ? (
-            <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
-              <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#71717a" />
+        }
+        headerBelow={
+          preset === 'custom' ? (
+            <Box sx={{ px: 2, py: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: isDark ? '#18181b' : '#fafafa' }}>
+              <Box sx={{ width: 26, height: 26, borderRadius: 1.5, bgcolor: alpha(brandTeal, 0.12), color: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Calendar size={14} />
               </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-                No sections configured
+              <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
+                {customDate ? formatDisplayDate(customDate) : 'No date selected'}
               </Typography>
-            </Stack>
-          ) : (
-            <Stack spacing={2.5}>
-              {sectionsByYear.map(({ year, label, sections: yearSections }) => (
-                <Box key={year}>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary', mb: 1, display: 'block' }}>
-                    {label}
-                  </Typography>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 1 }}>
-                    {yearSections.map((section) => {
-                      const sectionColor = getSectionColor(section.id)
-                      const isHovered = hoveredSectionId === section.id
-                      const isSelected = selectedSectionId === section.id
-                      const isActive = isHovered || isSelected
-
-                      return (
-                        <Box
-                          key={section.id}
-                          onMouseEnter={() => setHoveredSectionId(section.id)}
-                          onMouseLeave={() => setHoveredSectionId(null)}
-                          onClick={() => {
-                            setRosterTab('present')
-                            setSelectedSectionId(selectedSectionId === section.id ? null : section.id)
-                          }}
-                          sx={{
-                            p: 1,
-                            borderRadius: 2,
-                            bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
-                            border: '1px solid',
-                            borderColor: isActive ? sectionColor : border,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                            '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
-                              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', lineHeight: 1.2 }}>
-                                {shortSectionName(section.name)}
-                              </Typography>
-                            </Box>
-                            <Box
-                              onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/classes/${section.id}`) }}
-                              sx={{
-                                width: 20, height: 20, borderRadius: 1,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: 'text.secondary',
-                                transition: 'all 0.15s',
-                                '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
-                              }}
-                            >
-                              <ArrowRight size={12} />
-                            </Box>
-                          </Box>
-
-                          <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                            <Users size={9} />
-                            {section.student_count}
-                          </Typography>
-                        </Box>
-                      )
-                    })}
-                  </Box>
-                </Box>
-              ))}
-            </Stack>
-          )}
-        </Box>
-
-        {/* ── Selected section detail panel ─────────────────── */}
-        {selectedSectionId && (
-          <Box
-            sx={{
-              borderTop: '1px solid', borderColor: alpha(brandTeal, 0.25),
-              bgcolor: isDark ? alpha(brandTeal, 0.04) : alpha(brandTeal, 0.02),
-              p: 2.5,
-            }}
-          >
-            {(() => {
-              const sectionColor = getSectionColor(selectedSectionId)
-              const sectionLabel = sections?.find((s) => s.id === selectedSectionId)?.name ?? selectedSectionId
-              const roster = sectionRoster ?? { present: [], absent: [] }
-
-              const sectionSummary = selectedSectionSummary
-              const enrolledCount =
-                sections?.find((s) => s.id === selectedSectionId)?.student_count ??
-                (sectionSummary?.total_students && sectionSummary.total_students > 0 ? sectionSummary.total_students : 0)
-
-              const sessionsCount =
-                sectionSummary?.sessions_count && sectionSummary.sessions_count > 0
-                  ? sectionSummary.sessions_count
-                  : conductedSessions.length
-
-              const hasConductedSession =
-                Boolean(sessionAttendance && hasRecordedAttendance)
-              // Counts come directly from the aggregated deduplicated roster —
-              // sessionDetailData.summary only reflects one session and must not be used here.
-              const presentCount = hasConductedSession ? roster.present.length : 0
-              const absentCount = hasConductedSession ? roster.absent.length : 0
-
-              const accounted = presentCount + absentCount
-
-              const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
-              const studentsCount = enrolledCount > 0 ? enrolledCount : (sectionSummary?.total_students ?? accounted)
-              const detailLoading = summaryLoading || rosterLoading
-              const rosterList = rosterTab === 'present' ? roster.present : roster.absent
-
-              return (
-                <>
-                  {/* Detail header */}
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sectionColor }} />
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: sectionColor }}>
-                        {shortSectionName(sectionLabel)}
-                      </Typography>
-                      <Chip
-                        label={presetLabel}
-                        size="small"
-                        sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(sectionColor, 0.1), color: sectionColor, border: 'none' }}
-                      />
-                    </Box>
-                    <Button
-                      size="small" variant="text"
-                      onClick={() => navigate(`/dashboard/academic/classes/${selectedSectionId}`)}
-                      sx={{ textTransform: 'none', fontWeight: 700, color: sectionColor, fontSize: '0.78rem' }}
-                    >
-                      View class →
-                    </Button>
-                  </Box>
-
-                  {sessionsError && sectionsError ? (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                      Failed to load attendance for {shortSectionName(sectionLabel)}.
-                    </Alert>
-                  ) : !dateRange.length ? (
-                    <Alert severity="info" sx={{ borderRadius: 2 }}>
-                      Select a date range to view attendance for {shortSectionName(sectionLabel)}.
-                    </Alert>
-                  ) : detailLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                      <CircularProgress size={26} />
-                    </Box>
-                  ) : (
-                    <>
-                      {accounted === 0 && (
-                        <Box
-                          sx={{
-                            mb: 2, px: 1.5, py: 1.25, borderRadius: 2,
-                            display: 'flex', alignItems: 'center', gap: 1.5,
-                            bgcolor: alpha('#f59e0b', 0.08), border: '1px solid', borderColor: alpha('#f59e0b', 0.25),
-                          }}
-                        >
-                          <BarChart3 size={18} color="#f59e0b" />
-                          <Typography variant="body2" color="text.secondary">
-                            No attendance recorded for <strong>{shortSectionName(sectionLabel)}</strong> in the selected period.
-                          </Typography>
-                        </Box>
-                      )}
-                      {/* Stats row */}
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
-                        {[
-                          { label: 'Students', value: studentsCount, color: 'text.primary' },
-                          { label: 'Present', value: presentCount, color: '#10b981' },
-                          { label: 'Absent', value: absentCount, color: '#ef4444' },
-                          { label: 'Sessions', value: sessionsCount, color: '#6366f1' },
-                        ].map((item) => (
-                          <Box key={item.label} sx={{ minWidth: 64 }}>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', fontSize: '0.7rem' }}>
-                              {item.label}
-                            </Typography>
-                            <Typography variant="h6" sx={{ fontWeight: 800, color: item.color, lineHeight: 1.1, fontSize: '1.2rem' }}>
-                              {item.value}
-                            </Typography>
-                          </Box>
-                        ))}
-                      </Box>
-
-                      {/* Progress bar — real present-vs-absent rate */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                        <LinearProgress
-                          variant="determinate"
-                          value={Math.min(Math.round(pct), 100)}
-                          sx={{
-                            flex: 1, height: 8, borderRadius: 4,
-                            bgcolor: alpha(getPctColor(pct), 0.15),
-                            '& .MuiLinearProgress-bar': { bgcolor: getPctColor(pct), borderRadius: 4 },
-                          }}
-                        />
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: getPctColor(pct), minWidth: 40, textAlign: 'right' }}>
-                          {Math.round(pct)}%
-                        </Typography>
-                      </Box>
-
-                      {/* Present / Absent rosters */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                        <Tabs
-                          value={rosterTab}
-                          onChange={(_, v) => setRosterTab(v as 'present' | 'absent')}
-                          TabIndicatorProps={{ style: { backgroundColor: rosterTab === 'present' ? '#10b981' : '#ef4444', height: 2 } }}
-                          sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, fontSize: '0.72rem', fontWeight: 700, textTransform: 'none' } }}
-                        >
-                          <Tab value="present" label={`Present (${roster.present.length})`} sx={{ color: rosterTab === 'present' ? '#10b981 !important' : 'text.disabled', px: 0, mr: 2 }} />
-                          <Tab value="absent" label={`Absent (${roster.absent.length})`} sx={{ color: rosterTab === 'absent' ? '#ef4444 !important' : 'text.disabled', px: 0 }} />
-                        </Tabs>
-                      </Box>
-
-                      {rosterList.length === 0 ? (
-                        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', py: 2, textAlign: 'center' }}>
-                          No {rosterTab} students in this period.
-                        </Typography>
-                      ) : (
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
-                          {rosterList.map((roll) => {
-                            const isPresent = rosterTab === 'present'
-                            const pillColor = isPresent ? '#10b981' : '#ef4444'
-                            const studentId = rollToStudentId.get(roll.trim().toUpperCase())
-                            return (
-                              <Box
-                                key={roll}
-                                component={studentId ? 'button' : 'div'}
-                                type="button"
-                                onClick={studentId ? () => navigate(`/dashboard/academic/students/${studentId}`) : undefined}
-                                sx={{
-                                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                  py: 1.5, px: 1, borderRadius: 2, border: '1px solid',
-                                  borderColor: alpha(pillColor, 0.4),
-                                  bgcolor: alpha(pillColor, 0.08),
-                                  transition: 'all 0.15s ease',
-                                  cursor: studentId ? 'pointer' : 'default',
-                                  fontFamily: 'inherit',
-                                  '&:hover': studentId ? {
-                                    transform: 'translateY(-2px)',
-                                    boxShadow: `0 4px 12px ${alpha(pillColor, 0.2)}`,
-                                    borderColor: pillColor,
-                                    bgcolor: alpha(pillColor, 0.14),
-                                  } : {},
-                                }}
-                              >
-                                <Typography sx={{ fontWeight: 700, fontSize: '0.8rem', color: pillColor, fontFamily: 'monospace', lineHeight: 1.2, textAlign: 'center' }}>
-                                  {roll}
-                                </Typography>
-                              </Box>
-                            )
-                          })}
-                        </Box>
-                      )}
-                    </>
-                  )}
-                </>
-              )
-            })()}
-          </Box>
-        )}
-
-        {/* Overall summary footer (only when no section selected) */}
-        {!selectedSectionId && summaryData && summaryData.sections.length > 0 && (
-          <>
-            <Divider />
-            <Box sx={{ px: 2.5, py: 2, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-              {(() => {
-                // Present and Absent come from the same section-level records the cards display.
-                const tp = summaryData.sections.reduce((a, s) => a + s.present, 0)
-                const ta = summaryData.sections.reduce((a, s) => a + s.absent, 0)
-                // Total Students: institution-wide enrolled count from backend (e.g. 1040),
-                // independent of how many were recorded present/absent on the selected day.
-                const totalEnrolled = summaryData.total_students
-                // Overall %: matches the SAME data source and calculation that produces
-                // the 30-Day Attendance Trend graph (displayOverallPct).
-                return [
-                  { label: 'Total Students', value: totalEnrolled, color: 'text.primary' as const },
-                  { label: 'Present',        value: tp, color: '#10b981' },
-                  { label: 'Absent',         value: ta, color: '#ef4444' },
-                  { label: 'Overall %',      value: `${displayOverallPct.toFixed(1)}%`, color: getPctColor(displayOverallPct) },
-                ].map((item) => (
-                  <Box key={item.label}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', fontSize: '0.7rem' }}>{item.label}</Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: item.color, lineHeight: 1.2 }}>{item.value}</Typography>
-                  </Box>
-                ))
-              })()}
+              <Button
+                size="small"
+                startIcon={<Calendar size={13} />}
+                onClick={() => setDatePickerOpen(true)}
+                sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
+              >
+                Choose Date
+              </Button>
             </Box>
-          </>
-        )}
-      </Card>
-      </Reveal>
+          ) : undefined
+        }
+      />
 
-      {/* ── "Choose Date" calendar dialog ──────────────────────── */}
+      {/* ── "Choose Date" calendar dialog (single date only) ───── */}
       <Dialog
         open={datePickerOpen}
         onClose={() => setDatePickerOpen(false)}
-        maxWidth="md"
+        maxWidth="xs"
         PaperProps={{
           sx: {
             borderRadius: 2.5,
@@ -1594,118 +1366,61 @@ const AdminAttendance: React.FC = () => {
           },
         }}
       >
-        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
-          <Box
-            sx={{
-              width: { xs: '100%', sm: 160 },
-              borderRight: { sm: '1px solid' },
-              borderBottom: { xs: '1px solid', sm: 'none' },
-              borderColor: border,
-              p: 2,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.5,
-              bgcolor: headerBg,
-            }}
-          >
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(0, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Today</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(1, 1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Yesterday</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomPreset(6, 0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last 7 days</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomMonthPreset(0)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>This month</Button>
-            <Button variant="text" size="small" onClick={() => applyCustomMonthPreset(1)} sx={{ justifyContent: 'flex-start', color: 'text.secondary', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Last month</Button>
-            <Button variant="text" size="small" onClick={() => setCustomDates(new Set())} sx={{ justifyContent: 'flex-start', color: '#ef4444', fontWeight: 500, textTransform: 'none', fontSize: '0.8rem' }}>Clear All</Button>
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Calendar size={15} color={brandTeal} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              Select Date
+            </Typography>
           </Box>
-
-          <Box
-            sx={{
-              p: 2.5,
-              display: 'flex',
-              justifyContent: 'center',
-              '& .rdp': {
-                '--rdp-accent-color': '#10b981 !important',
-                '--rdp-background-color': 'transparent !important',
-                '--rdp-accent-color-dark': '#059669 !important',
-                '--rdp-selected-color': '#ffffff !important',
-                '--rdp-range_start-color': '#ffffff !important',
-                '--rdp-range_end-color': '#ffffff !important',
-                '--rdp-range_start-background': 'transparent !important',
-                '--rdp-range_end-background': 'transparent !important',
-                '--rdp-range_middle-background-color': isDark ? 'rgba(16, 185, 129, 0.2)' : '#d1fae5',
-                '--rdp-range_middle-color': isDark ? '#a7f3d0' : '#065f46',
-                color: 'text.primary',
-                margin: 0,
-              },
-              '& .rdp-button': { border: 'none !important', outline: 'none !important' },
-              '& td.rdp-day_range_start': {
-                background: isDark
-                  ? 'linear-gradient(to right, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important'
-                  : 'linear-gradient(to right, transparent 50%, #d1fae5 50%) !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_start .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-                width: '36px !important',
-                height: '36px !important',
-              },
-              '& td.rdp-day_range_end': {
-                background: isDark
-                  ? 'linear-gradient(to left, transparent 50%, rgba(16, 185, 129, 0.2) 50%) !important'
-                  : 'linear-gradient(to left, transparent 50%, #d1fae5 50%) !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_end .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-                width: '36px !important',
-                height: '36px !important',
-              },
-              '& td.rdp-day_range_middle, & .rdp-day_range_middle': {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2) !important' : '#d1fae5 !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_range_middle .rdp-button': {
-                backgroundColor: 'transparent !important',
-                color: isDark ? '#a7f3d0 !important' : '#065f46 !important',
-                fontWeight: '600 !important',
-                borderRadius: '0 !important',
-              },
-              '& .rdp-day_selected:not(.rdp-day_range_middle):not(.rdp-day_range_start):not(.rdp-day_range_end) .rdp-button': {
-                backgroundColor: '#10b981 !important',
-                color: '#ffffff !important',
-                fontWeight: '700 !important',
-                borderRadius: '50% !important',
-              },
-              '& .rdp-button:hover:not(.rdp-day_selected):not(.rdp-day_range_start):not(.rdp-day_range_end)': {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15) !important' : 'rgba(16, 185, 129, 0.1) !important',
-                borderRadius: '50% !important',
-              },
-              '& .rdp-head_cell': { color: 'text.secondary', fontWeight: 500, fontSize: '0.8rem' },
-            }}
-          >
-            <DayPicker
-              mode="multiple"
-              selected={customDatesArray}
-              onSelect={(days) => {
-                if (!days) {
-                  setCustomDates(new Set())
-                } else {
-                  const next = new Set(days.map((d) => toLocalDate(d)))
-                  if (next.size > 60) return
-                  setCustomDates(next)
-                }
-              }}
-              disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
-            />
-          </Box>
+          <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
+            <X size={16} />
+          </IconButton>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
-          <Button onClick={() => setDatePickerOpen(false)} variant="contained" size="small" sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}>
-            Done ({customDates.size} day{customDates.size !== 1 ? 's' : ''})
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            '& .rdp': {
+              '--rdp-accent-color': brandTeal,
+              '--rdp-background-color': 'transparent',
+              margin: 0,
+            },
+            '& .rdp-button': { border: 'none !important', outline: 'none !important' },
+          }}
+        >
+          <DayPicker
+            mode="single"
+            selected={customSelectedDate}
+            onSelect={(day) => {
+              if (day) {
+                setCustomDate(toLocalDate(day))
+                setDatePickerOpen(false)
+              }
+            }}
+            disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
+            defaultMonth={customSelectedDate ?? new Date()}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
+          <Button
+            size="small"
+            onClick={() => {
+              setCustomDate(null)
+              setDatePickerOpen(false)
+            }}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}
+          >
+            Clear
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setDatePickerOpen(false)}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', bgcolor: brandTeal, px: 2.5 }}
+          >
+            Done
           </Button>
         </Box>
       </Dialog>

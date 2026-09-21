@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
-import { Reveal } from "@shared/components/Reveal";
+import logoSquare from '@assets/logo_square.png'
 import {
   ChevronsUpDown,
   LogOut,
@@ -115,7 +115,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
             )}>
               <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
-                <img src="/src/assets/logo_square.png" alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
+                <img src={logoSquare} alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
                 <motion.li
                   variants={variants}
                   className="flex w-fit items-center"
@@ -137,14 +137,9 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       // Only highlight if the pathname matches exactly, or starts with it (basic logic)
                       const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
                       return (
-                        <Reveal
+                        <Link
                           key={index}
-                          as="div"
-                          delay={0.05 + index * 0.09}
-                          y={9}
-                        >
-                          <Link
-                            to={route.path}
+                          to={route.path}
                           className={cn(
                             "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
                             isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
@@ -162,7 +157,6 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             )}
                           </motion.li>
                         </Link>
-                        </Reveal>
                       );
                     })}
                   </div>

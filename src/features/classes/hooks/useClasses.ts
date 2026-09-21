@@ -95,7 +95,7 @@ function apiToClassData(item: any): ClassData {
   const studyYearMatch = (item.section || '').match(/_(\d)[A-E]$/i)
 
   return {
-    id: item.id || item.slot_id || String(Math.random()),
+    id: item.slot_id || item.id || String(Math.random()),
     department: parsedDept,
     departmentName: dbDeptName || undefined,
     departmentCode: dbDeptCode || undefined,

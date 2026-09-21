@@ -37,7 +37,7 @@ const SmartBoardDetail: React.FC = () => {
   const deleteBoardMutation = useDeleteSmartBoard();
   const resetBoardMutation = useResetSmartBoard();
   const toggleStatusMutation = useToggleSmartBoardStatus();
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' | 'warning' } | null>(null);
   const [powerDialog, setPowerDialog] = useState<{
     open: boolean;
     command: 'shutdown' | 'restart';
@@ -178,7 +178,11 @@ const SmartBoardDetail: React.FC = () => {
     resetBoardMutation.mutate(board.board_id, {
       onSuccess: (data) => {
         setResetCredentials(data);
-        setSnackbar({ message: 'SmartBoard credentials reset. New password generated.', severity: 'success' });
+        if (data.firebase_warning) {
+          setSnackbar({ message: `Credentials reset. Firebase warning: ${data.firebase_warning}`, severity: 'warning' });
+        } else {
+          setSnackbar({ message: 'SmartBoard credentials reset. New password generated.', severity: 'success' });
+        }
       },
       onError: (err: any) => setSnackbar({ message: err?.response?.data?.detail || 'Failed to reset SmartBoard', severity: 'error' }),
     });

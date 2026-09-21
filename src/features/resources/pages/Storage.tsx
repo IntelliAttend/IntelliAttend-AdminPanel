@@ -120,7 +120,7 @@ const Storage = () => {
       {/* Filters */}
       <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ mb: 3, p: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'center' }}>
           <Filter size={18} />
           <TextField
             select label="Scope" size="small" value={scopeFilter}

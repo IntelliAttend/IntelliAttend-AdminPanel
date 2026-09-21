@@ -102,6 +102,7 @@ export interface FacultyStudent {
   course_code: string
   subject_name?: string
   attendance_pct?: number
+  phone?: string
   father_name?: string
   father_phone?: string
 }
