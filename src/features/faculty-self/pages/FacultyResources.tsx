@@ -12,9 +12,11 @@ import {
 import { motion } from 'framer-motion'
 import {
   PreviewContent, PreviewPanelHeader, fetchResourcePreview, getOrFetchResourceUrl,
-  getFileCategory, extractPagesPreview, previewCache, clearPreviewCacheFor,
+  getFileCategory, extractPagesPreview,
+  previewCache, clearPreviewCacheFor,
   type PreviewResource,
 } from '@shared/components/ResourcePreview'
+import PdfFlipBook from '@shared/components/PdfFlipBook'
 import apiClient from '@config/apiClient'
 import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
 import { useAuthStore } from '@store/authStore'
@@ -111,10 +113,32 @@ const FacultyResources = () => {
   const [selectedSession, setSelectedSession] = useState('')
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null)
   const [previewResource, setPreviewResource] = useState<PreviewResource | null>(null)
+  const [pdfPreview, setPdfPreview] = useState<PreviewResource | null>(null)
   const [openExternalUrl, setOpenExternalUrl] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [uploadSubject, setUploadSubject] = useState('')
+
+  // Distinct subjects taught by this faculty, derived from the sync/profile
+  // payload (cohorts + timetable carry course_code/subject_name). Used to tag
+  // uploads with subject_code so the backend knows which course they belong to.
+  const facultySubjects = useMemo(() => {
+    const seen = new Map<string, string>()
+    const prof: any = facultyProfile
+    const entries: any[] = [
+      ...(Array.isArray(prof?.cohorts) ? prof.cohorts : []),
+      ...(Array.isArray(prof?.assigned_cohorts) ? prof.assigned_cohorts : []),
+      ...(Array.isArray(prof?.timetable) ? prof.timetable : []),
+      ...(Array.isArray(prof?.slots) ? prof.slots : []),
+    ]
+    for (const e of entries) {
+      const code = String(e?.course_code || e?.subject_code || '').trim().toUpperCase()
+      if (code) seen.set(code, String(e?.subject_name || e?.name || code).trim())
+    }
+    return Array.from(seen.entries()).map(([course_code, subject_name]) => ({ course_code, subject_name }))
+  }, [facultyProfile])
 
   const { data: privateResources = [] } = useFacultyResources('faculty_private')
   const { data: sessionHistoryData } = useFacultySessionHistory(10, 0)
@@ -216,6 +240,16 @@ const FacultyResources = () => {
     fetchResourcePreview(r, getPresignedUrl)
   }, [getPresignedUrl])
 
+  const isPdfResource = useCallback((r: any): boolean =>
+    getFileCategory(r?.mime_type, r?.file_name) === 'pdf', [])
+
+  const handlePdfNameClick = useCallback((e: React.MouseEvent, r: PreviewResource) => {
+    e.stopPropagation()
+    setPreviewResource(null)
+    setPdfPreview(r)
+    fetchResourcePreview(r, getPresignedUrl)
+  }, [getPresignedUrl])
+
   const handlePreviewDownload = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation()
     e.preventDefault()
@@ -273,15 +307,53 @@ const FacultyResources = () => {
     }
   }, [previewResource, openExternalUrl, getPresignedUrl])
 
+  const resetUploadModal = () => {
+    setUploadOpen(false)
+    setSelectedFile(null)
+    setUploadSubject('')
+    setUploadProgress(0)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
   const handleFileUpload = async () => {
     if (!selectedFile) return
+    const fileName = selectedFile.name
+    setUploadProgress(0)
     try {
-      await uploadMutation.mutateAsync({ file: selectedFile, scope: 'faculty_private' })
+      await uploadMutation.mutateAsync({
+        file: selectedFile,
+        scope: 'faculty_private',
+        subjectCode: uploadSubject || undefined,
+        onProgress: setUploadProgress,
+      })
       setUploadOpen(false)
       setSelectedFile(null)
-      setSnack({ msg: `"${selectedFile.name}" uploaded successfully!`, severity: 'success' })
-    } catch {
-      setSnack({ msg: 'Upload failed', severity: 'error' })
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      setUploadProgress(0)
+      setSnack({ msg: `"${fileName}" uploaded successfully!`, severity: 'success' })
+    } catch (err: any) {
+      const resp = err?.response
+      const data = resp?.data
+      let detail = ''
+      let traceId = ''
+      if (data && typeof data === 'object') {
+        traceId = String((data as any).trace_id || '')
+        const d = (data as any).detail
+        if (Array.isArray(d)) detail = d.map((x: any) => x?.msg).filter(Boolean).join(', ')
+        else if (d) detail = String(d)
+        else if ((data as any).error) detail = String((data as any).error)
+        else if ((data as any).error_code) detail = String((data as any).error_code)
+        else if ((data as any).message) detail = String((data as any).message)
+      }
+      const rawBody =
+        data && typeof data === 'object' && JSON.stringify(data) !== '{}'
+          ? JSON.stringify(data).slice(0, 500)
+          : ''
+      const msg = detail || rawBody || err?.message || 'Unknown error'
+      const status = resp?.status ? ` (HTTP ${resp.status})` : ''
+      const traceSuffix = traceId ? ` — trace ${traceId}` : ''
+      console.error('[upload]', selectedFile?.name, { detail: msg, status: resp?.status, traceId, raw: err })
+      setSnack({ msg: `Upload failed: ${msg}${status}${traceSuffix}`, severity: 'error' })
     }
   }
 
@@ -470,16 +542,30 @@ const FacultyResources = () => {
                     {/* Name + Format */}
                     <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center' }}>
-                          {getFileIcon(typeLabelOf(r))}
-                        </Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary' }} noWrap>
-                            {r.file_name}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                            {typeLabelOf(r)} · ID: {r.id}
-                          </Typography>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                            minWidth: 0,
+                            flex: 1,
+                            ...(isPdfResource(r)
+                              ? { cursor: 'pointer', '&:hover': { '& .resource-name': { color: brandTeal } } }
+                              : {}),
+                          }}
+                          onClick={(e) => isPdfResource(r) && handlePdfNameClick(e, r)}
+                        >
+                          <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center' }}>
+                            {getFileIcon(typeLabelOf(r))}
+                          </Box>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="body2" className="resource-name" sx={{ fontWeight: 500, fontSize: '0.84rem', color: 'text.primary', transition: 'color 0.15s ease' }} noWrap>
+                              {r.file_name}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                              {typeLabelOf(r)} · ID: {r.id}
+                            </Typography>
+                          </Box>
                         </Box>
                       </Box>
                     </TableCell>
@@ -633,7 +719,15 @@ const FacultyResources = () => {
                       bgcolor: isDark ? alpha('#fff', 0.015) : 'background.paper'
                     }}
                   >
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 1.5,
+                        ...(isPdfResource(r) ? { cursor: 'pointer' } : {}),
+                      }}
+                      onClick={(e) => isPdfResource(r) && handlePdfNameClick(e, r)}
+                    >
                       <Box sx={{ p: 0.75, borderRadius: 1.5, bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                         {getFileIcon(typeLabelOf(r))}
                       </Box>
@@ -749,7 +843,7 @@ const FacultyResources = () => {
       {/* ── Upload Modal ────────────────────────────────────────────── */}
       <Dialog
         open={uploadOpen}
-        onClose={() => { setUploadOpen(false); setSelectedFile(null); }}
+        onClose={() => { if (!uploadMutation.isPending) resetUploadModal() }}
         maxWidth="xs"
         fullWidth
         PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
@@ -758,7 +852,7 @@ const FacultyResources = () => {
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Upload Resource
           </Typography>
-          <IconButton onClick={() => { setUploadOpen(false); setSelectedFile(null); }} size="small">
+          <IconButton onClick={resetUploadModal} size="small" disabled={uploadMutation.isPending}>
             <X size={16} />
           </IconButton>
         </Box>
@@ -794,19 +888,51 @@ const FacultyResources = () => {
               {selectedFile ? formatSize(selectedFile.size) : 'Supported: PDF, PPTX, DOCX, ZIP (Max 50MB)'}
             </Typography>
           </Box>
+          <TextField
+            select
+            size="small"
+            label="Subject"
+            value={uploadSubject}
+            onChange={(e) => setUploadSubject(e.target.value)}
+            disabled={uploadMutation.isPending}
+            fullWidth
+          >
+            {facultySubjects.length === 0 && (
+              <MenuItem value="">
+                <em>No subject found on your profile</em>
+              </MenuItem>
+            )}
+            {facultySubjects.map((s) => (
+              <MenuItem key={s.course_code} value={s.course_code}>
+                {s.subject_name} ({s.course_code})
+              </MenuItem>
+            ))}
+          </TextField>
+          {uploadMutation.isPending && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <LinearProgress
+                variant={uploadProgress > 0 ? 'determinate' : 'indeterminate'}
+                value={uploadProgress}
+                sx={{ height: 4, borderRadius: 99, bgcolor: isDark ? alpha('#fff', 0.08) : '#e2e8f0', '& .MuiLinearProgress-bar': { bgcolor: brandTeal, borderRadius: 99 } }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', fontWeight: 600 }}>
+                {uploadProgress > 0 ? `Uploading... ${uploadProgress}%` : 'Uploading...'}
+              </Typography>
+            </Box>
+          )}
         </DialogContent>
 
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button onClick={() => { setUploadOpen(false); setSelectedFile(null); }} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
+          <Button onClick={resetUploadModal} disabled={uploadMutation.isPending} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
             Cancel
           </Button>
           <Button
             variant="contained"
-            disabled={!selectedFile}
+            disabled={!selectedFile || uploadMutation.isPending}
             onClick={handleFileUpload}
             sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
           >
-            Upload File
+            {uploadMutation.isPending ? 'Uploading...' : 'Upload File'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -957,6 +1083,41 @@ const FacultyResources = () => {
               <PreviewContent resource={previewResource} getPresignedUrl={getPresignedUrl} />
             </Box>
           </>
+        )}
+      </Dialog>
+
+      {/* ── PDF Inline Preview Modal (name/row click) ─────────────────── */}
+      <Dialog
+        open={Boolean(pdfPreview)}
+        onClose={() => setPdfPreview(null)}
+        maxWidth={false}
+        slotProps={{
+          backdrop: {
+            sx: {
+              backgroundColor: isDark ? 'rgba(0,0,0,0.72)' : 'rgba(0,0,0,0.5)',
+              backdropFilter: 'blur(4px)',
+            },
+          },
+        }}
+        PaperProps={{
+          sx: {
+            width: '95vw',
+            maxWidth: '95vw',
+            height: '95vh',
+            maxHeight: '95vh',
+            borderRadius: 3,
+            bgcolor: isDark ? '#0d1117' : '#f8fafc',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+          },
+        }}
+      >
+        {pdfPreview && (
+          <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: isDark ? '#111' : '#f1f5f9' }}>
+            <PdfFlipBook resource={pdfPreview} getPresignedUrl={getPresignedUrl} onClose={() => setPdfPreview(null)} />
+          </Box>
         )}
       </Dialog>
 

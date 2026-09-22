@@ -112,17 +112,46 @@ export const useFacultyCollegeResources = () => {
 export const useFacultyUploadResource = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ file, scope, allowedSections, onProgress }: { file: File; scope: string; allowedSections?: string; onProgress?: (pct: number) => void }) => {
+    mutationFn: async ({ file, scope, subjectCode, allowedSections, onProgress }: { file: File; scope: string; subjectCode?: string; allowedSections?: string; onProgress?: (pct: number) => void }) => {
+      // Some browsers/reporters (e.g. files picked from a Downloads/WhatsApp
+      // folder) give PDFs a generic `application/octet-stream` MIME type, which
+      // backends that validate on content-type reject. Normalise known
+      // extensions to their canonical MIME type before sending.
+      const ext = (file.name.split('.').pop() || '').toLowerCase()
+      const mimeByExt: Record<string, string> = {
+        pdf: 'application/pdf',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ppt: 'application/vnd.ms-powerpoint',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        doc: 'application/msword',
+        zip: 'application/zip',
+      }
+      let uploadFile = file
+      if (mimeByExt[ext] && file.type !== mimeByExt[ext]) {
+        try {
+          uploadFile = new File([file], file.name, { type: mimeByExt[ext], lastModified: file.lastModified })
+        } catch { /* keep original file if wrapping fails */ }
+      }
       const form = new FormData()
-      form.append('file', file)
+      form.append('file', uploadFile, uploadFile.name)
       form.append('scope', scope)
+      if (subjectCode) form.append('subject_code', subjectCode)
       if (allowedSections) form.append('allowed_sections', allowedSections)
+      // Uploads can legitimately take far longer than a normal API call — the
+      // global 15s axios timeout would abort mid-transfer for larger PDFs and
+      // surface as a generic failure. Give uploads their own generous budget.
       const { data } = await apiClient.post('/api/v1/faculty/resources/upload', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 180_000,
         onUploadProgress: onProgress
           ? (e) => { if (e.total) onProgress(Math.round((e.loaded / e.total) * 100)) }
           : undefined,
       })
+      // Some backends return HTTP 200 with a logical failure envelope — surface
+      // it as a real rejection so the caller does not report a false success.
+      if (data && typeof data === 'object' && (data as { success?: boolean }).success === false) {
+        throw new Error((data as { message?: string; error?: string }).message || (data as { error?: string }).error || 'Upload rejected by server')
+      }
       return data
     },
     onSuccess: () => {
