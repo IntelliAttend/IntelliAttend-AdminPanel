@@ -248,11 +248,15 @@ export default function PdfFlipBook({ resource, getPresignedUrl, onClose }: PdfF
       }
       bookEl.innerHTML = ''
 
-      const targetW = sw * 0.95
-      const targetH = sh * 0.95
+      const targetW = sw
+      const targetH = sh
       let pageWidth = Math.round(Math.min(targetW, targetH / aspect))
       pageWidth = Math.max(pageWidth, 200)
-      const bookHeight = Math.round(pageWidth * aspect)
+      let bookHeight = Math.round(pageWidth * aspect)
+      // Size nudge: make the book bigger than the exact fit — +320px page
+      // width / +105px page height — clamped to the stage so it never clips.
+      pageWidth = Math.min(pageWidth + 320, Math.round(targetW))
+      bookHeight = Math.min(bookHeight + 105, Math.round(targetH))
 
       buildPageNodes(bookEl, cleanFileName(resource.file_name), 'PDF Upload', imageUrls)
 
@@ -388,11 +392,14 @@ export default function PdfFlipBook({ resource, getPresignedUrl, onClose }: PdfF
     <Box
       ref={rootRef}
       sx={{
-        position: 'relative',
+        position: isFullscreen ? 'fixed' : 'relative',
+        top: isFullscreen ? 0 : undefined,
+        left: isFullscreen ? 0 : undefined,
+        width: isFullscreen ? '100vw' : '100%',
+        height: isFullscreen ? '100vh' : '100%',
+        zIndex: isFullscreen ? 1300 : undefined,
         display: 'flex',
         flexDirection: 'column',
-        width: '100%',
-        height: '100%',
         overflow: 'hidden',
         bgcolor: isDark ? '#0d1117' : '#f8fafc',
       }}

@@ -76,6 +76,7 @@ const StudentProgress: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>

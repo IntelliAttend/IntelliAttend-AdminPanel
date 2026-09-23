@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useCreateNotification } from '../hooks/useNotifications'
+import { Reveal } from '@shared/components/Reveal'
 import type { NotificationPriority, NotificationType, SourceType, NotificationMaster } from '../types'
 
 const brandTeal = '#0d9488'
@@ -215,14 +216,9 @@ const NotificationCreate: React.FC = () => {
   const isFormValid = form.title.trim() !== '' && form.body.trim() !== ''
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <IconButton
           onClick={() => navigate('../notifications')}
@@ -247,6 +243,7 @@ const NotificationCreate: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {/* ── Quick Templates Bar ──────────────────────────────────────── */}
       <Card

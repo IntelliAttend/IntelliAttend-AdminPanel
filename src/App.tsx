@@ -74,6 +74,7 @@ import DepartmentStudents from '@features/hod/pages/DepartmentStudents'
 import DepartmentFaculty from '@features/hod/pages/DepartmentFaculty'
 import DepartmentFacultyDetail from '@features/hod/pages/DepartmentFacultyDetail'
 import PrincipalSecurity from '@features/principal/pages/PrincipalSecurity'
+import PageFlipDemo from './pages/PageFlipDemo'
 import DepartmentAllocation from '@features/hod/pages/DepartmentAllocation'
 import DepartmentSessions from '@features/hod/pages/DepartmentSessions'
 import DepartmentSessionDetail from '@features/hod/pages/DepartmentSessionDetail'
@@ -385,6 +386,7 @@ function App() {
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
+              <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
