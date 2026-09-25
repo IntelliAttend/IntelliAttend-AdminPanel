@@ -85,7 +85,7 @@ export const useFacultyTimetable = (weekStart?: string) => {
   })
 }
 
-export const useFacultyResources = (scope: string = 'private') => {
+export const useFacultyResources = (scope: string = 'faculty_private') => {
   const facultyKey = useCurrentFacultyKey()
   return useQuery<ResourceItem[]>({
     queryKey: ['faculty-resources', facultyKey, scope],
