@@ -19,6 +19,7 @@ import {
   Stack,
 } from '@mui/material';
 import { Upload, Rocket, RefreshCw } from 'lucide-react';
+import { Reveal } from '@shared/components/Reveal';
 import apiClient from '../../../config/apiClient';
 import { usePushUpdateAll, useSmartBoards } from '../../../hooks/useApi';
 
@@ -133,11 +134,14 @@ export default function UpdateManagement() {
 
   return (
     <Box sx={{ p: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Typography variant="h4" gutterBottom>
         SmartBoard Updates
       </Typography>
+      </Reveal>
 
       {/* Upload Card */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Card sx={{ mb: 3 }}>
         <CardContent>
           <Typography variant="h6" gutterBottom>
@@ -160,8 +164,10 @@ export default function UpdateManagement() {
           {uploading && <LinearProgress sx={{ mt: 2 }} />}
         </CardContent>
       </Card>
+      </Reveal>
 
       {/* Push to All Card */}
+      <Reveal as="div" delay={0.19} y={9}>
       {latestVersion && (
         <Card sx={{ mb: 3 }}>
           <CardContent>
@@ -189,8 +195,10 @@ export default function UpdateManagement() {
           </CardContent>
         </Card>
       )}
+      </Reveal>
 
       {/* Version Distribution */}
+      <Reveal as="div" delay={0.26} y={9}>
       {versionGroups.length > 0 && (
         <Card sx={{ mb: 3 }}>
           <CardContent>
@@ -245,8 +253,10 @@ export default function UpdateManagement() {
           </CardContent>
         </Card>
       )}
+      </Reveal>
 
       {/* Uploaded Versions History */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>
@@ -282,6 +292,7 @@ export default function UpdateManagement() {
           </TableContainer>
         </CardContent>
       </Card>
+      </Reveal>
 
       <Snackbar
         open={!!snackbar}

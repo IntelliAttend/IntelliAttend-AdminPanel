@@ -1,17 +1,22 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
-  Grid, IconButton, Tooltip, LinearProgress, Snackbar,
+  Grid, IconButton, Tooltip, LinearProgress, Snackbar, alpha,
+  Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper,
 } from '@mui/material';
 import {
   ArrowLeft, BookOpen, User, MapPin, RefreshCw, Users, GraduationCap,
-  Copy, Check, UserCheck, UserX, Pencil, X,
+  Copy, Check, UserCheck, UserX, Pencil, X, CalendarDays,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Reveal } from '@shared/components/Reveal';
 import { useTheme } from '@mui/material';
-import { useSessionDetail, useUpdateSessionAttendance } from '../../../hooks/useApi';
-import type { SessionAttendanceRecord } from '../../../hooks/useApi';
+import { useSessionDetail, useUpdateSessionAttendance, useSectionDetail, useStudents } from '../../../hooks/useApi';
+import type { SessionAttendanceRecord, AttendanceUpdatePayload } from '../../../hooks/useApi';
 import { formatSessionDateIN, formatClockTime, formatTimeIN } from '../../../shared/utils/date';
+import { useClasses, type ClassData } from '../../classes/hooks/useClasses';
+import { useSlotDefinitions } from '../../classes/hooks/useSlotDefinitions';
+import { TimetableSlotCell } from '../../classes/components/TimetableSlotCell';
 
 const statusColors: Record<string, 'success' | 'warning' | 'info' | 'default' | 'error'> = {
   ACTIVE: 'success',
@@ -46,10 +51,43 @@ const copyToClipboard = async (text: string): Promise<boolean> => {
   }
 };
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// "HH:MM" wall-clock time -> minutes since midnight (null if unparseable).
+const toTimeMin = (t?: string | null): number | null => {
+  if (!t) return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+};
+
+// Weekday name for an IST wall-clock date (YYYY-MM-DD). Parsed via UTC so the
+// local browser timezone can never shift the day.
+const weekdayFromISTDate = (iso?: string | null): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').slice(0, 10));
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return WEEKDAYS[d.getUTCDay()];
+};
+
+// Section match: same dept+section normalized (ignoring separator and the batch
+// year suffix), plus an optional batch-year check when both sides carry one.
+const sectionMatches = (slot: ClassData, sectionId?: string | null): boolean => {
+  const norm = (id?: string | null) => String(id || '').replace(/_\d{4}$/, '').replace(/[-_]/g, '').toUpperCase();
+  const sessionKey = norm(sectionId);
+  const slotKey = norm(`${slot.department}-${slot.section}`);
+  if (!sessionKey || !slotKey) return false;
+  if (sessionKey !== slotKey) return false;
+  const sessionYear = /_(\d{4})$/.exec(String(sectionId || ''));
+  if (sessionYear && slot.year && Number(sessionYear[1]) !== slot.year) return false;
+  return true;
+};
+
 const SessionDetail: React.FC = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [savedEdited, setSavedEdited] = useState(false);
@@ -61,6 +99,101 @@ const SessionDetail: React.FC = () => {
   const updateAttendance = useUpdateSessionAttendance();
 
   const { data: session, isLoading, error, refetch } = useSessionDetail(sessionId);
+
+  // Reuse the SAME Admin Timetable data/query used by the Timetable page —
+  // /api/v2/admin/timetable-slots — to find the timetable slot that produced
+  // this session. No duplicate endpoint or mapping.
+  const { classes: timetableSlots, loading: timetableLoading } = useClasses();
+  const { slots: slotDefs } = useSlotDefinitions();
+
+  // Match the exact timetable slot for this session using the session's real
+  // section, course/subject, day-of-week and scheduled start/end time.
+  const matchingTimetableSlot = useMemo<ClassData | null>(() => {
+    if (!session) return null;
+    const weekday = weekdayFromISTDate(session.started_at ?? session.created_at);
+    const courseCode = (session.course_code || '').trim().toUpperCase();
+    const slotStart = toTimeMin(session.slot_start_time);
+    const slotEnd = toTimeMin(session.slot_end_time);
+
+    const candidates = (timetableSlots || []).filter((slot) => {
+      if (weekday && slot.dayOfWeek !== weekday) return false;
+      if (!sectionMatches(slot, session.section_id)) return false;
+      const code = (slot.subjectCode || '').trim().toUpperCase();
+      if (courseCode && code && code !== courseCode) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) return null;
+    if (slotStart == null && slotEnd == null) {
+      return candidates[0];
+    }
+
+    // Prefer exact scheduled-time match; fall back to max overlap in minutes.
+    const scored = candidates
+      .map((slot) => {
+        const cs = toTimeMin(slot.startTime);
+        const ce = toTimeMin(slot.endTime);
+        if (cs == null || ce == null || slotStart == null) return { slot, score: -Infinity };
+        const end = slotEnd != null ? slotEnd : slotStart;
+        const overlap = Math.max(0, Math.min(ce, end) - Math.max(cs, slotStart));
+        const exact = cs === slotStart && ce === end ? 1_000_000 : 0;
+        return { slot, score: exact + overlap };
+      })
+      .sort((a, b) => b.score - a.score);
+    return scored[0].score > 0 ? scored[0].slot : null;
+  }, [session, timetableSlots]);
+
+  // When the session has no attendance records yet, load the complete class roster
+  // for the session's exact section (existing section-detail source) so the admin
+  // can manually record attendance for every student. Once records exist, the
+  // roster query is disabled and the current record-driven UI is used unchanged.
+  const noAttendanceRecords = (session?.attendance_records?.length ?? 0) === 0;
+  const { data: sectionDetail, isLoading: rosterLoading } = useSectionDetail(
+    noAttendanceRecords ? session?.section_id : undefined,
+  );
+
+  // Roll-number resolution for the manual-init roster: reuse the SAME mapping the
+  // rest of the app uses for attendance pills (see AdminAttendance) — the students
+  // master list keyed by student id / name — so the roster pills show the student's
+  // actual roll number, never the section roster's internal id or a derived value.
+  const { data: studentsList } = useStudents(2000, 0, noAttendanceRecords);
+
+  const { rollByStudentId, rollByName } = useMemo(() => {
+    const byId = new Map<string, string>()
+    const byName = new Map<string, string>()
+    for (const st of studentsList || []) {
+      const id = st.id || st.student_id
+      const roll = (st.roll_number || '').trim()
+      if (!roll) continue
+      if (id && !byId.has(id)) byId.set(id, roll)
+      const name = (st.name || st.full_name || '').trim().toLowerCase()
+      if (name && !byName.has(name)) byName.set(name, roll)
+    }
+    return { rollByStudentId: byId, rollByName: byName }
+  }, [studentsList]);
+
+  const rosterBaseRecords = useMemo<SessionAttendanceRecord[]>(() => {
+    if (!sectionDetail) return [];
+    return sectionDetail.students.map((st) => ({
+      student_id: st.student_id,
+      student_name: st.name || st.student_id,
+      roll_number:
+        rollByStudentId.get(st.student_id) ??
+        rollByName.get((st.name || '').trim().toLowerCase()) ??
+        st.roll_number ??
+        st.student_id,
+      status: 'present',
+      confidence_score: null,
+      scanned_at: null,
+    }));
+  }, [sectionDetail, rollByStudentId, rollByName]);
+
+  const baseRecords = useMemo<SessionAttendanceRecord[]>(() => {
+    if (!session) return [];
+    return noAttendanceRecords ? rosterBaseRecords : session.attendance_records;
+  }, [session, noAttendanceRecords, rosterBaseRecords]);
+
+  const effectiveEditing = isEditing || noAttendanceRecords;
 
   const sortByRoll = (a: SessionAttendanceRecord, b: SessionAttendanceRecord) => {
     const ra = (a.roll_number || a.student_id).toUpperCase();
@@ -74,26 +207,24 @@ const SessionDetail: React.FC = () => {
   };
 
   const presentRecords = useMemo(() => {
-    if (!session) return [];
-    return session.attendance_records
+    return baseRecords
       .filter((r) => {
         const modifiedStatus = modifiedRecords.get(r.student_id);
         if (modifiedStatus !== undefined) return modifiedStatus === 'present';
         return r.status === 'present';
       })
       .sort(sortByRoll);
-  }, [session, modifiedRecords]);
+  }, [baseRecords, modifiedRecords]);
 
   const absentRecords = useMemo(() => {
-    if (!session) return [];
-    return session.attendance_records
+    return baseRecords
       .filter((r) => {
         const modifiedStatus = modifiedRecords.get(r.student_id);
         if (modifiedStatus !== undefined) return modifiedStatus === 'absent';
         return r.status === 'absent';
       })
       .sort(sortByRoll);
-  }, [session, modifiedRecords]);
+  }, [baseRecords, modifiedRecords]);
 
   const getRollDisplay = (r: SessionAttendanceRecord) => {
     const roll = r.roll_number || r.student_id;
@@ -137,7 +268,7 @@ const SessionDetail: React.FC = () => {
     setModifiedRecords((prev) => {
       const next = new Map(prev);
       const currentStatus = next.get(studentId);
-      const originalRecord = session?.attendance_records.find((r) => r.student_id === studentId);
+      const originalRecord = baseRecords.find((r) => r.student_id === studentId);
       const originalStatus = originalRecord?.status as 'present' | 'absent' | undefined;
       const effectiveCurrent = currentStatus ?? originalStatus;
       if (effectiveCurrent === 'present') {
@@ -147,15 +278,15 @@ const SessionDetail: React.FC = () => {
       }
       return next;
     });
-  }, [session]);
+  }, [baseRecords]);
 
-  const buildAttendanceSnapshot = useCallback(() => {
+const buildAttendanceSnapshot = useCallback(() => {
     const snap = new Map<string, 'present' | 'absent'>()
-    for (const r of session?.attendance_records ?? []) {
-      snap.set(r.student_id, r.status === 'present' ? 'present' : 'absent')
+    for (const r of baseRecords) {
+      snap.set(r.student_id, r.status as 'present' | 'absent')
     }
     return snap
-  }, [session]);
+  }, [baseRecords]);
 
   const handleStartEditing = useCallback(() => {
     // Capture the exact attendance state at edit-start so cancelling can restore it.
@@ -166,36 +297,51 @@ const SessionDetail: React.FC = () => {
   }, [buildAttendanceSnapshot]);
 
   const handleSaveEditing = useCallback(async () => {
-    if (sessionId && modifiedRecords.size > 0) {
-      const attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
+    if (!sessionId) return;
+    let attendance: AttendanceUpdatePayload[];
+    if (noAttendanceRecords) {
+      // No server records yet — submit the full roster state (defaults + toggles)
+      // so the backend creates attendance for every student.
+      attendance = baseRecords.map((r) => ({
+        student_id: r.student_id,
+        status: modifiedRecords.get(r.student_id) ?? (r.status === 'present' ? 'present' : 'absent'),
+      }));
+    } else {
+      attendance = Array.from(modifiedRecords.entries()).map(([student_id, status]) => ({
         student_id,
         status,
       }));
-      try {
-        await updateAttendance.mutateAsync({ sessionId, attendance });
-        await refetch();
-        setSavedEdited(true);
-        setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
-      } catch (err: any) {
-        const detail =
-          err?.response?.data?.detail ||
-          err?.message ||
-          'Failed to save attendance. The attendance update endpoint is not available on the server.';
-        setSnackbar({ message: detail, severity: 'error' });
-        // Save failed — stay in edit mode so user can retry
-        return;
-      }
+    }
+    if (attendance.length === 0) {
+      setModifiedRecords(new Map());
+      setEditingSnapshot(new Map());
+      setIsEditing(false);
+      return;
+    }
+    try {
+      await updateAttendance.mutateAsync({ sessionId, attendance });
+      await refetch();
+      setSavedEdited(true);
+      setSnackbar({ message: 'Attendance updated successfully', severity: 'success' });
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Failed to save attendance. The attendance update endpoint is not available on the server.';
+      setSnackbar({ message: detail, severity: 'error' });
+      // Save failed — stay in edit mode so user can retry
+      return;
     }
     setModifiedRecords(new Map());
     setEditingSnapshot(new Map());
     setIsEditing(false);
-  }, [sessionId, modifiedRecords, updateAttendance, refetch]);
+  }, [sessionId, noAttendanceRecords, baseRecords, modifiedRecords, updateAttendance, refetch]);
 
   const handleCancelEditing = useCallback(() => {
     // Discard ALL edits made this session and restore the exact state captured
     // when editing started. No save/update API is called.
     const baseStatuses = new Map<string, string>()
-    for (const r of session?.attendance_records ?? []) {
+    for (const r of baseRecords) {
       baseStatuses.set(r.student_id, r.status)
     }
     // Re-apply the snapshot only where the current base has drifted (e.g. mid-edit
@@ -210,7 +356,7 @@ const SessionDetail: React.FC = () => {
     setModifiedRecords(restored);
     setEditingSnapshot(new Map());
     setIsEditing(false);
-  }, [editingSnapshot, session]);
+  }, [editingSnapshot, baseRecords]);
 
   if (error || (!isLoading && !session)) {
     return (
@@ -225,9 +371,17 @@ const SessionDetail: React.FC = () => {
     );
   }
 
+  const summaryTotal = noAttendanceRecords ? baseRecords.length : session?.summary.total_students ?? 0;
+
+  // Attendance Summary must reflect ACTUAL saved attendance counts. Until an empty
+  // session's attendance is initialized (saved), the roster's default-present rows
+  // must NOT count — 0/70 present shows 0%, never a default 100%.
+  const summaryPresentCount = noAttendanceRecords ? 0 : presentRecords.length;
+  const summaryAbsentCount = noAttendanceRecords ? 0 : absentRecords.length;
+
   const presentPct = session
-    ? session.summary.total_students > 0
-      ? Math.round((presentRecords.length / session.summary.total_students) * 100)
+    ? summaryTotal > 0
+      ? Math.round((summaryPresentCount / summaryTotal) * 100)
       : 0
     : 0;
 
@@ -244,8 +398,9 @@ const SessionDetail: React.FC = () => {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
             <IconButton onClick={() => navigate(-1)} aria-label="Go back">
               <ArrowLeft size={24} />
@@ -270,7 +425,7 @@ const SessionDetail: React.FC = () => {
             ) : null}
           </Stack>
           {!isLoading && session && (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
               <Chip label={session.status} color={statusColors[session.status] || 'default'} size="medium" sx={{ textTransform: 'capitalize', fontWeight: 750 }} />
               <Chip label={session.session_type} variant="outlined" size="medium" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
               <Tooltip title="Refresh data"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
@@ -278,8 +433,10 @@ const SessionDetail: React.FC = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
       {/* Content */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}><CircularProgress /></Box>
@@ -362,7 +519,7 @@ const SessionDetail: React.FC = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Present</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>{presentRecords.length}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'success.main' }}>{summaryPresentCount}</Typography>
                       <Tooltip title={copiedType === 'present' ? 'Copied!' : 'Copy present list'}>
                         <IconButton size="small" onClick={() => copyList('present')}>
                           {copiedType === 'present' ? <Check size={16} color="#16A34A" /> : <Copy size={16} color="#A8A29E" />}
@@ -373,7 +530,7 @@ const SessionDetail: React.FC = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Absent</Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>{absentRecords.length}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: 'error.main' }}>{summaryAbsentCount}</Typography>
                       <Tooltip title={copiedType === 'absent' ? 'Copied!' : 'Copy absent list'}>
                         <IconButton size="small" onClick={() => copyList('absent')}>
                           {copiedType === 'absent' ? <Check size={16} color="#DC2626" /> : <Copy size={16} color="#A8A29E" />}
@@ -383,7 +540,7 @@ const SessionDetail: React.FC = () => {
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Total</Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.summary.total_students}</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>{summaryTotal}</Typography>
                   </Box>
                   <Box sx={{ mt: 1 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
@@ -398,22 +555,311 @@ const SessionDetail: React.FC = () => {
               </Card>
             </Grid>
 
+            {/* Timetable Slot */}
+            <Grid size={{ xs: 12 }}>
+              <Card sx={{ p: 2, borderRadius: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CalendarDays size={20} color={theme.palette.primary.main} /> Timetable Slot
+                </Typography>
+                {timetableLoading && !matchingTimetableSlot ? (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5 }}>
+                    <CircularProgress size={18} />
+                    <Typography variant="body2" color="text.secondary">Loading timetable slot...</Typography>
+                  </Box>
+                ) : matchingTimetableSlot ? (() => {
+                    const isLab = matchingTimetableSlot.slotType === 'lab';
+                    const effectiveFaculty = matchingTimetableSlot.overrideFacultyName || matchingTimetableSlot.classTeacher;
+                    const effectiveSubjectName = matchingTimetableSlot.overrideSubjectName || matchingTimetableSlot.subjectName;
+                    const effectiveSubjectCode = matchingTimetableSlot.overrideSubjectCode || matchingTimetableSlot.subjectCode;
+
+                    // Build the grid columns EXACTLY like the Admin Timetable — same
+                    // slot-definition blueprint, same filter/sort, same labels.
+                    const gridColumns = slotDefs.length > 0
+                      ? slotDefs
+                          .filter((s) => !s.slot_type?.startsWith('lab:'))
+                          .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+                          .map((s) => ({
+                            type: (s.is_break ? 'break' : 'slot') as 'break' | 'slot',
+                            label: s.period_name,
+                            timeRange: `${s.start} - ${s.end}`,
+                            slotDefId: s.id,
+                            startTime: s.start,
+                            endTime: s.end,
+                          }))
+                      : [{
+                          type: 'slot' as const,
+                          label: 'PERIOD 1',
+                          timeRange: `${matchingTimetableSlot.startTime} - ${matchingTimetableSlot.endTime}`,
+                          slotDefId: matchingTimetableSlot.slotDefId,
+                          startTime: matchingTimetableSlot.startTime,
+                          endTime: matchingTimetableSlot.endTime,
+                        }];
+
+                    // Same coversColumn rule as the Admin Timetable render plan:
+                    // slotDefId equality first, then time-range coverage.
+                    const coversColumn = (col: { slotDefId?: string | number; startTime: string; endTime: string }) =>
+                      (matchingTimetableSlot.slotDefId && col.slotDefId && String(matchingTimetableSlot.slotDefId) === String(col.slotDefId)) ||
+                      (matchingTimetableSlot.startTime <= col.startTime && matchingTimetableSlot.endTime >= col.endTime);
+
+                    const colIdx = gridColumns.findIndex((c) => c.type === 'slot' && coversColumn(c));
+
+                    // Lab visual span — mirrors the Admin Timetable render-plan rule.
+                    // A lab owns every contiguous, non-break period column its own
+                    // start/end times cover. Break columns between owned periods are
+                    // preserved as their normal vertical BREAK cells, so a 3h lab
+                    // starting at 09:30 visually covers Period 1 + Period 2 + Period 3
+                    // (Bio Break stays between Period 2 and Period 3) exactly like the
+                    // Admin Timetable. Single-period labs keep span 1 and still get the
+                    // green lab styling.
+                    const labBlockSpanAt = (startIdx: number): number => {
+                      let span = 1;
+                      for (let n = startIdx + 1; n < gridColumns.length; n++) {
+                        const c = gridColumns[n];
+                        if (c.type === 'break') break;
+                        if (!coversColumn(c)) break;
+                        span++;
+                      }
+                      return span;
+                    };
+                    const dayShort = { Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU', Friday: 'FRI', Saturday: 'SAT' }[matchingTimetableSlot.dayOfWeek] || matchingTimetableSlot.dayOfWeek.substring(0, 3).toUpperCase();
+                    const headerCellSx = {
+                      fontWeight: 800,
+                      bgcolor: alpha(theme.palette.divider, 0.05),
+                      borderBottom: `2px solid ${theme.palette.divider}`,
+                      borderRight: `1px solid ${theme.palette.divider}`,
+                    };
+
+                    return (
+                      <TableContainer
+                        component={Paper}
+                        sx={{
+                          borderRadius: 3,
+                          overflowX: 'auto',
+                          border: `1px solid ${theme.palette.divider}`,
+                          boxShadow: '0 4px 24px rgba(0,0,0,0.03)',
+                          WebkitOverflowScrolling: 'touch',
+                        }}
+                      >
+                        <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
+                          <TableHead>
+                            <TableRow>
+                              <TableCell align="center" sx={{ ...headerCellSx, color: 'text.secondary' }}>
+                                DAY / HR
+                              </TableCell>
+                              {gridColumns.map((col, idx) => (
+                                <TableCell key={idx} align="center" sx={{ ...headerCellSx, whiteSpace: 'pre-line' }}>
+                                  {col.type === 'slot' ? (
+                                    <Box sx={{ py: 0.5 }}>
+                                      <Typography
+                                        variant="caption"
+                                        sx={{ fontWeight: 800, display: 'block', color: '#14B8A6', mb: 0.5 }}
+                                      >
+                                        {col.label}
+                                      </Typography>
+                                      <Typography
+                                        variant="body2"
+                                        sx={{ fontWeight: 800, fontSize: '0.75rem', color: 'text.secondary' }}
+                                      >
+                                        {col.timeRange}
+                                      </Typography>
+                                    </Box>
+                                  ) : (
+                                    <Box sx={{ py: 0.5 }}>
+                                      <Typography
+                                        variant="caption"
+                                        sx={{ fontWeight: 800, display: 'block', color: 'text.secondary', mb: 0.5 }}
+                                      >
+                                        BREAK
+                                      </Typography>
+                                      <Typography
+                                        variant="body2"
+                                        sx={{ fontWeight: 800, fontSize: '0.75rem', color: 'text.secondary' }}
+                                      >
+                                        {col.timeRange}
+                                      </Typography>
+                                    </Box>
+                                  )}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell
+                                align="center"
+                                sx={{
+                                  fontWeight: 800,
+                                  bgcolor: alpha(theme.palette.divider, 0.03),
+                                  borderRight: `2px solid ${theme.palette.divider}`,
+                                  borderBottom: `1px solid ${theme.palette.divider}`,
+                                  width: 100,
+                                  fontSize: '0.85rem',
+                                  color: 'text.primary',
+                                }}
+                              >
+                                {dayShort}
+                              </TableCell>
+                              {(() => {
+                                // Columns already absorbed by a merged lab cell (mirrors
+                                // the Admin render plan's lab-skip entries) — return null
+                                // so the row stays aligned with the header.
+                                let absorbUntil = -1;
+                                return gridColumns.map((col, idx) => {
+                                  if (col.type === 'break') {
+                                    return (
+                                      <TableCell
+                                        key={idx}
+                                        align="center"
+                                        sx={{
+                                          fontWeight: 800,
+                                          bgcolor: alpha(theme.palette.divider, 0.04),
+                                          border: `1px solid ${theme.palette.divider}`,
+                                          borderTop: 'none',
+                                          borderBottom: 'none',
+                                          textTransform: 'uppercase',
+                                          fontSize: '0.72rem',
+                                          color: 'text.secondary',
+                                          verticalAlign: 'middle',
+                                          height: 75,
+                                          p: 0,
+                                          userSelect: 'none',
+                                        }}
+                                      >
+                                        {col.label?.toUpperCase() || 'BREAK'}
+                                      </TableCell>
+                                    )
+                                  }
+                                  if (idx < absorbUntil) return null
+
+                                  if (isLab) {
+                                    const covered = colIdx >= 0 && coversColumn(col)
+                                    if (!covered) {
+                                      return (
+                                        <TableCell
+                                          key={idx}
+                                          align="center"
+                                          sx={{
+                                            borderRight: `1px solid ${theme.palette.divider}`,
+                                            borderBottom: `1px solid ${theme.palette.divider}`,
+                                            p: 1.5,
+                                            height: 75,
+                                            bgcolor: 'transparent',
+                                          }}
+                                        />
+                                      )
+                                    }
+                                    // Each contiguous non-break run of covered periods gets
+                                    // its own green merged cell; break columns in between
+                                    // stay as BREAK cells — same as the Admin Timetable.
+                                    const span = labBlockSpanAt(idx)
+                                    const isLabGroup = span > 1
+                                    if (isLabGroup) absorbUntil = idx + span
+                                    // Same exception as the Faculty Timetable: a lab starting
+                                    // in Period 3 gets no blue/teal left accent border.
+                                    const labStartsAtPeriod3 = Number((gridColumns[idx].label || '').match(/\d+/)?.[0]) === 3
+                                    return (
+                                      <TableCell
+                                        key={idx}
+                                        colSpan={span}
+                                        align="center"
+                                        sx={{
+                                          borderRight: `1px solid ${theme.palette.divider}`,
+                                          borderBottom: `1px solid ${theme.palette.divider}`,
+                                          p: 1.5,
+                                          height: 75,
+                                          bgcolor: isDark ? alpha('#84cc16', 0.2) : alpha('#84cc16', 0.18),
+                                          border: `1px solid ${isDark ? alpha('#84cc16', 0.35) : '#84cc16'}`,
+                                          ...(labStartsAtPeriod3 ? {} : { borderLeft: `3px solid ${theme.palette.primary.main}` }),
+                                          borderRadius: 0,
+                                        }}
+                                      >
+                                        <TimetableSlotCell
+                                          subjectName={effectiveSubjectName}
+                                          subjectCode={effectiveSubjectCode}
+                                          faculty={effectiveFaculty}
+                                          room={matchingTimetableSlot.room}
+                                          isLab={isLab}
+                                          isLabGroup={isLabGroup}
+                                          dbShortName={matchingTimetableSlot.shortName}
+                                          hidePill
+                                        />
+                                      </TableCell>
+                                    )
+                                  }
+
+                                  const isMatch = idx === colIdx
+                                  return (
+                                    <TableCell
+                                      key={idx}
+                                      align="center"
+                                      sx={{
+                                        borderRight: `1px solid ${theme.palette.divider}`,
+                                        borderBottom: `1px solid ${theme.palette.divider}`,
+                                        p: 1.5,
+                                        height: 75,
+                                        bgcolor: isMatch ? alpha(theme.palette.primary.main, 0.07) : 'transparent',
+                                        ...(isMatch && { borderLeft: `3px solid ${theme.palette.primary.main}` }),
+                                      }}
+                                    >
+                                      {isMatch && (
+                                        <TimetableSlotCell
+                                          subjectName={effectiveSubjectName}
+                                          subjectCode={effectiveSubjectCode}
+                                          faculty={effectiveFaculty}
+                                          room={matchingTimetableSlot.room}
+                                          isLab={isLab}
+                                          isLabGroup={false}
+                                          dbShortName={matchingTimetableSlot.shortName}
+                                          hidePill
+                                        />
+                                      )}
+                                    </TableCell>
+                                  )
+                                })
+                              })()}
+                            </TableRow>
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    );
+                  })() : (
+                  <Box sx={{ py: 1 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      No timetable slot found for this session.
+                    </Typography>
+                  </Box>
+                )}
+              </Card>
+            </Grid>
+
             {/* Student Grid - sorted by status */}
             <Grid size={{ xs: 12 }}>
               <Card sx={{ borderRadius: 3 }}>
-                <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <GraduationCap size={20} color={theme.palette.primary.main} />
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                      Student Attendance ({session.attendance_records.length})
+                      Student Attendance ({baseRecords.length})
                     </Typography>
-                    {isEditing && (
+                    {effectiveEditing && (
                       <Chip label="Editing" size="small" color="warning" sx={{ fontWeight: 600, ml: 1 }} />
                     )}
-                    {savedEdited && !isEditing && (
+                    {savedEdited && !effectiveEditing && (
                       <Chip label="Edited" size="small" color="success" sx={{ fontWeight: 600, ml: 1 }} />
                     )}
                   </Box>
+                  {noAttendanceRecords ? (
+                    <Button
+                      variant="contained"
+                      color="warning"
+                      size="small"
+                      startIcon={updateAttendance.isPending ? <CircularProgress size={14} color="inherit" /> : <Check size={16} />}
+                      onClick={handleSaveEditing}
+                      disabled={updateAttendance.isPending || baseRecords.length === 0}
+                    >
+                      Save Attendance
+                    </Button>
+                  ) : (
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <Tooltip title={isEditing ? (updateAttendance.isPending ? 'Saving...' : 'Save changes') : 'Edit attendance'}>
                       <IconButton
@@ -449,14 +895,32 @@ const SessionDetail: React.FC = () => {
                       </IconButton>
                     </Tooltip>
                   </Stack>
+                  )}
                 </Box>
 
-                {session.attendance_records.length === 0 ? (
+                {baseRecords.length === 0 ? (
                   <Box sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">No attendance records found</Typography>
+                    {rosterLoading ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
+                        <CircularProgress size={20} />
+                        <Typography variant="body2" color="text.secondary">Loading class roster...</Typography>
+                      </Box>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        {noAttendanceRecords
+                          ? 'No students are enrolled in this section yet.'
+                          : 'No attendance records found'}
+                      </Typography>
+                    )}
                   </Box>
                 ) : (
                   <Box sx={{ px: 3, pb: 3 }}>
+                    {noAttendanceRecords && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                        No attendance recorded yet — {baseRecords.length} student(s) loaded from the class roster.
+                        Toggle Present/Absent for each student, then click &quot;Save Attendance&quot;.
+                      </Typography>
+                    )}
                     {/* Present Section */}
                     {presentRecords.length > 0 && (
                       <Box sx={{ mb: 3 }}>
@@ -473,7 +937,7 @@ const SessionDetail: React.FC = () => {
                         </Box>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                           {presentRecords.map((record) => (
-                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={isEditing} onToggle={handleToggleAttendance} effectiveStatus="present" />
+                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={effectiveEditing} onToggle={handleToggleAttendance} effectiveStatus="present" />
                           ))}
                         </Box>
                       </Box>
@@ -495,7 +959,7 @@ const SessionDetail: React.FC = () => {
                         </Box>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                           {absentRecords.map((record) => (
-                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={isEditing} onToggle={handleToggleAttendance} effectiveStatus="absent" />
+                            <StudentBox key={record.student_id} record={record} navigate={navigate} isEditing={effectiveEditing} onToggle={handleToggleAttendance} effectiveStatus="absent" />
                           ))}
                         </Box>
                       </Box>
@@ -507,6 +971,7 @@ const SessionDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+      </Reveal>
 
       <Snackbar open={!!snackbar} autoHideDuration={4000} onClose={() => setSnackbar(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         <Alert severity={snackbar?.severity || 'info'} onClose={() => setSnackbar(null)} sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
@@ -557,7 +1022,7 @@ const StudentBox: React.FC<{
         {display}
       </Typography>
       <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
-        {record.student_name || record.roll_number || record.student_id}
+        {record.roll_number || record.student_id}
       </Typography>
     </Box>
   );
@@ -572,8 +1037,8 @@ const InfoTable: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: 104, sm: 160 }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', minWidth: 0, wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 );
 

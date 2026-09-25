@@ -10,6 +10,7 @@ import {
   CheckCircle2, FileDown, ExternalLink, UploadCloud
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useSemesterSyllabus } from '@hooks/useApi'
 
 const SEMESTERS = [
@@ -94,14 +95,9 @@ const Curriculum: React.FC<CurriculumProps> = ({ assignedCourseCodes, initialSem
   const currentProgress = selectedSubject ? getSubjectProgress(selectedSubject) : 0
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -127,8 +123,10 @@ const Curriculum: React.FC<CurriculumProps> = ({ assignedCourseCodes, initialSem
           </TextField>
         </Box>
       </Box>
+      </Reveal>
 
       {/* ── Main Layout ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
@@ -556,6 +554,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ assignedCourseCodes, initialSem
         </Grid>
       </Grid>
       )}
+      </Reveal>
 
       {/* Upload Toast */}
       <Snackbar

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from '@mui/material';
+import { Reveal } from '@shared/components/Reveal';
 import {
   useStudent, useUpdateStudent, useDeleteStudent,
   useResetStudentDevice, useToggleStudentStatus, useDepartments, useSections
@@ -240,6 +241,7 @@ const StudentDetail: React.FC = () => {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: { xs: 2, sm: 3 }, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' }, gap: 2, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
@@ -305,8 +307,10 @@ const StudentDetail: React.FC = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
       {/* Content */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
@@ -387,6 +391,7 @@ const StudentDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+      </Reveal>
 
       {/* Edit Student Profile Dialog */}
       <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>

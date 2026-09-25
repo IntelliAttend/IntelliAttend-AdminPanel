@@ -4,6 +4,7 @@ import {
   Stack, Button, Chip, Avatar, Tooltip, Paper, IconButton, Select,
 } from '@mui/material';
 import { Monitor, RefreshCw, ArrowRightLeft } from 'lucide-react';
+import { Reveal } from '@shared/components/Reveal';
 import { useSmartBoards, type SmartBoardRecord } from '../../../hooks/useApi';
 import ReassignBoardDialog from '../components/ReassignBoardDialog';
 
@@ -60,6 +61,7 @@ const BoardAssignment: React.FC = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -80,13 +82,17 @@ const BoardAssignment: React.FC = () => {
           {isFetching ? 'Refreshing...' : 'Refresh'}
         </Button>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 2 }}>
           Failed to load boards. {error?.message || 'Check your connection.'}
         </Alert>
+        </Reveal>
       )}
 
+      <Reveal as="div" delay={0.19} y={9}>
       <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2 }}>
         <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
           <Select
@@ -110,7 +116,9 @@ const BoardAssignment: React.FC = () => {
           </Select>
         </Stack>
       </Paper>
+      </Reveal>
 
+      <Reveal as="div" delay={0.26} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
@@ -164,6 +172,7 @@ const BoardAssignment: React.FC = () => {
           ))}
         </Stack>
       )}
+      </Reveal>
 
       <ReassignBoardDialog open={!!reassignBoard} onClose={() => setReassignBoard(null)} board={reassignBoard} />
     </Box>

@@ -8,6 +8,7 @@ import { Calendar, Clock, MapPin, BookOpen, Info } from 'lucide-react'
 import { useStudentTimetable } from '../hooks/useStudent'
 import { getSubjectShortName } from '@shared/lib/subjectUtils'
 import { useSlotDefinitions } from '@features/classes/hooks/useSlotDefinitions'
+import { Reveal } from '@shared/components/Reveal'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DAYS_SHORT: Record<string, string> = { Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU', Friday: 'FRI', Saturday: 'SAT' }
@@ -197,13 +198,16 @@ const StudentTimetable = () => {
 
   return (
     <Box sx={{ pb: 6 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4, gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em' }}>My Timetable</Typography>
           <Typography variant="body1" color="text.secondary">Your weekly class schedule.</Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
           <CircularProgress />
@@ -436,6 +440,7 @@ const StudentTimetable = () => {
           </Grid>
         </Box>
       )}
+      </Reveal>
 
       <Dialog open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4, p: 1 } }}>
         {detailSlot && (
@@ -498,7 +503,7 @@ const StudentTimetable = () => {
                 </Box>
 
                 <Grid container spacing={2}>
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"
@@ -521,7 +526,7 @@ const StudentTimetable = () => {
                     </Typography>
                   </Grid>
 
-                  <Grid size={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography
                       variant="caption"
                       color="text.disabled"

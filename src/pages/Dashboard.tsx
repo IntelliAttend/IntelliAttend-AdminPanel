@@ -55,17 +55,6 @@ function toLocalDate(d: Date) {
   return `${y}-${m}-${day}`
 }
 
-// Converts a numeric study-year code to a Roman-numeral one: "2A" -> "II A",
-// "3B" -> "III B", "4C" -> "IV C". Non-matching compact names are unchanged.
-function romanSectionCode(name: string): string {
-  const short = shortSectionName(name)
-  const m = short.match(/^(\d{1,2})([A-E])$/i)
-  if (!m) return short
-  const year = Number(m[1])
-  const roman = ROMAN[year]
-  return roman ? `${roman} ${m[2].toUpperCase()}` : short
-}
-
 // ─── Human-readable section label ─────────────────────────────────────────────
 // Reconstructs "II CSE AIML B"-style labels from the section's own data name/id:
 //   * Roman numeral — the section's actual study year, taken from the digit
@@ -930,7 +919,7 @@ const Dashboard: React.FC = () => {
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
                                 <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: isActive ? sectionColor : 'text.primary', transition: 'color 0.15s', lineHeight: 1.2 }}>
-                                  {romanSectionCode(section.name)}
+                                  {shortSectionName(section.name)}
                                 </Typography>
                               </Box>
                               <Box

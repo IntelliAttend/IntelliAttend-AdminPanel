@@ -13,7 +13,7 @@ import {
   Send
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useSmartBoards, useSendSmartBoardNotification } from '../../../hooks/useApi'
 
 const PRIORITY_TIERS = [
@@ -234,13 +234,8 @@ const SmartBoardNotify: React.FC = () => {
   }, [form.target_type, form.selectedBuilding, form.selectedBoardIds.length, boards, filteredBoards.length])
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
-    >
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Grid container spacing={2.5}>
         {/* Left Column — Compose Broadcast */}
         <Grid size={{ xs: 12, md: 7 }}>
@@ -524,6 +519,7 @@ const SmartBoardNotify: React.FC = () => {
           </Stack>
         </Grid>
       </Grid>
+      </Reveal>
 
       {/* Delivery Confirmation Dialog */}
       <Dialog

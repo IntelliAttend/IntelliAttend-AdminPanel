@@ -3,6 +3,7 @@ import { Box, Typography, Card, Chip, Alert, CircularProgress } from '@mui/mater
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { ShieldAlert, Info, AlertTriangle } from 'lucide-react';
 import { useSecurityEvents } from '../hooks/useApi';
+import { Reveal } from '@shared/components/Reveal';
 
 const columns: GridColDef[] = [
   { 
@@ -58,7 +59,8 @@ const Security: React.FC = () => {
 
   return (
     <Box>
-       <Box sx={{ mb: 4, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2 }}>
+      <Reveal as="div" delay={0.05} y={9}>
+      <Box sx={{ mb: 4, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
             Security Audit
@@ -68,13 +70,17 @@ const Security: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {isError && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="error" sx={{ mb: 3 }}>
           Failed to load security audit logs.
         </Alert>
+        </Reveal>
       )}
 
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ height: 700, width: '100%', position: 'relative' }}>
         {isLoading && (
           <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)' }}>
@@ -105,6 +111,7 @@ const Security: React.FC = () => {
           }}
         />
       </Card>
+      </Reveal>
     </Box>
   );
 };

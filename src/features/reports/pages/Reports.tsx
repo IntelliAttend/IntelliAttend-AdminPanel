@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react'
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   Box, Typography, Card, CardContent, Button, Stack,
   CircularProgress, Alert, Chip, Divider, Table, TableBody, TableCell,
@@ -13,6 +13,8 @@ import {
   FileText, Table2
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { useSections, useHolidays, useSettings, type SectionRecord } from '../../../hooks/useApi'
@@ -91,6 +93,76 @@ const toLocalDate = (d: Date) => {
 }
 const today = () => toLocalDate(new Date())
 
+interface SectionExcelCardProps {
+  sectionData: StudentDetailsResponse & { selectedSectionId: string }
+  sectionName: string
+  border: string
+  headerBg: string
+  brandTeal: string
+  studentFilter: 'active' | 'detained' | 'all'
+}
+
+const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectionName, border, headerBg, brandTeal, studentFilter }) => (
+  <Card sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
+    <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
+        {sectionName}
+      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Chip label={`${sectionData.students.length} students`} size="small"
+          sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
+        <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
+          <IconButton size="small" onClick={() => {
+            generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
+          }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
+            <Download size={14} />
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
+    <TableContainer sx={{ maxHeight: 400 }}>
+      <Table stickyHeader size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', width: 30, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>#</TableCell>
+            <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Roll</TableCell>
+            <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Name</TableCell>
+            {sectionData.dates.map((d) => (
+              <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.62rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 30, p: 0.5, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>
+                {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
+              </TableCell>
+            ))}
+            <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
+            {sectionData.dates.length > 1 && (
+              <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>
+            )}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {sectionData.students.map((s, idx) => (
+            <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 }, '&:hover': { bgcolor: alpha(brandTeal, 0.02) } }}>
+              <TableCell sx={{ color: 'text.secondary', fontSize: '0.68rem', py: 0.75 }}>{idx + 1}</TableCell>
+              <TableCell sx={{ fontWeight: 600, fontSize: '0.7rem', fontFamily: '"SF Mono", "Fira Code", monospace', whiteSpace: 'nowrap', py: 0.75 }}>{s.roll}</TableCell>
+              <TableCell sx={{ fontWeight: 500, fontSize: '0.72rem', whiteSpace: 'nowrap', py: 0.75 }}>{s.name}</TableCell>
+              {sectionData.dates.map((d) => (
+                <TableCell key={d} sx={{ textAlign: 'center', p: 0.5, py: 0.75 }}>
+                  {s.daily[d] === 'present' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#10b981', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><CheckCircle2 size={12} color="#10b981" /></Box>
+                    : s.daily[d] === 'absent' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><UserX size={12} color="#ef4444" /></Box>
+                    : <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>-</Typography>}
+                </TableCell>
+              ))}
+              <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', py: 0.75 }}>{s.present_days}</TableCell>
+              {sectionData.dates.length > 1 && (
+                <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage), py: 0.75 }}>{s.percentage}%</TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  </Card>
+)
+
 const Reports: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -125,6 +197,29 @@ const Reports: React.FC = () => {
   const [previewFormat, setPreviewFormat] = useState<'pdf' | 'excel'>('pdf')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
+
+  // ── Excel preview: windowed sections + scroll reveal ────────────────────────
+  const scrollElRef = useRef<HTMLDivElement | null>(null)
+  const [scrollReady, setScrollReady] = useState(false)
+  const revealedIdsRef = useRef<Set<string>>(new Set())
+
+  const excelPreviewActive = previewFormat === 'excel' && allSectionDetails.length > 0
+
+  const virtualizer = useVirtualizer({
+    count: excelPreviewActive ? allSectionDetails.length : 0,
+    getScrollElement: () => scrollElRef.current,
+    estimateSize: () => 320,
+    overscan: 2,
+    getItemKey: (index) => allSectionDetails[index]?.selectedSectionId ?? index,
+  })
+
+  useEffect(() => {
+    revealedIdsRef.current.clear()
+  }, [allSectionDetails])
+
+  useEffect(() => {
+    if (!excelPreviewActive) setScrollReady(false)
+  }, [excelPreviewActive])
 
   // Convert selectedDates Set to sorted array of Date objects for DayPicker
   const selectedDatesArray = useMemo(() => {
@@ -583,14 +678,9 @@ const Reports: React.FC = () => {
   }, [studentDetails, studentFilter])
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -601,6 +691,7 @@ const Reports: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       <AnimatePresence>
         {error && (
@@ -1219,67 +1310,56 @@ const Reports: React.FC = () => {
                             <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>No student data available</Typography>
                           </Box>
                         ) : (
-                          <Box sx={{ overflow: 'auto', maxHeight: 560, display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
-                            {allSectionDetails.map((sectionData) => (
-                               <Card key={sectionData.selectedSectionId} sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
-                                <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
-                                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
-                                    {sections.find((s) => s.id === sectionData.selectedSectionId)?.name || sectionData.selectedSectionId}
-                                  </Typography>
-                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                    <Chip label={`${sectionData.students.length} students`} size="small"
-                                      sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
-                                    <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
-                                      <IconButton size="small" onClick={() => {
-                                        generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
-                                      }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
-                                        <Download size={14} />
-                                      </IconButton>
-                                    </Tooltip>
-                                  </Box>
-                                </Box>
-                                <TableContainer sx={{ maxHeight: 400 }}>
-                                  <Table stickyHeader size="small">
-                                    <TableHead>
-                                      <TableRow>
-                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', width: 30, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>#</TableCell>
-                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Roll</TableCell>
-                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Name</TableCell>
-                                        {sectionData.dates.map((d) => (
-                                          <TableCell key={d} sx={{ fontWeight: 700, fontSize: '0.62rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', minWidth: 30, p: 0.5, borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>
-                                            {new Date(d + 'T00:00:00').getDate()}/{new Date(d + 'T00:00:00').getMonth() + 1}
-                                          </TableCell>
-                                        ))}
-                                        <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>Attended</TableCell>
-                                        {sectionData.dates.length > 1 && (
-                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.65rem', bgcolor: headerBg, color: 'text.secondary', textAlign: 'center', borderBottom: `2px solid ${alpha(brandTeal, 0.2)}` }}>%</TableCell>
-                                        )}
-                                      </TableRow>
-                                    </TableHead>
-                                    <TableBody>
-                                      {sectionData.students.map((s, idx) => (
-                                        <TableRow key={s.roll} hover sx={{ '&:last-child td, &:last-child th': { border: 0 }, '&:hover': { bgcolor: alpha(brandTeal, 0.02) } }}>
-                                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.68rem', py: 0.75 }}>{idx + 1}</TableCell>
-                                          <TableCell sx={{ fontWeight: 600, fontSize: '0.7rem', fontFamily: '"SF Mono", "Fira Code", monospace', whiteSpace: 'nowrap', py: 0.75 }}>{s.roll}</TableCell>
-                                          <TableCell sx={{ fontWeight: 500, fontSize: '0.72rem', whiteSpace: 'nowrap', py: 0.75 }}>{s.name}</TableCell>
-                                          {sectionData.dates.map((d) => (
-                                            <TableCell key={d} sx={{ textAlign: 'center', p: 0.5, py: 0.75 }}>
-                                              {s.daily[d] === 'present' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#10b981', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><CheckCircle2 size={12} color="#10b981" /></Box>
-                                                : s.daily[d] === 'absent' ? <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto' }}><UserX size={12} color="#ef4444" /></Box>
-                                                : <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>-</Typography>}
-                                            </TableCell>
-                                          ))}
-                                          <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', py: 0.75 }}>{s.present_days}</TableCell>
-                                          {sectionData.dates.length > 1 && (
-                                            <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', textAlign: 'center', color: getPctColor(s.percentage), py: 0.75 }}>{s.percentage}%</TableCell>
-                                          )}
-                                        </TableRow>
-                                      ))}
-                                    </TableBody>
-                                  </Table>
-                                </TableContainer>
-                              </Card>
-                            ))}
+                          <Box
+                            ref={(node: HTMLDivElement | null) => {
+                              scrollElRef.current = node
+                              if (node) setScrollReady(true)
+                            }}
+                            sx={{ overflow: 'auto', maxHeight: 560, p: 2 }}
+                          >
+                            {!scrollReady ? (
+                              <Box sx={{ p: 6, textAlign: 'center' }}>
+                                <CircularProgress size={28} />
+                              </Box>
+                            ) : (
+                              <Box sx={{ position: 'relative', width: '100%', height: virtualizer.getTotalSize() }}>
+                                {virtualizer.getVirtualItems().map((virtualItem) => {
+                                  const sectionData = allSectionDetails[virtualItem.index]
+                                  if (!sectionData) return null
+                                  const sectionId = sectionData.selectedSectionId
+                                  const revealed = revealedIdsRef.current.has(sectionId)
+                                  return (
+                                    <Box
+                                      key={virtualItem.key}
+                                      ref={virtualizer.measureElement}
+                                      data-index={virtualItem.index}
+                                      sx={{
+                                        position: 'absolute', top: 0, left: 0, width: '100%', pb: 2,
+                                        transform: `translateY(${virtualItem.start}px)`,
+                                      }}
+                                    >
+                                      <motion.div
+                                        initial={revealed ? false : { opacity: 0, y: 24 }}
+                                        animate={revealed ? { opacity: 1, y: 0 } : undefined}
+                                        whileInView={revealed ? undefined : { opacity: 1, y: 0 }}
+                                        viewport={{ once: true, amount: 0.15, margin: '0px 0px -40px 0px' }}
+                                        onViewportEnter={revealed ? undefined : () => { revealedIdsRef.current.add(sectionId) }}
+                                        transition={{ duration: 0.45, ease: 'easeOut' }}
+                                      >
+                                        <SectionExcelCard
+                                          sectionData={sectionData}
+                                          sectionName={sections.find((s) => s.id === sectionId)?.name || sectionId}
+                                          border={border}
+                                          headerBg={headerBg}
+                                          brandTeal={brandTeal}
+                                          studentFilter={studentFilter}
+                                        />
+                                      </motion.div>
+                                    </Box>
+                                  )
+                                })}
+                              </Box>
+                            )}
                           </Box>
                         )
                       )}

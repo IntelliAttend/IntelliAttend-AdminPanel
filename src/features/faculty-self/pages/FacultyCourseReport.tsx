@@ -6,7 +6,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button,
 } from '@mui/material'
 import { ArrowLeft, BarChart3, TrendingUp, ChevronLeft, ChevronRight, Clock, Users, Zap, X, AlertTriangle, Calendar } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useQueries } from '@tanstack/react-query'
 import { useFacultyCourseReport, useFacultyTimetable, useFacultySessionHistory, useFacultyStudents, useFacultyCohorts } from '../hooks/useFaculty'
 import { formatSectionLabel } from '@shared/utils/sectionLabel'
@@ -430,13 +430,8 @@ const FacultyCourseReport = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* Back button and Header */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <IconButton
@@ -457,7 +452,9 @@ const FacultyCourseReport = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {reportLoading ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <Card sx={{ p: 2.5, borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', boxShadow: 'none' }}>
@@ -492,13 +489,7 @@ const FacultyCourseReport = () => {
           </Grid>
         </Box>
       ) : (
-        <Box
-          component={motion.div}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
-          sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
-        >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {/* Overall Attendance Card */}
           <Card
             sx={{
@@ -1092,6 +1083,7 @@ const FacultyCourseReport = () => {
           </Dialog>
         </Box>
       )}
+      </Reveal>
     </Box>
   )
 }

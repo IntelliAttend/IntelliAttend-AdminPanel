@@ -7,7 +7,7 @@ import {
 } from '@mui/material'
 import { Trash2, Copy, Check, User, Search, Users, ShieldCheck, UserPlus, Briefcase } from 'lucide-react'
 import { type GridColDef } from '@mui/x-data-grid'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useHodFaculty } from '../hooks/useHod'
 import { useCreateFaculty, useDeleteFaculty } from '../../../hooks/useApi'
 import { ResponsiveDataContainer } from '../../../shared/components'
@@ -198,9 +198,9 @@ const DepartmentFaculty = () => {
   ]
 
   return (
-    <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>Department Faculty</Typography>
@@ -211,10 +211,12 @@ const DepartmentFaculty = () => {
           Add Faculty
         </Button>
       </Box>
+      </Reveal>
 
       {error && <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>Failed to load faculty. {(error as Error)?.message || ''}</Alert>}
 
       {/* Metrics */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => (
           <Card key={m.label} sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', display: 'flex', alignItems: 'center', gap: 1.75 }}>
@@ -226,8 +228,10 @@ const DepartmentFaculty = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
       {/* Filters */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
           <TextField size="small" placeholder="Search faculty name, ID, email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -239,8 +243,10 @@ const DepartmentFaculty = () => {
           {activeFilterCount > 0 && <Button size="small" onClick={clearFilters} sx={{ fontSize: '0.74rem', textTransform: 'none', color: brandTeal, ml: 'auto' }}>Clear Filters</Button>}
         </Box>
       </Card>
+      </Reveal>
 
       {/* DataGrid */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', overflow: 'hidden', position: 'relative' }}>
         {isLoading && (
           <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, bgcolor: alpha(isDark ? '#121212' : '#ffffff', 0.7) }}>
@@ -278,6 +284,7 @@ const DepartmentFaculty = () => {
           )}
         />
       </Card>
+      </Reveal>
 
       {/* Add Faculty Dialog */}
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>

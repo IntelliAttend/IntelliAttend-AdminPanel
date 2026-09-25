@@ -100,7 +100,7 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose}>
+      <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
         <DialogContent dividers>
           <Typography>
@@ -132,7 +132,7 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmTodayOpen} onClose={() => setConfirmTodayOpen(false)}>
+      <Dialog open={confirmTodayOpen} onClose={() => setConfirmTodayOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
         <DialogContent dividers>
           <Typography>
@@ -157,7 +157,7 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmPermanentOpen} onClose={() => setConfirmPermanentOpen(false)}>
+      <Dialog open={confirmPermanentOpen} onClose={() => setConfirmPermanentOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
         <DialogContent dividers>
           <Typography>

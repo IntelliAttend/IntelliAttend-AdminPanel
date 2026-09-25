@@ -5,12 +5,13 @@ import {
 } from '@mui/material'
 import {
   BookOpen, RefreshCw, Building2, Clock, Calendar,
-  CheckCircle2, AlertTriangle, Hourglass, Activity,
+  CheckCircle2, AlertTriangle, Hourglass, Activity, Lock,
   ChevronLeft, ChevronRight
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useSessions } from '../hooks/useApi'
 
 export const Sessions: React.FC = () => {
@@ -57,6 +58,13 @@ export const Sessions: React.FC = () => {
         color: '#f59e0b',
         bg: alpha('#f59e0b', 0.12),
         icon: <AlertTriangle size={13} />,
+      }
+    }
+    if (s === 'closed') {
+      return {
+        color: '#71717a',
+        bg: alpha('#71717a', 0.1),
+        icon: <Lock size={13} />,
       }
     }
     return {
@@ -200,14 +208,9 @@ export const Sessions: React.FC = () => {
   const basePath = location.pathname.replace(/\/sessions\/?$/, '')
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ─────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -235,14 +238,18 @@ export const Sessions: React.FC = () => {
           {isFetching ? 'Syncing...' : 'Sync Data'}
         </Button>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
           Failed to load sessions. {(error as Error)?.message || 'Sign in to view data.'}
         </Alert>
+        </Reveal>
       )}
 
       {/* ── Metrics Grid ─────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => {
           const isSelected = (m.key === 'total' && filterStatus === 'All') || filterStatus.toLowerCase() === m.key
@@ -255,7 +262,7 @@ export const Sessions: React.FC = () => {
                 setPage(0)
               }}
               sx={{
-                p: 2,
+                p: 1.75,
                 cursor: 'pointer',
                 borderRadius: 2.5,
                 boxShadow: 'none',
@@ -264,15 +271,15 @@ export const Sessions: React.FC = () => {
                 bgcolor: isDark ? '#121212' : '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.75,
+                gap: 1.5,
                 transition: 'all 0.15s ease',
                 '&:hover': { borderColor: m.color }
               }}
             >
               <Box
                 sx={{
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   borderRadius: 2,
                   bgcolor: alpha(m.color, 0.12),
                   color: m.color,
@@ -285,10 +292,10 @@ export const Sessions: React.FC = () => {
                 {m.icon}
               </Box>
               <Box>
-                <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: '1.15rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
                   {metrics[m.key as keyof typeof metrics]}
                 </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.7rem' }}>
                   {m.label}
                 </Typography>
               </Box>
@@ -296,12 +303,14 @@ export const Sessions: React.FC = () => {
           )
         })}
       </Box>
+      </Reveal>
 
       {/* ── Main 2-Column Content ────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Grid container spacing={2.5}>
         {/* Left Column: Session Feed */}
         <Grid size={{ xs: 12, lg: 8 }}>
-          <Stack spacing={2}>
+          <Stack spacing={1.75}>
             {/* ── Single Subject Switcher (Clean, borderless, drag & trackpad swipe) ────── */}
             <Box
               onWheel={handleWheel}
@@ -314,6 +323,7 @@ export const Sessions: React.FC = () => {
                 mx: 'auto',
                 alignSelf: 'center',
                 width: 'fit-content',
+                maxWidth: '100%',
                 p: 0.5,
                 px: 1,
                 borderRadius: 2,
@@ -360,10 +370,12 @@ export const Sessions: React.FC = () => {
                     gap: 8,
                     paddingLeft: 8,
                     paddingRight: 8,
+                    minWidth: 0,
+                    overflow: 'hidden',
                     cursor: 'grab'
                   }}
                 >
-                  <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary' }}>
+                  <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary', maxWidth: { xs: 100, sm: 260 }, textOverflow: 'ellipsis' }}>
                     {activeSubject.name}
                   </Typography>
                   <Chip
@@ -428,7 +440,7 @@ export const Sessions: React.FC = () => {
                       key={session.id}
                       onClick={() => navigate(`${basePath}/sessions/${session.id}`)}
                       sx={{
-                        p: 2,
+                        p: 1.75,
                         cursor: 'pointer',
                         borderRadius: 2.5,
                         boxShadow: 'none',
@@ -442,9 +454,9 @@ export const Sessions: React.FC = () => {
                         },
                       }}
                     >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 1 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1, gap: 1 }}>
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary' }}>
+                          <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, fontSize: '0.95rem', color: 'text.primary' }}>
                             {session.subject_name || session.course_code || 'Academic Lecture'}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
@@ -470,7 +482,7 @@ export const Sessions: React.FC = () => {
                       </Box>
 
                       {/* Metadata row */}
-                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 1, pt: 1.5, borderTop: '1px solid', borderColor: border }}>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 1, pt: 1.5, borderTop: '1px solid', borderColor: border }}>
                         <Box>
                           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.64rem', letterSpacing: 0.5 }}>FACULTY</Typography>
                           <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.76rem', display: 'block', mt: 0.25 }}>{session.faculty_id || '-'}</Typography>
@@ -529,15 +541,15 @@ export const Sessions: React.FC = () => {
         {/* Right Column: Session Breakdown by Room */}
         <Grid size={{ xs: 12, lg: 4 }}>
           {buildingStats.length > 0 && (
-            <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+            <Card sx={{ p: 2.25, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', position: { lg: 'sticky' }, top: { lg: 16 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.75 }}>
                 <Building2 size={16} color={brandTeal} />
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.88rem' }}>
                   Sessions by Room
                 </Typography>
               </Box>
 
-              <Stack spacing={1.5}>
+              <Stack spacing={1.25}>
                 {buildingStats.map((room) => {
                   const pct = room.total > 0 ? Math.round((room.active / room.total) * 100) : 0
                   const isHigh = pct >= 80
@@ -579,6 +591,7 @@ export const Sessions: React.FC = () => {
           )}
         </Grid>
       </Grid>
+      </Reveal>
     </Box>
   )
 }

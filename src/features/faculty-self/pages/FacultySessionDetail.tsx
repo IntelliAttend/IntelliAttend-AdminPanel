@@ -11,11 +11,49 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
 import { useUpdateSessionAttendance } from '../../../hooks/useApi'
-import type { AttendanceRecord } from '../types'
+import type { AttendanceRecord, TimetableSlot } from '../types'
 import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
+import { sessionISTDate } from '../../../shared/utils/date'
+import { useSlotDefinitions } from '@features/classes/hooks/useSlotDefinitions'
+import { TimetableSlotSection } from '@features/classes/components/TimetableSlotSection'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
 const CURRENT_YEAR = new Date().getFullYear()
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+// "HH:MM" wall-clock time -> minutes since midnight (null if unparseable).
+const toTimeMin = (t?: string | null): number | null => {
+  if (!t) return null
+  const m = /^(\d{1,2}):(\d{2})/.exec(t.trim())
+  if (!m) return null
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10)
+}
+
+// Weekday name for the IST wall-clock date of a timestamp (never shifts the day
+// because of the browser's local timezone).
+const weekdayFromISTDate = (iso?: string | null): string => {
+  const istDate = sessionISTDate(iso ?? undefined)
+  if (!istDate) return ''
+  const d = new Date(`${istDate}T00:00:00`)
+  if (isNaN(d.getTime())) return ''
+  return WEEKDAYS[d.getUTCDay()]
+}
+
+// Section match — same normalized rule as the Admin Session Detail: same
+// dept+section (ignoring separator and the batch-year suffix), plus an optional
+// batch-year check when both sides carry one.
+const sectionMatches = (slot: TimetableSlot, sectionId?: string | null): boolean => {
+  const norm = (id?: string | null) => String(id || '').replace(/_\d{4}$/, '').replace(/[-_]/g, '').toUpperCase()
+  const sessionKey = norm(sectionId)
+  const slotKey = norm(slot.section_id)
+  if (!sessionKey || !slotKey) return false
+  if (sessionKey !== slotKey) return false
+  const sessionYear = /_(\d{4})$/.exec(String(sectionId || ''))
+  const slotYear = /_(\d{4})$/.exec(String(slot.section_id || ''))
+  if (sessionYear && slotYear && Number(sessionYear[1]) !== Number(slotYear[1])) return false
+  return true
+}
 
 const formatSectionLabel = (sectionId: string | null | undefined): string => {
   if (!sectionId) return '—'
@@ -48,7 +86,7 @@ const FacultySessionDetail = () => {
   const updateAttendance = useUpdateSessionAttendance()
 
   const { data: profile } = useFacultyProfile()
-  const { data: timetable = [] } = useFacultyTimetable()
+  const { data: timetable = [], isLoading: timetableLoading } = useFacultyTimetable()
   const { data: sessionHistory, isLoading: historyLoading } = useFacultySessionHistory(200, 0)
   const { data: attendanceSummary, isLoading: attLoading } = useFacultyAttendanceSummary(sessionId || '')
 
@@ -78,8 +116,68 @@ const FacultySessionDetail = () => {
     }
   }, [sessionId, rawSessions, timetableLookup])
 
+  // ── Timetable Slot matching (same convention as the Admin Session Detail) ──
+  // Resolve the exact timetable slot associated with this session from the
+  // faculty's OWN timetable (/api/v1/faculty/timetable) using the session's real
+  // section, course, day-of-week and scheduled start/end time. No separate API.
+  const matchedSlot = useMemo<TimetableSlot | null>(() => {
+    if (!session) return null
+    const weekday = weekdayFromISTDate(session.started_at ?? session.created_at)
+    const courseCode = (session.course_code || '').trim().toUpperCase()
+    const slotStart = toTimeMin((session as any).slot_start_time)
+    const slotEnd = toTimeMin((session as any).slot_end_time)
+    const candidates = (timetable as TimetableSlot[]).filter((slot) => {
+      if (slot.is_break) return false
+      if (weekday && String(slot.day_of_week || '').toLowerCase() !== weekday.toLowerCase()) return false
+      if (!sectionMatches(slot, session.section_id)) return false
+      const code = (slot.course_code || '').trim().toUpperCase()
+      if (courseCode && code && code !== courseCode) return false
+      return true
+    })
+    if (candidates.length === 0) return null
+    if (slotStart == null && slotEnd == null) return candidates[0]
+    const scored = candidates
+      .map((slot) => {
+        const cs = toTimeMin(slot.start_time)
+        const ce = toTimeMin(slot.end_time)
+        if (cs == null || ce == null || slotStart == null) return { slot, score: -Infinity }
+        const end = slotEnd != null ? slotEnd : slotStart
+        const overlap = Math.max(0, Math.min(ce, end) - Math.max(cs, slotStart))
+        const exact = cs === slotStart && ce === end ? 1_000_000 : 0
+        return { slot, score: exact + overlap }
+      })
+      .sort((a, b) => b.score - a.score)
+    return scored[0].score > 0 ? scored[0].slot : null
+  }, [session, timetable])
+
+  const slotForSection = useMemo(() => {
+    if (!matchedSlot) return null
+    const day = String(matchedSlot.day_of_week || '')
+    // Normalize times to HH:MM — the faculty timetable API may return "HH:MM:SS"
+    // but FALLBACK_PERIOD_COLUMNS and slotDefs use "HH:MM". The coversColumn
+    // check in TimetableSlotSection uses string comparison, so "09:30:00" <= "09:30"
+    // is false, meaning colIdx would be -1 and no period would be highlighted.
+    const normalizeTime = (t: string | null | undefined): string | undefined => {
+      if (!t) return undefined
+      const m = /^(\d{1,2}:\d{2})/.exec(t.trim())
+      return m ? m[1] : t
+    }
+    return {
+      dayOfWeek: day.charAt(0).toUpperCase() + day.slice(1).toLowerCase(),
+      slotType: matchedSlot.slot_type,
+      startTime: normalizeTime(matchedSlot.start_time),
+      endTime: normalizeTime(matchedSlot.end_time),
+      slotDefId: matchedSlot.id,   // lets coversColumn match by ID when slotDefs available
+      room: matchedSlot.room_id,
+      subjectName: matchedSlot.subject_name,
+      subjectCode: matchedSlot.course_code,
+    }
+  }, [matchedSlot])
+
   const isLoading = historyLoading || attLoading
   const summary = attendanceSummary as any
+
+  const { slots: slotDefs } = useSlotDefinitions()
 
   const presentRecords = useMemo(() => {
     if (!summary?.records) return []
@@ -240,22 +338,24 @@ const FacultySessionDetail = () => {
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       {/* Header */}
       <Box sx={{ p: 3, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 1400, mx: 'auto' }}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <IconButton onClick={() => navigate(-1)} aria-label="Go back">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, maxWidth: 1400, mx: 'auto' }}>
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ minWidth: 0, flexGrow: { xs: 1, sm: 0 } }}>
+            <IconButton onClick={() => navigate(-1)} aria-label="Go back" sx={{ flexShrink: 0 }}>
               <ArrowLeft size={24} />
             </IconButton>
-            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: brandTeal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <BookOpen size={24} color="#fff" />
             </Box>
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 700 }}>{session.subject_name || session.course_code}</Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h5" sx={{ fontWeight: 700, whiteSpace: { xs: 'nowrap', sm: 'normal' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {session.subject_name || session.course_code}
+              </Typography>
               <Typography variant="body2" color="text.secondary">
                 {formatSectionLabel(session.section_id)} &bull; {session.course_code}
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
             <Chip
               label={session.status?.toUpperCase() === 'ACTIVE' ? 'Live' : session.status?.toUpperCase() === 'CLOSED' ? 'Completed' : session.status}
               size="medium"
@@ -358,11 +458,16 @@ const FacultySessionDetail = () => {
             </Card>
           </Grid>
 
+          {/* Timetable Slot */}
+          <Grid size={{ xs: 12 }}>
+            <TimetableSlotSection slot={slotForSection} loading={timetableLoading} slotDefs={slotDefs} />
+          </Grid>
+
           {/* Student Grid */}
           <Grid size={{ xs: 12 }}>
             <Card sx={{ borderRadius: 3 }}>
-              <Box sx={{ p: 3, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ p: 3, pb: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: { xs: '1 1 auto', sm: 'initial' } }}>
                   <GraduationCap size={20} color={brandTeal} />
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
                     Student Attendance ({summary?.records?.length ?? 0})
@@ -414,16 +519,20 @@ const FacultySessionDetail = () => {
                         </Typography>
                         <Tooltip title={copiedType === 'present' ? 'Copied!' : 'Copy present list'}>
                           <IconButton size="small" onClick={() => copyList('present')} sx={{ ml: 0.5 }}>
-                            {copiedType === 'present' ? <Check size={14} color="#16A34A" /> : <Copy size={14} color="#A8A29E" />}
+                            {copiedType === 'present' ? <Check size={16} color="#16A34A" /> : <Copy size={16} color="#A8A29E" />}
                           </IconButton>
                         </Tooltip>
                       </Box>
                       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                         {presentRecords.map((record) => (
-                          <StudentBox key={record.student_id} record={record}
-                            editing={isEditing}
-                            toggled={modifiedRecords.has(record.student_id)}
-                            onToggle={() => toggleStudent(record.student_id, 'present')} />
+                          <StudentBox
+                            key={record.student_id}
+                            record={record}
+                            navigate={navigate}
+                            isEditing={isEditing}
+                            onToggle={() => toggleStudent(record.student_id, 'present')}
+                            effectiveStatus="present"
+                          />
                         ))}
                       </Box>
                     </Box>
@@ -438,16 +547,20 @@ const FacultySessionDetail = () => {
                         </Typography>
                         <Tooltip title={copiedType === 'absent' ? 'Copied!' : 'Copy absent list'}>
                           <IconButton size="small" onClick={() => copyList('absent')} sx={{ ml: 0.5 }}>
-                            {copiedType === 'absent' ? <Check size={14} color="#DC2626" /> : <Copy size={14} color="#A8A29E" />}
+                            {copiedType === 'absent' ? <Check size={16} color="#DC2626" /> : <Copy size={16} color="#A8A29E" />}
                           </IconButton>
                         </Tooltip>
                       </Box>
                       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                         {absentRecords.map((record) => (
-                          <StudentBox key={record.student_id} record={record}
-                            editing={isEditing}
-                            toggled={modifiedRecords.has(record.student_id)}
-                            onToggle={() => toggleStudent(record.student_id, 'absent')} />
+                          <StudentBox
+                            key={record.student_id}
+                            record={record}
+                            navigate={navigate}
+                            isEditing={isEditing}
+                            onToggle={() => toggleStudent(record.student_id, 'absent')}
+                            effectiveStatus="absent"
+                          />
                         ))}
                       </Box>
                     </Box>
@@ -466,41 +579,48 @@ const FacultySessionDetail = () => {
   )
 }
 
-const StudentBox = ({ record, editing = false, toggled = false, onToggle }: {
-  record: AttendanceRecord; editing?: boolean; toggled?: boolean; onToggle?: () => void;
-}) => {
+// Student Box Component (matches SessionDetail.tsx exactly)
+const StudentBox: React.FC<{
+  record: AttendanceRecord;
+  navigate?: (path: string) => void;
+  isEditing?: boolean;
+  onToggle?: () => void;
+  effectiveStatus: 'present' | 'absent';
+}> = ({ record, navigate, isEditing, onToggle, effectiveStatus }) => {
   const roll = record.roll_number || record.student_id || ''
   const isLateral = roll.toUpperCase().includes('N35')
   const digits = roll.slice(-2)
   const display = isLateral ? `Le-${digits}` : digits
-  const isPresent = record.status === 'present'
+  const isPresent = effectiveStatus === 'present'
   return (
     <Box
-      onClick={editing ? onToggle : undefined}
+      onClick={(e) => {
+        if (isEditing && onToggle) {
+          e.stopPropagation()
+          onToggle()
+        } else if (navigate) {
+          navigate('/dashboard/faculty/students')
+        }
+      }}
       sx={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        p: 1, borderRadius: 2,
+        p: 1, borderRadius: 2, cursor: 'pointer',
         border: '1px solid',
         borderColor: isPresent ? 'success.light' : 'error.light',
         bgcolor: isPresent ? 'success.50' : 'error.50',
-        ...(editing && {
-          cursor: 'pointer',
-          boxShadow: toggled ? '0 0 0 2px #0d9488 inset' : 'none',
-          '&:hover': { filter: 'brightness(0.94)' },
-        }),
+        transition: 'all 0.15s ease',
+        opacity: isEditing ? 1 : 1,
+        '&:hover': isEditing
+          ? { transform: 'translateY(-2px)', boxShadow: 2, borderColor: isPresent ? 'error.main' : 'success.main', bgcolor: isPresent ? 'error.50' : 'success.50' }
+          : { transform: 'translateY(-2px)', boxShadow: 2, borderColor: isPresent ? 'success.main' : 'error.main' },
       }}
     >
       <Typography variant="h6" sx={{ fontWeight: 700, color: isPresent ? 'success.main' : 'error.main', lineHeight: 1 }}>
         {display}
       </Typography>
       <Typography variant="caption" sx={{ mt: 0.5, color: 'text.secondary', textAlign: 'center', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
-        {record.student_name || record.roll_number || record.student_id}
+        {record.roll_number || record.student_id}
       </Typography>
-      {editing && (
-        <Typography variant="caption" sx={{ fontSize: '0.6rem', color: '#0d9488', fontWeight: 700, mt: 0.25 }}>
-          {toggled ? 'Changed' : 'Tap to toggle'}
-        </Typography>
-      )}
     </Box>
   )
 }
@@ -513,8 +633,8 @@ const InfoTable = ({ children }: { children: React.ReactNode }) => (
 
 const InfoRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <Box component="tr" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: 160, verticalAlign: 'top' }}>{label}</Box>
-    <Box component="td" sx={{ py: 1.5, color: 'text.primary' }}>{value}</Box>
+    <Box component="td" sx={{ py: 1.5, pr: 2, fontWeight: 600, color: 'text.secondary', width: { xs: 110, sm: 160 }, verticalAlign: 'top' }}>{label}</Box>
+    <Box component="td" sx={{ py: 1.5, color: 'text.primary', minWidth: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>{value}</Box>
   </Box>
 )
 

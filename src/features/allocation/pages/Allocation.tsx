@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Plus, Trash2, RefreshCw, Link2 } from 'lucide-react';
+import { Reveal } from '@shared/components/Reveal';
 import {
   useAllocations,
   useCreateAllocation,
@@ -216,6 +217,7 @@ const Allocation: React.FC = () => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2}>
         <Box>
           <Typography variant="h4" fontWeight="800" sx={{ letterSpacing: '-0.025em' }}>
@@ -237,10 +239,12 @@ const Allocation: React.FC = () => {
           </Button>
         </Stack>
       </Stack>
+      </Reveal>
 
       {error && <Alert severity="error">Failed to load allocations.</Alert>}
 
       {/* Filters */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ p: 2, borderRadius: 3 }}>
         <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap alignItems="center">
           <Select
@@ -309,8 +313,10 @@ const Allocation: React.FC = () => {
           </Typography>
         </Stack>
       </Card>
+      </Reveal>
 
       {/* DataGrid */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card sx={{ height: 650, position: 'relative', borderRadius: 3 }}>
         {isLoading && (
           <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255,255,255,0.7)' : 'rgba(5,5,5,0.7)', zIndex: 10 }}>
@@ -326,6 +332,7 @@ const Allocation: React.FC = () => {
           sx={{ border: 0 }}
         />
       </Card>
+      </Reveal>
 
       {/* Add Allocation Dialog */}
       <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>

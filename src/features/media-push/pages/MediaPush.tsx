@@ -9,7 +9,7 @@ import {
   Upload, Monitor, Search, SendHorizonal,
   Trash2,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import {
   useUploadMedia, usePushMedia, useScheduleMedia,
   useActivePushes, useClearMedia, useDeleteMediaPush,
@@ -217,14 +217,9 @@ const MediaPush: React.FC = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2.5 }}
-    >
+    <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.05rem' }}>
@@ -250,8 +245,10 @@ const MediaPush: React.FC = () => {
           }}
         />
       </Box>
+      </Reveal>
 
       {/* ── Main Workspace ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Grid container spacing={2.5}>
         {/* Left Column — Media Upload & Parameters */}
         <Grid size={{ xs: 12, lg: 7 }}>
@@ -515,6 +512,7 @@ const MediaPush: React.FC = () => {
           </Stack>
         </Grid>
       </Grid>
+      </Reveal>
 
       {/* Snackbar Alerts */}
       <Snackbar

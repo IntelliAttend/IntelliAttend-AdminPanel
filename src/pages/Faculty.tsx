@@ -4,10 +4,10 @@ import {
   Button, Dialog, DialogTitle, DialogContent, DialogActions, Snackbar,
   Tooltip, Avatar, alpha, useTheme, Grid, Select, IconButton
 } from '@mui/material'
-import { Trash2, Copy, Check, User, Search, Users, ShieldCheck, UserPlus, Building2, Briefcase } from 'lucide-react'
+import { Trash2, Copy, Check, Search, Users, ShieldCheck, UserPlus, Building2, Briefcase } from 'lucide-react'
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import {
   useFaculty, useCreateFaculty, useDeleteFaculty,
 } from '../hooks/useApi'
@@ -25,6 +25,33 @@ const Faculty: React.FC = () => {
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
+
+  const getInitials = (name?: string): string => {
+    if (!name) return 'FA'
+    const letters = name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase()
+    return letters.slice(0, 2) || 'FA'
+  }
+
+  // Shared filter-select styling so the toolbar reads as one coherent control set.
+  const selectSx = (minW: number) => ({
+    minWidth: { xs: '100%', sm: minW },
+    height: 36,
+    borderRadius: 2,
+    fontSize: '0.8rem',
+    bgcolor: isDark ? '#121212' : '#ffffff',
+    border: '1px solid',
+    borderColor: border,
+    '&:hover': { borderColor: alpha(brandTeal, 0.45) },
+    '&.Mui-focused': { borderColor: brandTeal },
+    '& fieldset': { border: 'none' },
+    '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center', gap: 0.75 },
+  })
 
   const effectiveFaculty = faculty || []
 
@@ -135,15 +162,17 @@ const Faculty: React.FC = () => {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, height: '100%' }}>
           <Avatar
             sx={{
-              width: 28,
-              height: 28,
-              bgcolor: isDark ? '#27272a' : '#e4e4e7',
-              color: isDark ? '#a1a1aa' : '#71717a'
+              width: 30,
+              height: 30,
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              bgcolor: isDark ? '#27272a' : '#e8f0ef',
+              color: isDark ? '#a1a1aa' : brandTeal
             }}
           >
-            <User size={15} />
+            {getInitials((params.row.name as string))}
           </Avatar>
-          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.84rem', color: 'text.primary' }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.83rem', color: 'text.primary' }}>
             {params.value}
           </Typography>
         </Box>
@@ -177,7 +206,7 @@ const Faculty: React.FC = () => {
       flex: 1.2,
       minWidth: 140,
       renderCell: (params) => (
-        <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.78rem' }}>
+        <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.78rem', color: 'text.secondary' }}>
           {params.value || 'Faculty Member'}
         </Typography>
       )
@@ -194,12 +223,15 @@ const Faculty: React.FC = () => {
               size="small"
               label={params.value}
               sx={{
-                height: 20,
+                height: 22,
+                px: 0.25,
                 fontSize: '0.68rem',
                 fontWeight: 500,
                 bgcolor: isDark ? alpha(brandTeal, 0.15) : alpha(brandTeal, 0.08),
                 color: brandTeal,
-                border: 'none'
+                border: 'none',
+                maxWidth: 180,
+                '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
               }}
             />
           ) : '-'}
@@ -239,7 +271,12 @@ const Faculty: React.FC = () => {
       sortable: false,
       renderCell: (params) => (
         <Tooltip title="Deactivate">
-          <IconButton size="small" onClick={(e: any) => handleDelete(e, params.row.id, params.row.name)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
+          <IconButton
+            aria-label={`Deactivate ${typeof params.row.name === 'string' ? params.row.name : 'faculty member'}`}
+            size="small"
+            onClick={(e: React.MouseEvent) => handleDelete(e, params.row.id, params.row.name)}
+            sx={{ color: 'text.secondary', transition: 'all 0.12s ease', '&:hover': { color: '#ef4444', bgcolor: alpha('#ef4444', 0.1) } }}
+          >
             <Trash2 size={14} />
           </IconButton>
         </Tooltip>
@@ -255,14 +292,9 @@ const Faculty: React.FC = () => {
   ]
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ─────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -291,20 +323,24 @@ const Faculty: React.FC = () => {
           Add Faculty
         </Button>
       </Box>
+      </Reveal>
 
       {error && (
+        <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
           Failed to load faculty directory. {(error as Error)?.message || 'Sign in to view data.'}
         </Alert>
+        </Reveal>
       )}
 
       {/* ── Metrics Strip ─────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
         {METRIC_CARDS.map((m) => (
           <Card
             key={m.label}
             sx={{
-              p: 2,
+              p: 2.25,
               borderRadius: 2.5,
               boxShadow: 'none',
               border: '1px solid',
@@ -312,68 +348,78 @@ const Faculty: React.FC = () => {
               bgcolor: isDark ? '#121212' : '#ffffff',
               display: 'flex',
               alignItems: 'center',
-              gap: 1.75
+              gap: 2,
+              transition: 'all 0.18s ease',
+              '&:hover': {
+                borderColor: alpha(m.color, 0.45),
+                boxShadow: `0 8px 24px ${alpha(isDark ? '#000000' : '#0d9488', isDark ? 0.35 : 0.08)}`,
+                transform: 'translateY(-2px)'
+              }
             }}
           >
             <Box
               sx={{
-                width: 38,
-                height: 38,
-                borderRadius: 2,
+                width: 42,
+                height: 42,
+                borderRadius: 2.25,
                 bgcolor: alpha(m.color, 0.12),
                 color: m.color,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexShrink: 0
+                flexShrink: 0,
+                boxShadow: `inset 0 0 0 1px ${alpha(m.color, 0.18)}`
               }}
             >
               {m.icon}
             </Box>
-            <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
-                {m.value}
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 750, fontSize: '1.35rem', lineHeight: 1.05, color: 'text.primary', mb: 0.5, letterSpacing: '-0.01em' }}>
+                {m.value.toLocaleString()}
               </Typography>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.72rem', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
                 {m.label}
               </Typography>
             </Box>
           </Card>
         ))}
       </Box>
+      </Reveal>
 
       {/* ── Filters Toolbar ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
-          <TextField
-            size="small"
-            placeholder="Search faculty name, ID, email..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: <Search size={14} style={{ marginRight: 6, opacity: 0.5 }} />,
-                sx: { borderRadius: 2, fontSize: '0.8rem', minWidth: { xs: '100%', sm: 240 } }
-              }
-            }}
-          />
+          <Tooltip title="Search by name, employee ID, or email" arrow>
+            <TextField
+              size="small"
+              placeholder="Search name, employee ID, email..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              sx={{
+                flex: { xs: '0 0 100%', sm: '1 1 260px' },
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: isDark ? alpha('#fff', 0.03) : alpha('#f8fafc', 0.6),
+                  transition: 'all 0.15s ease',
+                  '&:hover': { bgcolor: isDark ? alpha('#fff', 0.05) : '#ffffff' },
+                  '&.Mui-focused': { bgcolor: isDark ? '#121212' : '#ffffff' }
+                }
+              }}
+              slotProps={{
+                input: {
+                  startAdornment: <Search size={14} style={{ marginRight: 6, opacity: 0.5 }} />,
+                  sx: { borderRadius: 2, fontSize: '0.8rem' }
+                }
+              }}
+            />
+          </Tooltip>
 
           <Select
             size="small"
             value={filterDept}
             onChange={(e) => setFilterDept(e.target.value)}
             displayEmpty
-            sx={{
-              minWidth: 160,
-              height: 36,
-              borderRadius: 2,
-              fontSize: '0.8rem',
-              bgcolor: isDark ? '#121212' : '#ffffff',
-              border: '1px solid',
-              borderColor: border,
-              '& fieldset': { border: 'none' },
-              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
-            }}
+            sx={selectSx(160)}
           >
             {departments.map((d) => (
               <MenuItem key={d} value={d} sx={{ fontSize: '0.8rem' }}>
@@ -387,17 +433,7 @@ const Faculty: React.FC = () => {
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             displayEmpty
-            sx={{
-              minWidth: 130,
-              height: 36,
-              borderRadius: 2,
-              fontSize: '0.8rem',
-              bgcolor: isDark ? '#121212' : '#ffffff',
-              border: '1px solid',
-              borderColor: border,
-              '& fieldset': { border: 'none' },
-              '& .MuiSelect-select': { py: 0.8, px: 1.5, display: 'flex', alignItems: 'center' }
-            }}
+            sx={selectSx(130)}
           >
             {statuses.map((s) => (
               <MenuItem key={s} value={s} sx={{ fontSize: '0.8rem' }}>
@@ -410,15 +446,17 @@ const Faculty: React.FC = () => {
             <Button
               size="small"
               onClick={clearFilters}
-              sx={{ fontSize: '0.74rem', textTransform: 'none', color: brandTeal, ml: 'auto' }}
+              sx={{ fontSize: '0.74rem', textTransform: 'none', color: brandTeal, fontWeight: 600, ml: 'auto' }}
             >
               Clear Filters
             </Button>
           )}
         </Box>
       </Card>
+      </Reveal>
 
       {/* ── Main DataGrid Table ──────────────────────────────────────── */}
+      <Reveal as="div" delay={0.33} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -445,31 +483,74 @@ const Faculty: React.FC = () => {
           onRowClickNav={(row) => navigate(`${location.pathname}/${row.id}`)}
           onRowClick={(params: GridRowParams) => navigate(`${location.pathname}/${params.row.id}`)}
           containerHeight={640}
+          getRowHeight={() => 56}
+          sx={{
+            '& .MuiDataGrid-columnHeaders': {
+              bgcolor: isDark ? alpha('#fff', 0.04) : alpha(brandTeal, 0.04),
+              borderBottom: `1px solid ${border}`,
+            },
+            '& .MuiDataGrid-columnHeader': {
+              '&:last-of-type .MuiDataGrid-columnSeparator': { display: 'none' }
+            },
+            '& .MuiDataGrid-columnHeaderTitle': {
+              fontWeight: 700,
+              fontSize: '0.7rem',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: 'text.secondary',
+            },
+            '& .MuiDataGrid-row': {
+              cursor: 'pointer',
+              borderBottom: `1px solid ${alpha(border, 0.7)}`,
+              transition: 'background-color 0.12s ease',
+            },
+            '& .MuiDataGrid-row:nth-of-type(even)': {
+              bgcolor: isDark ? alpha('#fff', 0.02) : alpha('#f8fafc', 0.7),
+            },
+            '& .MuiDataGrid-row:hover': {
+              bgcolor: alpha(brandTeal, 0.07),
+            },
+            '& .MuiDataGrid-cell': {
+              borderBottom: 'none',
+              fontSize: '0.8rem',
+              py: 0,
+            },
+            '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': {
+              outline: 'none',
+            },
+            '& .MuiDataGrid-footerContainer': {
+              borderTop: `1px solid ${border}`,
+              bgcolor: isDark ? alpha('#fff', 0.02) : alpha('#f8fafc', 0.5),
+            },
+            '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
+              fontSize: '0.75rem',
+              fontWeight: 500,
+            },
+          }}
           renderMobileCard={({ row, onClick }) => (
             <Card
               onClick={onClick}
               sx={{
                 p: 2,
-                mb: 1.5,
-                borderRadius: 2,
+                borderRadius: 2.25,
                 border: '1px solid',
                 borderColor: border,
                 bgcolor: isDark ? '#121212' : '#ffffff',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
-                '&:hover': { borderColor: brandTeal }
+                '&:hover': { borderColor: brandTeal, transform: 'translateY(-1px)' }
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                  <Avatar sx={{ width: 32, height: 32, bgcolor: isDark ? '#27272a' : '#e4e4e7', color: isDark ? '#a1a1aa' : '#71717a' }}>
-                    <User size={16} />
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+                  <Avatar sx={{ width: 34, height: 34, fontSize: '0.74rem', fontWeight: 700, bgcolor: isDark ? '#27272a' : '#e8f0ef', color: isDark ? '#a1a1aa' : brandTeal }}>
+                    {getInitials(row.name)}
                   </Avatar>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.86rem' }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.86rem', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {row.name}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {row.designation || 'Faculty Member'}
                     </Typography>
                   </Box>
@@ -480,27 +561,28 @@ const Faculty: React.FC = () => {
                   sx={{
                     height: 20,
                     fontSize: '0.66rem',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     textTransform: 'capitalize',
                     bgcolor: row.status === 'active' || !row.status ? alpha('#10b981', 0.12) : alpha('#71717a', 0.12),
                     color: row.status === 'active' || !row.status ? '#10b981' : '#71717a',
-                    border: 'none'
+                    border: 'none',
+                    flexShrink: 0
                   }}
                 />
               </Box>
 
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, pt: 1, borderTop: '1px solid', borderColor: border }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.64rem', display: 'block' }}>ID</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem', fontFamily: 'monospace' }}>{row.employee_id || '-'}</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, pt: 1.25, mt: 1.25, borderTop: '1px solid', borderColor: border }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>EMP ID</Typography>
+                  <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.74rem', fontFamily: 'monospace', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.employee_id || '-'}</Typography>
                 </Box>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.64rem', display: 'block' }}>DEPT</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem' }}>{row.department || '-'}</Typography>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>DEPT</Typography>
+                  <Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: '0.74rem', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.department || '-'}</Typography>
                 </Box>
-                <Box sx={{ textAlign: 'right' }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.64rem', display: 'block' }}>EMAIL</Typography>
-                  <Typography variant="caption" noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+                <Box sx={{ textAlign: 'right', minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>EMAIL</Typography>
+                  <Typography variant="caption" noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {row.email}
                   </Typography>
                 </Box>
@@ -509,6 +591,7 @@ const Faculty: React.FC = () => {
           )}
         />
       </Card>
+      </Reveal>
 
       {/* ── Add Faculty Dialog ───────────────────────────────────────── */}
       <Dialog

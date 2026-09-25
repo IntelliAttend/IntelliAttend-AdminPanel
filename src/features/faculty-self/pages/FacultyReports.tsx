@@ -9,6 +9,7 @@ import {
   Users, TrendingUp, FileSpreadsheet, FileText, ChevronDown
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useFacultyReportOverview, useFacultyAtRiskStudents, useFacultyTopStudents, useFacultyAbsentStreak } from '../hooks/useFaculty'
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -242,16 +243,11 @@ const FacultyReports = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Reveal as="div" delay={0.05} y={9}>
       {/* ── Page header ────────────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Box>
+        <Box sx={{ minWidth: 0 }}>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>Analytics & Reports</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             Student performance, risk flags, and class engagement.
@@ -321,9 +317,11 @@ const FacultyReports = () => {
           </Menu>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Summary cards ──────────────────────────────────────────────────── */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 2 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {[
           { label: 'Sessions Tracked', value: OVERVIEW.sessions, icon: BookOpen,   color: theme.palette.primary.main, sub: 'Total classes recorded' },
           { label: 'Enrolled Students', value: OVERVIEW.students, icon: Users,      color: theme.palette.primary.main, sub: 'Across all courses' },
@@ -347,7 +345,9 @@ const FacultyReports = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       {/* ── Tabs + content ─────────────────────────────────────────────────── */}
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
         {/* Tab bar */}
@@ -355,6 +355,8 @@ const FacultyReports = () => {
           <Tabs
             value={tab}
             onChange={(_, v) => setTab(v)}
+            variant="scrollable"
+            scrollButtons={false}
             TabIndicatorProps={{ style: { height: 2, backgroundColor: theme.palette.primary.main } }}
             sx={{ minHeight: 42 }}
           >
@@ -603,6 +605,7 @@ const FacultyReports = () => {
           </Box>
         </AnimatePresence>
       </Card>
+      </Reveal>
       {/* ── Warning sent toast ─────────────────────────────────────────────── */}
       <Snackbar
         open={!!sentName}

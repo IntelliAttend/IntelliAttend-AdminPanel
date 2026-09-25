@@ -7,6 +7,7 @@ import {
 import {
   Database, Trash2, FileText, RefreshCw, Download, Eye, Filter, Info,
 } from 'lucide-react'
+import { Reveal } from '@shared/components/Reveal'
 import {
   useAdminAllResources, useAdminRestore, useAdminHardDelete, useAdminPresignedUrl,
 } from '../hooks/useAdminResources'
@@ -81,6 +82,7 @@ const Storage = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4 }}>
         <Box>
           <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1 }}>
@@ -95,8 +97,10 @@ const Storage = () => {
           Refresh
         </Button>
       </Box>
+      </Reveal>
 
       {/* Stats */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
         <Card sx={{ p: 2, flex: 1 }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>{resources?.length ?? 0}</Typography>
@@ -111,10 +115,12 @@ const Storage = () => {
           <Typography variant="body2" color="text.secondary">Deleted</Typography>
         </Card>
       </Stack>
+      </Reveal>
 
       {/* Filters */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ mb: 3, p: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'center' }}>
           <Filter size={18} />
           <TextField
             select label="Scope" size="small" value={scopeFilter}
@@ -139,8 +145,10 @@ const Storage = () => {
           />
         </Stack>
       </Card>
+      </Reveal>
 
       {/* Table */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Card>
         <TableContainer>
           <Table>
@@ -252,6 +260,7 @@ const Storage = () => {
           </Table>
         </TableContainer>
       </Card>
+      </Reveal>
 
       {/* Preview Dialog */}
       <Dialog open={Boolean(previewTarget)} onClose={() => setPreviewTarget(null)} maxWidth="sm" fullWidth>

@@ -5,6 +5,7 @@ import { useHodProfile, useHodDashboardStats, useHodAttendanceTrends, useHodActi
 import { StatsCard } from '@/components/StatsCard'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer } from 'recharts'
 import { useNavigate } from 'react-router-dom'
+import { Reveal } from '@shared/components/Reveal'
 
 const HodDashboard = () => {
   const theme = useTheme()
@@ -29,6 +30,7 @@ const HodDashboard = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4, flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -39,7 +41,9 @@ const HodDashboard = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 3, mb: 4 }}>
         <StatsCard
           title="Department Students"
@@ -94,7 +98,9 @@ const HodDashboard = () => {
           loading={isLoading}
         />
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3, mb: 4 }}>
         <Card>
           <CardContent>
@@ -162,8 +168,10 @@ const HodDashboard = () => {
           </CardContent>
         </Card>
       </Box>
+      </Reveal>
 
       {stats && stats.defaulters_count > 0 && (
+        <Reveal as="div" delay={0.26} y={9}>
         <Card>
           <CardContent>
             <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1 }}>
@@ -175,6 +183,7 @@ const HodDashboard = () => {
             </Typography>
           </CardContent>
         </Card>
+        </Reveal>
       )}
     </Box>
   )

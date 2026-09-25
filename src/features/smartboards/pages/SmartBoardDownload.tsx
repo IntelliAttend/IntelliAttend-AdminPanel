@@ -6,7 +6,7 @@ import {
 import {
   Download, RefreshCw, Check
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 
 interface ReleaseAsset {
   name: string
@@ -101,14 +101,9 @@ const SmartBoardDownload: React.FC = () => {
   const installerAsset = release?.assets.find(a => a.name.endsWith('.exe')) || release?.assets[0]
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1.05rem' }}>
@@ -130,7 +125,9 @@ const SmartBoardDownload: React.FC = () => {
           Check Updates
         </Button>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {loading && (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress size={28} />
@@ -249,6 +246,7 @@ const SmartBoardDownload: React.FC = () => {
           </Card>
         </Stack>
       )}
+      </Reveal>
 
       {/* New Version Snackbar */}
       <Snackbar

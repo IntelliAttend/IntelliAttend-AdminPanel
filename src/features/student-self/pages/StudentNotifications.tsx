@@ -35,6 +35,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { useInbox, useMarkRead } from '@features/notifications/hooks/useNotifications'
 import type { NotificationInboxItem } from '@features/notifications/types'
+import { Reveal } from '@shared/components/Reveal'
 
 const brandTeal = '#0d9488'
 
@@ -128,14 +129,9 @@ const StudentNotifications: React.FC = () => {
   }
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Header ──────────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Box
@@ -181,8 +177,10 @@ const StudentNotifications: React.FC = () => {
           </Button>
         )}
       </Box>
+      </Reveal>
 
       {/* ── Metric Summary Strip ────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {[
           { label: 'All Notifications', count: notifications.length, icon: MailOpen, color: brandTeal },
@@ -217,8 +215,10 @@ const StudentNotifications: React.FC = () => {
           </Card>
         ))}
       </Box>
+      </Reveal>
 
       {/* ── Notification Feed Card ──────────────────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card
         sx={{
           borderRadius: 2.5,
@@ -524,6 +524,7 @@ const StudentNotifications: React.FC = () => {
           )}
         </AnimatePresence>
       </Card>
+      </Reveal>
 
       {/* ── Detail Dialog ───────────────────────────────────────────── */}
       <Dialog

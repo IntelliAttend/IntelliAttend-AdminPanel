@@ -5,6 +5,7 @@ import { usePrincipalProfile, usePrincipalDashboardStats, usePrincipalAttendance
 import { StatsCard } from '@/components/StatsCard'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
 import { useNavigate } from 'react-router-dom'
+import { Reveal } from '@shared/components/Reveal'
 
 const PrincipalDashboard = () => {
   const theme = useTheme()
@@ -36,6 +37,7 @@ const PrincipalDashboard = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 4, flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>College Overview</Typography>
@@ -44,7 +46,9 @@ const PrincipalDashboard = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 3, mb: 4 }}>
         <StatsCard title="Total Students" value={stats?.total_students ?? 0} icon={<Users size={24} />} loading={isLoading} onClick={() => navigate('students')} />
         <StatsCard title="Total Faculty" value={stats?.total_faculty ?? 0} icon={<UserSquare2 size={24} />} color="#7C3AED" loading={isLoading} onClick={() => navigate('faculty')} />
@@ -55,7 +59,9 @@ const PrincipalDashboard = () => {
         <StatsCard title="Departments" value={stats?.total_departments ?? 0} icon={<Building2 size={24} />} color="#F59E0B" loading={isLoading} onClick={() => navigate('departments')} />
         <StatsCard title="Sections" value={stats?.total_sections ?? 0} icon={<Users size={24} />} color="#EC4899" loading={isLoading} />
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.19} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3, mb: 4 }}>
         <Card>
           <CardContent>
@@ -105,7 +111,9 @@ const PrincipalDashboard = () => {
           </CardContent>
         </Card>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.26} y={9}>
       <Card>
         <CardContent>
           <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>Active Sessions</Typography>
@@ -131,6 +139,7 @@ const PrincipalDashboard = () => {
           )}
         </CardContent>
       </Card>
+      </Reveal>
     </Box>
   )
 }

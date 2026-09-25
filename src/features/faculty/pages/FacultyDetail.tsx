@@ -8,6 +8,7 @@ import {
   ArrowLeft, User, Briefcase, RefreshCw, Edit3, Trash2, Send,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Reveal } from '@shared/components/Reveal';
 import { useFaculty, useUpdateFaculty, useDeleteFaculty } from '../../../hooks/useApi';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
@@ -113,6 +114,7 @@ const FacultyDetail: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ p: { xs: 2, sm: 3 }, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' }, gap: 2, maxWidth: 1400, mx: 'auto' }}>
           <Stack direction="row" spacing={2} alignItems="center">
@@ -186,7 +188,9 @@ const FacultyDetail: React.FC = () => {
           )}
         </Box>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
         {isLoading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
@@ -225,6 +229,7 @@ const FacultyDetail: React.FC = () => {
           </Grid>
         ) : null}
       </Box>
+      </Reveal>
 
       <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
         <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>

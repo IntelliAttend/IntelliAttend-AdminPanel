@@ -13,6 +13,7 @@ import {
   FileText, Table2, Plus
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { useSections, type SectionRecord } from '../../../hooks/useApi'
@@ -439,13 +440,10 @@ const DepartmentReports: React.FC = () => {
 
   return (
     <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
       sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
     >
       {/* Page Header */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -456,6 +454,7 @@ const DepartmentReports: React.FC = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       <AnimatePresence>
         {error && (
@@ -467,6 +466,7 @@ const DepartmentReports: React.FC = () => {
         )}
       </AnimatePresence>
 
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: generated ? '400px 1fr' : '320px 1fr' }, gap: generated ? 2 : 3, transition: 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)' }}>
         {/* Left Column: Filter Controls */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
@@ -800,6 +800,7 @@ const DepartmentReports: React.FC = () => {
           </Box>
         )}
       </Box>
+      </Reveal>
     </Box>
   )
 }

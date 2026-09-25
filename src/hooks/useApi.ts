@@ -814,6 +814,7 @@ export const useSections = () =>
 export interface SectionDetailStudent {
   student_id: string;
   name: string;
+  roll_number: string | null;
   course_count: number;
 }
 

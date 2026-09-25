@@ -9,6 +9,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { useStudentProfile, useStudentAttendance, useStudentTimetable, useStudentAttendanceDetail } from '../hooks/useStudent'
 import { useInbox } from '../../notifications/hooks/useNotifications'
+import { Reveal } from '@shared/components/Reveal'
 
 const getWeekStart = (d: Date) => {
   const date = new Date(d)
@@ -119,14 +120,9 @@ const StudentDashboard = () => {
   const unreadCount = notices.filter((n: any) => !n.read).length
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
-    >
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -137,8 +133,10 @@ const StudentDashboard = () => {
           </Typography>
         </Box>
       </Box>
+      </Reveal>
 
       {/* ── Top Metric KPI Strip ─────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         <Card sx={{ p: 2.25, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff', display: 'flex', alignItems: 'center', gap: 2 }}>
           <Box sx={{ p: 1.25, borderRadius: 2, bgcolor: alpha(brandTeal, 0.1), color: brandTeal }}>
@@ -195,8 +193,10 @@ const StudentDashboard = () => {
           </Box>
         </Card>
       </Box>
+      </Reveal>
 
       {/* ── Faculty Communication & Notices Inbox ────────────────────── */}
+      <Reveal as="div" delay={0.19} y={9}>
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: unreadCount > 0 ? alpha(brandTeal, 0.4) : border, overflow: 'hidden', bgcolor: isDark ? '#121212' : '#ffffff' }}>
         <Box
           onClick={() => setNoticesExpanded((prev) => !prev)}
@@ -297,8 +297,10 @@ const StudentDashboard = () => {
           )}
         </AnimatePresence>
       </Card>
+      </Reveal>
 
       {/* ── Schedule & Attendance Breakdown ──────────────────────────── */}
+      <Reveal as="div" delay={0.26} y={9}>
       <Grid container spacing={2.5}>
         {/* Today's Schedule */}
         <Grid size={{ xs: 12, md: 6 }}>
@@ -366,6 +368,7 @@ const StudentDashboard = () => {
           </Card>
         </Grid>
       </Grid>
+      </Reveal>
 
       {/* ── Notice Detail Reader Dialog ──────────────────────────────── */}
       <Dialog

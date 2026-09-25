@@ -10,7 +10,7 @@ import {
   Send
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Reveal } from '@shared/components/Reveal'
 import { useSmartBoards, useSendSmartBoardNotification } from '../../../hooks/useApi'
 
 /* ─── Emergency Scenario Presets ────────────────────────────────────────── */
@@ -247,14 +247,9 @@ const EmergencyDispatch: React.FC = () => {
     (targetType !== 'board_ids' || selectedBoardIds.length > 0) && verified
 
   return (
-    <Box
-      component={motion.div}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
-    >
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       {/* ── Scenario Selection Cards ─────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
       <Box>
         <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.25, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
           Select Emergency Incident Template
@@ -295,7 +290,9 @@ const EmergencyDispatch: React.FC = () => {
           })}
         </Grid>
       </Box>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {/* ── Workspace Grid ───────────────────────────────────────────── */}
       <Grid container spacing={2.5}>
         {/* Left Column — Incident Parameters */}
@@ -502,6 +499,7 @@ const EmergencyDispatch: React.FC = () => {
           </Stack>
         </Grid>
       </Grid>
+      </Reveal>
 
       {/* Confirmation Snackbar */}
       <Snackbar

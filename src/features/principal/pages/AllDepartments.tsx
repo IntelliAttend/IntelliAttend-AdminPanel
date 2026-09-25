@@ -2,6 +2,7 @@ import { Box, Typography, Card, CardContent, Grid, Chip, Stack, CircularProgress
 import { Building2, Users, UserSquare2, TrendingUp, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { usePrincipalDepartments } from '../hooks/usePrincipal'
+import { Reveal } from '@shared/components/Reveal'
 
 const AllDepartments = () => {
   const navigate = useNavigate()
@@ -13,9 +14,12 @@ const AllDepartments = () => {
 
   return (
     <Box>
+      <Reveal as="div" delay={0.05} y={9}>
       <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>All Departments</Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>College-wide department overview and comparison.</Typography>
+      </Reveal>
 
+      <Reveal as="div" delay={0.12} y={9}>
       {isLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
       ) : !departments || departments.length === 0 ? (
@@ -81,6 +85,7 @@ const AllDepartments = () => {
           ))}
         </Grid>
       )}
+      </Reveal>
     </Box>
   )
 }

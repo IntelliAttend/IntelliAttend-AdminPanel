@@ -336,7 +336,7 @@ const FacultyDashboard = () => {
       key: 'subjects' as StatKey,
       label: 'Assigned Subjects',
       value: timetableLoading ? '…' : String(uniqueSubjects),
-      helper: `${subjectList.reduce((acc, s) => acc + s.sections.length, 0)} total sections`,
+      helper: '\u00A0',
       icon: BookOpen,
       accent: brandTeal,
       onClick: () => setStatModal('subjects'),
