@@ -11,6 +11,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
 import { useFacultyReportOverview, useFacultyAtRiskStudents, useFacultyTopStudents, useFacultyAbsentStreak } from '../hooks/useFaculty'
+import FacultyAttendanceReport from '../components/FacultyAttendanceReport'
 
 // ── Component ──────────────────────────────────────────────────────────────────
 const FacultyReports = () => {
@@ -46,6 +47,7 @@ const FacultyReports = () => {
     { label: `At-Risk  ·  ${AT_RISK.length}`, icon: <AlertTriangle size={14} /> },
     { label: 'Top Performers', icon: <Trophy size={14} /> },
     { label: `Streaks  ·  ${STREAKS.length}`, icon: <Flame size={14} /> },
+    { label: 'Attendance Report', icon: <FileText size={14} /> },
   ]
 
   const thCell = { fontWeight: 700, fontSize: '0.7rem', color: 'text.disabled', textTransform: 'uppercase' as const, letterSpacing: 0.7, py: 1.25 }
@@ -601,6 +603,9 @@ const FacultyReports = () => {
                 </Table>
               </TableContainer>
             )}
+
+            {/* ── Tab 4: Attendance Report (PDF/Excel export) ─────────────── */}
+            {tab === 4 && <FacultyAttendanceReport />}
             </>)}
           </Box>
         </AnimatePresence>
