@@ -86,7 +86,6 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
   headerBelow,
   footerStats,
   presentBySection,
-  showShortRolls: _showShortRolls = false,
   onCopy,
   sectionDateChips,
 }) => {

@@ -1,6 +1,27 @@
 import { motion } from 'framer-motion'
 import type { CSSProperties, ElementType, ReactNode } from 'react'
 
+// Static motion wrappers for the HTML tags Reveal can render as. Created once
+// at module scope — never during render (react-hooks/static-components).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type MotionTag = React.ComponentType<any>
+const MOTION_TAGS: Record<string, MotionTag> = {
+  div: motion.div,
+  section: motion.section,
+  span: motion.span,
+  article: motion.article,
+  aside: motion.aside,
+  header: motion.header,
+  footer: motion.footer,
+  main: motion.main,
+  p: motion.p,
+  li: motion.li,
+  ul: motion.ul,
+  h1: motion.h1,
+  h2: motion.h2,
+  h3: motion.h3,
+}
+
 interface RevealProps {
   children?: ReactNode
   /** Seconds to wait before the element starts animating in. */
@@ -32,7 +53,8 @@ export function Reveal({
   className,
   style,
 }: RevealProps) {
-  const MotionTag = motion(as as ElementType)
+  const MotionTag =
+    (typeof as === 'string' && MOTION_TAGS[as]) || motion.div
 
   return (
     <MotionTag

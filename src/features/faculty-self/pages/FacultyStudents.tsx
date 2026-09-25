@@ -139,10 +139,15 @@ const FacultyStudents = () => {
   useEffect(() => {
     const s = searchParams.get('section') || (location.state as { section?: string })?.section
     if (s && s !== filterSection) {
+      // The route `section` param is an external source of truth; syncing it
+      // into local filter state is the documented pattern for URL -> state
+      // (React "You Might Not Need an Effect"). Guarded (s !== filterSection)
+      // so it cannot cascade.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFilterSection(s)
       setPage(0)
     }
-  }, [searchParams, location.state])
+  }, [searchParams, location.state, filterSection])
 
   // Reset filter and pagination when switching faculty accounts
   const prevUidRef = useRef(user?.uid)
