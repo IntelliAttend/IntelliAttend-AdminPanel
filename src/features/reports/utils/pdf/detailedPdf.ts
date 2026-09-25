@@ -115,6 +115,22 @@ export async function generateDetailedAttendancePdf(
     })
     headers.push('Present', 'Total', 'Index %')
 
+    // Fixed column widths so date/stat columns never starve the name column and
+    // the "Index %" header never wraps/overlaps in wide (landscape) matrices.
+    const dateW = orientation === 'landscape' ? 8.5 : 10
+    const columnStyles: Record<number, Record<string, unknown>> = {
+      0: { cellWidth: 12, halign: 'center' },
+      1: { cellWidth: orientation === 'landscape' ? 30 : 26, halign: 'center', fontStyle: 'bold' },
+      2: { cellWidth: 'auto', halign: 'left' },
+    }
+    for (let i = 3; i < 3 + sec.dates.length; i++) {
+      columnStyles[i] = { cellWidth: dateW, halign: 'center' }
+    }
+    const statStart = 3 + sec.dates.length
+    columnStyles[statStart] = { cellWidth: 13, halign: 'center' }
+    columnStyles[statStart + 1] = { cellWidth: 13, halign: 'center' }
+    columnStyles[statStart + 2] = { cellWidth: 15, halign: 'center' }
+
     // Build Table Rows
     const rows = sec.students.map((st, sIdx) => {
       const row = [
@@ -142,7 +158,7 @@ export async function generateDetailedAttendancePdf(
       startY: y,
       head: [headers],
       body: rows,
-      margin: { left: margin.left, right: margin.right },
+      margin: { left: margin.left, right: margin.right, bottom: margin.bottom + 2 },
       styles: {
         font: 'helvetica',
         fontSize: orientation === 'landscape' ? 8 : 7.5,
@@ -163,11 +179,7 @@ export async function generateDetailedAttendancePdf(
       alternateRowStyles: {
         fillColor: BG_ALT_ROW,
       },
-      columnStyles: {
-        0: { cellWidth: 12, halign: 'center' },
-        1: { cellWidth: orientation === 'landscape' ? 30 : 26, halign: 'center', fontStyle: 'bold' },
-        2: { cellWidth: 'auto', halign: 'left' },
-      },
+      columnStyles,
       didParseCell(cellData) {
         // Date status cells styling
         const dateStartIndex = 3

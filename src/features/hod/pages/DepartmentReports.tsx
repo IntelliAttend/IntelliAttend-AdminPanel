@@ -313,8 +313,8 @@ const DepartmentReports: React.FC = () => {
     setStudentDetails(null)
     setPreviewSection('')
     try {
-      if (allSelectedDates.length > 30) {
-        setError('Maximum 30 dates allowed for summary reports.')
+      if (allSelectedDates.length > 90) {
+        setError('Maximum 90 dates allowed for summary reports.')
         setLoadingPreview(false)
         return
       }
@@ -389,8 +389,9 @@ const DepartmentReports: React.FC = () => {
 
     for (const day of individualSummaries) {
       const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
-      const dayPresent = filtered.reduce((s, x) => s + x.present, 0)
-      const dayTotal = filtered.reduce((s, x) => s + x.total_students, 0)
+      const recorded = filtered.filter((s) => s.sessions_count > 0 || s.present > 0 || s.absent > 0)
+      const dayPresent = recorded.reduce((s, x) => s + x.present, 0)
+      const dayTotal = recorded.reduce((s, x) => s + x.total_students, 0)
       grandPresent += dayPresent
       grandTotal += dayTotal
 
@@ -409,7 +410,8 @@ const DepartmentReports: React.FC = () => {
       lines.push('')
     }
 
-    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal / individualSummaries.length) * 100).toFixed(1) : '0'
+    // Overall = sum(present) / sum(enrolled) across recorded days (matches the PDF summary header).
+    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal) * 100).toFixed(1) : '0'
     lines.push(`*Overall Average: ${avgPct}% (across ${individualSummaries.length} days)*`)
     return lines.join('\n')
   }
@@ -427,12 +429,22 @@ const DepartmentReports: React.FC = () => {
   }, [dailySummary, selectedSections])
 
   const filteredTotal = useMemo(() => {
-    const present = filteredSections.reduce((s, x) => s + x.present, 0)
-    const total = filteredSections.reduce((s, x) => s + x.total_students, 0)
+    // Aggregate across the selected days, counting only sections with recorded
+    // attendance so unrecorded days never dilute the rate. Matches the PDF
+    // summary's grandOverallPct: sum(present) / sum(enrolled) over the days.
+    let present = 0
+    let total = 0
+    for (const day of individualSummaries) {
+      const recorded = day.sections.filter(
+        (s) => selectedSections.includes(s.section_id) && (s.sessions_count > 0 || s.present > 0 || s.absent > 0),
+      )
+      present += recorded.reduce((s, x) => s + x.present, 0)
+      total += recorded.reduce((s, x) => s + x.total_students, 0)
+    }
     const days = Math.max(individualSummaries.length, 1)
-    const pct = total > 0 ? ((present / total / days) * 100).toFixed(1) : '0'
+    const pct = total > 0 ? ((present / total) * 100).toFixed(1) : '0'
     return { present, total, pct, days }
-  }, [filteredSections, individualSummaries.length])
+  }, [individualSummaries, selectedSections])
 
   const formatDateDisplay = (d: string) => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -594,7 +606,7 @@ const DepartmentReports: React.FC = () => {
                       <Box>
                         <Typography variant="caption" sx={{ color: brandTeal, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.6rem' }}>Aggregate</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem', mt: 0.1 }}>
-                          {filteredTotal.days > 1 ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day of ${filteredTotal.total}` : `${filteredTotal.present} of ${filteredTotal.total} Present`}
+                          {filteredTotal.days > 1 ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day · ${filteredTotal.total} enrolled-days` : `${filteredTotal.present} of ${filteredTotal.total} Present`}
                         </Typography>
                       </Box>
                       <Typography sx={{ fontWeight: 800, fontSize: '1.3rem', color: getPctColor(parseFloat(filteredTotal.pct)) }}>{filteredTotal.pct}%</Typography>
