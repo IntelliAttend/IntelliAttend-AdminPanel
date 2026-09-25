@@ -52,6 +52,7 @@ import { useFaculty, type FacultyMember } from '../../faculty/hooks/useFaculty'
 import { useClasses, type ClassData } from '../hooks/useClasses'
 import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
+import { getSubjectShortName } from '../../../shared/utils/subjectShortName'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -88,28 +89,9 @@ interface SlotDef {
   sort_order: number
 }
 
-const getSubjectShortName = (name: string, code: string, dbShortName?: string) => {
-  // Prefer the canonical short name stored in DB (courses.short_name)
-  if (dbShortName && dbShortName !== 'N/A') return dbShortName;
-  if (!name || name === 'N/A') return code;
-
-  const ignoreWords = ['and', 'its', 'of', 'to', 'in', 'for', 'with', 'the', 'a', 'an'];
-  const words = name.split(/[\s_-]+/);
-  const acronym = words
-    .filter(word => word && !ignoreWords.includes(word.toLowerCase()))
-    .map(word => {
-      if (/^[IVXLCDM]+$/i.test(word) || /^\d+$/.test(word)) {
-        return word;
-      }
-      return word[0].toUpperCase();
-    })
-    .join('');
-
-  return acronym || code;
-}
-
 const Timetable: React.FC = () => {
   const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
@@ -1090,8 +1072,8 @@ const Timetable: React.FC = () => {
                                 ? alpha(theme.palette.primary.main, 0.01)
                                 : 'transparent',
                               ...(isLab && {
-                                bgcolor: '#f7fee7',
-                                border: `1px solid #84cc16`,
+                                bgcolor: isDark ? alpha('#84cc16', 0.12) : '#f7fee7',
+                                border: `1px solid ${isDark ? alpha('#84cc16', 0.35) : '#84cc16'}`,
                                 borderRadius: 0,
                               }),
                               ...(draggedOverSlotId === `cell-${entry.colIdx}-${day}` && {
@@ -1133,15 +1115,7 @@ const Timetable: React.FC = () => {
                                   >
                                     {getSubjectShortName(effectiveSubjectName, effectiveSubjectCode, slot.shortName)}
                                   </Typography>
-                                  {isLabGroup && (
-                                    <Typography
-                                      variant="caption"
-                                      sx={{ display: 'block', color: '#84cc16', fontWeight: 700, fontSize: '0.7rem', mt: 0.3 }}
-                                    >
-                                      {entry.span}h Lab
-                                    </Typography>
-                                  )}
-                                    <Box
+                                  <Box
                                       sx={{
                                         display: 'inline-flex',
                                         alignItems: 'center',

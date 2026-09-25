@@ -6,6 +6,30 @@ import { useAuthStore } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
+// Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
+// error text (e.g. "Firebase: Error (auth/invalid-credential)") is never shown.
+const toFriendlyLoginError = (err: unknown): string => {
+  const code = (err as { code?: string })?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Please contact your administrator.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/network-request-failed':
+      return 'Unable to sign in. Please check your internet connection and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Please wait a moment and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is currently unavailable. Please try again later.';
+    default:
+      return 'Unable to sign in. Please try again.';
+  }
+};
+
 const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -156,8 +180,7 @@ const Login: React.FC = () => {
       else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);
-      const message = err instanceof Error ? err.message : 'Authentication failed';
-      setError(message);
+      setError(toFriendlyLoginError(err));
       auth.signOut().catch(() => {});
     } finally {
       setLoading(false);

@@ -105,7 +105,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
   { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'] },
-  { text: "Today's Absentees",   icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'] },
+  { text: 'Absentees',          icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'] },

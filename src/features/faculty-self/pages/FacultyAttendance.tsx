@@ -60,6 +60,124 @@ const toLocalDate = (d: Date) => {
   return `${y}-${mo}-${day}`
 }
 
+const formatCopyDate = (iso: string) => {
+  const [y, m, d] = iso.split('-')
+  return [d, m, y].join('/')
+}
+
+const copyToClipboard = async (text: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.left = '-9999px'
+    textarea.style.top = '-9999px'
+    document.body.appendChild(textarea)
+    textarea.focus()
+    textarea.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+// Copy title for a section's attendance summary — "IV CSE AIML A" → "CSE_AIML_4A"
+// (roman study year replaced by its numeric digit, spaces → underscores).
+const ROMAN_TOKENS = new Set(['I', 'II', 'III', 'IV', 'V'])
+const sectionTitleForCopy = (section: { name?: string; academic_year?: string | number } | undefined): string => {
+  const tokens = String(section?.name || '').split(' ').filter(Boolean)
+  const year = String(section?.academic_year ?? '').trim()
+  const rest = ROMAN_TOKENS.has(tokens[0]) ? tokens.slice(1) : tokens
+  if (rest.length <= 1) return rest.join('_').toUpperCase()
+  const letter = rest[rest.length - 1]
+  const dept = rest.slice(0, -1)
+  const last = /^[a-zA-Z]+$/.test(letter) && year ? `${year}${letter}` : letter
+  return [...dept, last].join('_').toUpperCase()
+}
+
+// Per-section present/absent rosters for ONE exact set of IST dates. This is the
+// same algorithm the section card uses (latest owned session on the date, present
+// matched by student_id then roll_number, absent = the section's roster remainder)
+// so a copied summary can never diverge from the displayed view, and never
+// combines or falls back to another date's attendance.
+const buildSectionRosters = (opts: {
+  rawSessions: any[]
+  assignedSet: Set<string>
+  sessionAttendanceMap: Map<string, { present: number; absent: number; total: number; records: any[] }>
+  rosterBySection: Map<string, { idKey: string; rollKey: string; roll: string }[]>
+  idToRoll: Map<string, string>
+  dateSet: Set<string>
+}) => {
+  const { rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, dateSet } = opts
+  const latestBySection = new Map<string, { ts: number; presentKeys: Set<string> }>()
+
+  for (const raw of rawSessions) {
+    const s: any = raw
+    const sid = String(s?.section_id ?? '').trim()
+    if (!sid || !assignedSet.has(sid)) continue
+
+    // Same session-date resolution Admin uses (started_at → ended_at →
+    // slot_start_time, plus created_at) via the shared IST date helper.
+    const sessionDate =
+      sessionISTDate(s?.started_at) ||
+      sessionISTDate(s?.ended_at) ||
+      sessionISTDate(s?.slot_start_time) ||
+      sessionISTDate(s?.created_at)
+    if (!sessionDate || !dateSet.has(sessionDate)) continue
+
+    const att = sessionAttendanceMap.get(getSessionId(s))
+    if (!att) continue
+    if ((att.records?.length ?? 0) === 0 && att.present + att.absent <= 0) continue
+
+    const ts = Date.parse(s?.started_at || s?.created_at || s?.ended_at || s?.submitted_at || '') || 0
+    const prev = latestBySection.get(sid)
+    if (prev && prev.ts > ts) continue
+
+    const presentKeys = new Set<string>()
+    for (const rec of att.records || []) {
+      if (String(rec?.status ?? '').toLowerCase() !== 'present') continue
+      const id = String(rec?.student_id || '').trim()
+      const roll = String(rec?.roll_number || rec?.roll || idToRoll.get(id) || id).trim()
+      if (id) presentKeys.add(id.toLowerCase())
+      if (roll) presentKeys.add(roll.toLowerCase())
+    }
+    latestBySection.set(sid, { ts, presentKeys })
+  }
+
+  const sorter = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+  const out = new Map<string, { present: string[]; absent: string[] }>()
+  for (const [sid, students] of rosterBySection) {
+    const latest = latestBySection.get(sid)
+    if (!latest) {
+      out.set(sid, { present: [], absent: [] })
+      continue
+    }
+    const present: string[] = []
+    const absent: string[] = []
+    for (const st of students) {
+      if (latest.presentKeys.has(st.idKey) || latest.presentKeys.has(st.rollKey)) {
+        present.push(st.roll)
+      } else {
+        absent.push(st.roll)
+      }
+    }
+    present.sort(sorter)
+    absent.sort(sorter)
+    out.set(sid, { present, absent })
+  }
+  return out
+}
+
 // ─── Preset types ─────────────────────────────────────────────────────────────
 
 type Preset = 'today' | 'yesterday' | 'custom'
@@ -284,34 +402,39 @@ const FacultyAttendance = () => {
   // Date filter (Today / Yesterday / Choose Date) — same presets as Admin
   // Attendance; the section cards are limited to the selected IST date(s) only.
   const [preset, setPreset] = useState<Preset>('today')
-  // Custom "Choose Date" selection — always a SINGLE IST date (YYYY-MM-DD) or
-  // null when none picked; matches the Dashboard → Sections Overview picker.
-  const [customDate, setCustomDate] = useState<string | null>(null)
+  // Custom "Choose Date" selection — the user may pick MULTIPLE IST dates
+  // (YYYY-MM-DD), but attendance is always computed for ONE exact date at a
+  // time (activeDate). Distinct dates therefore never combine, and a date with
+  // no conducted session resolves to the existing no-attendance state (never
+  // another day's session).
+  const [customDates, setCustomDates] = useState<string[]>([])
+  const [activeDate, setActiveDate] = useState<string | null>(null)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
 
   const dateRange = useMemo<string[]>(() => {
     if (preset === 'today') return [todayStr()]
     if (preset === 'yesterday') return [yesterdayStr()]
-    if (preset === 'custom') return customDate ? [customDate] : []
+    if (preset === 'custom') return activeDate ? [activeDate] : []
     return []
-  }, [preset, customDate])
+  }, [preset, activeDate])
 
   // Exact calendar dates the section cards must be limited to — a session not
   // recorded on one of these dates is never used (no historical fallback).
   const selectedDates = useMemo(() => new Set(dateRange), [dateRange])
 
   const presetLabel = useMemo(() => {
-    if (preset !== 'custom' || !dateRange.length) {
+    if (preset !== 'custom' || !activeDate) {
       return PRESETS.find((p) => p.key === preset)?.label ?? ''
     }
-    return formatDisplayDate(dateRange[0])
-  }, [preset, dateRange])
+    return formatDisplayDate(activeDate)
+  }, [preset, activeDate])
 
-  // The single picked IST date as a Date for the calendar (single-date mode,
-  // mirroring the Dashboard → Sections Overview picker; no range selection).
-  const customSelectedDate = useMemo(
-    () => (customDate ? new Date(customDate + 'T00:00:00') : undefined),
-    [customDate]
+  
+
+  // The picked IST dates as Date objects for the multi-date calendar.
+  const customSelectedDates = useMemo(
+    () => customDates.map((d) => new Date(d + 'T00:00:00')),
+    [customDates]
   )
 
   // ── KPI values (from the faculty's own assigned-session data) ──────────────
@@ -346,6 +469,79 @@ const FacultyAttendance = () => {
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
   const [rosterTab, setRosterTab] = useState<'present' | 'absent'>('present')
 
+  // Copies ONE exact date's attendance summary for the selected section in the
+  // requested plain-text format — never combines multiple dates and never falls
+  // back to another day (same single-date roster the section card resolves).
+  const copyAttendanceForDate = useCallback(
+    async (date: string) => {
+      if (!selectedSectionId || !sections) return false
+      const rosters = buildSectionRosters({
+        rawSessions,
+        assignedSet,
+        sessionAttendanceMap,
+        rosterBySection,
+        idToRoll,
+        dateSet: new Set([date]),
+      })
+      const roster = rosters.get(selectedSectionId) ?? { present: [], absent: [] }
+      const section = sections.find((s) => s.id === selectedSectionId)
+      const title = sectionTitleForCopy(section)
+      const sectionName = section?.name || title
+      const text =
+        roster.present.length + roster.absent.length === 0
+          ? [
+              title,
+              formatCopyDate(date),
+              `No attendance recorded for ${sectionName} in the selected period.`,
+            ].join('\n')
+          : [
+              title,
+              formatCopyDate(date),
+              '',
+              `Absentees: ${roster.absent.map((r) => r.slice(-2)).join(', ')}`,
+              '',
+              `Present: ${roster.present.map((r) => r.slice(-2)).join(', ')}`,
+              '',
+              `Absent: ${roster.absent.length}`,
+              `Present: ${roster.present.length}`,
+              `Total: ${roster.present.length + roster.absent.length}`,
+            ].join('\n')
+      return copyToClipboard(text)
+    },
+    [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, selectedSectionId, sections]
+  )
+
+  // Clickable date chips shown beside the section name: "Today" (for the today
+  // and custom presets) or "Yesterday", plus the chosen custom dates. Exactly one
+  // is active at a time and drives the single-date attendance view.
+  const activeViewDate =
+    preset === 'today' ? todayStr() : preset === 'yesterday' ? yesterdayStr() : activeDate
+
+  // Copy for the CURRENTLY selected section + date (the active date chip).
+  const copySelectedAttendance = useCallback(async () => {
+    if (activeViewDate) return copyAttendanceForDate(activeViewDate)
+    return false
+  }, [activeViewDate, copyAttendanceForDate])
+
+  const sectionDateChips = (() => {
+    const items: { key: string; label: string; value: string }[] =
+      preset === 'yesterday'
+        ? [{ key: 'yesterday', label: 'Yesterday', value: yesterdayStr() }]
+        : [
+            { key: 'today', label: 'Today', value: todayStr() },
+            ...[...customDates]
+              .filter((d) => d !== todayStr())
+              .sort((a, b) => b.localeCompare(a))
+              .map((d) => ({ key: d, label: formatDisplayDate(d), value: d })),
+          ]
+    return items.map((it) => ({
+      key: it.key,
+      label: it.label,
+      active: !!activeViewDate && activeViewDate === it.value,
+      onClick: () => setActiveDate(it.value),
+    }))
+  })()
+
   // Per-section attendance (roll pills + counts) for the SHARED Admin card.
   //
   // Exactly like Admin Attendance, each section is resolved from its OWN latest
@@ -361,67 +557,18 @@ const FacultyAttendance = () => {
   // student_id then roll_number), and Absent = the remaining students on the
   // section roster. So Present + Absent always equals the section's Students and
   // one section can never surface another section's students.
-  const sectionAttendance = useMemo(() => {
-    const latestBySection = new Map<string, { ts: number; presentKeys: Set<string> }>()
-
-    for (const raw of rawSessions) {
-      const s: any = raw
-      const sid = String(s?.section_id ?? '').trim()
-      if (!sid || !assignedSet.has(sid)) continue
-
-      // Same session-date resolution Admin uses (started_at → ended_at →
-      // slot_start_time, plus created_at) via the shared IST date helper.
-      const sessionDate =
-        sessionISTDate(s?.started_at) ||
-        sessionISTDate(s?.ended_at) ||
-        sessionISTDate(s?.slot_start_time) ||
-        sessionISTDate(s?.created_at)
-      if (!sessionDate || !selectedDates.has(sessionDate)) continue
-
-      const att = sessionAttendanceMap.get(getSessionId(s))
-      if (!att) continue
-      if ((att.records?.length ?? 0) === 0 && att.present + att.absent <= 0) continue
-
-      const ts = Date.parse(s?.started_at || s?.created_at || s?.ended_at || s?.submitted_at || '') || 0
-      const prev = latestBySection.get(sid)
-      if (prev && prev.ts > ts) continue
-
-      const presentKeys = new Set<string>()
-      for (const rec of att.records || []) {
-        if (String(rec?.status ?? '').toLowerCase() !== 'present') continue
-        const id = String(rec?.student_id || '').trim()
-        const roll = String(
-          rec?.roll_number || rec?.roll || idToRoll.get(id) || id
-        ).trim()
-        if (id) presentKeys.add(id.toLowerCase())
-        if (roll) presentKeys.add(roll.toLowerCase())
-      }
-      latestBySection.set(sid, { ts, presentKeys })
-    }
-
-    const sorter = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-    const out = new Map<string, { present: string[]; absent: string[] }>()
-    for (const [sid, students] of rosterBySection) {
-      const latest = latestBySection.get(sid)
-      if (!latest) {
-        out.set(sid, { present: [], absent: [] })
-        continue
-      }
-      const present: string[] = []
-      const absent: string[] = []
-      for (const st of students) {
-        if (latest.presentKeys.has(st.idKey) || latest.presentKeys.has(st.rollKey)) {
-          present.push(st.roll)
-        } else {
-          absent.push(st.roll)
-        }
-      }
-      present.sort(sorter)
-      absent.sort(sorter)
-      out.set(sid, { present, absent })
-    }
-    return out
-  }, [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, selectedDates])
+  const sectionAttendance = useMemo(
+    () =>
+      buildSectionRosters({
+        rawSessions,
+        assignedSet,
+        sessionAttendanceMap,
+        rosterBySection,
+        idToRoll,
+        dateSet: selectedDates,
+      }),
+    [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, selectedDates]
+  )
 
   // Selected date(s)' present count per section, for the section cards'
   // "Present/Total" caption. A section with no conducted session on the selected
@@ -603,18 +750,34 @@ const FacultyAttendance = () => {
           hoveredSectionId={hoveredSectionId}
           onSectionHover={handleSectionHover}
           onSectionClick={handleSectionClick}
-          onNavigateSectionClass={() => navigate('/dashboard/faculty/students')}
+          onNavigateSectionClass={(secId) => {
+            if (secId) {
+              navigate(`/dashboard/faculty/students?section=${encodeURIComponent(secId)}`, { state: { section: secId } })
+            } else {
+              navigate('/dashboard/faculty/students')
+            }
+          }}
           detail={selectedDetail}
           presetLabel={presetLabel}
+          sectionDateChips={sectionDateChips}
           noDateRange={!dateRange.length}
           detailLoading={attendanceLoading}
           rosterTab={rosterTab}
           onRosterTabChange={setRosterTab}
           rollToStudentId={rollToStudentId}
-          onViewClass={() => navigate('/dashboard/faculty/students')}
+          onViewClass={(secId) => {
+            const targetId = secId || selectedSectionId
+            if (targetId) {
+              navigate(`/dashboard/faculty/students?section=${encodeURIComponent(targetId)}`, { state: { section: targetId } })
+            } else {
+              navigate('/dashboard/faculty/students')
+            }
+          }}
           showSessions={false}
           footerStats={footerStats}
           presentBySection={presentBySection}
+          showShortRolls
+          onCopy={copySelectedAttendance}
           headerExtra={
             <ButtonGroup size="small" variant="outlined">
               {PRESETS.map((p) => (
@@ -644,7 +807,9 @@ const FacultyAttendance = () => {
                   <Calendar size={14} />
                 </Box>
                 <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
-                  {customDate ? formatDisplayDate(customDate) : 'No date selected'}
+                  {customDates.length > 0
+                    ? `${customDates.length} date${customDates.length > 1 ? 's' : ''} selected — pick a date chip next to a section to view its attendance`
+                    : 'No dates selected yet'}
                 </Typography>
               </Box>
             ) : undefined
@@ -671,7 +836,7 @@ const FacultyAttendance = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Calendar size={15} color={brandTeal} />
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              Select Date
+              Select Dates
             </Typography>
           </Box>
           <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
@@ -692,23 +857,33 @@ const FacultyAttendance = () => {
           }}
         >
           <DayPicker
-            mode="single"
-            selected={customSelectedDate}
-            onSelect={(day) => {
-              if (day) {
-                setCustomDate(toLocalDate(day))
-                setDatePickerOpen(false)
+            mode="multiple"
+            selected={customSelectedDates}
+            onSelect={(days) => {
+              if (days) {
+                const list = Array.from(days).map(toLocalDate).sort((a, b) => b.localeCompare(a))
+                setCustomDates(list)
+                setActiveDate(list.length ? list[0] : null)
+              } else {
+                setCustomDates([])
+                setActiveDate(null)
               }
             }}
             disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
-            defaultMonth={customSelectedDate ?? new Date()}
+            defaultMonth={customSelectedDates[0] ?? new Date()}
           />
+        </Box>
+        <Box sx={{ px: 2, pb: 0.5, display: 'flex', justifyContent: 'center' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+            Select one or more dates — each shows that day's attendance only.
+          </Typography>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
           <Button
             size="small"
             onClick={() => {
-              setCustomDate(null)
+              setCustomDates([])
+              setActiveDate(null)
               setDatePickerOpen(false)
             }}
             sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}

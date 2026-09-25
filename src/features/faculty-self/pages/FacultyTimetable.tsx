@@ -360,9 +360,9 @@ const { slots: slotDefinitions } = useSlotDefinitions()
           cursor: 'pointer', borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`,
           p: 1.5, height: 75, transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
           bgcolor: isLab
-            ? (highlighted ? alpha('#84cc16', 0.18) : '#f7fee7')
+            ? (highlighted ? (isDark ? alpha('#84cc16', 0.2) : alpha('#84cc16', 0.18)) : (isDark ? alpha('#84cc16', 0.12) : '#f7fee7'))
             : (highlighted ? alpha(theme.palette.primary.main, 0.07) : alpha(theme.palette.primary.main, 0.01)),
-          ...(isLab && { border: `1px solid #84cc16` }),
+          ...(isLab && { border: `1px solid ${isDark ? alpha('#84cc16', 0.35) : '#84cc16'}` }),
           ...(highlighted && !labStartsAtPeriod3 && { borderLeft: `3px solid ${theme.palette.primary.main}` }),
           '&:hover': {
             bgcolor: isLab ? alpha('#84cc16', 0.22) : alpha(theme.palette.primary.main, 0.1),
@@ -370,10 +370,10 @@ const { slots: slotDefinitions } = useSlotDefinitions()
           },
         }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.15 }}>
           <Typography className="cell-subject" variant="subtitle2" sx={{
             fontWeight: 800, color: isLab ? '#84cc16' : '#0d9488',
-            fontSize: isLabGroup ? '1.1rem' : '1rem', letterSpacing: '0.03em',
+            fontSize: isLabGroup ? '1rem' : '0.88rem', letterSpacing: '0.03em',
             transition: 'transform 0.2s ease-in-out',
           }}>
             {getSubjectShortName(slot.subject_name, slot.course_code)}
@@ -389,7 +389,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
           <Box sx={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             bgcolor: isLab ? '#ecfccb' : '#F3F4F6', color: isLab ? '#65a30d' : '#6B7280',
-            borderRadius: '12px', px: 1, py: 0.25,
+            borderRadius: '10px', px: 0.75, py: 0.15,
           }}>
             <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: 0.2 }}>
               {slot.room_id || 'N/A'}
@@ -403,7 +403,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
 
   return (
     <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }} sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      transition={{ duration: 0.35 }} sx={{ pb: 2, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
 
       {/* ── Page Header ─────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2 }}>
@@ -417,7 +417,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
 
       {/* ── Timetable Grid ──────────────────────────────────────────── */}
       {isLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '40vh' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: { xs: 8, sm: 12 } }}>
           <CircularProgress />
         </Box>
       ) : rawSlots.length === 0 ? (
@@ -430,13 +430,14 @@ const { slots: slotDefinitions } = useSlotDefinitions()
         <Box>
           {/* ── Section Selector — all sections inline, each clickable ─── */}
           {availableSections.length >= 1 && (
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 2.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1.5 }}>
               <Box sx={{
                 display: 'inline-flex', alignItems: 'center',
                 bgcolor: 'background.paper',
                 border: `1px solid ${theme.palette.divider}`,
-                borderRadius: 10, p: 0.75,
+                borderRadius: 10, p: 0.5,
                 boxShadow: '0 2px 16px rgba(0,0,0,0.05)',
+                width: { xs: '100%', sm: 'auto' },
                 maxWidth: '100%',
                 overflow: 'hidden',
               }}>
@@ -474,9 +475,9 @@ const { slots: slotDefinitions } = useSlotDefinitions()
                           flexShrink: 0,
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                           border: 'none', cursor: 'pointer',
-                          borderRadius: 8, px: 2, py: 0.85,
+                          borderRadius: 8, px: { xs: 1.4, sm: 2 }, py: { xs: 0.55, sm: 0.65 },
                           fontFamily: 'inherit',
-                          fontSize: '0.82rem', fontWeight: isActive ? 800 : 600,
+                          fontSize: { xs: '0.78rem', sm: '0.82rem' }, fontWeight: isActive ? 800 : 600,
                           letterSpacing: isActive ? '0.04em' : '0.02em',
                           whiteSpace: 'nowrap',
                           transition: 'all 0.15s ease',
@@ -518,7 +519,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
             borderRadius: 4, overflowX: 'auto', border: `1px solid ${border}`,
             boxShadow: '0 4px 24px rgba(0,0,0,0.03)', WebkitOverflowScrolling: 'touch',
           }}>
-            <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 650, sm: 800 } }}>
+            <Table sx={{ borderCollapse: 'collapse', minWidth: { xs: 580, sm: 680 } }}>
               <TableHead>
                 <TableRow>
                   <TableCell align="center" sx={{
@@ -560,8 +561,8 @@ const { slots: slotDefinitions } = useSlotDefinitions()
                   <TableRow key={day}>
                     <TableCell align="center" sx={{
                       fontWeight: 800, bgcolor: alpha(theme.palette.divider, 0.03),
-                      borderRight: `2px solid ${border}`, borderBottom: `1px solid ${border}`, width: 100,
-                      fontSize: '0.85rem', color: 'text.primary',
+                      borderRight: `2px solid ${border}`, borderBottom: `1px solid ${border}`, width: 76,
+                      fontSize: '0.8rem', color: 'text.primary',
                     }}>
                       {DAYS_SHORT[day] || day.substring(0, 3).toUpperCase()}
                     </TableCell>

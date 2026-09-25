@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useCallback } from 'react'
 import {
   Box, Typography, Card, CardContent, Stack,
   CircularProgress, alpha, useTheme, Button, ButtonGroup,
@@ -165,6 +165,55 @@ const formatDisplayDate = (d: string) => {
   return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 }
 
+const formatCopyDate = (iso: string) => {
+  const [y, m, d] = iso.split('-')
+  return [d, m, y].join('/')
+}
+
+const ROMAN_TOKENS = new Set(['I', 'II', 'III', 'IV', 'V'])
+const sectionTitleForCopy = (section: { name?: string; academic_year?: string | number } | undefined): string => {
+  const tokens = String(section?.name || '').split(' ').filter(Boolean)
+  const year = String(section?.academic_year ?? '').trim()
+  const rest = ROMAN_TOKENS.has(tokens[0]) ? tokens.slice(1) : tokens
+  if (rest.length <= 1) return rest.join('_').toUpperCase()
+  const letter = rest[rest.length - 1]
+  const dept = rest.slice(0, -1)
+  const last = /^[a-zA-Z]+$/.test(letter) && year ? `${year}${letter}` : letter
+  return [...dept, last].join('_').toUpperCase()
+}
+
+const getRollDisplay = (roll: string): string => {
+  const isLateral = roll.toUpperCase().includes('N35')
+  const digits = roll.slice(-2)
+  return isLateral ? `Le-${digits}` : digits
+}
+
+const copyToClipboard = async (text: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.left = '-9999px'
+    textarea.style.top = '-9999px'
+    document.body.appendChild(textarea)
+    textarea.focus()
+    textarea.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    return ok
+  } catch {
+    return false
+  }
+}
+
 // ─── Preset types ─────────────────────────────────────────────────────────────
 
 type Preset = 'today' | 'yesterday' | 'custom'
@@ -245,9 +294,10 @@ const AdminAttendance: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const [preset, setPreset] = useState<Preset>('today')
-  // Custom "Choose Date" selection — always a SINGLE IST date (YYYY-MM-DD) or
-  // null when none picked; matches the Dashboard → Sections Overview picker.
-  const [customDate, setCustomDate] = useState<string | null>(null)
+  // Custom "Choose Date" selection — multiple IST dates (YYYY-MM-DD),
+  // but attendance is computed for ONE exact date at a time (activeDate).
+  const [customDates, setCustomDates] = useState<string[]>([])
+  const [activeDate, setActiveDate] = useState<string | null>(null)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   // Selected section id for card highlight + detail panel
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
@@ -259,16 +309,44 @@ const AdminAttendance: React.FC = () => {
   const dateRange = useMemo<string[]>(() => {
     if (preset === 'today') return [todayStr()]
     if (preset === 'yesterday') return [yesterdayStr()]
-    if (preset === 'custom') return customDate ? [customDate] : []
+    if (preset === 'custom') return activeDate ? [activeDate] : []
     return []
-  }, [preset, customDate])
+  }, [preset, activeDate])
 
   const presetLabel = useMemo(() => {
-    if (preset !== 'custom' || !dateRange.length) {
+    if (preset !== 'custom' || !activeDate) {
       return PRESETS.find((p) => p.key === preset)?.label ?? ''
     }
-    return formatDisplayDate(dateRange[0])
-  }, [preset, dateRange])
+    return formatDisplayDate(activeDate)
+  }, [preset, activeDate])
+
+  // The picked IST dates as Date objects for the multi-date calendar.
+  const customSelectedDates = useMemo(
+    () => customDates.map((d) => new Date(d + 'T00:00:00')),
+    [customDates]
+  )
+
+  const activeViewDate =
+    preset === 'today' ? todayStr() : preset === 'yesterday' ? yesterdayStr() : activeDate
+
+  const sectionDateChips = (() => {
+    const items: { key: string; label: string; value: string }[] =
+      preset === 'yesterday'
+        ? [{ key: 'yesterday', label: 'Yesterday', value: yesterdayStr() }]
+        : [
+            { key: 'today', label: 'Today', value: todayStr() },
+            ...[...customDates]
+              .filter((d) => d !== todayStr())
+              .sort((a, b) => b.localeCompare(a))
+              .map((d) => ({ key: d, label: formatDisplayDate(d), value: d })),
+          ]
+    return items.map((it) => ({
+      key: it.key,
+      label: it.label,
+      active: !!activeViewDate && activeViewDate === it.value,
+      onClick: () => setActiveDate(it.value),
+    }))
+  })()
 
   const { data: sections } = useSections()
   // Student master list only powers the selected-section roster pills, pill→profile
@@ -1077,13 +1155,6 @@ const AdminAttendance: React.FC = () => {
   ])
 
 
-  // The single picked IST date as a Date for the calendar (single-date mode,
-  // mirroring the Dashboard → Sections Overview picker; no range selection).
-  const customSelectedDate = useMemo(
-    () => (customDate ? new Date(customDate + 'T00:00:00') : undefined),
-    [customDate]
-  )
-
   // Props for the shared Sections Overview card (see ./SectionOverview). All
   // values are derived exactly as the card previously computed them inline.
   const adminSectionOverviewDetail = useMemo<SectionOverviewDetail | null>(() => {
@@ -1138,6 +1209,46 @@ const AdminAttendance: React.FC = () => {
     sectionRoster,
     selectedSectionDashboardTotals,
   ])
+
+  // Copies ONE exact date's attendance summary for the selected section in the
+  // requested plain-text format with the exact student identifier displayed on the pill.
+  const copyAttendanceForDate = useCallback(
+    async (date: string) => {
+      if (!selectedSectionId || !sections) return false
+      const card = sections.find((s) => s.id === selectedSectionId)
+      const title = sectionTitleForCopy(card)
+      const sectionName = card?.name || title
+      const roster = adminSectionOverviewDetail?.roster ?? { present: [], absent: [] }
+
+      const text =
+        roster.present.length + roster.absent.length === 0
+          ? [
+              title,
+              formatCopyDate(date),
+              `No attendance recorded for ${sectionName} in the selected period.`,
+            ].join('\n')
+          : [
+              title,
+              formatCopyDate(date),
+              '',
+              `Absentees: ${roster.absent.map(getRollDisplay).join(', ')}`,
+              '',
+              `Present: ${roster.present.map(getRollDisplay).join(', ')}`,
+              '',
+              `Absent: ${roster.absent.length}`,
+              `Present: ${roster.present.length}`,
+              `Total: ${roster.present.length + roster.absent.length}`,
+            ].join('\n')
+      return copyToClipboard(text)
+    },
+    [selectedSectionId, sections, adminSectionOverviewDetail]
+  )
+
+  // Copy for the CURRENTLY selected section + date (the active date chip).
+  const copySelectedAttendance = useCallback(async () => {
+    if (activeViewDate) return copyAttendanceForDate(activeViewDate)
+    return false
+  }, [activeViewDate, copyAttendanceForDate])
 
   const adminFooterStats = useMemo<SectionOverviewFooterStat[] | null>(() => {
     if (!summaryData || summaryData.sections.length === 0) return null
@@ -1297,6 +1408,7 @@ const AdminAttendance: React.FC = () => {
         onNavigateSectionClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
         detail={adminSectionOverviewDetail}
         presetLabel={presetLabel}
+        sectionDateChips={sectionDateChips}
         detailLoading={summaryLoading || rosterLoading}
         rosterTab={rosterTab}
         onRosterTabChange={setRosterTab}
@@ -1306,6 +1418,8 @@ const AdminAttendance: React.FC = () => {
         detailError={sessionsError && sectionsError}
         noDateRange={!dateRange.length}
         onOpenStudent={(studentId) => navigate(`/dashboard/academic/students/${studentId}`)}
+        showShortRolls
+        onCopy={copySelectedAttendance}
         footerStats={adminFooterStats}
         headerExtra={
           <ButtonGroup size="small" variant="outlined">
@@ -1336,7 +1450,9 @@ const AdminAttendance: React.FC = () => {
                 <Calendar size={14} />
               </Box>
               <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem', color: 'text.secondary' }}>
-                {customDate ? formatDisplayDate(customDate) : 'No date selected'}
+                {customDates.length > 0
+                  ? `${customDates.length} date${customDates.length > 1 ? 's' : ''} selected — pick a date chip next to a section to view its attendance`
+                  : 'No dates selected yet'}
               </Typography>
               <Button
                 size="small"
@@ -1344,14 +1460,14 @@ const AdminAttendance: React.FC = () => {
                 onClick={() => setDatePickerOpen(true)}
                 sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', color: brandTeal, ml: 'auto' }}
               >
-                Choose Date
+                Choose Dates
               </Button>
             </Box>
           ) : undefined
         }
       />
 
-      {/* ── "Choose Date" calendar dialog (single date only) ───── */}
+      {/* ── "Choose Date" calendar dialog (multiple dates) ───── */}
       <Dialog
         open={datePickerOpen}
         onClose={() => setDatePickerOpen(false)}
@@ -1370,7 +1486,7 @@ const AdminAttendance: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Calendar size={15} color={brandTeal} />
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              Select Date
+              Select Dates
             </Typography>
           </Box>
           <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
@@ -1391,23 +1507,33 @@ const AdminAttendance: React.FC = () => {
           }}
         >
           <DayPicker
-            mode="single"
-            selected={customSelectedDate}
-            onSelect={(day) => {
-              if (day) {
-                setCustomDate(toLocalDate(day))
-                setDatePickerOpen(false)
+            mode="multiple"
+            selected={customSelectedDates}
+            onSelect={(days) => {
+              if (days) {
+                const list = Array.from(days).map(toLocalDate).sort((a, b) => b.localeCompare(a))
+                setCustomDates(list)
+                setActiveDate(list.length ? list[0] : null)
+              } else {
+                setCustomDates([])
+                setActiveDate(null)
               }
             }}
             disabled={{ after: new Date(todayStr() + 'T23:59:59') }}
-            defaultMonth={customSelectedDate ?? new Date()}
+            defaultMonth={customSelectedDates[0] ?? new Date()}
           />
+        </Box>
+        <Box sx={{ px: 2, pb: 0.5, display: 'flex', justifyContent: 'center' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+            Select one or more dates — each shows that day's attendance only.
+          </Typography>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
           <Button
             size="small"
             onClick={() => {
-              setCustomDate(null)
+              setCustomDates([])
+              setActiveDate(null)
               setDatePickerOpen(false)
             }}
             sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}

@@ -5,13 +5,14 @@ import {
 } from '@mui/material'
 import {
   Mail, LogOut, ArrowLeft, Briefcase,
-  Camera, Trash2, ShieldCheck,
+  Camera, Trash2, ShieldCheck, KeyRound,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@store/authStore'
 import { auth } from '@shared/lib/firebase'
 import { Reveal } from '@shared/components/Reveal'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
+import ResetPasswordDialog from '@features/profile/components/ResetPasswordDialog'
 
 const Profile: React.FC = () => {
   const navigate = useNavigate()
@@ -21,6 +22,7 @@ const Profile: React.FC = () => {
   const { data: facultyProfile } = useFacultyProfile()
 
   const [snack, setSnack] = useState<string | null>(null)
+  const [resetOpen, setResetOpen] = useState(false)
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -209,7 +211,26 @@ const Profile: React.FC = () => {
           </Typography>
         </Box>
 
-        <Button
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<KeyRound size={14} />}
+            onClick={() => setResetOpen(true)}
+            sx={{
+              borderRadius: 2,
+              fontSize: '0.78rem',
+              fontWeight: 500,
+              px: 2,
+              borderColor: alpha(brandTeal, 0.35),
+              color: brandTeal,
+              '&:hover': { bgcolor: alpha(brandTeal, 0.08), borderColor: brandTeal }
+            }}
+          >
+            Reset Password
+          </Button>
+
+          <Button
           variant="outlined"
           color="error"
           size="small"
@@ -227,6 +248,7 @@ const Profile: React.FC = () => {
         >
           Sign Out
         </Button>
+        </Box>
       </Box>
       </Reveal>
 
@@ -394,6 +416,13 @@ const Profile: React.FC = () => {
         </Card>
       </Box>
       </Reveal>
+
+      {/* Reset Password Dialog */}
+      <ResetPasswordDialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        onSuccess={(message) => setSnack(message)}
+      />
 
       {/* Snackbar */}
       <Snackbar

@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
   Box, Typography, Card, Stack, Chip, CircularProgress, Alert,
   LinearProgress, Tabs, Tab, alpha, useTheme, Button, Divider,
+  IconButton, Tooltip,
 } from '@mui/material'
-import { BarChart3, Users, ArrowRight } from 'lucide-react'
+import { BarChart3, Users, ArrowRight, Copy, Check } from 'lucide-react'
 import {
   getSectionColor,
   getPctColor,
@@ -48,6 +49,16 @@ interface SectionOverviewProps {
   headerBelow?: React.ReactNode
   footerStats?: SectionOverviewFooterStat[] | null
   presentBySection?: Map<string, number>
+  /** When true, roster pills display only the last 2 characters of each roll
+   * number (the full roll stays the key / click target). Default false. */
+  showShortRolls?: boolean
+  /** Optional handler for the single copy button shown beside "View class →";
+   * copies attendance for the currently selected section/date. */
+  onCopy?: () => void | boolean | Promise<void | boolean>
+  /** Optional clickable date chips shown beside the selected section's name.
+   * When provided, they replace the single presetLabel chip (used by pages that
+   * let users switch between an exact selected date at a time). */
+  sectionDateChips?: { key: string; label: string; active: boolean; onClick: () => void }[]
 }
 
 export const SectionOverview: React.FC<SectionOverviewProps> = ({
@@ -75,12 +86,40 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
   headerBelow,
   footerStats,
   presentBySection,
+  showShortRolls: _showShortRolls = false,
+  onCopy,
+  sectionDateChips,
 }) => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
+
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  const handleCopy = async () => {
+    if (!onCopy) return
+    try {
+      const res = await onCopy()
+      if (res !== false) {
+        setCopied(true)
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = setTimeout(() => {
+          setCopied(false)
+        }, 2000)
+      }
+    } catch {
+      // copy failed
+    }
+  }
 
   const sectionCount = sections.length
 
@@ -212,24 +251,67 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
               <>
                 {/* Detail header */}
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                     <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sectionColor }} />
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, color: sectionColor }}>
                       {shortSectionName(sectionLabel)}
                     </Typography>
-                    <Chip
-                      label={presetLabel}
-                      size="small"
-                      sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(sectionColor, 0.1), color: sectionColor, border: 'none' }}
-                    />
+                    {sectionDateChips && sectionDateChips.length > 0 ? (
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75 }}>
+                        {sectionDateChips.map((chip) => (
+                          <Chip
+                            key={chip.key}
+                            label={chip.label}
+                            size="small"
+                            onClick={chip.onClick}
+                            sx={{
+                              height: 25,
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              bgcolor: chip.active ? alpha(sectionColor, 0.18) : alpha(sectionColor, 0.08),
+                              color: chip.active ? sectionColor : 'text.secondary',
+                              border: `1px solid ${chip.active ? sectionColor : alpha(sectionColor, 0.25)}`,
+                              '&:hover': { bgcolor: alpha(sectionColor, 0.16) },
+                              '& .MuiChip-label': { px: 1.2 },
+                            }}
+                          />
+                        ))}
+                      </Box>
+                    ) : (
+                      <Chip
+                        label={presetLabel}
+                        size="small"
+                        sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: alpha(sectionColor, 0.1), color: sectionColor, border: 'none' }}
+                      />
+                    )}
                   </Box>
-                  <Button
-                    size="small" variant="text"
-                    onClick={() => onViewClass(selectedSectionId)}
-                    sx={{ textTransform: 'none', fontWeight: 700, color: sectionColor, fontSize: '0.78rem' }}
-                  >
-                    View class →
-                  </Button>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    {typeof onCopy === 'function' && (
+                      <Tooltip title={copied ? 'Copied!' : 'Copy attendance summary'} arrow>
+                        <IconButton
+                          size="small"
+                          aria-label={copied ? 'Copied attendance summary' : `Copy ${shortSectionName(sectionLabel)} attendance`}
+                          onClick={handleCopy}
+                          sx={{
+                            width: 28, height: 28,
+                            color: copied ? '#16a34a' : 'text.disabled',
+                            '&:hover': { bgcolor: alpha(copied ? '#16a34a' : sectionColor, 0.14), color: copied ? '#16a34a' : sectionColor },
+                            '& .MuiSvgIcon-fontSizeSmall': { fontSize: 16 },
+                          }}
+                        >
+                          {copied ? <Check size={16} color="#16a34a" /> : <Copy size={16} />}
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    <Button
+                      size="small" variant="text"
+                      onClick={() => onViewClass(selectedSectionId)}
+                      sx={{ textTransform: 'none', fontWeight: 700, color: sectionColor, fontSize: '0.78rem' }}
+                    >
+                      View class →
+                    </Button>
+                  </Box>
                 </Box>
 
                 {detailError ? (
@@ -313,35 +395,60 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
                         No {rosterTab} students in this period.
                       </Typography>
                     ) : (
-                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 1 }}>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 1 }}>
                         {rosterList.map((roll) => {
                           const isPresent = rosterTab === 'present'
-                          const pillColor = isPresent ? '#10b981' : '#ef4444'
                           const studentId = rollToStudentId.get(roll.trim().toUpperCase())
                           const clickable = Boolean(studentId && onOpenStudent)
+                          const isLateral = roll.toUpperCase().includes('N35')
+                          const digits = roll.slice(-2)
+                          const display = isLateral ? `Le-${digits}` : digits
                           return (
                             <Box
                               key={roll}
-                              component={clickable ? 'button' : 'div'}
-                              type="button"
                               onClick={clickable ? () => onOpenStudent!(studentId!) : undefined}
                               sx={{
-                                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                py: 1.5, px: 1, borderRadius: 2, border: '1px solid',
-                                borderColor: alpha(pillColor, 0.4),
-                                bgcolor: alpha(pillColor, 0.08),
-                                transition: 'all 0.15s ease',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                p: 1,
+                                borderRadius: 2,
                                 cursor: clickable ? 'pointer' : 'default',
-                                fontFamily: 'inherit',
-                                '&:hover': clickable ? {
+                                border: '1px solid',
+                                borderColor: isPresent ? 'success.light' : 'error.light',
+                                bgcolor: isPresent ? 'success.50' : 'error.50',
+                                transition: 'all 0.15s ease',
+                                '&:hover': {
                                   transform: 'translateY(-2px)',
-                                  boxShadow: `0 4px 12px ${alpha(pillColor, 0.2)}`,
-                                  borderColor: pillColor,
-                                  bgcolor: alpha(pillColor, 0.14),
-                                } : {},
+                                  boxShadow: 2,
+                                  borderColor: isPresent ? 'success.main' : 'error.main',
+                                },
                               }}
                             >
-                              <Typography sx={{ fontWeight: 700, fontSize: '0.8rem', color: pillColor, fontFamily: 'monospace', lineHeight: 1.2, textAlign: 'center' }}>
+                              <Typography
+                                variant="h6"
+                                sx={{
+                                  fontWeight: 700,
+                                  color: isPresent ? 'success.main' : 'error.main',
+                                  lineHeight: 1,
+                                }}
+                              >
+                                {display}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  mt: 0.5,
+                                  color: 'text.secondary',
+                                  textAlign: 'center',
+                                  lineHeight: 1.2,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  maxWidth: '100%',
+                                }}
+                              >
                                 {roll}
                               </Typography>
                             </Box>

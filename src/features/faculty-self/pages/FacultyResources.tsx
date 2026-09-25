@@ -140,7 +140,7 @@ const FacultyResources = () => {
     return Array.from(seen.entries()).map(([course_code, subject_name]) => ({ course_code, subject_name }))
   }, [facultyProfile])
 
-  const { data: privateResources = [] } = useFacultyResources('faculty_private')
+  const { data: privateResources = [] } = useFacultyResources('private')
   const { data: sessionHistoryData } = useFacultySessionHistory(10, 0)
   const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
@@ -158,7 +158,7 @@ const FacultyResources = () => {
       if (r && r.id) {
         map.set(r.id, {
           ...r,
-          scope: r.scope || 'faculty_private',
+          scope: r.scope || 'private',
         })
       }
     }
@@ -316,13 +316,13 @@ const FacultyResources = () => {
   }
 
   const handleFileUpload = async () => {
-    if (!selectedFile) return
+    if (!selectedFile || uploadMutation.isPending) return
     const fileName = selectedFile.name
     setUploadProgress(0)
     try {
       await uploadMutation.mutateAsync({
         file: selectedFile,
-        scope: 'faculty_private',
+        scope: 'private',
         subjectCode: uploadSubject || undefined,
         onProgress: setUploadProgress,
       })
@@ -356,6 +356,7 @@ const FacultyResources = () => {
       setSnack({ msg: `Upload failed: ${msg}${status}${traceSuffix}`, severity: 'error' })
     }
   }
+
 
   return (
     <Box
@@ -843,7 +844,7 @@ const FacultyResources = () => {
       {/* ── Upload Modal ────────────────────────────────────────────── */}
       <Dialog
         open={uploadOpen}
-        onClose={() => { if (!uploadMutation.isPending) resetUploadModal() }}
+onClose={() => { if (!uploadMutation.isPending) resetUploadModal() }}
         maxWidth="xs"
         fullWidth
         PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
@@ -852,30 +853,31 @@ const FacultyResources = () => {
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             Upload Resource
           </Typography>
-          <IconButton onClick={resetUploadModal} size="small" disabled={uploadMutation.isPending}>
+<IconButton onClick={resetUploadModal} size="small" disabled={uploadMutation.isPending}>
             <X size={16} />
           </IconButton>
         </Box>
 
         <DialogContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <Box
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => !uploadMutation.isPending && fileInputRef.current?.click()}
             sx={{
               border: '1.5px dashed',
               borderColor: border,
               borderRadius: 2,
               p: 4,
               textAlign: 'center',
-              cursor: 'pointer',
+              cursor: uploadMutation.isPending ? 'default' : 'pointer',
               bgcolor: headerBg,
               transition: 'all 0.15s ease',
-              '&:hover': { borderColor: brandTeal, bgcolor: alpha(brandTeal, 0.03) }
+              '&:hover': uploadMutation.isPending ? {} : { borderColor: brandTeal, bgcolor: alpha(brandTeal, 0.03) }
             }}
           >
             <input
               type="file"
               ref={fileInputRef}
               style={{ display: 'none' }}
+              accept=".pdf,.ppt,.pptx,.doc,.docx,.zip,.rar,.7z"
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) setSelectedFile(e.target.files[0])
               }}
@@ -888,7 +890,7 @@ const FacultyResources = () => {
               {selectedFile ? formatSize(selectedFile.size) : 'Supported: PDF, PPTX, DOCX, ZIP (Max 50MB)'}
             </Typography>
           </Box>
-          <TextField
+<TextField
             select
             size="small"
             label="Subject"
@@ -923,19 +925,20 @@ const FacultyResources = () => {
         </DialogContent>
 
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button onClick={resetUploadModal} disabled={uploadMutation.isPending} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
+<Button onClick={resetUploadModal} disabled={uploadMutation.isPending} color="inherit" sx={{ fontSize: '0.8rem', fontWeight: 500 }}>
             Cancel
           </Button>
           <Button
             variant="contained"
             disabled={!selectedFile || uploadMutation.isPending}
             onClick={handleFileUpload}
-            sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}
+            sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
           >
             {uploadMutation.isPending ? 'Uploading...' : 'Upload File'}
           </Button>
         </DialogActions>
       </Dialog>
+
 
       {/* ── Push to SmartBoard Modal ─────────────────────────────────── */}
       <Dialog

@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import {
   Box, Typography, Card, Chip, alpha, useTheme, IconButton, Tooltip, Avatar,
-  Skeleton, Checkbox, TextField, Button, Dialog, DialogContent, DialogActions,
+  Skeleton, Checkbox, TextField, MenuItem, Button, Dialog, DialogContent, DialogActions,
   Snackbar, Alert
 } from '@mui/material'
 import {
-  Mail, Phone, PhoneCall, Send, X, UserX, CheckCircle2, Sparkles
+  Mail, Phone, PhoneCall, Send, X, UserX, CheckCircle2, Sparkles, Pencil, Calendar
 } from 'lucide-react'
+import { DayPicker } from 'react-day-picker'
+import 'react-day-picker/dist/style.css'
 import { motion } from 'framer-motion'
-import { useFacultySessionHistory, useFacultyStudents, useFacultyProfile } from '../hooks/useFaculty'
+import { useFacultySessionHistory, useFacultyStudents, useFacultyProfile, useFacultyAssignedSections } from '../hooks/useFaculty'
 import type { FacultyStudent, SessionRecord } from '../types'
 import apiClient from '@config/apiClient'
 import { useAuthStore } from '@store/authStore'
@@ -47,6 +49,7 @@ interface AbsenteeEntry {
 interface Followup {
   called: boolean
   remark: string
+  remark_custom?: boolean
 }
 
 interface AbsenceRecord {
@@ -91,6 +94,20 @@ const persistFollowups = (facultyKey: string, dateKey: string, entries: Record<s
 }
 
 type TemplateKey = 'warning' | 'meeting' | 'assignment'
+
+// Preset remark options shown in the per-student remark dropdown. The last
+// option routes to a free-text input; all values are stored in the same
+// existing followup.remark string state (frontend-only persistence).
+const REMARK_OPTIONS = [
+  'Student contacted',
+  'Parent contacted',
+  'Student sick',
+  'Parent informed',
+  'Medical reason',
+  'Personal reason',
+  'No response',
+]
+const REMARK_CUSTOM = 'Custom'
 
 /* ── Zero Layout Shift Skeleton ── */
 const FacultyAbsenteesSkeleton = ({ isDark }: { isDark: boolean }) => {
@@ -144,6 +161,7 @@ const FacultyAbsentees = () => {
   const { data: sessionData, isLoading: sessionsLoading } = useFacultySessionHistory(200, 0)
   const { data: rosterStudents = [], isLoading: studentsLoading } = useFacultyStudents()
   const { data: profile } = useFacultyProfile()
+  const { data: assignedSections = [] } = useFacultyAssignedSections()
 
   const facultyName = profile?.profile?.name || profile?.name || profile?.full_name || 'Faculty'
   const facultyEmail = profile?.profile?.email || profile?.email || ''
@@ -156,8 +174,39 @@ const FacultyAbsentees = () => {
   const [emailBody, setEmailBody] = useState('')
   const [activeTemplate, setActiveTemplate] = useState<TemplateKey | null>(null)
 
-  const dateKey = useMemo(() => todayStr(), [])
+  // Selectable date — the absentee list always reflects the exact selected date
+  // (defaults to today). Picked via the calendar icon next to the filters.
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const dateKey = useMemo(() => {
+    return selectedDate
+      ? selectedDate.toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+      : todayStr()
+  }, [selectedDate])
+  const displayDateStr = useMemo(() => {
+    const d = selectedDate ?? new Date()
+    return d.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })
+  }, [selectedDate])
+
+  // KPI label reacts to the selected date: "ABSENT TODAY" on the current day,
+  // otherwise "ABSENT ON <short date>" for any other picked date.
+  const kpiCaption = useMemo(() => {
+    const chosen = selectedDate ?? new Date()
+    const today = new Date()
+    const isToday =
+      chosen.getFullYear() === today.getFullYear() &&
+      chosen.getMonth() === today.getMonth() &&
+      chosen.getDate() === today.getDate()
+    if (isToday) return 'Absent Today'
+    return `Absent on ${chosen.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
+  }, [selectedDate])
+
   const [followups, setFollowups] = useState<Record<string, Followup>>(() => readFollowups(facultyKey, dateKey))
+
+  // Which student's custom-remark editor is open, if any. Transient on purpose:
+  // it is never persisted, so a saved custom remark renders as static text after
+  // a refresh instead of reopening in edit mode.
+  const [customEditId, setCustomEditId] = useState<string | null>(null)
 
   // Reload persistence when the faculty account or date changes
   useEffect(() => {
@@ -246,6 +295,57 @@ const FacultyAbsentees = () => {
   const calledCount = absentees.filter((a) => followups[a.student_id]?.called).length
   const remarksCount = absentees.filter((a) => (followups[a.student_id]?.remark || '').trim().length > 0).length
 
+  // Called / Not Called filter — derived client-side from the existing followup
+  // state; never duplicates the absentee data.
+  const calledFilterOptions = ['all', 'called', 'not_called'] as const
+  type CalledFilter = (typeof calledFilterOptions)[number]
+  const [calledFilter, setCalledFilter] = useState<CalledFilter>('all')
+
+  // Section filter — same section dropdown data + selection logic as Faculty My
+  // Students: prefer the faculty's assigned sections, fall back to the sections
+  // present in the roster.
+  const [filterSection, setFilterSection] = useState('all')
+
+  // Reset the section filter to "all" when switching faculty accounts — same
+  // reset behaviour as Faculty My Students.
+  const prevUidRef = useRef(user?.uid)
+  useEffect(() => {
+    if (prevUidRef.current !== user?.uid) {
+      prevUidRef.current = user?.uid
+      queueMicrotask(() => {
+        setFilterSection('all')
+      })
+    }
+  })
+
+  const sections = useMemo(() => {
+    return assignedSections.length > 0
+      ? assignedSections
+      : [...new Set(rosterStudents.map((c) => c.section_id).filter(Boolean))].sort()
+  }, [assignedSections, rosterStudents])
+
+  // Absentee counts per section (for the dropdown labels) — derived from the
+  // existing aggregated absentee data, never roster/total-student counts.
+  const sectionCounts = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const a of absentees) {
+      const sec = a.section_id || 'Unknown'
+      map.set(sec, (map.get(sec) || 0) + 1)
+    }
+    return map
+  }, [absentees])
+
+  const filteredAbsentees = useMemo<AbsenteeEntry[]>(() => {
+    return absentees.filter((a) => {
+      if (filterSection !== 'all' && a.section_id !== filterSection) return false
+      if (calledFilter !== 'all') {
+        const wanted = calledFilter === 'called'
+        if (Boolean(followups[a.student_id]?.called) !== wanted) return false
+      }
+      return true
+    })
+  }, [absentees, filterSection, calledFilter, followups])
+
   const summariesPending = attendanceResults.length > 0 && attendanceResults.some((r) => r.isPending)
   const isLoading = sessionsLoading || summariesPending || (studentsLoading && todaySessions.length > 0)
 
@@ -321,10 +421,10 @@ const FacultyAbsentees = () => {
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, justifyContent: 'space-between', alignItems: 'center' }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Today's Absentees
+            Absentees
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 400 }}>
-            Students marked absent across today's conducted sessions, with follow-up and remark tracking.
+            Students marked absent across the selected date's conducted sessions, with follow-up and remark tracking.
           </Typography>
         </Box>
 
@@ -348,7 +448,7 @@ const FacultyAbsentees = () => {
             </Box>
             <Box>
               <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
-                Absent Today
+                {kpiCaption}
               </Typography>
               <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', lineHeight: 1.1 }}>
                 {absentees.length}
@@ -418,42 +518,139 @@ const FacultyAbsentees = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#ef4444' }} />
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              Absent Students ({absentees.length})
+              Absent Students ({filteredAbsentees.length})
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {todaySessions.length > 0 && (
-              <Chip
-                label={`${todaySessions.length} session${todaySessions.length !== 1 ? 's' : ''} today`}
-                size="small"
-                sx={{ height: 20, fontSize: '0.66rem', fontWeight: 700, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none' }}
-              />
-            )}
-            <Chip
-              label={new Date().toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <TextField
+              select
               size="small"
-              sx={{ height: 20, fontSize: '0.66rem', fontWeight: 700, bgcolor: isDark ? alpha('#fff', 0.06) : '#f1f5f9', border: 'none' }}
-            />
+              value={filterSection}
+              onChange={(e) => setFilterSection(e.target.value)}
+              sx={{ minWidth: { xs: '100%', sm: 180 }, maxWidth: { xs: '100%', sm: 220 }, bgcolor: isDark ? alpha('#fff', 0.03) : '#ffffff' }}
+              slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}
+            >
+              <MenuItem value="all">
+                All Sections {absentees.length > 0 ? `(${absentees.length})` : ''}
+              </MenuItem>
+              {sections.map((s) => {
+                const count = sectionCounts.get(s)
+                return (
+                  <MenuItem key={s} value={s}>
+                    {formatSectionLabel(s)} {count !== undefined ? `(${count})` : ''}
+                  </MenuItem>
+                )
+              })}
+            </TextField>
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.5,
+                p: 0.25,
+                borderRadius: 8,
+                bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+                border: '1px solid',
+                borderColor: border,
+                flexWrap: { xs: 'wrap', sm: 'nowrap' },
+              }}
+            >
+              {calledFilterOptions.map((opt) => {
+                const active = calledFilter === opt
+                const isCalledTint = opt === 'called'
+                const isNotCalledTint = opt === 'not_called'
+                const tintColor = isCalledTint ? '#10b981' : isNotCalledTint ? '#ef4444' : brandTeal
+                return (
+                  <Box
+                    key={opt}
+                    component="button"
+                    onClick={() => setCalledFilter(opt)}
+                    sx={{
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      px: 1.1,
+                      py: 0.55,
+                      borderRadius: 6,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      textTransform: 'capitalize',
+                      whiteSpace: 'nowrap',
+                      transition: 'all 0.15s ease',
+                      bgcolor: active ? tintColor : 'transparent',
+                      color: active ? '#fff' : 'text.secondary',
+                      '&:hover': { bgcolor: active ? tintColor : alpha(tintColor, 0.12), color: active ? '#fff' : tintColor },
+                    }}
+                  >
+                    {opt === 'not_called' ? 'Not Called' : opt}
+                  </Box>
+                )
+              })}
+            </Box>
+            <Tooltip title="Select date" arrow placement="top">
+              <Box
+                component="button"
+                onClick={() => setDatePickerOpen(true)}
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  height: 20,
+                  px: 1,
+                  borderRadius: 20,
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'text.secondary',
+                  bgcolor: isDark ? alpha('#fff', 0.06) : '#f1f5f9',
+                  transition: 'all 0.15s ease',
+                  '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.12) },
+                }}
+              >
+                <Calendar size={11} />
+                {displayDateStr}
+              </Box>
+            </Tooltip>
           </Box>
         </Box>
 
-        {absentees.length === 0 ? (
+        {filteredAbsentees.length === 0 ? (
           <Box sx={{ py: 8, textAlign: 'center', px: 3 }}>
             <Box sx={{ p: 2, borderRadius: 3, bgcolor: alpha('#10b981', 0.1), display: 'inline-flex', mb: 1.5 }}>
               <CheckCircle2 size={32} color="#10b981" strokeWidth={1.6} />
             </Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              {todaySessions.length > 0 ? 'No absentees recorded today!' : 'No sessions conducted today'}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360, mx: 'auto' }}>
-              {todaySessions.length > 0
-                ? 'All students were marked present across today’s sessions.'
-                : 'Absentees will automatically appear here once attendance sessions are held today.'}
-            </Typography>
+            {absentees.length === 0 || (filterSection !== 'all' && !absentees.some((a) => a.section_id === filterSection)) ? (
+              <>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  {filterSection !== 'all'
+                    ? `No absentees in ${formatSectionLabel(filterSection)}`
+                    : todaySessions.length > 0 ? 'No absentees recorded on this date' : 'No sessions conducted on this date'}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360, mx: 'auto' }}>
+                  {filterSection !== 'all'
+                    ? `None of this date's absentees belong to ${formatSectionLabel(filterSection)}. Try All Sections or another section.`
+                    : todaySessions.length > 0
+                      ? 'All students were marked present across the selected date’s sessions.'
+                      : 'Absentees will automatically appear here once attendance sessions are held on the selected date.'}
+                </Typography>
+              </>
+            ) : (
+              <>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  No {calledFilter === 'called' ? 'called' : 'not called'} students
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 360, mx: 'auto' }}>
+                  {calledFilter === 'called'
+                    ? 'No absentee has the “Called” mark yet. Use the checkbox on each student to mark them as contacted.'
+                    : 'Every absentee is currently marked as called. Clear the checkbox on a student to move them here.'}
+                </Typography>
+              </>
+            )}
           </Box>
         ) : (
           <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            {absentees.map((a) => {
+            {filteredAbsentees.map((a) => {
               const fup = followups[a.student_id] || { called: false, remark: '' }
               const phone = a.phone || a.father_phone || ''
               return (
@@ -594,23 +791,194 @@ const FacultyAbsentees = () => {
                   </Box>
 
                   {/* Remarks */}
-                  <TextField
-                    size="small"
-                    fullWidth
-                    placeholder="Add a remark (e.g. Parent contacted, Student sick)…"
-                    value={fup.remark}
-                    onChange={(e) => updateFollowup(a.student_id, { remark: e.target.value })}
-                    InputProps={{
-                      startAdornment: <Sparkles size={13} style={{ marginRight: 8, opacity: 0.5, color: '#f59e0b' }} />,
-                      sx: { borderRadius: 1.5, fontSize: '0.78rem', mt: 1.25 },
-                    }}
-                  />
+                  {(() => {
+                    const isPreset = REMARK_OPTIONS.includes(fup.remark)
+                    // A custom remark is any non-preset remark text. It is always
+                    // persisted with the student's followup, but the editable input is
+                    // only shown while the user is actively editing it (customEditId,
+                    // transient). Otherwise a saved custom remark renders as static text.
+                    const isCustom = !isPreset && fup.remark.trim().length > 0
+                    const isEditingCustom = customEditId === a.student_id
+                    if (isEditingCustom) {
+                      return (
+                        <Box sx={{ mt: 1.25 }}>
+                          <TextField
+                            size="small"
+                            fullWidth
+                            autoFocus
+                            placeholder="Type a custom remark…"
+                            value={fup.remark}
+                            onChange={(e) => updateFollowup(a.student_id, { remark_custom: true, remark: e.target.value })}
+                            onBlur={(e) => {
+                              // Left empty -> give up custom mode and fall back to the
+                              // preset dropdown; non-empty -> commit and show as static
+                              // text until Custom is chosen again.
+                              setCustomEditId(null)
+                              if (!e.target.value.trim()) {
+                                updateFollowup(a.student_id, { remark_custom: false, remark: '' })
+                              }
+                            }}
+                            slotProps={{
+                              input: {
+                                sx: { borderRadius: 1.5, fontSize: '0.78rem' },
+                                startAdornment: <Sparkles size={13} style={{ marginRight: 8, opacity: 0.5, color: '#f59e0b' }} />,
+                              },
+                            }}
+                          />
+                        </Box>
+                      )
+                    }
+                    if (isCustom) {
+                      return (
+                        <Box sx={{ mt: 1.25 }}>
+                          <Box
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setCustomEditId(a.student_id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                setCustomEditId(a.student_id)
+                              }
+                            }}
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 1,
+                              cursor: 'pointer',
+                              borderRadius: 1.5,
+                              fontSize: '0.78rem',
+                              px: 1.4,
+                              py: 1.1,
+                              bgcolor: alpha('#f59e0b', 0.08),
+                              border: `1px solid ${alpha('#f59e0b', 0.25)}`,
+                              color: 'text.primary',
+                              '&:hover': { bgcolor: alpha('#f59e0b', 0.15), borderColor: alpha('#f59e0b', 0.4) },
+                            }}
+                          >
+                            <Sparkles size={13} style={{ marginRight: 2, opacity: 0.5, color: '#f59e0b', flexShrink: 0 }} />
+                            <Typography variant="body2" sx={{ fontSize: '0.78rem', flex: 1, wordBreak: 'break-word' }}>
+                              {fup.remark}
+                            </Typography>
+                            <Pencil size={12} style={{ flexShrink: 0, opacity: 0.45 }} />
+                          </Box>
+                        </Box>
+                      )
+                    }
+                    return (
+                      <Box sx={{ mt: 1.25 }}>
+                        <TextField
+                          select
+                          size="small"
+                          fullWidth
+                          value={isPreset ? fup.remark : ''}
+                          onChange={(e) => {
+                            const v = e.target.value
+                            if (v === REMARK_CUSTOM) {
+                              setCustomEditId(a.student_id)
+                              updateFollowup(a.student_id, { remark_custom: true, remark: '' })
+                            } else {
+                              setCustomEditId(null)
+                              updateFollowup(a.student_id, { remark_custom: false, remark: v })
+                            }
+                          }}
+                          slotProps={{
+                            select: { displayEmpty: true },
+                            input: {
+                              sx: { borderRadius: 1.5, fontSize: '0.78rem' },
+                              startAdornment: <Sparkles size={13} style={{ marginRight: 8, opacity: 0.5, color: '#f59e0b' }} />,
+                            },
+                          }}
+                        >
+                          <MenuItem value="" disabled>
+                            Select remark…
+                          </MenuItem>
+                          {REMARK_OPTIONS.map((opt) => (
+                            <MenuItem key={opt} value={opt} sx={{ fontSize: '0.82rem' }}>
+                              {opt}
+                            </MenuItem>
+                          ))}
+                          <MenuItem value={REMARK_CUSTOM} sx={{ fontSize: '0.82rem' }}>
+                            Custom
+                          </MenuItem>
+                        </TextField>
+                      </Box>
+                    )
+                  })()}
                 </Card>
               )
             })}
           </Box>
         )}
       </Card>
+
+      {/* ── "Select Date" calendar dialog ──────────────────────────── */}
+      <Dialog
+        open={datePickerOpen}
+        onClose={() => setDatePickerOpen(false)}
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            borderRadius: 2.5,
+            border: '1px solid',
+            borderColor: border,
+            bgcolor: isDark ? '#121212' : '#ffffff',
+            overflow: 'hidden',
+          },
+        }}
+      >
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Calendar size={15} color={brandTeal} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              Select Date
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setDatePickerOpen(false)}>
+            <X size={16} />
+          </IconButton>
+        </Box>
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            '& .rdp': {
+              '--rdp-accent-color': brandTeal,
+              '--rdp-background-color': 'transparent',
+              margin: 0,
+            },
+            '& .rdp-button': { border: 'none !important', outline: 'none !important' },
+          }}
+        >
+          <DayPicker
+            mode="single"
+            selected={selectedDate ?? undefined}
+            onSelect={(d) => {
+              if (d) {
+                setSelectedDate(d)
+                setDatePickerOpen(false)
+              }
+            }}
+            disabled={{ after: new Date() }}
+            defaultMonth={selectedDate ?? new Date()}
+          />
+        </Box>
+        <Box sx={{ px: 2, pb: 0.5, display: 'flex', justifyContent: 'center' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+            Absentees shown for the selected date only.
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1px solid', borderColor: border }}>
+          <Button
+            size="small"
+            onClick={() => setDatePickerOpen(false)}
+            sx={{ borderRadius: 2, fontWeight: 600, textTransform: 'none', color: brandTeal }}
+          >
+            Done
+          </Button>
+        </Box>
+      </Dialog>
 
       {/* ── Direct Mail Dialog ───────────────────────────────────────── */}
       <Dialog

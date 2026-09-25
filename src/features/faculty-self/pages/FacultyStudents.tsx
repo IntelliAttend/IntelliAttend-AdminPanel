@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { useSearchParams, useLocation } from 'react-router-dom'
 import {
   Box, Typography, Card, TextField, MenuItem, Chip, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TablePagination, InputAdornment, Skeleton,
@@ -117,8 +118,15 @@ const FacultyStudents = () => {
 
   const user = useAuthStore((s) => s.user)
 
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const querySection = useMemo(() => {
+    return searchParams.get('section') || (location.state as { section?: string })?.section || 'all'
+  }, [searchParams, location.state])
+
   const [search, setSearch] = useState('')
-  const [filterSection, setFilterSection] = useState('all')
+  const [filterSection, setFilterSection] = useState(querySection)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [mailStudent, setMailStudent] = useState<FacultyStudent | null>(null)
@@ -127,6 +135,14 @@ const FacultyStudents = () => {
   const [emailSubject, setEmailSubject] = useState('')
   const [emailBody, setEmailBody] = useState('')
   const [activeTemplate, setActiveTemplate] = useState<string | null>(null)
+
+  useEffect(() => {
+    const s = searchParams.get('section') || (location.state as { section?: string })?.section
+    if (s && s !== filterSection) {
+      setFilterSection(s)
+      setPage(0)
+    }
+  }, [searchParams, location.state])
 
   // Reset filter and pagination when switching faculty accounts
   const prevUidRef = useRef(user?.uid)
@@ -220,7 +236,12 @@ const FacultyStudents = () => {
     const uniqueList: FacultyStudent[] = []
 
     for (const s of students) {
-      if (filterSection !== 'all' && s.section_id !== filterSection) continue
+      if (filterSection !== 'all') {
+        const matchesSection =
+          s.section_id === filterSection ||
+          String(s.section_id || '').trim().toLowerCase() === filterSection.trim().toLowerCase()
+        if (!matchesSection) continue
+      }
       if (search) {
         const q = search.toLowerCase()
         const matches =
@@ -266,6 +287,11 @@ const FacultyStudents = () => {
     setSearch('')
     setFilterSection('all')
     setPage(0)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('section')
+      return next
+    }, { replace: true })
   }
 
   return (
@@ -461,8 +487,21 @@ const FacultyStudents = () => {
           <TextField
             select
             size="small"
-            value={filterSection}
-            onChange={(e) => { setFilterSection(e.target.value); setPage(0) }}
+            value={sections.find((s) => s.toLowerCase() === filterSection.toLowerCase()) || filterSection}
+            onChange={(e) => {
+              const val = e.target.value
+              setFilterSection(val)
+              setPage(0)
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev)
+                if (val === 'all') {
+                  next.delete('section')
+                } else {
+                  next.set('section', val)
+                }
+                return next
+              }, { replace: true })
+            }}
             sx={{ minWidth: { xs: '100%', sm: 180 } }}
             slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}
           >
@@ -477,6 +516,11 @@ const FacultyStudents = () => {
                 </MenuItem>
               )
             })}
+            {filterSection !== 'all' && !sections.some((s) => s.toLowerCase() === filterSection.toLowerCase()) && (
+              <MenuItem key={filterSection} value={filterSection}>
+                {formatSectionLabel(filterSection)}
+              </MenuItem>
+            )}
           </TextField>
 
           {isFiltered && (
