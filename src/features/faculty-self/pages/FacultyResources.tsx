@@ -140,7 +140,7 @@ const FacultyResources = () => {
     return Array.from(seen.entries()).map(([course_code, subject_name]) => ({ course_code, subject_name }))
   }, [facultyProfile])
 
-  const { data: privateResources = [] } = useFacultyResources('private')
+  const { data: privateResources = [] } = useFacultyResources('faculty_private')
   const { data: sessionHistoryData } = useFacultySessionHistory(10, 0)
   const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
@@ -158,7 +158,7 @@ const FacultyResources = () => {
       if (r && r.id) {
         map.set(r.id, {
           ...r,
-          scope: r.scope || 'private',
+          scope: r.scope || 'faculty_private',
         })
       }
     }
@@ -322,7 +322,7 @@ const FacultyResources = () => {
     try {
       await uploadMutation.mutateAsync({
         file: selectedFile,
-        scope: 'private',
+        scope: 'faculty_private',
         subjectCode: uploadSubject || undefined,
         onProgress: setUploadProgress,
       })
