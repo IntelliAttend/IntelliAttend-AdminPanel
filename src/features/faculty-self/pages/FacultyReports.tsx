@@ -173,14 +173,14 @@ const FacultyReports: React.FC = () => {
     queryKey: ['faculty', 'report', 'sections'],
     queryFn: async () => {
       const { data } = await apiClient.get<
-        { course_code: string; section_id: string; section_name: string }[]
+        { course_code: string; section_id: string; section_name: string; student_count?: number }[]
       >('/api/v1/faculty/reports/sections')
       return (data || []).map((s) => ({
         id: s.section_id,
         name: s.section_name,
         academic_year: '',
         semester: '',
-        student_count: 0,
+        student_count: s.student_count || 0,
       }))
     },
   })
@@ -523,8 +523,8 @@ const FacultyReports: React.FC = () => {
     setInlinePdfUrl('')
     try {
       // Fetch daily-summary for each selected date and merge
-      if (allSelectedDates.length > 30) {
-        setError('Maximum 30 dates allowed for summary reports.')
+      if (allSelectedDates.length > 90) {
+        setError('Maximum 90 dates allowed for summary reports.')
         setLoadingPreview(false)
         return
       }
@@ -609,8 +609,9 @@ const FacultyReports: React.FC = () => {
 
     for (const day of individualSummaries) {
       const filtered = day.sections.filter((s) => selectedSections.includes(s.section_id))
-      const dayPresent = filtered.reduce((s, x) => s + x.present, 0)
-      const dayTotal = filtered.reduce((s, x) => s + x.total_students, 0)
+      const recorded = filtered.filter((s) => s.recorded !== false)
+      const dayPresent = recorded.reduce((s, x) => s + x.present, 0)
+      const dayTotal = recorded.reduce((s, x) => s + x.total_students, 0)
       grandPresent += dayPresent
       grandTotal += dayTotal
 
@@ -629,7 +630,8 @@ const FacultyReports: React.FC = () => {
       lines.push('')
     }
 
-    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal / individualSummaries.length) * 100).toFixed(1) : '0'
+    // Overall = sum(present) / sum(enrolled) across recorded days (matches the PDF summary header).
+    const avgPct = grandTotal > 0 ? ((grandPresent / grandTotal) * 100).toFixed(1) : '0'
     lines.push(`*Overall Average: ${avgPct}% (across ${individualSummaries.length} days)*`)
     return lines.join('\n')
   }
@@ -647,15 +649,22 @@ const FacultyReports: React.FC = () => {
   }, [dailySummary, selectedSections])
 
   const filteredTotal = useMemo(() => {
-    // Only count sections where attendance was actually recorded
-    const recordedSections = filteredSections.filter((s) => s.recorded !== false)
-    const present = recordedSections.reduce((s, x) => s + x.present, 0)
-    const total = recordedSections.reduce((s, x) => s + x.total_students, 0)
+    // Aggregate across the selected days, counting only sections with recorded
+    // attendance so unrecorded days never dilute the rate. Matches the PDF
+    // summary's grandOverallPct: sum(present) / sum(enrolled) over the days.
+    let present = 0
+    let total = 0
+    for (const day of individualSummaries) {
+      const recorded = day.sections.filter(
+        (s) => selectedSections.includes(s.section_id) && s.recorded !== false,
+      )
+      present += recorded.reduce((s, x) => s + x.present, 0)
+      total += recorded.reduce((s, x) => s + x.total_students, 0)
+    }
     const days = Math.max(individualSummaries.length, 1)
-    // Average daily attendance rate
-    const pct = total > 0 ? ((present / total / days) * 100).toFixed(1) : '0'
+    const pct = total > 0 ? ((present / total) * 100).toFixed(1) : '0'
     return { present, total, pct, days }
-  }, [filteredSections, individualSummaries.length])
+  }, [individualSummaries, selectedSections])
 
   const formatDateDisplay = (d: string) => {
     return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -1051,7 +1060,7 @@ const FacultyReports: React.FC = () => {
                         <Typography variant="caption" sx={{ color: brandTeal, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.6rem' }}>Aggregate</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem', mt: 0.1 }}>
                           {filteredTotal.days > 1
-                            ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day of ${filteredTotal.total}`
+                            ? `Avg ${Math.round(filteredTotal.present / filteredTotal.days)}/day · ${filteredTotal.total} enrolled-days`
                             : `${filteredTotal.present} of ${filteredTotal.total} Present`
                           }
                         </Typography>

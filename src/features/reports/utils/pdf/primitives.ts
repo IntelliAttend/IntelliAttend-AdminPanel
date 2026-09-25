@@ -197,9 +197,9 @@ export function drawPageHeader(doc: jsPDF, opts: HeaderOptions): number {
     // Band A — institutional identity, centered across the full header width.
     // No logos on this band, so nothing can ever collide with the heading.
     const bandARows: HeaderRow[] = [
-      { text: INSTITUTION_NAME, size: 11, bold: true, color: BRAND_NAVY, maxWidth, align: 'center', step: 4.2, after: 0.6 },
-      { text: INSTITUTION_SUBTITLE, size: 7, bold: false, color: TEXT_SECONDARY, maxWidth, align: 'center', step: 3, after: 0.6 },
-      { text: INSTITUTION_ACCREDITATION, size: 7.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 2.6, after: 2.8 },
+      { text: INSTITUTION_NAME, size: 11, bold: true, color: BRAND_NAVY, maxWidth, align: 'center', step: 4.6, after: 0.6 },
+      { text: INSTITUTION_SUBTITLE, size: 7, bold: false, color: TEXT_SECONDARY, maxWidth, align: 'center', step: 3.4, after: 0.8 },
+      { text: INSTITUTION_ACCREDITATION, size: 7.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 3.4, after: 2.8 },
     ]
     const bandABottom = drawHeaderRows(doc, bandARows, textCenter, topY)
 
