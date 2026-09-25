@@ -107,8 +107,15 @@ export async function generateMultiSectionExcel(
   wb.modified = new Date()
   wb.lastModifiedBy = 'IntelliAttend System'
 
+  // Unify the date columns across all sheets so every section in the workbook
+  // shares the same header layout. Students show "-" on dates their section had
+  // no session, so a cross-section comparison stays column-aligned.
+  const allDates = Array.from(
+    new Set(sectionsData.flatMap((s) => s.dates)),
+  ).sort()
+
   for (const sec of sectionsData) {
-    await generateStyledExcel(sec, studentFilter, { workbook: wb, download: false })
+    await generateStyledExcel({ ...sec, dates: allDates }, studentFilter, { workbook: wb, download: false })
   }
 
   const buffer = await wb.xlsx.writeBuffer()
@@ -145,8 +152,11 @@ export async function generateStyledExcel(
     pageSetup: {
       orientation: 'landscape',
       paperSize: 9, // A4
-      fitToPage: true,
-      fitToWidth: 1,
+      // Print at native 100% scale — do NOT squeeze the roster × date matrix
+      // onto a single page (fitToWidth+fitToHeight both 1 shrank 70×12 sheets
+      // to ~30-40%, making them unreadable). Wide sheets flow across pages and
+      // the title/header rows repeat via printTitleRows below.
+      fitToPage: false,
       margins: { left: 0.5, right: 0.5, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 },
     },
     headerFooter: {
@@ -154,6 +164,9 @@ export async function generateStyledExcel(
       oddFooter: `&L&"Calibri,Regular"&8Powered by IntelliAttend  •  Smart Campus Platform&C&"Calibri,Regular"&8Page &P of &N&R&"Calibri,Regular"&8CONFIDENTIAL — OFFICIAL ACADEMIC RECORD`,
     },
   })
+  // Repeat the institutional header (rows 1–6) on every printed page so wide
+  // multi-date sheets stay navigable when they span multiple pages.
+  ws.pageSetup.printTitlesRow = '1:6'
 
   const filterLbl = filterLabel(studentFilter)
   const dateRange =

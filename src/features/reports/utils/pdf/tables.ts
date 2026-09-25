@@ -214,11 +214,19 @@ export function drawCompactSectionTable(
 // ─── DAY TOTAL ROW (For Multi-Date Reports) ──────────────────────────────────
 export function drawDayTotal(
   doc: jsPDF,
-  dayData: { total_students: number; total_present: number; total_absent: number; overall_percentage: number },
+  dayData: {
+    total_students: number
+    total_present: number
+    total_absent: number
+    overall_percentage: number
+    sections?: { sessions_count: number }[]
+  },
   y: number,
 ): number {
   const pw = doc.internal.pageSize.getWidth()
   const contentW = pw - MARGIN.left - MARGIN.right
+
+  const anyRecorded = (dayData.sections || []).some((s) => s.sessions_count > 0)
 
   doc.setFillColor(241, 245, 249) // Slate 100
   doc.setDrawColor(...BORDER_COLOR)
@@ -230,10 +238,21 @@ export function drawDayTotal(
   doc.setTextColor(...BRAND_NAVY)
   doc.text('Day Subtotal Aggregate', MARGIN.left + 4, y + 4.3)
 
+  const right = pw - MARGIN.right - 4
+
+  if (!anyRecorded) {
+    // No attendance was submitted for this date — never imply "all absent" or
+    // "0%" on a day that was simply not recorded.
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(7.5)
+    doc.setTextColor(...TEXT_MUTED)
+    doc.text('Attendance Not Recorded', right, y + 4.3, { align: 'right' })
+    return y + 9.5
+  }
+
   const pct = dayData.overall_percentage
   const pctCol = getPctColor(pct)
 
-  const right = pw - MARGIN.right - 4
   doc.text(`${pct.toFixed(1)}%`, right, y + 4.3, { align: 'right' })
   doc.setTextColor(...pctCol)
 
