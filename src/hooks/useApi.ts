@@ -215,12 +215,16 @@ export const useFaculty = (limit = 100, offset = 0) =>
     staleTime: 120_000,
   });
 
-export const useSessions = (limit = 50, offset = 0) =>
+export const useSessions = (
+  limit = 50,
+  offset = 0,
+  filters?: { section_id?: string; date_from?: string; date_to?: string },
+) =>
   useQuery<SessionRecord[]>({
-    queryKey: ['admin', 'sessions', limit, offset],
+    queryKey: ['admin', 'sessions', limit, offset, filters],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/sessions', {
-        params: { limit, offset },
+        params: { limit, offset, ...(filters ?? {}) },
       });
       const rows = data?.sessions ?? data;
       return Array.isArray(rows) ? rows : [];
