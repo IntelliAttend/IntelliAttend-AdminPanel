@@ -27,7 +27,7 @@ export const Sessions: React.FC = () => {
   })
   const [dateTo, setDateTo] = useState<string>(() => new Date().toISOString().slice(0, 10))
   const { data: sessions, isLoading, isFetching, error } = useSessions(
-    500,
+    10000,
     0,
     { date_from: dateFrom, date_to: dateTo },
   )
