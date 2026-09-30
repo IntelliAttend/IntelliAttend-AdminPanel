@@ -12,8 +12,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
-import { useDashboardStats, useSessions, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
-import type { SessionRecord } from '../hooks/useApi'
+import { useDashboardStats, useDayView, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
+import type { SessionRecord, SectionDayOverview } from '../hooks/useApi'
 import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
@@ -143,14 +143,11 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate()
 
   const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats()
-  const { data: allSessions, isLoading: sessionsLoading } = useSessions(200)
   const { data: sections } = useSections()
   const { data: attendanceTrends } = useAttendanceTrends(7)
   const { data: allFaculty } = useFaculty(200)
   const { slots: slotDefinitions } = useSlotDefinitions()
   const user = useAuthStore((s) => s.user)
-
-  const isLoading = statsLoading || sessionsLoading
 
   const facultyMap = useMemo(() => {
     if (!allFaculty) return new Map<string, string>()
@@ -180,7 +177,33 @@ const Dashboard: React.FC = () => {
   const [viewDate, setViewDate] = useState<string | null>(null)
   const [dateDialogOpen, setDateDialogOpen] = useState(false)
   const [dateDraft, setDateDraft] = useState<Date | undefined>(undefined)
+
   const effectiveDate = viewDate ?? toISTDate(new Date())
+  const priorDate = useMemo(
+    () => toISTDate(new Date(new Date(`${effectiveDate}T00:00:00`).getTime() - 86400000)),
+    [effectiveDate]
+  )
+  const { data: dayView, isLoading: dayViewLoading } = useDayView(effectiveDate)
+  const { data: priorDayView, isLoading: priorDayViewLoading } = useDayView(priorDate)
+
+  const isLoading = statsLoading || dayViewLoading || priorDayViewLoading
+
+  // Server-computed, date-scoped sessions for the viewed date AND the day before
+  // (keeps the Today/Yesterday pillars). This is the fix for the old behaviour
+  // that fetched only the newest 200 sessions and bucketed them client-side —
+  // any date (July/Aug backfill, Sep 22, etc.) now shows its COMPLETE data.
+  const allSessions = useMemo<SessionRecord[]>(
+    () => [...(priorDayView?.sessions ?? []), ...(dayView?.sessions ?? [])],
+    [dayView, priorDayView]
+  )
+
+  // Authoritative server-computed per-section day overview (the shared engine).
+  const daySectionsById = useMemo(() => {
+    const map = new Map<string, SectionDayOverview>()
+    for (const s of dayView?.sections ?? []) map.set(s.section_id, s)
+    return map
+  }, [dayView])
+
   const activeSectionIds = useMemo(
     () => (lockedSectionIds.length > 0 ? lockedSectionIds : hoveredSectionId ? [hoveredSectionId] : []),
     [lockedSectionIds, hoveredSectionId]
@@ -353,25 +376,6 @@ const Dashboard: React.FC = () => {
     return map
   }, [dateConductedSessions, periodOptions])
 
-  // Most recent session on the viewed date per section that actually has
-  // attendance recorded (present + absent > 0). The "All" view shows a
-  // section's attendance as long as ANY period on that date recorded it — a
-  // later period with an empty attendance sheet must not mask an earlier
-  // period's record (NA is only shown when no period for that section has
-  // recorded attendance on the viewed date).
-  const latestRecordedBySection = useMemo(() => {
-    const map = new Map<string, SessionRecord>()
-    const tsOf = (s: SessionRecord) => new Date(s.started_at || s.created_at || 0).getTime() || 0
-    for (const s of dateConductedSessions ?? []) {
-      const sid = s.section_id || ''
-      if (!sid) continue
-      if ((s.present_count ?? 0) + (s.absent_count ?? 0) <= 0) continue
-      const existing = map.get(sid)
-      if (!existing || tsOf(s) >= tsOf(existing)) map.set(sid, s)
-    }
-    return map
-  }, [dateConductedSessions])
-
   const completedBySection = useMemo(() => {
     const map = new Map<string, typeof completedSessions>()
     for (const s of completedSessions) {
@@ -396,13 +400,6 @@ const Dashboard: React.FC = () => {
     }
     return { active: activeSessions, completed: completedSessions, other: otherSessions }
   }, [activeSectionIds, activeBySection, completedBySection, activeSessions, completedSessions, otherSessions])
-
-  // Calendar day before the viewed date (used for the Sessions panel's
-  // Yesterday bucket when no specific date override is active).
-  const priorDate = useMemo(
-    () => toISTDate(new Date(new Date(`${effectiveDate}T00:00:00`).getTime() - 86400000)),
-    [effectiveDate]
-  )
 
   // Sessions panel: bucket the currently displayed sessions by their actual
   // date (IST convention). Default view keeps "Today" and "Yesterday" exactly
@@ -643,10 +640,10 @@ const Dashboard: React.FC = () => {
     day: 'numeric'
   })
 
-  // Sessions for the viewed date from the SAME ['admin','sessions',...] query the
-  // Sessions panel uses — keeps the "X sessions today" badge, the "Conducted /
-  // Total" pill and the date-scoped list in sync.
-  const todaySessionCount = focusBucket.live.length + focusBucket.done.length
+  // Sessions on the viewed date, from the server-computed day-view — keeps the
+  // "X sessions today" badge, the "Conducted / Total" pill and the date-scoped
+  // list in sync with the authoritative engine data.
+  const todaySessionCount = dayView?.counts?.total ?? 0
 
   return (
     <Box
@@ -885,13 +882,13 @@ const Dashboard: React.FC = () => {
                             showAttendance = totalStudents > 0
                           }
                         } else {
-                          const latestSession = latestRecordedBySection.get(section.id)
-                          if (latestSession) {
-                            const present = latestSession.present_count ?? 0
-                            const absent = latestSession.absent_count ?? 0
-                            totalPresent = present
-                            totalStudents = present + absent
-                            showAttendance = totalStudents > 0
+                          // Authoritative server-computed per-section day
+                          // aggregate from the shared AttendanceViewEngine.
+                          const overview = daySectionsById.get(section.id)
+                          if (overview?.recorded && overview.total_students > 0) {
+                            totalPresent = overview.present
+                            totalStudents = overview.total_students
+                            showAttendance = true
                           }
                         }
                         const attendancePct = totalStudents > 0 ? Math.round((totalPresent / totalStudents) * 100) : 0
@@ -990,9 +987,9 @@ const Dashboard: React.FC = () => {
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {(focusBucket.live.length + focusBucket.done.length) > 0 && (
+              {(dayView?.counts?.total ?? 0) > 0 && (
                 <Chip
-                  label={`${focusBucket.live.length + focusBucket.done.length} Conducted / ${focusBucket.live.length + focusBucket.done.length} Total Sessions`}
+                  label={`${dayView?.counts?.conducted ?? 0} Conducted / ${dayView?.counts?.total ?? 0} Total Sessions`}
                   size="small"
                   sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#10b981', 0.12), color: '#10b981', border: 'none' }}
                 />
@@ -1029,7 +1026,7 @@ const Dashboard: React.FC = () => {
           )}
 
           <Box ref={sessionsListRef} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
-            {sessionsLoading ? (
+            {dayViewLoading ? (
               <Stack spacing={1.25}>
                 {[1, 2, 3].map((i) => (
                   <Box key={i} sx={{ p: 1.5, borderRadius: 2, bgcolor: isDark ? '#18181b' : '#fafafa', border: '1px solid', borderColor: border }}>

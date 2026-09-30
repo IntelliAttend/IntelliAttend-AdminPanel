@@ -131,6 +131,38 @@ export interface DashboardStats {
   defaulters_count: number;
 }
 
+export interface SectionDayOverview {
+  section_id: string;
+  section_name: string;
+  total_students: number;
+  present: number;
+  absent: number;
+  percentage: number;
+  recorded: boolean;
+  sessions_count: number;
+}
+
+export interface DayViewSession extends SessionRecord {
+  conducted: boolean;
+}
+
+export interface DayViewCounts {
+  total: number;
+  conducted: number;
+  active: number;
+}
+
+export interface DayViewResponse {
+  date: string;
+  sections: SectionDayOverview[];
+  sessions: DayViewSession[];
+  counts: DayViewCounts;
+}
+
+export interface DayViewSectionMap {
+  [sectionId: string]: SectionDayOverview;
+}
+
 export interface TimetableSlot {
   id: string;
   course_code: string;
@@ -319,6 +351,23 @@ export const useAttendanceTrends = (days = 30) =>
       return assertArray<AttendanceTrend>(data, 'src/hooks/useApi.ts');
     },
     staleTime: 60_000,
+  });
+
+export const useDayView = (date: string | null) =>
+  useQuery<DayViewResponse>({
+    queryKey: ['admin', 'dashboard', 'day-view', date],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/dashboard/day-view', {
+        params: { date },
+      });
+      return assertShape<DayViewResponse>(
+        data,
+        ['date', 'sections', 'sessions', 'counts'],
+        '/api/v2/admin/dashboard/day-view',
+      );
+    },
+    enabled: !!date,
+    staleTime: 30_000,
   });
 
 export const useTimetableSlots = () =>
