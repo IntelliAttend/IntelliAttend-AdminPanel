@@ -48,7 +48,7 @@ const CollegeReports = () => {
     try {
       const params: Record<string, string> = { start_date: dateFrom, end_date: dateTo, student_filter: 'active' }
       if (selectedSections.length > 0) params.section_ids = selectedSections.join(',')
-      const { data } = await apiClient.get('/api/v2/admin/reports/daily-summary', { params })
+      const { data } = await apiClient.get('/api/v2/admin/reports/range-summary', { params })
       setSummary(data)
     } catch {
       setError('Failed to generate report. Check date range and try again.')

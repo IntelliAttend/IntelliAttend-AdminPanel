@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
+import type { DayViewResponse } from '../../../hooks/useApi'
 import type {
   HodProfile,
   DepartmentStudent,
@@ -11,6 +12,17 @@ import type {
   AttendanceTrend,
   DepartmentTimetableSlot,
 } from '../types'
+
+export const useHodDayView = (date: string | null) =>
+  useQuery<DayViewResponse>({
+    queryKey: ['hod', 'dashboard', 'day-view', date],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/hod/dashboard/day-view', { params: { date } })
+      return assertShape<DayViewResponse>(data, ['date', 'sections', 'sessions', 'counts'], '/api/v1/hod/dashboard/day-view')
+    },
+    enabled: !!date,
+    staleTime: 30_000,
+  })
 
 export const useHodProfile = () =>
   useQuery<HodProfile>({
