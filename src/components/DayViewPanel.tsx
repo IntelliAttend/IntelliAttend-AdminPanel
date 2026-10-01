@@ -190,6 +190,7 @@ const DayViewPanel: React.FC<Props> = ({ date, onDateChange, dayView, loading, s
                 {dayView.sections.map((sec) => {
                   const color = getSectionColor(sec.section_id)
                   const recorded = sec.recorded && sec.total_students > 0
+                  const scheduled = !recorded && !!sec.scheduled
                   const pct = recorded ? Math.round(sec.percentage) : 0
                   const atColor = getAttendanceColor(pct)
                   return (
@@ -206,6 +207,11 @@ const DayViewPanel: React.FC<Props> = ({ date, onDateChange, dayView, loading, s
                           <Typography variant="caption" sx={{ fontSize: '0.62rem', color: atColor, fontWeight: 700 }}>
                             {pct}%
                           </Typography>
+                        </Box>
+                      ) : scheduled ? (
+                        <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary' }}>0/0</Typography>
+                          <Typography variant="caption" sx={{ fontSize: '0.62rem', color: '#f59e0b', fontWeight: 700 }}>Sched</Typography>
                         </Box>
                       ) : (
                         <Box sx={{ mt: 0.5 }}>
@@ -281,7 +287,7 @@ const DayViewPanel: React.FC<Props> = ({ date, onDateChange, dayView, loading, s
                               </Typography>
                             </Box>
                             <Chip
-                              label={s.conducted ? `${s.present_count ?? 0}/${(s.present_count ?? 0) + (s.absent_count ?? 0)}` : 'pending'}
+                              label={s.conducted ? `${s.present_count ?? 0}/${(s.present_count ?? 0) + (s.absent_count ?? 0)}` : ((s.status || '').toLowerCase() === 'scheduled' ? 'scheduled' : 'pending')}
                               size="small"
                               sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: s.conducted ? alpha('#10b981', 0.12) : alpha('#f59e0b', 0.12), color: s.conducted ? '#10b981' : '#f59e0b', border: 'none', flexShrink: 0 }}
                             />

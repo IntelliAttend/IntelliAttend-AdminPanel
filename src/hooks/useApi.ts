@@ -140,6 +140,8 @@ export interface SectionDayOverview {
   percentage: number;
   recorded: boolean;
   sessions_count: number;
+  has_session?: boolean;
+  scheduled?: boolean;
 }
 
 export interface DayViewSession extends SessionRecord {
@@ -150,6 +152,7 @@ export interface DayViewCounts {
   total: number;
   conducted: number;
   active: number;
+  scheduled?: number;
 }
 
 export interface DayViewResponse {

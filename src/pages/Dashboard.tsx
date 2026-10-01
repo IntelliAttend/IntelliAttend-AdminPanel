@@ -889,6 +889,12 @@ const Dashboard: React.FC = () => {
                             totalPresent = overview.present
                             totalStudents = overview.total_students
                             showAttendance = true
+                          } else if (overview?.scheduled) {
+                            // Class was scheduled (pre-created session) but not
+                            // yet run — show 0/0 instead of NA.
+                            totalPresent = 0
+                            totalStudents = 0
+                            showAttendance = true
                           }
                         }
                         const attendancePct = totalStudents > 0 ? Math.round((totalPresent / totalStudents) * 100) : 0
