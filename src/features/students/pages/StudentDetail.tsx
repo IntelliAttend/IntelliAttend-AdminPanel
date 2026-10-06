@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress, Stack, Button,
   Grid, Avatar, IconButton, Tooltip,
@@ -6,9 +6,9 @@ import {
   TextField, MenuItem, Snackbar, Divider
 } from '@mui/material';
 import {
-  ArrowLeft, User, GraduationCap, RefreshCw, Send, Pencil,
+  ArrowLeft, User, GraduationCap, RefreshCw, Pencil, CheckCircle2,
 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTheme } from '@mui/material';
 import { Reveal } from '@shared/components/Reveal';
 import {
@@ -17,6 +17,12 @@ import {
 } from '../../../hooks/useApi';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
+import { useAuthStore } from '@store/authStore';
+import {
+  readFacultyFollowups,
+  todayFollowupDateKey,
+} from '@shared/utils/facultyFollowups';
+import StudentAttendanceCalendar from '../../faculty-self/components/StudentAttendanceCalendar';
 
 const formatYear = (val: string | number | undefined | null) => {
   if (!val) return '-'
@@ -42,6 +48,25 @@ const StudentDetail: React.FC = () => {
   const deleteStudent = useDeleteStudent();
   const resetDevice = useResetStudentDevice();
   const toggleStatus = useToggleStudentStatus();
+
+  // Faculty Absentee "Called" status — read the SAME frontend-only followup
+  // store used by Faculty Absentees (no duplicated/mock data). Student-specific
+  // via the followup store keyed by faculty + date + student_id.
+  const location = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const facultyKey = user?.uid || user?.email || '';
+  // Attendance calendar is a faculty-axis feature; gate it so the admin/hod/
+  // oversight/infra Student Detail views render exactly as before.
+  const isFacultyRoute = location.pathname.includes('/faculty/');
+  const followupDateKey = useMemo(() => {
+    const stateDate = (location.state as { followupDateKey?: string } | null)?.followupDateKey;
+    return stateDate || todayFollowupDateKey();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+  const markedCalled = useMemo(
+    () => Boolean(studentId && readFacultyFollowups(facultyKey, followupDateKey)[studentId]?.called),
+    [studentId, facultyKey, followupDateKey]
+  );
 
 
   // Edit Form State
@@ -272,6 +297,15 @@ const StudentDetail: React.FC = () => {
 
           {!isLoading && student && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ width: { xs: '100%', md: 'auto' } }}>
+              {markedCalled && (
+                <Chip
+                  label="Called"
+                  icon={<CheckCircle2 size={14} />}
+                  color="success"
+                  size="medium"
+                  sx={{ fontWeight: 750, textTransform: 'uppercase', alignSelf: { xs: 'flex-start', sm: 'center' }, flexShrink: 0 }}
+                />
+              )}
               <Button
                 variant="outlined"
                 color="inherit"
@@ -280,15 +314,6 @@ const StudentDetail: React.FC = () => {
                 sx={{ borderRadius: 2.5, width: { xs: '100%', sm: 'auto' } }}
               >
                 Edit Profile
-              </Button>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<Send size={16} />}
-                onClick={() => setNotifOpen(true)}
-                sx={{ borderRadius: 2.5, width: { xs: '100%', sm: 'auto' } }}
-              >
-                Send Notification
               </Button>
               <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
                 <Chip
@@ -317,6 +342,7 @@ const StudentDetail: React.FC = () => {
             <CircularProgress />
           </Box>
         ) : student ? (
+          <>
           <Grid container spacing={3}>
             {/* Student Info */}
             <Grid size={{ xs: 12, md: 6 }}>
@@ -389,6 +415,13 @@ const StudentDetail: React.FC = () => {
             </Grid>
 
           </Grid>
+
+          {isFacultyRoute && (
+            <Box sx={{ mt: 3 }}>
+              <StudentAttendanceCalendar studentId={studentId || ''} studentName={student?.name || student?.full_name} />
+            </Box>
+          )}
+          </>
         ) : null}
       </Box>
       </Reveal>

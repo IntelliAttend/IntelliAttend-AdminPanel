@@ -59,6 +59,57 @@ interface SectionOverviewProps {
    * When provided, they replace the single presetLabel chip (used by pages that
    * let users switch between an exact selected date at a time). */
   sectionDateChips?: { key: string; label: string; active: boolean; onClick: () => void }[]
+  /** Opt-in per-section attendance % for the selected period. `null` means the
+   * section recorded no session in the period ("No session" tag instead of a
+   * bar). When omitted the small cards render exactly as before (Admin).
+   * Fault-tolerant: a section absent from the map renders nothing extra. */
+  sectionPctBySection?: Map<string, number | null>
+  /** Opt-in: when true and NO section is locked, the detail panel below the
+   * cards temporarily follows the hovered section (same rendering as a click).
+   * A locked selection always wins over hover. Default false — Admin renders
+   * exactly as before. */
+  enableHoverDetail?: boolean
+  /** Detail summary for the currently hovered section, shown in the SAME detail
+   * panel when `enableHoverDetail` is set and nothing is selected. */
+  hoverDetail?: SectionOverviewDetail | null
+}
+
+// Tiny progress line under a section card: shows the attendance % for the
+// selected period (colored by getPctColor), or an amber "No session" tag when
+// that section recorded no session in the period. Returns null (renders
+// nothing) when the section has no entry in the opt-in map.
+const renderSectionPctLine = (pctMap: Map<string, number | null>, sectionId: string) => {
+  const pct = pctMap.get(sectionId)
+  if (pct === undefined) return null
+  if (pct === null) {
+    return (
+      <Box sx={{ ml: '13px', mt: 0.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#f59e0b', flexShrink: 0 }} />
+        <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 700, color: '#f59e0b' }}>
+          No session
+        </Typography>
+      </Box>
+    )
+  }
+  const barColor = getPctColor(Math.min(Math.round(pct), 100))
+  return (
+    <Box sx={{ ml: '13px', mt: 0.75, display: 'flex', alignItems: 'center', gap: 0.75 }}>
+      <Box
+        sx={{
+          flex: 1,
+          height: 4,
+          borderRadius: 2,
+          bgcolor: alpha(barColor, 0.14),
+          overflow: 'hidden',
+        }}
+      >
+        <Box sx={{ width: `${Math.min(pct, 100)}%`, height: '100%', borderRadius: 2, bgcolor: barColor }} />
+      </Box>
+      <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 700, color: barColor, minWidth: '2.4em', textAlign: 'right' }}>
+        {Math.round(pct)}%
+      </Typography>
+    </Box>
+  )
 }
 
 export const SectionOverview: React.FC<SectionOverviewProps> = ({
@@ -88,6 +139,9 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
   presentBySection,
   onCopy,
   sectionDateChips,
+  sectionPctBySection,
+  enableHoverDetail = false,
+  hoverDetail,
 }) => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -122,6 +176,13 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
 
   const sectionCount = sections.length
 
+  // The detail panel drives off the LOCKED section when one is selected; only
+  // when nothing is locked (opt-in) does the hovered section take the wheel.
+  // A locked selection therefore always wins over hover.
+  const activeSectionId = selectedSectionId ?? (enableHoverDetail ? hoveredSectionId : null)
+  const activeDetail = selectedSectionId ? detail : (enableHoverDetail ? hoverDetail : null)
+  const showDetail = Boolean(activeSectionId && activeDetail)
+
   return (
     <Card
       sx={{
@@ -150,99 +211,105 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
 
       {headerBelow}
 
-      {/* Section cards grid — identical visual to Dashboard */}
-      <Box sx={{ p: 2 }}>
-        {loading && sections.length === 0 ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
-        ) : sections.length === 0 ? (
-          <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
-            <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Users size={24} color="#71717a" />
-            </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
-              {emptyMessage}
-            </Typography>
-          </Stack>
-        ) : (
-          <Stack spacing={2.5}>
-            {sectionsByYear.map(({ year, label, sections: yearSections }) => (
-              <Box key={year}>
-                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary', mb: 1, display: 'block' }}>
-                  {label}
-                </Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 1 }}>
-                  {yearSections.map((section) => {
-                    const sectionColor = getSectionColor(section.id)
-                    const isHovered = hoveredSectionId === section.id
-                    const isSelected = selectedSectionId === section.id
-                    const isActive = isHovered || isSelected
-
-                    return (
-                      <Box
-                        key={section.id}
-                        onMouseEnter={() => onSectionHover(section.id)}
-                        onMouseLeave={() => onSectionHover(null)}
-                        onClick={() => onSectionClick(section.id)}
-                        sx={{
-                          p: 1,
-                          borderRadius: 2,
-                          bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
-                          border: '1px solid',
-                          borderColor: isActive ? sectionColor : border,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
-                        }}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
-                            <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', lineHeight: 1.2 }}>
-                              {shortSectionName(section.name)}
-                            </Typography>
-                          </Box>
-                          <Box
-                            onClick={(e) => { e.stopPropagation(); onNavigateSectionClass(section.id) }}
-                            sx={{
-                              width: 20, height: 20, borderRadius: 1,
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              color: 'text.secondary',
-                              transition: 'all 0.15s',
-                              '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
-                            }}
-                          >
-                            <ArrowRight size={12} />
-                          </Box>
-                        </Box>
-
-                        <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
-                          <Users size={9} />
-                          {presentBySection?.has(section.id)
-                            ? `${presentBySection.get(section.id)}/${section.student_count}`
-                            : section.student_count}
-                        </Typography>
-                      </Box>
-                    )
-                  })}
-                </Box>
+      {/* Section cards grid + detail panel share ONE onMouseLeave wrapper so
+          moving the pointer from a card into the detail panel below never
+          fires onSectionHover(null) and never causes the flicker / collapse
+          loop. The handler is a no-op when enableHoverDetail is false (Admin
+          path) — behaviour is identical to before for Admin. */}
+      <Box onMouseLeave={() => enableHoverDetail && onSectionHover(null)}>
+        <Box sx={{ p: 2 }}>
+          {loading && sections.length === 0 ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress size={28} /></Box>
+          ) : sections.length === 0 ? (
+            <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
+              <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Users size={24} color="#71717a" />
               </Box>
-            ))}
-          </Stack>
-        )}
-      </Box>
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
+                {emptyMessage}
+              </Typography>
+            </Stack>
+          ) : (
+            <Stack spacing={2.5}>
+              {sectionsByYear.map(({ year, label, sections: yearSections }) => (
+                <Box key={year}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary', mb: 1, display: 'block' }}>
+                    {label}
+                  </Typography>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 1 }}>
+                    {yearSections.map((section) => {
+                      const sectionColor = getSectionColor(section.id)
+                      const isHovered = hoveredSectionId === section.id
+                      const isSelected = selectedSectionId === section.id
+                      const isActive = isHovered || isSelected
 
-      {/* ── Selected section detail panel ─────────────────── */}
-      {selectedSectionId && detail && (
-        <Box
-          sx={{
-            borderTop: '1px solid', borderColor: alpha(brandTeal, 0.25),
-            bgcolor: isDark ? alpha(brandTeal, 0.04) : alpha(brandTeal, 0.02),
-            p: 2.5,
-          }}
-        >
+                      return (
+                        <Box
+                          key={section.id}
+                          onMouseEnter={() => onSectionHover(section.id)}
+                          onClick={() => onSectionClick(section.id)}
+                          sx={{
+                            p: 1,
+                            borderRadius: 2,
+                            bgcolor: isActive ? alpha(sectionColor, 0.06) : (isDark ? '#18181b' : '#fafafa'),
+                            border: '1px solid',
+                            borderColor: isActive ? sectionColor : border,
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
+                            '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${alpha(sectionColor, 0.2)}` },
+                          }}
+                        >
+                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: sectionColor, flexShrink: 0 }} />
+                              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', lineHeight: 1.2 }}>
+                                {shortSectionName(section.name)}
+                              </Typography>
+                            </Box>
+                            <Box
+                              onClick={(e) => { e.stopPropagation(); onNavigateSectionClass(section.id) }}
+                              sx={{
+                                width: 20, height: 20, borderRadius: 1,
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                color: 'text.secondary',
+                                transition: 'all 0.15s',
+                                '&:hover': { bgcolor: alpha(sectionColor, 0.15) },
+                              }}
+                            >
+                              <ArrowRight size={12} />
+                            </Box>
+                          </Box>
+
+                          <Typography variant="caption" sx={{ fontSize: '0.66rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, ml: '13px' }}>
+                            <Users size={9} />
+                            {presentBySection?.has(section.id)
+                              ? `${presentBySection.get(section.id)}/${section.student_count}`
+                              : section.student_count}
+                          </Typography>
+
+                          {sectionPctBySection && renderSectionPctLine(sectionPctBySection, section.id)}
+                        </Box>
+                      )
+                    })}
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </Box>
+
+        {/* ── Selected section detail panel ─────────────────── */}
+        {showDetail && activeSectionId && activeDetail && (
+          <Box
+            sx={{
+              borderTop: '1px solid', borderColor: alpha(brandTeal, 0.25),
+              bgcolor: isDark ? alpha(brandTeal, 0.04) : alpha(brandTeal, 0.02),
+              p: 2.5,
+            }}
+          >
           {(() => {
-            const sectionColor = getSectionColor(selectedSectionId)
-            const { sectionLabel, presentCount, absentCount, studentsCount, sessionsCount, pct, roster } = detail
+            const sectionColor = getSectionColor(activeSectionId)
+            const { sectionLabel, presentCount, absentCount, studentsCount, sessionsCount, pct, roster } = activeDetail
             const accounted = presentCount + absentCount
             const rosterList = rosterTab === 'present' ? roster.present : roster.absent
 
@@ -305,7 +372,7 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
                     )}
                     <Button
                       size="small" variant="text"
-                      onClick={() => onViewClass(selectedSectionId)}
+                      onClick={() => onViewClass(activeSectionId)}
                       sx={{ textTransform: 'none', fontWeight: 700, color: sectionColor, fontSize: '0.78rem' }}
                     >
                       View class →
@@ -460,11 +527,12 @@ export const SectionOverview: React.FC<SectionOverviewProps> = ({
               </>
             )
           })()}
-        </Box>
-      )}
+          </Box>
+        )}
+      </Box>
 
-      {/* Overall summary footer (only when no section selected) */}
-      {!selectedSectionId && footerStats && footerStats.length > 0 && (
+      {/* Overall summary footer (hidden whenever a detail panel is active) */}
+      {!showDetail && footerStats && footerStats.length > 0 && (
         <>
           <Divider />
           <Box sx={{ px: 2.5, py: 2, display: 'flex', flexWrap: 'wrap', gap: 3 }}>

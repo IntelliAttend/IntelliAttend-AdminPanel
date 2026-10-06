@@ -614,8 +614,8 @@ const { slots: slotDefinitions } = useSlotDefinitions()
                 </Typography>
               </Box>
             </DialogTitle>
-            <DialogContent sx={{ py: 2 }}>
-              <Stack spacing={2.5}>
+            <DialogContent sx={{ py: 2, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <Stack spacing={2.5} sx={{ maxHeight: { xs: '72vh', sm: 480 }, overflow: 'hidden' }}>
                 <Box>
                   <Typography variant="caption" color="text.disabled" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>SUBJECT</Typography>
                   <Typography variant="body1" sx={{ fontWeight: 800 }}>{detailSlot.subject_name}</Typography>
@@ -674,6 +674,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
                       </Typography>
                     </Box>
                   ) : (
+                    <Box sx={{ maxHeight: 206, overflowY: 'auto', pr: 0.5 }}>
                     <Stack spacing={1}>
                       {conductedSessions.items.map((s) => {
                         const cfg = SLOT_STATUS[s.status?.toUpperCase()] || { label: s.status || '—', color: 'text.secondary', bg: isDark ? alpha('#fff', 0.06) : alpha('#000', 0.04) }
@@ -716,6 +717,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
                         )
                       })}
                     </Stack>
+                    </Box>
                   )}
                 </Box>
               </Stack>

@@ -1,15 +1,23 @@
-import { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import {
   Box, Typography, Card, Grid, Skeleton, useTheme, alpha,
-  Button, ButtonGroup, IconButton, Dialog,
+  Button, ButtonGroup, IconButton, Dialog, Chip, CircularProgress,
+  Stack,
 } from '@mui/material'
-import { Users, CheckCircle2, TrendingUp, BarChart3, Calendar, X } from 'lucide-react'
+import {
+  Users, CheckCircle2, TrendingUp, BarChart3, Calendar, X, type LucideIcon,
+} from 'lucide-react'
+import {
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip,
+  XAxis, YAxis, ReferenceLine,
+} from 'recharts'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { motion, type Variants } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { useAuthStore } from '@store/authStore'
 import { useFacultyAllSessionHistory, useFacultyCohorts, useFacultyTimetable, useFacultyStudents } from '../hooks/useFaculty'
 import { getSessionId } from '@features/sessions/lib/sessionIdentity'
 import { toISTDate, sessionISTDate } from '../../../shared/utils/date'
@@ -22,8 +30,10 @@ import {
 import { formatSectionLabel, sectionStudyYear } from '@shared/utils/sectionLabel'
 
 const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.08 } },
+  // No page-level opacity fade: it would fade the Attendance Trend chart in with
+  // the rest of the page. Cards still stagger in individually via `item`.
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.08 } },
 }
 const item: Variants = {
   hidden: { opacity: 0, y: 14 },
@@ -94,6 +104,217 @@ const copyToClipboard = async (text: string): Promise<boolean> => {
 // Copy title for a section's attendance summary — "IV CSE AIML A" → "CSE_AIML_4A"
 // (roman study year replaced by its numeric digit, spaces → underscores).
 const ROMAN_TOKENS = new Set(['I', 'II', 'III', 'IV', 'V'])
+
+// Custom trend-chart tooltip (recharts cloneElement target) — shows the day's
+// present/absent/session counts alongside the attendance %.
+const TrendTooltip = ({
+  active,
+  payload,
+  label,
+  isDark,
+  border,
+}: {
+  active?: boolean
+  payload?: Array<{ payload?: { pct: number; present: number; absent: number; sessions: number } }>
+  label?: string
+  isDark: boolean
+  border: string
+}) => {
+  if (!active || !payload || payload.length === 0 || !payload[0]?.payload) return null
+  const p = payload[0].payload
+  return (
+    <Box
+      sx={{
+        borderRadius: 2,
+        border: '1px solid',
+        borderColor: border,
+        bgcolor: isDark ? '#1a1a1a' : '#ffffff',
+        px: 1.5,
+        py: 1,
+        boxShadow: 3,
+      }}
+    >
+      <Typography sx={{ fontWeight: 700, fontSize: '0.72rem', color: 'text.primary' }}>{label}</Typography>
+      <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', color: getPctColor(p.pct) }}>
+        {p.pct.toFixed(1)}%
+      </Typography>
+      <Typography variant="caption" sx={{ display: 'block', fontSize: '0.66rem', color: 'text.secondary' }}>
+        Present {p.present} · Absent {p.absent} · {p.sessions} session{p.sessions !== 1 ? 's' : ''}
+      </Typography>
+    </Box>
+  )
+}
+
+// ─── Trend chart sub-component ────────────────────────────────────────────────
+// Mirrors the Admin Attendance trend chart: same graph components and chart
+// configuration (ResponsiveContainer → AreaChart → gradient fill → monotone
+// Area). The Area keeps Recharts 3's DEFAULT animation — `isAnimationActive:
+// 'auto'` (one smooth draw-in on first mount, no re-animation on later data
+// updates). No `isAnimationActive`/`animationDuration` override is applied, so
+// Faculty loads and reveals exactly like Admin.
+//
+// Isolated from parent re-renders via React.memo WITH a custom equality
+// function. Default React.memo uses shallow equality — trendData is an array
+// whose reference changes every time any upstream useMemo recomputes (e.g. when
+// useQueries resolves another batch result), even when the chart data values are
+// identical. Without the comparator an identical re-render would restart the
+// Area's transition, replaying the draw-in glitch.
+//
+// The custom comparator compares trendData POINT-BY-POINT by value (max 8
+// points = CHART_DAYS), so the first-mount draw-in plays exactly once and later
+// identical renders never replay it.
+
+type TrendPoint = { date: string; label: string; pct: number; present: number; absent: number; sessions: number }
+
+interface TrendChartProps {
+  trendData: TrendPoint[]
+  isDark: boolean
+  border: string
+  brandTeal: string
+  textSecondary: string
+  textPrimary: string
+}
+
+function trendPropsEqual(prev: TrendChartProps, next: TrendChartProps): boolean {
+  // Scalar props — standard value comparison
+  if (
+    prev.isDark !== next.isDark ||
+    prev.border !== next.border ||
+    prev.brandTeal !== next.brandTeal ||
+    prev.textSecondary !== next.textSecondary ||
+    prev.textPrimary !== next.textPrimary
+  ) return false
+  // Array — compare by content, not reference
+  if (prev.trendData.length !== next.trendData.length) return false
+  for (let i = 0; i < next.trendData.length; i++) {
+    const p = prev.trendData[i], n = next.trendData[i]
+    if (
+      p.date !== n.date ||
+      p.pct !== n.pct ||
+      p.present !== n.present ||
+      p.absent !== n.absent ||
+      p.sessions !== n.sessions
+    ) return false
+  }
+  return true // identical content — skip re-render and skip re-animation
+}
+
+const TrendChart = React.memo(function TrendChart({
+  trendData,
+  isDark,
+  border,
+  brandTeal,
+  textSecondary,
+  textPrimary,
+}: TrendChartProps) {
+  return (
+    <ResponsiveContainer width="100%" height={200}>
+      <AreaChart data={trendData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+        <defs>
+          <linearGradient id="facultyTrendGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={brandTeal} stopOpacity={0.2} />
+            <stop offset="95%" stopColor={brandTeal} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke={border} vertical={false} />
+        <XAxis
+          dataKey="label"
+          tick={{ fontSize: 11, fill: textSecondary }}
+          tickLine={false} axisLine={false}
+          interval={Math.max(0, Math.floor(trendData.length / 8) - 1)}
+        />
+        <YAxis
+          domain={[0, 100]}
+          tick={{ fontSize: 11, fill: textSecondary }}
+          tickLine={false} axisLine={false}
+          tickFormatter={(v: number) => `${v}%`}
+        />
+        <ReferenceLine y={75} stroke={alpha('#f59e0b', 0.6)} strokeDasharray="4 4" />
+        <RechartsTooltip
+          content={<TrendTooltip isDark={isDark} border={border} />}
+          labelStyle={{ fontWeight: 700, color: textPrimary }}
+        />
+        <Area
+          type="monotone" dataKey="pct"
+          stroke={brandTeal} strokeWidth={2.5}
+          fill="url(#facultyTrendGrad)" dot={false}
+          activeDot={{ r: 4, fill: brandTeal }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  )
+}, trendPropsEqual)
+
+// Enriched KPI stat card: colored tile icon, big value, uppercase label and a
+// status footer line. Values are always scoped to the active date filter.
+const KpiCard: React.FC<{
+  label: string
+  value: string
+  icon: LucideIcon
+  accent: string
+  footer?: string
+  footerColor?: string
+  isDark: boolean
+  border: string
+}> = ({ label, value, icon: Icon, accent, footer, footerColor, isDark, border }) => (
+    <Card
+      sx={{
+        position: 'relative',
+        overflow: 'hidden',
+        p: 2.25,
+        borderRadius: 2.5,
+        boxShadow: 'none',
+        border: '1px solid',
+        borderColor: border,
+        bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        '&:hover': {
+          borderColor: alpha(accent, 0.4),
+          boxShadow: isDark ? `0 4px 20px rgba(0,0,0,0.4)` : `0 4px 18px ${alpha(accent, 0.12)}`,
+          transform: 'translateY(-2px)',
+        },
+      }}
+    >
+      <Box aria-hidden sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, bgcolor: accent, opacity: isDark ? 0.7 : 0.9 }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+        <Box
+          sx={{
+            width: 46,
+            height: 46,
+            borderRadius: 2,
+            bgcolor: alpha(accent, isDark ? 0.16 : 0.1),
+            color: accent,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <Icon size={22} strokeWidth={2} />
+        </Box>
+        <Box sx={{ minWidth: 0, textAlign: 'right' }}>
+          <Typography sx={{ fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.02em', fontSize: '1.95rem' }}>
+            {value}
+          </Typography>
+          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mt: 0.25, fontSize: '0.68rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            {label}
+          </Typography>
+        </Box>
+      </Box>
+      {footer ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: footerColor ?? accent, flexShrink: 0 }} />
+          <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', color: 'text.secondary', lineHeight: 1.3 }}>
+            {footer}
+          </Typography>
+        </Box>
+      ) : null}
+    </Card>
+  )
+
 const sectionTitleForCopy = (section: { name?: string; academic_year?: string | number } | undefined): string => {
   const tokens = String(section?.name || '').split(' ').filter(Boolean)
   const year = String(section?.academic_year ?? '').trim()
@@ -187,6 +408,17 @@ const PRESETS: { key: Preset; label: string }[] = [
   { key: 'custom', label: 'Choose Date' },
 ]
 
+// Trend chart window (built from real, already-fetched conducted-session data —
+// no fabricated points).
+const CHART_DAYS = 8
+const TREND_MIN_POINTS = 2
+
+// Attendance-summary fetch window: only sessions within the last N days are
+// included in the batch useQueries. The all-time history can be thousands of
+// sessions; fetching one per session floods the network. 90 days covers every
+// practical date-filter preset plus the trend chart.
+const SUMMARY_WINDOW_DAYS = 90
+
 // ─────────────────────────────────────────────────────────────────────────────
 // The Sections Overview card is the SHARED Admin Attendance implementation
 // (src/features/sessions/components/SectionOverview.tsx). Only the DATA below
@@ -208,15 +440,29 @@ const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
         <Skeleton variant="text" width={340} height={20} sx={{ mt: 0.5, borderRadius: 1 }} />
       </Box>
 
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Skeleton variant="rounded" width={36} height={36} sx={{ borderRadius: 2 }} />
+          <Box>
+            <Skeleton variant="text" width={130} height={18} />
+            <Skeleton variant="text" width={200} height={12} />
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Skeleton variant="rounded" width={130} height={36} sx={{ borderRadius: 1.5 }} />
+          <Skeleton variant="rounded" width={200} height={36} sx={{ borderRadius: 1.5 }} />
+        </Box>
+      </Box>
+
       <Grid container spacing={2}>
-        {[...Array(3)].map((_, i) => (
-          <Grid key={i} size={{ xs: 12, sm: 4 }}>
-            <Card sx={{ p: 2.5, borderRadius: 3, border: '1px solid', borderColor: border, boxShadow: 'none' }}>
+        {[...Array(4)].map((_, i) => (
+          <Grid key={i} size={{ xs: 12, sm: 6, lg: 3 }}>
+            <Card sx={{ p: 2.25, borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Skeleton variant="rounded" width={46} height={46} sx={{ borderRadius: 2 }} />
                 <Box sx={{ flexGrow: 1 }}>
-                  <Skeleton variant="text" width="55%" height={28} />
-                  <Skeleton variant="text" width="80%" height={16} />
+                  <Skeleton variant="text" width="70%" height={28} />
+                  <Skeleton variant="text" width="90%" height={14} />
                 </Box>
               </Box>
             </Card>
@@ -234,6 +480,15 @@ const FacultyAttendanceSkeleton = ({ isDark }: { isDark: boolean }) => {
           ))}
         </Box>
       </Card>
+
+      <Card sx={{ borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
+        <Box sx={{ p: 2, bgcolor: headerBg, borderBottom: '1px solid', borderColor: border }}>
+          <Skeleton variant="text" width={160} height={24} />
+        </Box>
+        <Box sx={{ px: 2, py: 4 }}>
+          <Skeleton variant="rounded" height={200} sx={{ borderRadius: 2 }} />
+        </Box>
+      </Card>
     </Box>
   )
 }
@@ -245,6 +500,12 @@ const FacultyAttendance = () => {
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const navigate = useNavigate()
+
+  // Same faculty-scoped key the shared useFacultyAttendanceSummary hook and the
+  // other faculty pages use, so attendance-summary data already fetched else-
+  // where is reused instead of re-requested (duplicate-request avoidance).
+  const authUser = useAuthStore((s) => s.user)
+  const facultyKey = authUser?.uid || authUser?.email || ''
 
   const { data: sessionHistory, isLoading: sessionsLoading } = useFacultyAllSessionHistory()
   const { data: cohorts = [] } = useFacultyCohorts()
@@ -270,7 +531,11 @@ const FacultyAttendance = () => {
     return { rollToStudentId: rollToId, idToRoll: idToR, nameToRoll: nameToR }
   }, [allStudents])
 
-  const rawSessions: any[] = sessionHistory?.sessions || []
+  // Sessions array is stabilized so every downstream useMemo (trend window,
+  // summary batch, sections) holds a STABLE reference across renders — a fresh
+  // `sessionHistory?.sessions || []` expression otherwise churns them (and the
+  // graph's memo equality) on every parent re-render.
+  const rawSessions = useMemo<any[]>(() => sessionHistory?.sessions || [], [sessionHistory])
 
   // ── Faculty-assigned sections only (from the faculty's own sync data) ─────
   const assigned = useMemo(() => {
@@ -352,18 +617,50 @@ const FacultyAttendance = () => {
       }))
   }, [sections])
 
-  // Batch-fetch attendance summaries (same pattern as the Faculty Sessions page)
-  const sessionIds = useMemo(() => rawSessions.map((s) => getSessionId(s)).filter(Boolean), [rawSessions])
+  // Batch-fetch attendance summaries — scoped to ASSIGNED sections only and
+  // capped at the last 90 days so the query count stays small and deterministic.
+  // The entire all-time history is hundreds or thousands of sessions; fetching
+  // a separate API call per session floods the network and causes the stuck-
+  // loading symptom. 90 days covers the 8-day trend chart and every date-filter
+  // preset. Sessions outside that window have no effect on any displayed value.
+  //
+  // The cutoff is captured ONCE in a lazy useState initializer instead of
+  // Date.now() inside the memo: react-hooks/purity rejects impure calls during
+  // render (the initializer runs only on mount, so the window stays stable for
+  // the lifetime of the page and re-renders can't shift it).
+  const [summaryCutoff] = useState(
+    () => Date.now() - SUMMARY_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  )
+
+  const sessionIds = useMemo(() => {
+    return rawSessions
+      .filter((s) => {
+        // Must belong to an assigned section
+        const sid = String(s?.section_id ?? '').trim()
+        if (!assignedSet.has(sid)) return false
+        // Must be within the 90-day window (any available timestamp field)
+        const ts =
+          Date.parse(s?.started_at || '') ||
+          Date.parse(s?.ended_at || '') ||
+          Date.parse(s?.slot_start_time || '') ||
+          Date.parse(s?.created_at || '') ||
+          0
+        return ts >= summaryCutoff
+      })
+      .map((s) => getSessionId(s))
+      .filter(Boolean)
+  }, [rawSessions, assignedSet, summaryCutoff])
 
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
-      queryKey: ['faculty-attendance-summary', id],
+      queryKey: ['faculty-attendance-summary', facultyKey, id],
       queryFn: async () => {
         const { data } = await apiClient.get(`/api/v1/faculty/attendance-summary/${id}`)
         return data as { present?: number; absent?: number; total_students?: number; records?: any[] } | null
       },
       enabled: !!id,
-      staleTime: 60_000,
+      staleTime: 5 * 60_000,  // 5 min — re-use across hover/preset changes
+      gcTime: 5 * 60_000,     // keep in cache while the page is open
     })),
   })
 
@@ -473,8 +770,9 @@ const FacultyAttendance = () => {
   // requested plain-text format — never combines multiple dates and never falls
   // back to another day (same single-date roster the section card resolves).
   const copyAttendanceForDate = useCallback(
-    async (date: string) => {
-      if (!selectedSectionId || !sections) return false
+    async (date: string, sectionId?: string | null) => {
+      const targetId = sectionId ?? selectedSectionId
+      if (!targetId || !sections) return false
       const rosters = buildSectionRosters({
         rawSessions,
         assignedSet,
@@ -483,8 +781,8 @@ const FacultyAttendance = () => {
         idToRoll,
         dateSet: new Set([date]),
       })
-      const roster = rosters.get(selectedSectionId) ?? { present: [], absent: [] }
-      const section = sections.find((s) => s.id === selectedSectionId)
+      const roster = rosters.get(targetId) ?? { present: [], absent: [] }
+      const section = sections.find((s) => s.id === targetId)
       const title = sectionTitleForCopy(section)
       const sectionName = section?.name || title
       const text =
@@ -517,11 +815,14 @@ const FacultyAttendance = () => {
   const activeViewDate =
     preset === 'today' ? todayStr() : preset === 'yesterday' ? yesterdayStr() : activeDate
 
-  // Copy for the CURRENTLY selected section + date (the active date chip).
+  // Copy for the CURRENTLY displayed section (locked, else hovered) + the active
+  // date chip — the panel shows whichever of the two is in control, so the copy
+  // always matches what is on screen.
   const copySelectedAttendance = useCallback(async () => {
-    if (activeViewDate) return copyAttendanceForDate(activeViewDate)
+    const targetId = selectedSectionId ?? hoveredSectionId
+    if (activeViewDate && targetId) return copyAttendanceForDate(activeViewDate, targetId)
     return false
-  }, [activeViewDate, copyAttendanceForDate])
+  }, [activeViewDate, copyAttendanceForDate, selectedSectionId, hoveredSectionId])
 
   const sectionDateChips = (() => {
     const items: { key: string; label: string; value: string }[] =
@@ -582,25 +883,123 @@ const FacultyAttendance = () => {
   // Attendance summaries still streaming in — drives the shared card's loader.
   const attendanceLoading = attendanceResults.some((r) => r.isLoading)
 
-  // Selected-section detail for the shared Sections Overview card.
-  const selectedDetail = useMemo<SectionOverviewDetail | null>(() => {
-    if (!selectedSectionId) return null
-    const roster = sectionAttendance.get(selectedSectionId) ?? { present: [], absent: [] }
-    const presentCount = roster.present.length
-    const absentCount = roster.absent.length
-    const accounted = presentCount + absentCount
-    const enrolled = studentsBySection.get(selectedSectionId) ?? 0
-    const sectionLabel = sections?.find((s) => s.id === selectedSectionId)?.name ?? selectedSectionId
-    return {
-      sectionLabel,
-      presentCount,
-      absentCount,
-      studentsCount: enrolled > 0 ? enrolled : accounted,
-      sessionsCount: 0,
-      pct: accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0,
-      roster,
+  // ── Trend graph loading gate ───────────────────────────────────────────────
+  // The trend chart only plots the last CHART_DAYS recorded calendar dates, so
+  // it must wait ONLY for the attendance summaries that feed those dates — not
+  // for the entire 90-day summary batch the Sections Overview needs. The
+  // trend-window session ids are derived directly from the already-loaded
+  // session history (the SAME IST date resolution trendData uses), so the graph
+  // appears as soon as its own handful of summaries resolve instead of waiting
+  // for every background batch query to finish.
+  const trendSessionIds = useMemo(() => {
+    const byDate = new Map<string, string[]>()
+    for (const s of rawSessions) {
+      const sid = String(s?.section_id ?? '').trim()
+      if (!assignedSet.has(sid)) continue
+      const id = getSessionId(s)
+      if (!id) continue
+      const d =
+        sessionISTDate(s?.started_at) ||
+        sessionISTDate(s?.ended_at) ||
+        sessionISTDate(s?.slot_start_time) ||
+        sessionISTDate(s?.created_at)
+      if (!d) continue
+      const list = byDate.get(d) ?? []
+      list.push(id)
+      byDate.set(d, list)
     }
-  }, [selectedSectionId, sectionAttendance, sections, studentsBySection])
+    const ids: string[] = []
+    for (const d of [...byDate.keys()].sort().slice(-CHART_DAYS)) {
+      ids.push(...(byDate.get(d) ?? []))
+    }
+    return ids
+  }, [rawSessions, assignedSet])
+
+  const trendSessionIndex = useMemo(() => {
+    const idx = new Map<string, number>()
+    sessionIds.forEach((id, i) => idx.set(id, i))
+    return idx
+  }, [sessionIds])
+
+  // One spinner while the trend-window summaries resolve; the chart then mounts
+  // once from final data (Recharts' single first-mount draw-in) — later batches
+  // landing for other dates never touch the plotted window.
+  const trendLoading = useMemo(() => {
+    for (const id of trendSessionIds) {
+      const i = trendSessionIndex.get(id)
+      if (i === undefined) continue
+      if (attendanceResults[i]?.isLoading) return true
+    }
+    return false
+  }, [trendSessionIds, trendSessionIndex, attendanceResults])
+
+  // Attendance % per section for the SELECTED date(s), for the opt-in progress
+  // line on the section cards. `null` = no recorded session on the date(s) (the
+  // card shows an amber "No session" tag — never another day's stale value).
+  const sectionPctBySection = useMemo(() => {
+    const map = new Map<string, number | null>()
+    for (const [sid, roster] of sectionAttendance) {
+      const accounted = roster.present.length + roster.absent.length
+      map.set(sid, accounted > 0 ? Math.round((roster.present.length / accounted) * 100) : null)
+    }
+    return map
+  }, [sectionAttendance])
+
+  // Recorded-session count per assigned section on the SELECTED date(s) — used
+  // for the selected section's real "Sessions" stat (0 when no session, so the
+  // lower area can never read another day's count).
+  const sessionsBySectionOnDate = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const s of recordedSessions) {
+      const d =
+        sessionISTDate(s.started_at) ||
+        sessionISTDate(s.ended_at) ||
+        sessionISTDate(s.slot_start_time) ||
+        sessionISTDate(s.created_at)
+      if (!d || !selectedDates.has(d)) continue
+      const sid = String(s.section_id ?? '').trim()
+      if (!sid) continue
+      map.set(sid, (map.get(sid) ?? 0) + 1)
+    }
+    return map
+  }, [recordedSessions, selectedDates])
+
+  // Single source for a section's full attendance summary — feeds BOTH the locked
+  // detail (click) and the temporary hover detail through the exact same
+  // pipeline, so the hovered view can never differ from the clicked view.
+  const buildDetailForSection = useCallback(
+    (sectionId: string): SectionOverviewDetail => {
+      const roster = sectionAttendance.get(sectionId) ?? { present: [], absent: [] }
+      const presentCount = roster.present.length
+      const absentCount = roster.absent.length
+      const accounted = presentCount + absentCount
+      const enrolled = studentsBySection.get(sectionId) ?? 0
+      const sectionLabel = sections?.find((s) => s.id === sectionId)?.name ?? sectionId
+      return {
+        sectionLabel,
+        presentCount,
+        absentCount,
+        studentsCount: enrolled > 0 ? enrolled : accounted,
+        sessionsCount: sessionsBySectionOnDate.get(sectionId) ?? 0,
+        pct: accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0,
+        roster,
+      }
+    },
+    [sectionAttendance, sections, studentsBySection, sessionsBySectionOnDate]
+  )
+
+  // Clicked (locked) section detail — the expanded panel below the cards.
+  const selectedDetail = useMemo<SectionOverviewDetail | null>(
+    () => (selectedSectionId ? buildDetailForSection(selectedSectionId) : null),
+    [selectedSectionId, buildDetailForSection]
+  )
+
+  // Currently hovered section detail — drives the SAME detail panel temporarily
+  // while nothing is locked; never overrides a locked selection.
+  const hoveredDetail = useMemo<SectionOverviewDetail | null>(
+    () => (hoveredSectionId ? buildDetailForSection(hoveredSectionId) : null),
+    [hoveredSectionId, buildDetailForSection]
+  )
 
   const footerTotals = useMemo(() => {
     // Present/Absent are for the SELECTED date(s) only, aggregated across the
@@ -636,14 +1035,57 @@ const FacultyAttendance = () => {
     ]
   }, [sections, footerTotals, overallPct])
 
+  // Attendance trend — aggregated from REAL conducted-session data (present +
+  // absent merged per session across the faculty's assigned sections), one point
+  // per IST calendar date, latest CHART_DAYS, ascending. `pct` = present over
+  // accounted for that date.
+  const trendData = useMemo(() => {
+    const byDate = new Map<string, { present: number; absent: number; sessions: number }>()
+    for (const s of recordedSessions) {
+      const d =
+        sessionISTDate(s.started_at) ||
+        sessionISTDate(s.ended_at) ||
+        sessionISTDate(s.slot_start_time) ||
+        sessionISTDate(s.created_at)
+      if (!d) continue
+      const cur = byDate.get(d) ?? { present: 0, absent: 0, sessions: 0 }
+      cur.present += s.present_count ?? 0
+      cur.absent += s.absent_count ?? 0
+      cur.sessions += 1
+      byDate.set(d, cur)
+    }
+    return Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-CHART_DAYS)
+      .map(([date, v]) => {
+        const accounted = v.present + v.absent
+        return {
+          date,
+          label: formatDisplayDate(date),
+          pct: accounted > 0 ? (v.present / accounted) * 100 : 0,
+          present: v.present,
+          absent: v.absent,
+          sessions: v.sessions,
+        }
+      })
+  }, [recordedSessions])
+
   const handleSectionHover = useCallback((sectionId: string | null) => {
     setHoveredSectionId(sectionId)
   }, [])
 
   const handleSectionClick = useCallback((sectionId: string) => {
     setRosterTab('present')
-    setSelectedSectionId((prev) => (prev === sectionId ? null : sectionId))
-  }, [setRosterTab, setSelectedSectionId])
+    if (selectedSectionId === sectionId) {
+      // Clicking the locked section again deselects it — also clear the hover
+      // (the pointer is still over that card) so the panel truly returns to the
+      // plain overview state instead of re-showing the hovered detail.
+      setHoveredSectionId(null)
+      setSelectedSectionId(null)
+    } else {
+      setSelectedSectionId(sectionId)
+    }
+  }, [selectedSectionId, setRosterTab, setHoveredSectionId, setSelectedSectionId])
 
   if (sessionsLoading) {
     return <FacultyAttendanceSkeleton isDark={isDark} />
@@ -652,19 +1094,19 @@ const FacultyAttendance = () => {
   const kpis = [
     {
       label: 'Sessions Conducted',
-      value: sessionsConductedInRange,
+      value: String(sessionsConductedInRange),
       icon: CheckCircle2,
       accent: brandTeal,
     },
     {
-      label: 'Attendance',
+      label: 'Attendance %',
       value: `${overallPct.toFixed(1)}%`,
       icon: overallPct >= 75 ? TrendingUp : BarChart3,
-      accent: overallPct >= 75 ? '#10B981' : '#F59E0B',
+      accent: overallPct >= 75 ? '#0d9488' : '#f59e0b',
     },
     {
       label: 'Students Managed',
-      value: uniqueStudents,
+      value: String(uniqueStudents),
       icon: Users,
       accent: '#6366f1',
     },
@@ -690,58 +1132,74 @@ const FacultyAttendance = () => {
 
       {/* ── KPI Stat Cards ───────────────────────────────────────────── */}
       <Grid container spacing={2} component={motion.div} variants={item}>
-        {kpis.map(({ label, value, icon: Icon, accent }) => (
-          <Grid key={label} size={{ xs: 12, sm: 4 }}>
-            <Card
-              sx={{
-                p: 2.25,
-                borderRadius: 2.5,
-                boxShadow: 'none',
-                border: '1px solid',
-                borderColor: border,
-                bgcolor: isDark ? alpha('#fff', 0.02) : '#fff',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1,
-                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                '&:hover': {
-                  borderColor: alpha(accent, 0.35),
-                  boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : `0 4px 18px ${alpha(accent, 0.1)}`,
-                  transform: 'translateY(-2px)',
-                },
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Box
-                  sx={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 2,
-                    bgcolor: alpha(accent, isDark ? 0.14 : 0.1),
-                    color: accent,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}
-                >
-                  <Icon size={22} strokeWidth={2} />
-                </Box>
-                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                  <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
-                    {value}
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, mt: 0.25, display: 'block', fontSize: '0.72rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    {label}
-                  </Typography>
-                </Box>
-              </Box>
-            </Card>
+        {kpis.map((k) => (
+          <Grid key={k.label} size={{ xs: 12, sm: 4 }}>
+            <KpiCard label={k.label} value={k.value} icon={k.icon} accent={k.accent} isDark={isDark} border={border} />
           </Grid>
         ))}
       </Grid>
 
+      {/* ── Attendance Trend ─────────────────────────────────────────── */}
+      {/* NOT a motion.div: the graph must render statically with zero entrance
+          slide/fade — no recharts animation, no Framer animation, no CSS. */}
+      <Box>
+        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
+          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ width: 30, height: 30, borderRadius: 1.5, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <BarChart3 size={16} />
+              </Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                Attendance Trend
+              </Typography>
+            </Box>
+            <Chip size="small" label={`Last ${trendData.length} recorded day${trendData.length !== 1 ? 's' : ''}`} sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha('#6366f1', 0.12), color: '#6366f1', border: 'none' }} />
+          </Box>
+          {/* Loading/rendering mirrors the Admin trend chart: while the
+              attendance summaries that feed the trend are still streaming, show
+              a centered spinner instead of a half-populated chart; only once the
+              data is final does the chart mount (and play Recharts' single
+              first-mount draw-in). */}
+          <Box sx={{ p: 2.5 }}>
+            {/* Gate on the TREND window's own summaries only, not the full
+                90-day batch — the graph asks its data to be final on the
+                plotted dates, and mounts as soon as those resolve. */}
+            {trendLoading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+                <CircularProgress size={28} />
+              </Box>
+            ) : trendData.length >= TREND_MIN_POINTS ? (
+              <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <Box sx={{ width: { xs: 720, sm: '100%' } }}>
+                  <TrendChart
+                    trendData={trendData}
+                    isDark={isDark}
+                    border={border}
+                    brandTeal={brandTeal}
+                    textSecondary={theme.palette.text.secondary as string}
+                    textPrimary={theme.palette.text.primary as string}
+                  />
+                </Box>
+              </Box>
+            ) : (
+              <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
+                <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <BarChart3 size={24} color="#71717a" />
+                </Box>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.84rem' }}>
+                  Not enough attendance data yet.
+                </Typography>
+                <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.74rem' }}>
+                  Run a few sessions to see your attendance trend here.
+                </Typography>
+              </Stack>
+            )}
+          </Box>
+        </Card>
+      </Box>
+
       {/* ── Sections Overview (shared Admin Attendance implementation) ─── */}
+      {/* Date + Section filters live in the header far-right via headerExtra  */}
       <Box component={motion.div} variants={item}>
         <SectionOverview
           sections={sections}
@@ -750,6 +1208,8 @@ const FacultyAttendance = () => {
           hoveredSectionId={hoveredSectionId}
           onSectionHover={handleSectionHover}
           onSectionClick={handleSectionClick}
+          hoverDetail={hoveredDetail}
+          enableHoverDetail
           onNavigateSectionClass={(secId) => {
             if (secId) {
               navigate(`/dashboard/faculty/students?section=${encodeURIComponent(secId)}`, { state: { section: secId } })
@@ -773,32 +1233,42 @@ const FacultyAttendance = () => {
               navigate('/dashboard/faculty/students')
             }
           }}
-          showSessions={false}
+          showSessions
           footerStats={footerStats}
           presentBySection={presentBySection}
+          sectionPctBySection={sectionPctBySection}
           showShortRolls
           onCopy={copySelectedAttendance}
           headerExtra={
-            <ButtonGroup size="small" variant="outlined">
-              {PRESETS.map((p) => (
-                <Button
-                  key={p.key}
-                  onClick={() => {
-                    setPreset(p.key)
-                    if (p.key === 'custom') setDatePickerOpen(true)
-                  }}
-                  variant={preset === p.key ? 'contained' : 'outlined'}
-                  sx={{
-                    textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', px: 1.25,
-                    ...(preset === p.key
-                      ? { bgcolor: brandTeal, borderColor: brandTeal, color: '#fff', '&:hover': { bgcolor: '#0b7a70' } }
-                      : {}),
-                  }}
-                >
-                  {p.label}
-                </Button>
-              ))}
-            </ButtonGroup>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 1.5 }}>
+              {/* Date preset buttons */}
+              <Box>
+                <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.64rem', color: 'text.secondary', display: 'block', mb: 0.5, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Date
+                </Typography>
+                <ButtonGroup size="small" variant="outlined">
+                  {PRESETS.map((p) => (
+                    <Button
+                      key={p.key}
+                      onClick={() => {
+                        setPreset(p.key)
+                        if (p.key === 'custom') setDatePickerOpen(true)
+                      }}
+                      variant={preset === p.key ? 'contained' : 'outlined'}
+                      sx={{
+                        textTransform: 'none', fontWeight: 600, fontSize: '0.72rem', px: 1.25,
+                        ...(preset === p.key
+                          ? { bgcolor: brandTeal, borderColor: brandTeal, color: '#fff', '&:hover': { bgcolor: '#0b7a70' } }
+                          : {}),
+                      }}
+                    >
+                      {p.label}
+                    </Button>
+                  ))}
+                </ButtonGroup>
+              </Box>
+              {/* Section dropdown removed — Section filter no longer shown */}
+            </Box>
           }
           headerBelow={
             preset === 'custom' ? (

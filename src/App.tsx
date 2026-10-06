@@ -434,6 +434,7 @@ function App() {
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="students"          element={<FacultyStudents />} />
+                <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
                 <Route path="absentees"         element={<FacultyAbsentees />} />
                 <Route path="attendance/:courseId/:sectionId" element={<FacultyCourseReport />} />

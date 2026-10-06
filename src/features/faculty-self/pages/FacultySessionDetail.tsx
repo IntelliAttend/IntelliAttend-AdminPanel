@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile } from '../hooks/useFaculty'
+import { useFacultySessionHistory, useFacultyAttendanceSummary, useFacultyTimetable, useFacultyProfile, useFacultyStudents } from '../hooks/useFaculty'
 import { useUpdateSessionAttendance } from '../../../hooks/useApi'
 import type { AttendanceRecord, TimetableSlot } from '../types'
 import { formatDateIN, formatDateTime } from '../../../shared/utils/date'
@@ -86,6 +86,7 @@ const FacultySessionDetail = () => {
   const updateAttendance = useUpdateSessionAttendance()
 
   const { data: profile } = useFacultyProfile()
+  const { data: rosterStudents = [] } = useFacultyStudents()
   const { data: timetable = [], isLoading: timetableLoading } = useFacultyTimetable()
   const { data: sessionHistory, isLoading: historyLoading } = useFacultySessionHistory(200, 0)
   const { data: attendanceSummary, isLoading: attLoading } = useFacultyAttendanceSummary(sessionId || '')
@@ -178,6 +179,45 @@ const FacultySessionDetail = () => {
   const summary = attendanceSummary as any
 
   const { slots: slotDefs } = useSlotDefinitions()
+
+  // Resolve the real roster student id for each attendance record. The faculty
+  // attendance-summary API's `student_id` is not guaranteed to be the canonical
+  // id the Student Detail route needs (the same id used by Faculty My Students),
+  // so match each record against the faculty roster by id -> roll -> name exactly
+  // like every other faculty page. The record's own student_id is the fallback.
+  const { rosterById, rosterByRoll, rosterByName } = useMemo(() => {
+    const byId = new Map<string, string>()
+    const byRoll = new Map<string, string>()
+    const byName = new Map<string, string>()
+    for (const st of rosterStudents) {
+      const id = String(st.student_id || '').trim()
+      if (id) byId.set(id.toLowerCase(), st.student_id)
+      const roll = String(st.roll_number || st.roll || '').trim()
+      if (roll) byRoll.set(roll.toLowerCase(), st.student_id)
+      const name = String(st.name || '').trim().toLowerCase()
+      if (name) byName.set(name, st.student_id)
+    }
+    return { rosterById: byId, rosterByRoll: byRoll, rosterByName: byName }
+  }, [rosterStudents])
+
+  const studentIdFor = (record: AttendanceRecord): string | undefined => {
+    const sid = String(record.student_id || '').trim()
+    if (sid) {
+      const resolved = rosterById.get(sid.toLowerCase())
+      if (resolved) return resolved
+    }
+    const roll = String(record.roll_number || record.roll || '').trim()
+    if (roll) {
+      const resolved = rosterByRoll.get(roll.toLowerCase())
+      if (resolved) return resolved
+    }
+    const name = String(record.student_name || record.name || '').trim().toLowerCase()
+    if (name) {
+      const resolved = rosterByName.get(name)
+      if (resolved) return resolved
+    }
+    return sid || undefined
+  }
 
   const presentRecords = useMemo(() => {
     if (!summary?.records) return []
@@ -528,6 +568,7 @@ const FacultySessionDetail = () => {
                           <StudentBox
                             key={record.student_id}
                             record={record}
+                            studentId={studentIdFor(record)}
                             navigate={navigate}
                             isEditing={isEditing}
                             onToggle={() => toggleStudent(record.student_id, 'present')}
@@ -556,6 +597,7 @@ const FacultySessionDetail = () => {
                           <StudentBox
                             key={record.student_id}
                             record={record}
+                            studentId={studentIdFor(record)}
                             navigate={navigate}
                             isEditing={isEditing}
                             onToggle={() => toggleStudent(record.student_id, 'absent')}
@@ -582,11 +624,12 @@ const FacultySessionDetail = () => {
 // Student Box Component (matches SessionDetail.tsx exactly)
 const StudentBox: React.FC<{
   record: AttendanceRecord;
+  studentId?: string;
   navigate?: (path: string) => void;
   isEditing?: boolean;
   onToggle?: () => void;
   effectiveStatus: 'present' | 'absent';
-}> = ({ record, navigate, isEditing, onToggle, effectiveStatus }) => {
+}> = ({ record, studentId, navigate, isEditing, onToggle, effectiveStatus }) => {
   const roll = record.roll_number || record.student_id || ''
   const isLateral = roll.toUpperCase().includes('N35')
   const digits = roll.slice(-2)
@@ -598,8 +641,8 @@ const StudentBox: React.FC<{
         if (isEditing && onToggle) {
           e.stopPropagation()
           onToggle()
-        } else if (navigate) {
-          navigate('/dashboard/faculty/students')
+        } else if (navigate && studentId) {
+          navigate(`/dashboard/faculty/students/${studentId}`)
         }
       }}
       sx={{

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { useSearchParams, useLocation } from 'react-router-dom'
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import {
   Box, Typography, Card, TextField, MenuItem, Chip, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TablePagination, InputAdornment, Skeleton,
@@ -120,6 +120,7 @@ const FacultyStudents = () => {
 
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
 
   const querySection = useMemo(() => {
     return searchParams.get('section') || (location.state as { section?: string })?.section || 'all'
@@ -583,7 +584,9 @@ const FacultyStudents = () => {
                   <TableRow
                     key={s.student_id || s.roll_number || `${s.name}-${s.section_id}`}
                     hover
+                    onClick={() => navigate(`/dashboard/faculty/students/${s.student_id}`)}
                     sx={{
+                      cursor: 'pointer',
                       '&:last-child td': { borderBottom: 'none' },
                       transition: 'background-color 0.15s ease'
                     }}
@@ -707,7 +710,7 @@ const FacultyStudents = () => {
                         <Tooltip title="Send Direct Email" arrow placement="top">
                           <IconButton
                             size="small"
-                            onClick={() => handleOpenEmailDialog(s)}
+onClick={(e) => { e.stopPropagation(); handleOpenEmailDialog(s) }}
                             sx={{
                               width: 32,
                               height: 32,
@@ -729,7 +732,7 @@ const FacultyStudents = () => {
                         <Tooltip title="Contact Guardian" arrow placement="top">
                           <IconButton
                             size="small"
-                            onClick={() => setParentStudent(s)}
+onClick={(e) => { e.stopPropagation(); setParentStudent(s) }}
                             sx={{
                               width: 32,
                               height: 32,
@@ -862,13 +865,17 @@ const FacultyStudents = () => {
                 return (
                   <Card
                     key={s.student_id || s.roll_number || `${s.name}-${s.section_id}`}
+                    onClick={() => navigate(`/dashboard/faculty/students/${s.student_id}`)}
                     sx={{
                       p: 1.5,
                       borderRadius: 2,
                       boxShadow: 'none',
                       border: '1px solid',
                       borderColor: border,
-                      bgcolor: isDark ? alpha('#fff', 0.015) : 'background.paper'
+                      bgcolor: isDark ? alpha('#fff', 0.015) : 'background.paper',
+                      cursor: 'pointer',
+                      transition: 'border-color 0.2s ease',
+                      '&:hover': { borderColor: isDark ? alpha('#0d9488', 0.5) : alpha('#0d9488', 0.4) }
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -1003,7 +1010,7 @@ const FacultyStudents = () => {
                         size="small"
                         variant="outlined"
                         startIcon={<Mail size={14} />}
-                        onClick={() => handleOpenEmailDialog(s)}
+                        onClick={(e) => { e.stopPropagation(); handleOpenEmailDialog(s) }}
                         sx={{
                           flex: 1,
                           fontWeight: 600,
@@ -1021,7 +1028,7 @@ const FacultyStudents = () => {
                         size="small"
                         variant="outlined"
                         startIcon={<Phone size={14} />}
-                        onClick={() => setParentStudent(s)}
+                        onClick={(e) => { e.stopPropagation(); setParentStudent(s) }}
                         sx={{
                           flex: 1,
                           fontWeight: 600,
