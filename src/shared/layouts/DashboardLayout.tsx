@@ -189,6 +189,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const permissions = useAuthStore((s) => s.permissions)
+  // Faculty keeps its sidebar persistently expanded (15rem, the SessionNavBar
+  // open width) — all other axes keep the collapsible icon rail (3.05rem).
+  const isFacultyAxis = currentAxis === 'faculty'
+  const sidebarWidth = isFacultyAxis ? '15rem' : '3.05rem'
   // If the server doesn't have a /permissions endpoint, admins see everything
   const isAdminRole = role === 'admin' || role === 'super_admin'
   const hasPermissions = permissions.length > 0
@@ -542,8 +546,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         position="fixed"
         elevation={0}
         sx={{
-          width: { xs: '100%', sm: `calc(100% - 3.05rem)` },
-          ml: { xs: 0, sm: '3.05rem' },
+          width: { xs: '100%', sm: `calc(100% - ${sidebarWidth})` },
+          ml: { xs: 0, sm: sidebarWidth },
           bgcolor: alpha(theme.palette.background.paper, 0.8),
           backdropFilter: 'blur(8px)',
           borderBottom: `1px solid ${theme.palette.divider}`,
@@ -589,7 +593,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       </AppBar>
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}
-      <Box component="nav" sx={{ width: { sm: '3.05rem' }, flexShrink: { sm: 0 } }}>
+      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 } }}>
         <Drawer
           variant="temporary" open={mobileOpen} onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
@@ -606,6 +610,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
             profilePath={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
             avatarUrl={avatarUrl}
+            persistent={isFacultyAxis}
           />
         </Box>
       </Box>
@@ -616,7 +621,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         sx={{
           flexGrow: 1,
           p: { xs: 1.5, sm: 2.5, md: 3 },
-          width: { xs: '100%', sm: `calc(100% - 3.05rem)` },
+          width: { xs: '100%', sm: `calc(100% - ${sidebarWidth})` },
           position: 'relative',
           height: '100vh',
           overflowY: 'auto',

@@ -6,8 +6,9 @@ import {
   Snackbar, Alert
 } from '@mui/material'
 import {
-  Mail, Phone, PhoneCall, Send, X, UserX, CheckCircle2, Sparkles, Pencil, Calendar
+  Mail, Phone, PhoneCall, Send, X, UserX, CheckCircle2, Sparkles, Pencil, Calendar, ArrowRight
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 import { motion } from 'framer-motion'
@@ -16,6 +17,11 @@ import type { FacultyStudent, SessionRecord } from '../types'
 import apiClient from '@config/apiClient'
 import { useAuthStore } from '@store/authStore'
 import { formatSectionLabel } from '@shared/utils/sectionLabel'
+import {
+  readFacultyFollowups as readFollowups,
+  persistFacultyFollowups as persistFollowups,
+  type FacultyFollowup as Followup,
+} from '@shared/utils/facultyFollowups'
 
 const getInitials = (name?: string): string => {
   if (!name) return 'ST'
@@ -46,12 +52,6 @@ interface AbsenteeEntry {
   subject_name?: string
 }
 
-interface Followup {
-  called: boolean
-  remark: string
-  remark_custom?: boolean
-}
-
 interface AbsenceRecord {
   student_id?: string
   student_name?: string
@@ -69,28 +69,6 @@ interface AbsenceSummary {
   records?: AbsenceRecord[]
   course_code?: string
   section_id?: string
-}
-
-// ── Frontend-only persistence (existing localStorage state pattern) ────────
-const STORE_KEY = 'ia_faculty_absentee_followups'
-const readFollowups = (facultyKey: string, dateKey: string): Record<string, Followup> => {
-  try {
-    const store = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') as Record<string, Record<string, Record<string, Followup>>>
-    return store?.[facultyKey]?.[dateKey] || {}
-  } catch (e) {
-    console.error(e)
-    return {}
-  }
-}
-const persistFollowups = (facultyKey: string, dateKey: string, entries: Record<string, Followup>) => {
-  try {
-    const store = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') as Record<string, Record<string, Record<string, Followup>>>
-    if (!store[facultyKey]) store[facultyKey] = {}
-    store[facultyKey][dateKey] = entries
-    localStorage.setItem(STORE_KEY, JSON.stringify(store))
-  } catch (e) {
-    console.error(e)
-  }
 }
 
 type TemplateKey = 'warning' | 'meeting' | 'assignment'
@@ -149,11 +127,44 @@ const FacultyAbsenteesSkeleton = ({ isDark }: { isDark: boolean }) => {
 }
 
 const FacultyAbsentees = () => {
+  const navigate = useNavigate()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const brandTeal = '#0d9488'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
+
+  // Shared compact width for the remark dropdown / custom input / static custom
+  // display — reduced horizontal width on sm+ while staying row-filling on xs.
+  const remarkControlSx = { flex: { xs: 1, sm: '0 0 auto' }, width: { xs: 'auto', sm: 300 }, minWidth: 0 }
+
+  // Shared "view student details" arrow pinned to the far right of a remark row.
+  // The selected absentee date travels via router state so StudentDetail can show
+  // the called pill for the exact same date the faculty was viewing.
+  const StudentDetailsArrow = ({ studentId, name, followupDateKey }: { studentId: string; name?: string; followupDateKey: string }) => (
+    <Tooltip title="View student details" arrow placement="top">
+      <IconButton
+        size="small"
+        aria-label={`View details for ${name || studentId}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          navigate(`/dashboard/faculty/students/${studentId}`, { state: { followupDateKey } })
+        }}
+        sx={{
+          flexShrink: 0,
+          ml: 'auto',
+          width: 32,
+          height: 32,
+          borderRadius: 1.75,
+          color: 'text.secondary',
+          border: `1px solid ${border}`,
+          '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.1), borderColor: alpha(brandTeal, 0.3) },
+        }}
+      >
+        <ArrowRight size={16} />
+      </IconButton>
+    </Tooltip>
+  )
 
   const user = useAuthStore((s) => s.user)
   const facultyKey = user?.uid || user?.email || ''
@@ -415,7 +426,7 @@ const FacultyAbsentees = () => {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
+sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3, maxWidth: '100%', overflowX: 'clip' }}
     >
       {/* ── Page Header ──────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, justifyContent: 'space-between', alignItems: 'center' }}>
@@ -430,18 +441,20 @@ const FacultyAbsentees = () => {
 
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
           <Card
-            sx={{
-              px: 2,
-              py: 1.25,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: border,
-              bgcolor: headerBg,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              boxShadow: 'none',
-            }}
+sx={{
+                px: 2,
+                py: 1.25,
+                borderRadius: 2.5,
+                border: '1px solid',
+                borderColor: border,
+                bgcolor: headerBg,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                boxShadow: 'none',
+                flex: { xs: '1 1 100%', sm: '0 0 auto' },
+                minWidth: 0,
+              }}
           >
             <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha('#ef4444', 0.12), color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <UserX size={18} />
@@ -457,18 +470,20 @@ const FacultyAbsentees = () => {
           </Card>
 
           <Card
-            sx={{
-              px: 2,
-              py: 1.25,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: border,
-              bgcolor: headerBg,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              boxShadow: 'none',
-            }}
+sx={{
+                px: 2,
+                py: 1.25,
+                borderRadius: 2.5,
+                border: '1px solid',
+                borderColor: border,
+                bgcolor: headerBg,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                boxShadow: 'none',
+                flex: { xs: '1 1 100%', sm: '0 0 auto' },
+                minWidth: 0,
+              }}
           >
             <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <PhoneCall size={18} />
@@ -484,18 +499,20 @@ const FacultyAbsentees = () => {
           </Card>
 
           <Card
-            sx={{
-              px: 2,
-              py: 1.25,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: border,
-              bgcolor: headerBg,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              boxShadow: 'none',
-            }}
+sx={{
+                px: 2,
+                py: 1.25,
+                borderRadius: 2.5,
+                border: '1px solid',
+                borderColor: border,
+                bgcolor: headerBg,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                boxShadow: 'none',
+                flex: { xs: '1 1 100%', sm: '0 0 auto' },
+                minWidth: 0,
+              }}
           >
             <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha('#f59e0b', 0.12), color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Sparkles size={18} />
@@ -521,7 +538,7 @@ const FacultyAbsentees = () => {
               Absent Students ({filteredAbsentees.length})
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', width: { xs: '100%', sm: 'auto' } }}>
             <TextField
               select
               size="small"
@@ -656,6 +673,7 @@ const FacultyAbsentees = () => {
               return (
                 <Card
                   key={a.student_id}
+                  onClick={() => navigate(`/dashboard/faculty/students/${a.student_id}`, { state: { followupDateKey: dateKey } })}
                   sx={{
                     p: 2,
                     borderRadius: 2,
@@ -663,6 +681,7 @@ const FacultyAbsentees = () => {
                     borderColor: fup.called ? alpha('#10b981', 0.35) : border,
                     bgcolor: fup.called ? (isDark ? alpha('#10b981', 0.05) : alpha('#10b981', 0.03)) : (isDark ? alpha('#fff', 0.02) : '#ffffff'),
                     boxShadow: 'none',
+                    cursor: 'pointer',
                     transition: 'all 0.15s ease',
                     '&:hover': { borderColor: alpha(brandTeal, 0.35) },
                   }}
@@ -686,7 +705,7 @@ const FacultyAbsentees = () => {
                     </Avatar>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-                        <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary', minWidth: 0, flex: 1 }}>
                           {a.name || a.student_id || 'Student'}
                         </Typography>
                         {a.roll_number && (
@@ -731,7 +750,7 @@ const FacultyAbsentees = () => {
                     </Box>
 
                     {/* Contact & Called Controls */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+                    <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0, width: { xs: '100%', sm: 'auto' } }}>
                       <Tooltip title={a.email ? 'Send Email Notice' : 'Email not available'} arrow placement="top">
                         <span>
                           <IconButton
@@ -801,10 +820,9 @@ const FacultyAbsentees = () => {
                     const isEditingCustom = customEditId === a.student_id
                     if (isEditingCustom) {
                       return (
-                        <Box sx={{ mt: 1.25 }}>
+                        <Box onClick={(e) => e.stopPropagation()} sx={{ mt: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
                           <TextField
                             size="small"
-                            fullWidth
                             autoFocus
                             placeholder="Type a custom remark…"
                             value={fup.remark}
@@ -818,6 +836,7 @@ const FacultyAbsentees = () => {
                                 updateFollowup(a.student_id, { remark_custom: false, remark: '' })
                               }
                             }}
+                            sx={remarkControlSx}
                             slotProps={{
                               input: {
                                 sx: { borderRadius: 1.5, fontSize: '0.78rem' },
@@ -825,12 +844,13 @@ const FacultyAbsentees = () => {
                               },
                             }}
                           />
+                          <StudentDetailsArrow studentId={a.student_id} name={a.name} followupDateKey={dateKey} />
                         </Box>
                       )
                     }
                     if (isCustom) {
                       return (
-                        <Box sx={{ mt: 1.25 }}>
+                        <Box onClick={(e) => e.stopPropagation()} sx={{ mt: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
                           <Box
                             role="button"
                             tabIndex={0}
@@ -842,6 +862,9 @@ const FacultyAbsentees = () => {
                               }
                             }}
                             sx={{
+                              flex: { xs: 1, sm: '0 0 auto' },
+                              width: { xs: 'auto', sm: 300 },
+                              minWidth: 0,
                               display: 'flex',
                               alignItems: 'center',
                               gap: 1,
@@ -862,11 +885,12 @@ const FacultyAbsentees = () => {
                             </Typography>
                             <Pencil size={12} style={{ flexShrink: 0, opacity: 0.45 }} />
                           </Box>
+                          <StudentDetailsArrow studentId={a.student_id} name={a.name} followupDateKey={dateKey} />
                         </Box>
                       )
                     }
                     return (
-                      <Box sx={{ mt: 1.25 }}>
+                      <Box onClick={(e) => e.stopPropagation()} sx={{ mt: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
                         <TextField
                           select
                           size="small"
@@ -882,10 +906,11 @@ const FacultyAbsentees = () => {
                               updateFollowup(a.student_id, { remark_custom: false, remark: v })
                             }
                           }}
+sx={{ flex: { xs: 1, sm: '0 0 auto' }, width: { xs: 'auto', sm: 300 }, minWidth: 0 }}
                           slotProps={{
-                            select: { displayEmpty: true },
+                            select: { displayEmpty: true, sx: { py: 0.55, fontSize: '0.78rem' } },
                             input: {
-                              sx: { borderRadius: 1.5, fontSize: '0.78rem' },
+                              sx: { borderRadius: 1.5 },
                               startAdornment: <Sparkles size={13} style={{ marginRight: 8, opacity: 0.5, color: '#f59e0b' }} />,
                             },
                           }}
@@ -902,6 +927,7 @@ const FacultyAbsentees = () => {
                             Custom
                           </MenuItem>
                         </TextField>
+                        <StudentDetailsArrow studentId={a.student_id} name={a.name} followupDateKey={dateKey} />
                       </Box>
                     )
                   })()}
