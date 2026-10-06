@@ -623,8 +623,11 @@ const FacultyAttendance = () => {
   // a separate API call per session floods the network and causes the stuck-
   // loading symptom. 90 days covers the 8-day trend chart and every date-filter
   // preset. Sessions outside that window have no effect on any displayed value.
+  // Lazy useState initializer computes the cutoff once per mount — allowed by
+  // react-hooks/purity, unlike Date.now() inside useMemo (React Compiler rules).
+  const [cutoff] = useState(() => Date.now() - SUMMARY_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+
   const sessionIds = useMemo(() => {
-    const cutoff = Date.now() - SUMMARY_WINDOW_DAYS * 24 * 60 * 60 * 1000
     return rawSessions
       .filter((s) => {
         // Must belong to an assigned section
@@ -641,7 +644,7 @@ const FacultyAttendance = () => {
       })
       .map((s) => getSessionId(s))
       .filter(Boolean)
-  }, [rawSessions, assignedSet])
+  }, [rawSessions, assignedSet, cutoff])
 
   const attendanceResults = useQueries({
     queries: sessionIds.map((id: string) => ({
@@ -953,8 +956,8 @@ const FacultyAttendance = () => {
       if (!sid) continue
       map.set(sid, (map.get(sid) ?? 0) + 1)
     }
-return map
-  }, [rawSessions, assignedSet, sessionAttendanceMap, rosterBySection, idToRoll, selectedDates])
+    return map
+  }, [recordedSessions, selectedDates])
 
   // Single source for a section's full attendance summary — feeds BOTH the locked
   // detail (click) and the temporary hover detail through the exact same
