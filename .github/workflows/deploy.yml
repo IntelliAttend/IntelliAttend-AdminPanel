@@ -16,22 +16,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          # Ancestry checks against school-dev need full history.
+          fetch-depth: 0
 
       - name: Verify school-main push discipline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+
           if [ "${{ github.event.forced }}" = "true" ]; then
             echo "::error::Force pushes to school-main are not allowed. Use a PR from school-dev."
             exit 1
           fi
-          MSG="${{ github.event.head_commit.message }}"
-          PARENTS=$(git rev-list --parents -n 1 "${{ github.sha }}" | wc -w | tr -d ' ')
-          if [ "$PARENTS" -gt 2 ] || [[ "$MSG" == *"(#"* ]]; then
-            echo "Push discipline OK (merge-style commit)."
-          else
-            echo "::error::Direct push to school-main rejected. Open a PR (feature → school-dev → school-main). For genuine emergencies, add (#hotfix) to the commit message."
-            exit 1
+
+          SHA="${{ github.sha }}"
+          SUBJECT="$(git log -1 --pretty=%s "$SHA")"
+
+          PARENT_COUNT=$(git rev-list --parents -n 1 "$SHA" | wc -w | tr -d ' ')
+          PARENT_COUNT=$((PARENT_COUNT - 1))
+
+          git fetch --quiet origin school-dev || true
+          BASE="origin/school-dev"
+
+          # Genuine promotion: a merge that actually contains school-dev.
+          # The old check accepted any commit whose message contained "(#",
+          # so a direct push with the message "fix stuff (#1)" reached
+          # production. Verify ancestry instead of trusting the message.
+          if [ "$PARENT_COUNT" -ge 2 ] && git rev-parse --verify --quiet "$BASE" >/dev/null; then
+            if git merge-base --is-ancestor "$BASE" "$SHA"; then
+              echo "Push discipline OK: merge containing school-dev ($BASE)."
+              exit 0
+            fi
+            echo "::warning::Merge commit does not contain $BASE; checking hotfix rule."
           fi
+
+          # Documented emergency hotfix: marker must be in the SUBJECT.
+          if [ "$PARENT_COUNT" -eq 1 ] && [[ "$SUBJECT" == *"(#hotfix)"* ]]; then
+            echo "::notice::Hotfix path used. Remember to port this back into school-dev via PR."
+            exit 0
+          fi
+
+          echo "::error::Direct push to school-main rejected."
+          echo "::error::Commit: $SUBJECT"
+          echo "::error::Parents: $PARENT_COUNT"
+          echo "::error::Open a PR: feature/* -> school-dev -> school-main."
+          exit 1
 
   build-and-deploy:
     needs: [guard]
