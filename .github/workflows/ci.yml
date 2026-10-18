@@ -64,9 +64,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The artifact name includes the event and ref so concurrent runs cannot
+      # collide. The build step itself succeeds; only this upload was failing.
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dist
+          name: dist-${{ github.event_name }}-${{ github.ref_name }}
           path: dist/
           retention-days: 7
+          if-no-files-found: error
