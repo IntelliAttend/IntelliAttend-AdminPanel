@@ -4,7 +4,10 @@ on:
   push:
     branches: [school-main, school-dev]
   pull_request:
-    branches: [school-main]
+    # school-dev included deliberately: PRs into school-dev were never
+    # validated, because only school-main was listed. That is how unverified
+    # code accumulated on school-dev.
+    branches: [school-main, school-dev]
 
 concurrency:
   group: ci-${{ github.ref }}
