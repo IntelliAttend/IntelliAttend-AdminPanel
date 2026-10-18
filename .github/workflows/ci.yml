@@ -64,9 +64,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Nothing downloads this artifact: deploy.yml rebuilds from source with
+      # its own npm ci + npm run build, and no job here references it. It is
+      # kept only for manual inspection, so it must not be able to fail CI.
+      #
+      # It was failing with "Artifact storage quota has been hit", which turned
+      # a healthy build red because of a storage-billing limit. Marker-only
+      # uploads with 7-day retention are what exhaust the org quota.
       - name: Upload build artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: dist
+          # Distinguishes the push and pull_request runs of the same commit.
+          name: dist-${{ github.event_name }}-${{ github.ref_name }}
           path: dist/
-          retention-days: 7
+          retention-days: 1
+          if-no-files-found: error
