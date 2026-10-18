@@ -4,7 +4,7 @@ on:
   push:
     branches: [school-main, school-dev]
   pull_request:
-    branches: [school-main]
+    branches: [school-main, school-dev]
 
 concurrency:
   group: ci-${{ github.ref }}
