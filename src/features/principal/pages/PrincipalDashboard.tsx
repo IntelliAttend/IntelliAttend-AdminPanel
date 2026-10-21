@@ -1,11 +1,14 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Box, Typography, Card, CardContent, Stack, Avatar, useTheme } from '@mui/material'
 import { Users, UserSquare2, Building2, BookOpen, TrendingUp, AlertCircle, CalendarDays } from 'lucide-react'
-import { usePrincipalProfile, usePrincipalDashboardStats, usePrincipalAttendanceTrends, usePrincipalActiveSessions, usePrincipalDepartments } from '../hooks/usePrincipal'
+import { usePrincipalProfile, usePrincipalDashboardStats, usePrincipalAttendanceTrends, usePrincipalActiveSessions, usePrincipalDepartments, usePrincipalDayView } from '../hooks/usePrincipal'
 import { StatsCard } from '@/components/StatsCard'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { useSections, useFaculty } from '../../../hooks/useApi'
+import { toISTDate } from '../../../shared/utils/date'
+import DayViewPanel from '../../../components/DayViewPanel'
 
 const PrincipalDashboard = () => {
   const theme = useTheme()
@@ -15,6 +18,18 @@ const PrincipalDashboard = () => {
   const { data: trends } = usePrincipalAttendanceTrends(14)
   const { data: activeSessions } = usePrincipalActiveSessions()
   const { data: departments } = usePrincipalDepartments()
+  const { data: sections } = useSections()
+  const { data: allFaculty } = useFaculty(200)
+
+  const [viewDate, setViewDate] = useState<string | null>(null)
+  const effectiveDate = viewDate ?? toISTDate(new Date())
+  const { data: dayView, isLoading: dayViewLoading } = usePrincipalDayView(effectiveDate)
+
+  const facultyMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const f of allFaculty ?? []) map.set(f.id, f.name)
+    return map
+  }, [allFaculty])
 
   const chartData = useMemo(() => {
     if (!trends) return []
@@ -139,6 +154,18 @@ const PrincipalDashboard = () => {
           )}
         </CardContent>
       </Card>
+      </Reveal>
+
+      <Reveal as="div" delay={0.32} y={9}>
+        <DayViewPanel
+          date={effectiveDate}
+          onDateChange={setViewDate}
+          dayView={dayView}
+          loading={dayViewLoading}
+          sections={sections}
+          facultyMap={facultyMap}
+          basePath="/dashboard/academic"
+        />
       </Reveal>
     </Box>
   )

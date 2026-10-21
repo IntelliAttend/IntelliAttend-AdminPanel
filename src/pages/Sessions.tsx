@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box, Typography, Card, Chip, Alert, CircularProgress,
-  Stack, Button, TablePagination, alpha, useTheme, Grid, IconButton
+  Stack, Button, TablePagination, alpha, useTheme, Grid, IconButton, TextField
 } from '@mui/material'
 import {
   BookOpen, RefreshCw, Building2, Clock, Calendar,
@@ -17,7 +17,20 @@ import { useSessions } from '../hooks/useApi'
 export const Sessions: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
-  const { data: sessions, isLoading, isFetching, error } = useSessions(200)
+  // Date range for session listing. Defaults to a window that includes both
+  // recent (live) sessions AND historical backfilled sessions so admins can
+  // navigate to past months (e.g. July-August backfill) from the list.
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const d = new Date()
+    d.setMonth(d.getMonth() - 3)
+    return d.toISOString().slice(0, 10)
+  })
+  const [dateTo, setDateTo] = useState<string>(() => new Date().toISOString().slice(0, 10))
+  const { data: sessions, isLoading, isFetching, error } = useSessions(
+    10000,
+    0,
+    { date_from: dateFrom, date_to: dateTo },
+  )
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -237,6 +250,49 @@ export const Sessions: React.FC = () => {
         >
           {isFetching ? 'Syncing...' : 'Sync Data'}
         </Button>
+      </Box>
+      </Reveal>
+
+      {/* ── Date Range Filter ─────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.1} y={9}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mt: 2, mb: 0.5 }}>
+        <TextField
+          label="From Date"
+          type="date"
+          size="small"
+          value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setPage(0) }}
+          InputLabelProps={{ shrink: true }}
+          sx={{ width: 160 }}
+        />
+        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>to</Typography>
+        <TextField
+          label="To Date"
+          type="date"
+          size="small"
+          value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setPage(0) }}
+          InputLabelProps={{ shrink: true }}
+          sx={{ width: 160 }}
+        />
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<Calendar size={14} />}
+          onClick={() => {
+            const d = new Date()
+            d.setMonth(d.getMonth() - 3)
+            setDateFrom(d.toISOString().slice(0, 10))
+            setDateTo(new Date().toISOString().slice(0, 10))
+            setPage(0)
+          }}
+          sx={{ borderRadius: 2, fontSize: '0.78rem', color: 'text.secondary', textTransform: 'none' }}
+        >
+          Reset (3 mo)
+        </Button>
+        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', ml: 'auto' }}>
+          {sessions?.length ?? 0} sessions in range
+        </Typography>
       </Box>
       </Reveal>
 
