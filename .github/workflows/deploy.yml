@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref_name == 'school-main' && github.event_name == 'push'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Ancestry checks against school-dev need full history.
           fetch-depth: 0
@@ -72,7 +72,7 @@ jobs:
       name: ${{ github.ref_name == 'school-main' && 'production' || 'development' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
