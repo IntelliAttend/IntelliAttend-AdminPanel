@@ -118,5 +118,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@latest pages deploy dist/ --project-name=intelliattend-admin --branch=${{ github.ref_name }}
+        # PINNED. `wrangler@latest` resolved the newest wrangler at run
+        # time, so the deploy toolchain could change without a commit — and
+        # a new wrangler major has broken this command before. The version
+        # is now fixed and `--yes` keeps npx non-interactive.
+        run: npx --yes wrangler@4.86.0 pages deploy dist/ --project-name=intelliattend-admin --branch=${{ github.ref_name }}
 # trigger
