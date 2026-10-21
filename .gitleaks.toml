@@ -1,0 +1,15 @@
+
+# ── Firebase WEB API keys ──────────────────────────────────────────────────
+# A Firebase web API key (`AIza…`) is PUBLIC BY DESIGN: it is compiled into
+# every client bundle and shipped to every browser. It is not a secret — it
+# is an identifier, and access is controlled by Firebase Security Rules and
+# the authorized-domains allowlist. The rules are enforced server-side, so
+# exposing the key does not grant data access.
+#
+# This allowlist matches ONLY the `AIza…` value pattern. A Firebase SERVICE
+# ACCOUNT key (a JSON blob with a `private_key` PEM block) is a real secret
+# and is still reported.
+[[allowlists]]
+description = "Firebase web API keys (AIza...) — public by design; service-account keys are still reported"
+regexes = ['''AIza[0-9A-Za-z_\-]{35}''']
+regexTarget = "secret"
