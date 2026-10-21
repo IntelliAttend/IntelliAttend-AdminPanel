@@ -1,3 +1,9 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# IntelliAttend-AdminPanel — Tier-2 wrapper
+# Keeps the audited dual-env behaviour (school-deploy → development, prod tier
+# guarded). Drops the dead build-artifact upload (F-12 quota waste).
+# ─────────────────────────────────────────────────────────────────────────────
+
 name: CI
 
 on:
@@ -11,72 +17,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-and-typecheck:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
+  ci:
+    uses: IntelliAttend/.github/.github/workflows/ci-node-web.yml@ci-v1
+    with:
+      working-directory: '.'
+      node-version: '22'
+      has-tests: false      # born in W2 per rollout plan — flip on with the first suite
+      has-build: true
+      javascript: 'none'
+      prepare-env: true     # admin panel builds real production config
+    secrets: inherit
+    permissions:
+      contents: read
 
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+  # L1 enforcement — the integration branch is PR-only.
+  #
+  # The push guard protects production; this protects the gate TO production.
+  # A direct push to school-dev would land unreviewed code that the promotion
+  # PR then carries into production. It runs inside CI so a violating push
+  # turns CI red on school-dev itself, where the author sees it.
+  integration-guard:
+    if: github.event_name == 'push' && github.ref_name == 'school-dev'
+    uses: IntelliAttend/.github/.github/workflows/guard-integration.yml@cd-v1
+    with:
+      integration-branch: 'school-dev'
+    secrets: inherit
+    permissions:
+      contents: read
 
-      - run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type Check
-        run: npx tsc --noEmit
-
-  build:
-    needs: lint-and-typecheck
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Create .env.production from secrets
-        shell: bash
-        run: |
-          printf '%s\n' \
-            "VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}" \
-            "VITE_WS_URL=${{ secrets.VITE_WS_URL }}" \
-            "VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}" \
-            "VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}" \
-            "VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}" \
-            "VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}" \
-            "VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}" \
-            "VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}" \
-            > .env.production
-
-      - name: Build
-        run: npm run build
-
-      # Nothing downloads this artifact: deploy.yml rebuilds from source with
-      # its own npm ci + npm run build, and no job here references it. It is
-      # kept only for manual inspection, so it must not be able to fail CI.
-      #
-      # It was failing with "Artifact storage quota has been hit", which turned
-      # a healthy build red because of a storage-billing limit. Marker-only
-      # uploads with 7-day retention are what exhaust the org quota.
-      - name: Upload build artifact
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          # Distinguishes the push and pull_request runs of the same commit.
-          name: dist-${{ github.event_name }}-${{ github.ref_name }}
-          path: dist/
-          retention-days: 1
-          if-no-files-found: error
+  backport:
+    if: github.event_name == 'push' && github.ref_name == 'school-main'
+    needs: [ci]
+    uses: IntelliAttend/.github/.github/workflows/promote-backport.yml@cd-v1
+    with:
+      production-branch: school-main
+      integration-branch: school-dev
+    secrets: inherit
+    permissions:
+      contents: write
+      pull-requests: write
