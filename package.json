@@ -29,7 +29,7 @@
     "dayjs": "^1.11.23",
     "docx-preview": "^0.4.0",
     "exceljs": "^4.4.0",
-    "firebase": "^12.10.0",
+    "firebase": "^13.0.0",
     "framer-motion": "^13.1.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
