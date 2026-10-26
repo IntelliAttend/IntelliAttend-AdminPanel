@@ -56,6 +56,7 @@ import {
   Maximize2,
   Minimize2,
   UserX,
+  HelpCircle,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -113,6 +114,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'] },
   { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'] },
   { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'] },
+  { text: 'Support',             icon: <HelpCircle size={20} />,          path: '/dashboard/faculty/support',                       allowedAxes: ['faculty'] },
 
   // --- Student Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/student',                               allowedAxes: ['student'] },
@@ -189,10 +191,12 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const permissions = useAuthStore((s) => s.permissions)
-  // Faculty keeps its sidebar persistently expanded (15rem, the SessionNavBar
-  // open width) — all other axes keep the collapsible icon rail (3.05rem).
+  // Faculty and Admin (academic) keep their sidebars persistently expanded
+  // (15rem, the SessionNavBar open width) — other axes keep the collapsible
+  // icon rail (3.05rem).
   const isFacultyAxis = currentAxis === 'faculty'
-  const sidebarWidth = isFacultyAxis ? '15rem' : '3.05rem'
+  const isPersistentAxis = isFacultyAxis || currentAxis === 'academic'
+  const sidebarWidth = isPersistentAxis ? '15rem' : '3.05rem'
   // If the server doesn't have a /permissions endpoint, admins see everything
   const isAdminRole = role === 'admin' || role === 'super_admin'
   const hasPermissions = permissions.length > 0
@@ -610,7 +614,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
             profilePath={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
             avatarUrl={avatarUrl}
-            persistent={isFacultyAxis}
+            persistent={isPersistentAxis}
           />
         </Box>
       </Box>
