@@ -137,11 +137,11 @@ jobs:
 
   # Port-back discipline — production hotfixes must return to school-dev.
   #
-  # A normal promotion (PR school-dev -> school-main) lands a merge that
-  # already contains school-dev, so this job exits as a no-op. Only a genuine
-  # hotfix push to school-main (single-parent, (#hotfix)) leaves school-main
-  # ahead of school-dev — then this opens the reconciliation PR so the fix is
-  # never stranded in production.
+  # Content, not ancestry, decides: a normal promotion adds a merge commit to
+  # school-main whose tree is identical to school-dev's, so the job exits as a
+  # no-op. Only a genuine hotfix push to school-main (single-parent,
+  # (#hotfix)) changes production content without school-dev — then this job
+  # opens the reconciliation PR so the fix is never stranded in production.
   backport:
     name: Backport — reconcile school-main into school-dev
     if: github.event_name == 'push' && github.ref_name == 'school-main'
@@ -157,14 +157,20 @@ jobs:
           # Ancestry check against school-dev needs full history.
           fetch-depth: 0
 
-      - name: Open reconciliation PR if school-main is ahead of school-dev
+      - name: Open reconciliation PR if school-main has content school-dev lacks
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           git fetch --quiet origin school-dev
-          if git merge-base --is-ancestor origin/school-main origin/school-dev; then
-            echo "school-main is fully contained in school-dev; nothing to backport."
+
+          # Compare TREES, not ancestry. A normal promotion adds a merge commit
+          # to school-main that school-dev does not contain, so an ancestry
+          # check would fire on every promotion. What actually needs porting is
+          # CONTENT: if both tips have identical trees, school-dev already
+          # matches production and there is nothing to reconcile.
+          if git diff --quiet origin/school-dev origin/school-main; then
+            echo "school-main and school-dev trees are identical; nothing to backport."
             exit 0
           fi
 
@@ -182,7 +188,23 @@ jobs:
             echo "Reconciliation PR already open."
             exit 0
           fi
-          gh pr create --repo "${{ github.repository }}" \
+
+          # The repo may disable "Allow GitHub Actions to create pull requests";
+          # in that case the branch is still pushed and the run surfaces a
+          # one-click link instead of failing, so the hotfix is never stranded.
+          PR_URL="https://github.com/${{ github.repository }}/compare/school-dev...$BRANCH?expand=1"
+          if gh pr create --repo "${{ github.repository }}" \
             --base school-dev --head "$BRANCH" \
             --title "Backport: reconcile school-main into school-dev" \
-            --body "Automated port-back after a school-main push (hotfix path). Review and merge so school-dev contains everything running in production."
+            --body "Automated port-back after a school-main push (hotfix path). Review and merge so school-dev contains everything running in production."; then
+            echo "Reconciliation PR opened."
+            exit 0
+          fi
+
+          echo "::warning::Could not auto-create the reconciliation PR (Actions PR creation likely disabled in repo settings). Branch pushed; create it manually: $PR_URL"
+          {
+            echo "### Backport needed — manual step required"
+            echo "school-main has content school-dev lacks. The reconciliation branch was pushed."
+            echo ""
+            echo "[Create the reconciliation PR]($PR_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
