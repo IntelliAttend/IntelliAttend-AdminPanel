@@ -20,6 +20,8 @@ feature/* ──PR──▶ school-dev ─────────────�
 
 ## How to Contribute
 
+0. **Use Node 22** — CI builds with Node 22 (`.nvmrc`): with nvm/nodenv installed, `nvm use` (or `nodenv install`) in the repo root switches to it. Other Node majors may pass locally but behave differently in CI.
+
 1. **Create a feature branch** from `school-dev`:
    ```bash
    git checkout school-dev && git pull
@@ -28,6 +30,7 @@ feature/* ──PR──▶ school-dev ─────────────�
 
 2. **Push your branch** and open a **Pull Request targeting `school-dev`**
    - CI runs lint + typecheck + build automatically
+   - **Never push directly to `school-dev`.** The integration guard checks every push: a commit only counts if it belongs to a merged PR, so a direct push turns CI red on your own branch — feature branch + PR is the only path through
 
 3. **Validate on dev** after merge — the preview deployment hits `api-dev…`; verify your change against the dev database
 
@@ -57,4 +60,5 @@ URL selection is automatic by branch (`resolve-env` job). Dev URLs come from rep
 - All changes go through `school-dev` first; validate on the dev environment before promoting
 - Feature branches branch from `school-dev`, never from `school-main`
 - Run `npx tsc -b && npm run build` locally before pushing
+- Use Node 22 (`.nvmrc`) — it is what CI and the deploy pipeline run
 - Keep commit messages clear and concise
