@@ -1,78 +1,33 @@
 # CODEOWNERS — IntelliAttend
 # ─────────────────────────────────────────────────────────────────────────────
-# Put this file at the REPOSITORY ROOT of each repo. GitHub requests review
-# from every owner whose path matches the changed files.
+# Lives at .github/CODEOWNERS in every repository.
+# GitHub requests review from every owner whose path matches changed files.
 #
-# ⚠️ READ THIS BEFORE COMMITTING — the previous version of this file was
-# silently broken:
+# CURRENT POLICY — single owner, by decision of the founder:
 #
-#   * It listed @Sumithgoud10 and @TEJA9391 as owners. Verified against the
-#     API, NEITHER has access to ANY of the 8 repositories today
-#     (`GET /repos/{repo}/collaborators/{login}/permission` → "none").
-#     A CODEOWNERS entry for a non-collaborator requests review from nobody
-#     and reports NO ERROR. The silence was the bug.
+#   @BalaSeethaRamanjaneyulu — sole code owner. He is the only account whose
+#   handle, org membership, and repo access are all verified (admin on all
+#   8 repositories).
 #
-#   * It listed a user (@Sumithgoud10) who is not even an org member — the
-#     org has exactly two members: @BalaSeethaRamanjaneyulu and
-#     @reddysaicharan985, plus a team (@IntelliAttend-Team) with 1 member
-#     and 0 repositories.
+#   Everything else was removed because it resolved to nobody. A CODEOWNERS
+#   entry that matches no collaborator requests review from NOBODY and
+#   reports NO ERROR — the silence is the bug:
 #
-# PREREQUISITE — grant access BEFORE committing this file, or the owners
-# below still resolve to nothing:
+#     @IntelliAttend/core-team, frontend-team, auth-team, dashboard-team,
+#       product-team, content-team, support-team, devops-team
+#                                   — teams that DO NOT EXIST in the org
+#     @IntelliAttend-Team           — exists, but has 0 repositories granted
+#     @Sumithgoud10                 — wrong handle (real: @sumith-intelliattend)
+#     @reddysaicharan985            — org membership invite pending
+#     @TEJA9391                     — verified member, not a designated owner
 #
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-Server/collaborators/reddysaicharan985 -f permission=push
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-Web/collaborators/reddysaicharan985 -f permission=push
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-AdminPanel/collaborators/reddysaicharan985 -f permission=push
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-Faculty-Mobile-App/collaborators/reddysaicharan985 -f permission=push
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-AdminPanel/collaborators/Sumithgoud10 -f permission=triage
-#   gh api -X PUT repos/IntelliAttend/IntelliAttend-Web/collaborators/TEJA9391 -f permission=triage
+# ⚠️ ENFORCEMENT CAVEAT — do NOT enable `require_code_owner_review` while
+# only one owner is listed: GitHub blocks self-approval, so every PR the
+# sole owner authors could never merge. Add a second owner first.
 #
-# NOTE: after the GitHub Team upgrade, add `require_code_owner_review: true`
-# to the school-main ruleset (bundle/branch-protection-rulesets.json). Until
-# then this file is *routing*, not *enforcement* — but it is what makes a
-# reviewer get auto-requested, and auto-requested reviews are the habit that
-# makes "require 1 approval" enforceable later.
+# TO ADD when their org invites are accepted and work is confirmed:
+#   @reddysaicharan985 — designated second reviewer
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ── Default owner: every change ──
-*                               @BalaSeethaRamanjaneyulu @IntelliAttend-Team
-
-# ── Second reviewer ──
-# A ruleset that requires 1 approving review DEADLOCKS every merge if only
-# one person can review. The audit found 0 of 89 merged PRs carried a
-# review — there was no eligible second reviewer. This line is what makes
-# "require at least 1 approval" satisfiable.
-*                               @reddysaicharan985
-
-# ── Machine rules — always a human, never a bot ──
-# These alter the rules themselves; they must never be self-approved.
-/.github/workflows/**            @BalaSeethaRamanjaneyulu
-/.github/CODEOWNERS              @BalaSeethaRamanjaneyulu
-/.github/dependabot.yml          @BalaSeethaRamanjaneyulu
-/docker-compose*.yml            @BalaSeethaRamanjaneyulu
-/backend/alembic/versions/       @BalaSeethaRamanjaneyulu
-
-# ── Repo-specific surfaces (ADJUST PER REPO before committing) ──
-# AdminPanel / Web (frontends)
-/src/                            @BalaSeethaRamanjaneyulu @reddysaicharan985
-# Mobile apps (Faculty / Student / Parent)
-/lib/                            @BalaSeethaRamanjaneyulu @reddysaicharan985
-/android/                        @BalaSeethaRamanjaneyulu
-# SmartBoard (Windows kiosk)
-/windows/                        @BalaSeethaRamanjaneyulu
-# Server API
-/app/                            @BalaSeethaRamanjaneyulu @reddysaicharan985
-
-# ── Ownership model ──
-# Lead        @BalaSeethaRamanjaneyulu — release manager; merge authority on
-#              school-main promote PRs; owner of CI, infra, migrations, secrets.
-# Reviewer    @reddysaicharan985 — second pair of eyes. Has write on
-#              SmartBoard only today; grant push on the 4 main repos first.
-# Web/UI      @TEJA9391 (re-invite with triage) — marketing site + AdminPanel UI.
-# Mobile      @Sumithgoud10 (re-invite with triage) — mobile + panel features.
-#
-# ⚠️ The commit history shows 8 distinct author identities for what appear
-# to be 3-4 people ("Bala Seetharamanjaneyulu", "BalaSeethaRamanujanayulu",
-# "sohail044", "TEJA9391", "Teja", "IntelliAttend", "SmartBoard Dev").
-# Add a .mailmap to each repo so CODEOWNERS, review attribution, and
-# `git shortlog` agree on who did what.
+# ── Sole owner: every change in this repository ──
+*    @BalaSeethaRamanjaneyulu
