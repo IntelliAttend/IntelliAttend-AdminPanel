@@ -243,7 +243,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (currentPath === '/login' || currentPath === '/') {
             const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
-            else if (axis === 'infra') navigate('/dashboard/infrastructure')
+            else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
             else if (axis === 'hod') navigate('/dashboard/hod')
@@ -351,7 +351,7 @@ const RootRedirector = () => {
 
   const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
-  if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
+  if (axis === 'infra') return <Navigate to={role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure'} replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
   if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />
@@ -374,6 +374,13 @@ const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
     </ProtectedRoute>
   </ErrorBoundary>
 )
+
+// super_admin's home is the god view; other infra roles keep the legacy dashboard.
+const InfraIndex = () => {
+  const { role } = useAuthStore();
+  if (role === 'super_admin') return <Navigate to="platform" replace />;
+  return <InfrastructureDashboard />;
+};
 
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
@@ -533,7 +540,7 @@ function App() {
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
-                <Route index                        element={<InfrastructureDashboard />} />
+                <Route index element={<InfraIndex />} />
                 <Route path="platform"              element={<PlatformDashboard />} />
                 <Route path="platform/institutions" element={<InstitutionsPage />} />
                 <Route path="platform/institutions/:id" element={<InstitutionDetailPage />} />
