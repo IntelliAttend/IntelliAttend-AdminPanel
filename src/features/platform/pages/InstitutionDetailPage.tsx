@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Box, Button, Chip, Stack, Switch, Typography } from '@mui/material';
+import { Box, Button, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useCatalog, useOpenSupport, usePlatformInstitution, useSetModule, useSetStatus } from '../api/platformApi';
+import { useAudit, useCatalog, useOpenSupport, usePlatformInstitution, useSetModule, useSetStatus, useTenantUsers } from '../api/platformApi';
 
 export default function InstitutionDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: inst, isLoading } = usePlatformInstitution(id);
   const { data: catalog } = useCatalog();
+  const { data: users } = useTenantUsers(id);
+  const { data: audit } = useAudit(id);
+  const [userRole, setUserRole] = useState('');
+  const { data: filteredUsers } = useTenantUsers(id, userRole);
   const setModule = useSetModule();
   const setStatus = useSetStatus();
   const openSupport = useOpenSupport();
@@ -15,16 +19,18 @@ export default function InstitutionDetailPage() {
   if (isLoading) return <Typography sx={{ p: 3 }}>Loading…</Typography>;
   if (!inst) return <Typography sx={{ p: 3 }}>Not found.</Typography>;
   const enabledSet = new Set((inst.modules ?? []).filter((m) => m.enabled).map((m) => m.module_code));
+  const shownUsers = userRole ? filteredUsers : users;
   return (
     <Box sx={{ p: 3 }}>
       <Button onClick={() => navigate('/dashboard/infrastructure/platform/institutions')}>← Institutions</Button>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center" sx={{ my: 1 }}>
         <Typography variant="h5">{inst.name}</Typography>
         <Chip label={inst.status} color={inst.status === 'active' ? 'success' : 'warning'} />
-        <Typography color="text.secondary">{inst.address} · {inst.timezone}</Typography>
+        <Typography color="text.secondary">{inst.address} · {inst.timezone} · plan: {inst.plan_code ?? '—'}</Typography>
       </Stack>
+      <Typography variant="body2" color="text.secondary">{inst.user_count} people · {inst.module_count} modules given</Typography>
 
-      <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Modules</Typography>
+      <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Give or toggle modules</Typography>
       {(catalog ?? []).map((c) => {
         const requires = c.requires as string[];
         const missing = requires.filter((r) => !enabledSet.has(r));
@@ -50,6 +56,21 @@ export default function InstitutionDetailPage() {
         <Button variant="outlined" disabled={inst.status === 'archived' || setStatus.isPending} onClick={() => setStatus.mutate({ id, status: 'archived' })}>Archive</Button>
         <Button variant="outlined" disabled={inst.status === 'active' || setStatus.isPending} onClick={() => setStatus.mutate({ id, status: 'active' })}>Reactivate</Button>
       </Stack>
+
+      <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>People here (read-only)</Typography>
+      <TextField size="small" label="Filter by role" value={userRole} onChange={(e) => setUserRole(e.target.value)} placeholder="faculty · student · board" sx={{ mb: 1 }} />
+      {(shownUsers ?? []).map((u) => (
+        <Typography key={u.id} variant="body2" color="text.secondary">{u.role} · {u.email} · {u.name} · {u.status ?? ''}</Typography>
+      ))}
+      {(shownUsers ?? []).length === 0 && <Typography variant="body2" color="text.secondary">No people in this view (first 100).</Typography>}
+
+      <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>What you've done here</Typography>
+      {(audit ?? []).map((r) => (
+        <Typography key={r.id} variant="body2" color="text.secondary">
+          {r.at?.slice(0, 16)} · {r.actor} · {r.action} · {JSON.stringify(r.detail)}
+        </Typography>
+      ))}
+      {(audit ?? []).length === 0 && <Typography variant="body2" color="text.secondary">No platform actions logged for this school yet — your first toggle appears here.</Typography>}
 
       <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>Support session (read-only, 30 min, audited)</Typography>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>

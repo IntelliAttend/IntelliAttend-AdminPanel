@@ -8,7 +8,7 @@ export interface Dashboard {
   modules_shipping: number;
   boards_online: number;
   boards_total: number;
-  attention: Array<{ text: string }>;
+  attention: Array<{ tenant: string | null; kind: string; text: string }>;
   recent_activity: Array<{ id: string; actor: string; action: string; tenant: string | null; at: string | null }>;
 }
 
@@ -111,5 +111,22 @@ export function useOpenSupport() {
   return useMutation({
     mutationFn: async (v: { institution_id: string; reason: string }) =>
       (await apiClient.post('/api/v1/platform/support-sessions', v)).data,
+  });
+}
+
+export interface TenantUser { id: string; email: string; name: string; role: string; status: string | null }
+
+export function useTenantUsers(id: string, role = '') {
+  return useQuery<TenantUser[]>({
+    queryKey: ['platform', 'users', id, role],
+    queryFn: async () => (await apiClient.get(`/api/v1/platform/institutions/${id}/users`, { params: { limit: 100, role } })).data,
+    enabled: !!id,
+  });
+}
+
+export function useSupportList() {
+  return useQuery<AuditRow[]>({
+    queryKey: ['platform', 'support'],
+    queryFn: async () => (await apiClient.get('/api/v1/platform/support-sessions')).data,
   });
 }

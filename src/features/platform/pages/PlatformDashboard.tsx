@@ -1,19 +1,34 @@
 import { Box, Button, Card, CardContent, Grid, Stack, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { usePlatformDashboard } from '../api/platformApi';
+import { usePlatformDashboard, useSupportList } from '../api/platformApi';
 
 export default function PlatformDashboard() {
   const navigate = useNavigate();
   const { data, isLoading, isError } = usePlatformDashboard();
+  const { data: support } = useSupportList();
   const tiles = [
-    { label: 'Live tenants', value: data?.live_tenants ?? '—' },
-    { label: 'Modules shipping', value: data?.modules_shipping ?? '—' },
-    { label: 'Suspended', value: data?.suspended ?? '—' },
+    { label: 'Institutions (live)', value: data?.live_tenants ?? '—' },
+    { label: 'Modules to give', value: data?.modules_shipping ?? '—' },
+    { label: 'Suspended / archived', value: data ? `${data.suspended}/${data.archived}` : '—' },
     { label: 'Boards online', value: data ? `${data.boards_online}/${data.boards_total}` : '—' },
   ];
+  const open = (support ?? []).filter((s) => s.action === 'SUPPORT_OPENED').slice(0, 3);
   return (
     <Box sx={{ p: 3 }}>
-      <Typography variant="h5" sx={{ mb: 2 }}>Platform dashboard</Typography>
+      <Typography variant="h5" sx={{ mb: 1 }}>What needs you today</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Give things, toggle things, fix things. Every switch you flip here changes what a school can see — nothing else.
+      </Typography>
+      {open.length > 0 && (
+        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2, mb: 2 }}>
+          <Typography variant="subtitle1">Support sessions</Typography>
+          {open.map((s) => (
+            <Typography key={s.id} variant="body2" color="text.secondary">
+              {s.actor} → {s.tenant} · opened {s.at?.slice(0, 16)} · read-only · {(s.detail as { reason?: string })?.reason ?? ''}
+            </Typography>
+          ))}
+        </Box>
+      )}
       {isLoading && <Typography>Loading…</Typography>}
       {isError && <Typography color="error">Could not load platform data. Are you signed in as super admin?</Typography>}
       <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -23,8 +38,21 @@ export default function PlatformDashboard() {
           </Grid>
         ))}
       </Grid>
+      {(data?.attention ?? []).length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography variant="subtitle1" sx={{ mb: 1 }}>Needs your action</Typography>
+          {(data?.attention ?? []).map((a, i) => (
+            <Typography key={i} variant="body2" sx={{ py: 0.5 }}>
+              • {a.text}{' '}
+              {a.tenant && (
+                <Button size="small" onClick={() => navigate(`/dashboard/infrastructure/platform/institutions/${a.tenant}`)}>Open</Button>
+              )}
+            </Typography>
+          ))}
+        </Box>
+      )}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 3 }}>
-        <Button variant="contained" onClick={() => navigate('/dashboard/infrastructure/platform/institutions')}>Institutions</Button>
+        <Button variant="contained" onClick={() => navigate('/dashboard/infrastructure/platform/institutions')}>Give modules → Institutions</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/catalog')}>Module catalog</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/audit')}>Audit ledger</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/onboard')}>Onboard school</Button>
