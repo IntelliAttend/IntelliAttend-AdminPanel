@@ -152,6 +152,34 @@ export function useSupportList() {
   });
 }
 
+export interface ClientSurface {
+  code: string;
+  name: string;
+  implies: string | null;
+  enabled: boolean;
+  priority: number;
+  modules_serving: string[];
+}
+
+export function useClients(id: string) {
+  return useQuery<ClientSurface[]>({
+    queryKey: ['platform', 'clients', id],
+    queryFn: async () => (await apiClient.get(`/api/v1/platform/institutions/${id}/clients`)).data,
+    enabled: !!id,
+  });
+}
+
+export function useSetClient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; client_code: string; enabled?: boolean; priority?: number }) =>
+      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/clients`, v)).data,
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['platform', 'clients', v.id] });
+    },
+  });
+}
+
 export interface PersonaMatrix {
   institution_id: string;
   template: string;

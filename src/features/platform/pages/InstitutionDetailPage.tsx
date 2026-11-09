@@ -4,7 +4,7 @@ import {
   Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAudit, useCatalog, useOpenSupport, usePersonaMatrix, usePlatformInstitution, useSetCapability, useSetModule, useSetStatus, useTenantUsers, useUpdateProfile } from '../api/platformApi';
+import { useAudit, useCatalog, useClients, useOpenSupport, usePersonaMatrix, usePlatformInstitution, useSetCapability, useSetClient, useSetModule, useSetStatus, useTenantUsers, useUpdateProfile } from '../api/platformApi';
 
 const MODULE_GROUP: Array<[string, string[]]> = [
   ['Core', ['attendance_core', 'admin_console']],
@@ -22,6 +22,8 @@ export default function InstitutionDetailPage() {
   const { data: users } = useTenantUsers(id);
   const { data: audit } = useAudit(id);
   const { data: matrix } = usePersonaMatrix(id);
+  const { data: clients } = useClients(id);
+  const setClient = useSetClient();
   const setCapability = useSetCapability();
   const setModule = useSetModule();
   const setStatus = useSetStatus();
@@ -118,6 +120,43 @@ export default function InstitutionDetailPage() {
         </Box>
       ))}
       {setModule.isError && <Typography color="error">Could not change module — check the dependency chain above.</Typography>}
+
+      <Typography variant="h6" sx={{ mt: 3, mb: 1 }}>Client surfaces</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        Which apps exist for this school, and which one runs first. Admin Web, Faculty + Student + Parent mobile,
+        SmartBoard, Bus Unit, Watchman, Public Web. A disabled surface means no login on that device, ever.
+      </Typography>
+      <Grid container spacing={1.5} sx={{ mb: 1 }}>
+        {(clients ?? []).map((c) => (
+          <Grid key={c.code} size={{ xs: 12, sm: 6 }}>
+            <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 2, height: '100%' }}>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Typography sx={{ flex: 1, fontWeight: 600 }}>{c.name}</Typography>
+                <Typography variant="caption" color="text.secondary">priority {c.priority}</Typography>
+                <Switch
+                  checked={c.enabled}
+                  disabled={setClient.isPending}
+                  onChange={(e) => setClient.mutate({ id, client_code: c.code, enabled: e.target.checked })}
+                />
+              </Stack>
+              <Typography variant="caption" color="text.secondary">
+                {c.implies ? `on when ${c.implies} is bought` : 'always available'} · {c.modules_serving.join(' · ')}
+              </Typography>
+              <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+                {[1, 2, 3, 4, 5].map((p) => (
+                  <Button key={p} size="small" variant={c.priority === p ? 'contained' : 'outlined'}
+                    disabled={setClient.isPending}
+                    onClick={() => setClient.mutate({ id, client_code: c.code, priority: p })}>
+                    P{p}
+                  </Button>
+                ))}
+                <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>P1 runs first</Typography>
+              </Stack>
+            </Box>
+          </Grid>
+        ))}
+      </Grid>
+      {setClient.isError && <Typography color="error">Could not change — try again.</Typography>}
 
       <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Functionalities per person</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
