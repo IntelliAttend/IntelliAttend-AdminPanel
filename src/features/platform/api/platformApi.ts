@@ -80,11 +80,25 @@ export function useAudit(tenant = '') {
 export function useSetModule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: string; module_code: string; enabled: boolean }) =>
-      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/modules`, { module_code: v.module_code, enabled: v.enabled })).data,
-    onSuccess: (_, v) => {
+    mutationFn: async (v: { id: string; module_code: string; enabled: boolean; with_dependencies?: boolean }) =>
+      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/modules`, { module_code: v.module_code, enabled: v.enabled, with_dependencies: v.with_dependencies ?? false })).data,
+    onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['platform', 'institutions', v.id] });
+      qc.invalidateQueries({ queryKey: ['platform', 'capabilities', v.id] });
       qc.invalidateQueries({ queryKey: ['platform', 'dashboard'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'catalog'] });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; name: string; timezone: string }) =>
+      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/profile`, { name: v.name, timezone: v.timezone })).data,
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['platform', 'institutions', v.id] });
+      qc.invalidateQueries({ queryKey: ['platform', 'institutions'] });
     },
   });
 }
