@@ -28,7 +28,8 @@ export default function InstitutionDetailPage() {
         <Chip label={inst.status} color={inst.status === 'active' ? 'success' : 'warning'} />
         <Typography color="text.secondary">{inst.address} · {inst.timezone} · plan: {inst.plan_code ?? '—'}</Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary">{inst.user_count} people · {inst.module_count} modules given</Typography>
+      <Typography variant="body2" color="text.secondary">{inst.user_count} people · {Object.entries(inst.users_by_role ?? {}).map(([r, n]) => `${r}: ${n}`).join(' · ')} · {inst.module_count} modules given</Typography>
+      <Typography variant="body2" color="text.secondary">Today: {inst.sessions_today ?? 0} sessions · Boards: {inst.boards_online ?? 0}/{inst.boards_total ?? 0} online</Typography>
 
       <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Give or toggle modules</Typography>
       {(catalog ?? []).map((c) => {

@@ -8,9 +8,13 @@ export default function PlatformDashboard() {
   const { data: support } = useSupportList();
   const tiles = [
     { label: 'Institutions (live)', value: data?.live_tenants ?? '—' },
+    { label: 'People (all tenants)', value: data?.users_total ?? '—' },
+    { label: 'Sessions today', value: data?.sessions_today ?? '—' },
+    { label: 'Boards online', value: data ? `${data.boards_online}/${data.boards_total}` : '—' },
+    { label: 'Boards dark', value: data?.boards_dark ?? '—' },
     { label: 'Modules to give', value: data?.modules_shipping ?? '—' },
     { label: 'Suspended / archived', value: data ? `${data.suspended}/${data.archived}` : '—' },
-    { label: 'Boards online', value: data ? `${data.boards_online}/${data.boards_total}` : '—' },
+    { label: 'Licenses expiring <30d', value: data?.expiring?.length ?? '—' },
   ];
   const open = (support ?? []).filter((s) => s.action === 'SUPPORT_OPENED').slice(0, 3);
   return (
@@ -38,6 +42,18 @@ export default function PlatformDashboard() {
           </Grid>
         ))}
       </Grid>
+      <Typography variant="subtitle1" sx={{ mb: 1 }}>People</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        {Object.entries(data?.users_by_role ?? {}).map(([role, n]) => `${role}: ${n}`).join(' · ') || 'No people yet.'}
+      </Typography>
+      {(data?.expiring ?? []).length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography variant="subtitle1" sx={{ mb: 1 }}>Licenses expiring soon</Typography>
+          {(data?.expiring ?? []).map((e, i) => (
+            <Typography key={i} variant="body2">• {e.tenant} · {e.module} · expires {e.expires_at?.slice(0, 10)}</Typography>
+          ))}
+        </Box>
+      )}
       {(data?.attention ?? []).length > 0 && (
         <Box sx={{ mb: 3 }}>
           <Typography variant="subtitle1" sx={{ mb: 1 }}>Needs your action</Typography>

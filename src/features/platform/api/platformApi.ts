@@ -9,12 +9,19 @@ export interface Dashboard {
   boards_online: number;
   boards_total: number;
   attention: Array<{ tenant: string | null; kind: string; text: string }>;
+  boards_dark: number;
+  users_total: number;
+  users_by_role: Record<string, number>;
+  sessions_today: number;
+  expiring: Array<{ tenant: string; module: string; expires_at: string | null }>;
   recent_activity: Array<{ id: string; actor: string; action: string; tenant: string | null; at: string | null }>;
 }
 
 export interface InstitutionSummary {
   id: string; slug: string; name: string; timezone: string; status: string;
   plan_code: string | null; module_count: number; user_count: number; board_count: number;
+  users_by_role: Record<string, number>; sessions_today: number;
+  boards_total: number; boards_online: number;
   address: string;
 }
 
