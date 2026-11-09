@@ -23,6 +23,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
+import { capabilityAllowed, useCapabilities } from '@hooks/useCapabilities'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
@@ -193,6 +194,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation()
   const { user, role, claims, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
+  const { data: myCaps } = useCapabilities(role !== 'super_admin')
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const permissions = useAuthStore((s) => s.permissions)
@@ -207,6 +209,12 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const hasPermissions = permissions.length > 0
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
+    // Capability projection (platform toggles): hide items whose mapped
+    // capability was switched off for this persona. Unmapped items stay.
+    if (r.requiredPermissions && myCaps) {
+      const caps = new Set(myCaps.capabilities ?? [])
+      return r.requiredPermissions.every((p) => capabilityAllowed(p, caps))
+    }
     if (r.requiredPermissions && r.requiredPermissions.length > 0) {
       if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
       if (isAdminRole) return true

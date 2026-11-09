@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAudit, useCatalog, useOpenSupport, usePlatformInstitution, useSetModule, useSetStatus, useTenantUsers } from '../api/platformApi';
+import { useAudit, useCatalog, useOpenSupport, usePersonaMatrix, usePlatformInstitution, useSetCapability, useSetModule, useSetStatus, useTenantUsers } from '../api/platformApi';
 
 export default function InstitutionDetailPage() {
   const { id = '' } = useParams();
@@ -10,12 +10,15 @@ export default function InstitutionDetailPage() {
   const { data: catalog } = useCatalog();
   const { data: users } = useTenantUsers(id);
   const { data: audit } = useAudit(id);
+  const { data: matrix } = usePersonaMatrix(id);
+  const setCapability = useSetCapability();
   const [userRole, setUserRole] = useState('');
   const { data: filteredUsers } = useTenantUsers(id, userRole);
   const setModule = useSetModule();
   const setStatus = useSetStatus();
   const openSupport = useOpenSupport();
   const [reason, setReason] = useState('Support session');
+  const [persona, setPersona] = useState('faculty');
   if (isLoading) return <Typography sx={{ p: 3 }}>Loading…</Typography>;
   if (!inst) return <Typography sx={{ p: 3 }}>Not found.</Typography>;
   const enabledSet = new Set((inst.modules ?? []).filter((m) => m.enabled).map((m) => m.module_code));
@@ -57,6 +60,27 @@ export default function InstitutionDetailPage() {
         <Button variant="outlined" disabled={inst.status === 'archived' || setStatus.isPending} onClick={() => setStatus.mutate({ id, status: 'archived' })}>Archive</Button>
         <Button variant="outlined" disabled={inst.status === 'active' || setStatus.isPending} onClick={() => setStatus.mutate({ id, status: 'active' })}>Reactivate</Button>
       </Stack>
+
+      <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>Functionalities per person</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        Toggle what each person-type sees. It takes effect on their next login — nothing else changes.
+      </Typography>
+      <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap', gap: 0.5 }}>
+        {(matrix?.personas ?? []).map((p) => (
+          <Button key={p} size="small" variant={persona === p ? 'contained' : 'outlined'} onClick={() => setPersona(p)}>{p}</Button>
+        ))}
+      </Stack>
+      {Object.entries(matrix?.matrix?.[persona] ?? {}).map(([cap, allowed]) => (
+        <Stack key={cap} direction="row" alignItems="center" spacing={1} sx={{ py: 0.25 }}>
+          <Switch
+            checked={allowed}
+            disabled={setCapability.isPending}
+            onChange={(e) => setCapability.mutate({ id, persona, capability: cap, allowed: e.target.checked })}
+          />
+          <Typography sx={{ flex: 1 }}>{cap}</Typography>
+        </Stack>
+      ))}
+      {setCapability.isError && <Typography color="error">Could not change — try again.</Typography>}
 
       <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>People here (read-only)</Typography>
       <TextField size="small" label="Filter by role" value={userRole} onChange={(e) => setUserRole(e.target.value)} placeholder="faculty · student · board" sx={{ mb: 1 }} />

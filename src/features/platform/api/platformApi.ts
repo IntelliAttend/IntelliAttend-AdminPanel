@@ -137,3 +137,29 @@ export function useSupportList() {
     queryFn: async () => (await apiClient.get('/api/v1/platform/support-sessions')).data,
   });
 }
+
+export interface PersonaMatrix {
+  institution_id: string;
+  template: string;
+  personas: string[];
+  matrix: Record<string, Record<string, boolean>>;
+}
+
+export function usePersonaMatrix(id: string) {
+  return useQuery<PersonaMatrix>({
+    queryKey: ['platform', 'capabilities', id],
+    queryFn: async () => (await apiClient.get(`/api/v1/platform/institutions/${id}/capabilities`)).data,
+    enabled: !!id,
+  });
+}
+
+export function useSetCapability() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; persona: string; capability: string; allowed: boolean }) =>
+      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/capabilities`, { persona: v.persona, capability: v.capability, allowed: v.allowed })).data,
+    onSuccess: (_, v) => {
+      qc.invalidateQueries({ queryKey: ['platform', 'capabilities', v.id] });
+    },
+  });
+}
