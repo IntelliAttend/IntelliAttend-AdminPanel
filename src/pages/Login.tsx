@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { API_BASE_URL } from '../config/apiClient';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -103,7 +104,7 @@ const Login: React.FC = () => {
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const response = await fetch(`/api/v1/auth/status`, {
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
@@ -139,7 +140,7 @@ const Login: React.FC = () => {
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`/api/v1/auth/permissions`, {
+        const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });

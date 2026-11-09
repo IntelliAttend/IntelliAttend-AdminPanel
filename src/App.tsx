@@ -1,4 +1,5 @@
 import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
+import { API_BASE_URL } from '@config/apiClient'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -185,7 +186,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // If no role in claims, fetch from backend
           if (!role) {
             try {
-              const res = await fetch(`/api/v1/auth/status`, {
+              const res = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: tokenResult.token }),
@@ -204,7 +205,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           // Fetch granular permissions from the backend
           try {
-            const permRes = await fetch(`/api/v1/auth/permissions`, {
+            const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
               method: 'GET',
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })

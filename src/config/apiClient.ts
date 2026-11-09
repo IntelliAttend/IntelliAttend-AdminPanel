@@ -25,6 +25,7 @@ const RAW_URL = import.meta.env.VITE_API_BASE_URL;
 // In dev mode with Vite proxy, BASE_URL can be empty — requests go through
 // the proxy defined in vite.config.ts which forwards /api to the real backend.
 const BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL : '';
+export const API_BASE_URL = BASE_URL;
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
