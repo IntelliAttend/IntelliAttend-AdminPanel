@@ -4,8 +4,7 @@ import {
   Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAudit, useCatalog, useClients, useOpenSupport, usePersonaMatrix, usePlatformInstitution, useSetCapability, useSetClient, useSetModule, useSetStatus, useTenantUsers, useUpdateProfile } from '../api/platformApi';
-
+import { useAudit, useCatalog, useClients, useOpenSupport, usePersonaMatrix, usePlatformInstitution, useSetCapability, useSetClient, useSetModule, useSetStatus, useSurfaceFunctions, useTenantUsers, useUpdateProfile } from '../api/platformApi';
 const MODULE_GROUP: Array<[string, string[]]> = [
   ['Core', ['attendance_core', 'admin_console']],
   ['Boards', ['smartboard', 'media_push']],
@@ -31,6 +30,7 @@ export default function InstitutionDetailPage() {
   const openSupport = useOpenSupport();
   const [reason, setReason] = useState('Support session');
   const [persona, setPersona] = useState('faculty');
+  const [drilled, setDrilled] = useState<string | null>(null);
   const [userRole, setUserRole] = useState('');
   const { data: filteredUsers } = useTenantUsers(id, userRole);
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null);
@@ -44,6 +44,8 @@ export default function InstitutionDetailPage() {
   const enabledSet = new Set((inst.modules ?? []).filter((m) => m.enabled).map((m) => m.module_code));
   const byCode = new Map((catalog ?? []).map((c) => [c.module_code, c]));
   const shownUsers = userRole ? filteredUsers : users;
+  const drilledClient = (clients ?? []).find((c) => c.code === drilled) ?? null;
+  const { data: drilledFunctions } = useSurfaceFunctions(id, drilled);
 
   return (
     <Box sx={{ p: 3, maxWidth: 1100 }}>
@@ -129,14 +131,15 @@ export default function InstitutionDetailPage() {
       <Grid container spacing={1.5} sx={{ mb: 1 }}>
         {(clients ?? []).map((c) => (
           <Grid key={c.code} size={{ xs: 12, sm: 6 }}>
-            <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 2, height: '100%' }}>
+            <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 2, height: '100%', cursor: 'pointer' }} onClick={() => setDrilled(c.code)}>
               <Stack direction="row" alignItems="center" spacing={1}>
-                <Typography sx={{ flex: 1, fontWeight: 600 }}>{c.name}</Typography>
+                <Typography sx={{ flex: 1, fontWeight: 600, color: c.enabled ? undefined : 'text.disabled' }}>{c.name}</Typography>
                 <Typography variant="caption" color="text.secondary">priority {c.priority}</Typography>
                 <Switch
                   checked={c.enabled}
                   disabled={setClient.isPending}
-                  onChange={(e) => setClient.mutate({ id, client_code: c.code, enabled: e.target.checked })}
+                  onChange={(e) => { e.stopPropagation(); setClient.mutate({ id, client_code: c.code, enabled: e.target.checked }); }}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </Stack>
               <Typography variant="caption" color="text.secondary">
@@ -146,17 +149,47 @@ export default function InstitutionDetailPage() {
                 {[1, 2, 3, 4, 5].map((p) => (
                   <Button key={p} size="small" variant={c.priority === p ? 'contained' : 'outlined'}
                     disabled={setClient.isPending}
-                    onClick={() => setClient.mutate({ id, client_code: c.code, priority: p })}>
+                    onClick={(e) => { e.stopPropagation(); setClient.mutate({ id, client_code: c.code, priority: p }); }}>
                     P{p}
                   </Button>
                 ))}
-                <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>P1 runs first</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>P1 runs first · click to open →</Typography>
               </Stack>
             </Box>
           </Grid>
         ))}
       </Grid>
       {setClient.isError && <Typography color="error">Could not change — try again.</Typography>}
+
+      <Dialog open={!!drilled} onClose={() => setDrilled(null)} fullWidth maxWidth="sm">
+        <DialogTitle>
+          {drilledClient?.name}
+          <Typography variant="body2" color="text.secondary">
+            Inside this surface — one switch per functionality. What doesn't exist never appears.
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          {(drilledFunctions ?? []).map((f) => (
+            <Stack key={f.code} direction="row" alignItems="center" spacing={1} sx={{ py: 0.75 }}>
+              <Switch
+                checked={f.enabled}
+                disabled={setModule.isPending}
+                onChange={(e) => setModule.mutate({ id, module_code: f.module, enabled: e.target.checked })}
+              />
+              <Typography sx={{ flex: 1 }}>{f.label}</Typography>
+              <Chip label={f.module} size="small" variant="outlined" />
+              {f.enabled ? <Chip label="on" size="small" color="success" /> : <Chip label="off" size="small" />}
+            </Stack>
+          ))}
+          {(drilledFunctions ?? []).length === 0 && (
+            <Typography color="text.secondary">Nothing built for this surface yet.</Typography>
+          )}
+          {setModule.isError && <Typography color="error">Could not change — check prerequisites.</Typography>}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDrilled(null)}>Done</Button>
+        </DialogActions>
+      </Dialog>
 
       <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Functionalities per person</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>

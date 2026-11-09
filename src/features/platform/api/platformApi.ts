@@ -180,6 +180,16 @@ export function useSetClient() {
   });
 }
 
+export interface SurfaceFunction { code: string; label: string; module: string; enabled: boolean }
+
+export function useSurfaceFunctions(id: string, clientCode: string | null) {
+  return useQuery<SurfaceFunction[]>({
+    queryKey: ['platform', 'functions', id, clientCode],
+    queryFn: async () => (await apiClient.get(`/api/v1/platform/institutions/${id}/clients/${clientCode}/functions`)).data,
+    enabled: !!id && !!clientCode,
+  });
+}
+
 export interface PersonaMatrix {
   institution_id: string;
   template: string;
