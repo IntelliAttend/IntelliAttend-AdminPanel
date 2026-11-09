@@ -178,6 +178,7 @@ const Login: React.FC = () => {
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
+      else if (backendRole === 'super_admin') navigate('/dashboard/infrastructure');
       else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);
