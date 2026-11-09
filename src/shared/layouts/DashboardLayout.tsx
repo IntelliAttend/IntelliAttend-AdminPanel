@@ -74,6 +74,8 @@ interface SidebarRoute {
   allowedAxes: string[]
   /** If set, user must have ALL of these permissions to see this route */
   requiredPermissions?: string[]
+  /** Module that must be bought (platform toggle) — hides when not bought */
+  module?: string
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
@@ -97,16 +99,16 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Academic (Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'] },
-  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard' },
+  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core' },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'] },
   { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus' },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], module: 'leaves' },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
 
   // --- Faculty Self-Service ---
@@ -209,6 +211,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const hasPermissions = permissions.length > 0
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
+    // Module projection (platform toggles): a bought-off module hides its page.
+    if (r.module && myCaps) {
+      if (!(myCaps.modules ?? []).includes(r.module)) return false
+    }
     // Capability projection (platform toggles): hide items whose mapped
     // capability was switched off for this persona. Unmapped items stay.
     if (r.requiredPermissions && myCaps) {
