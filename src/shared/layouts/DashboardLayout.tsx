@@ -78,6 +78,11 @@ interface SidebarRoute {
 const masterSidebarConfig: SidebarRoute[] = [
   // --- Infrastructure (Super Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'] },
+  { text: 'Platform',           icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform',                allowedAxes: ['infra'] },
+  { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/institutions',   allowedAxes: ['infra'] },
+  { text: 'Onboard',            icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/onboard',        allowedAxes: ['infra'] },
+  { text: 'Catalog',            icon: <Layers size={20} />,             path: '/dashboard/infrastructure/platform/catalog',        allowedAxes: ['infra'] },
+  { text: 'Audit ledger',       icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/platform/audit',          allowedAxes: ['infra'] },
   { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'] },
   { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'] },
   { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'] },

@@ -43,6 +43,12 @@ import Storage from '@features/resources/pages/Storage'
 import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
+import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
+import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
+import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
+import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
+import CatalogPage from '@features/platform/pages/CatalogPage'
+import AuditPage from '@features/platform/pages/AuditPage'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -527,6 +533,12 @@ function App() {
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfrastructureDashboard />} />
+                <Route path="platform"              element={<PlatformDashboard />} />
+                <Route path="platform/institutions" element={<InstitutionsPage />} />
+                <Route path="platform/institutions/:id" element={<InstitutionDetailPage />} />
+                <Route path="platform/onboard"      element={<OnboardingWizard />} />
+                <Route path="platform/catalog"      element={<CatalogPage />} />
+                <Route path="platform/audit"        element={<AuditPage />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
