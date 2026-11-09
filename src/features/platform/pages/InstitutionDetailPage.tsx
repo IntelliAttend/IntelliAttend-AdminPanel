@@ -33,9 +33,8 @@ export default function InstitutionDetailPage() {
   const [drilled, setDrilled] = useState<string | null>(null);
   const [userRole, setUserRole] = useState('');
   const { data: filteredUsers } = useTenantUsers(id, userRole);
-  const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null);
-
-  const personaCaps = useMemo(() => matrix?.matrix?.[persona] ?? {}, [matrix, persona]);
+  const { data: drilledFunctions } = useSurfaceFunctions(id, drilled);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null);  const personaCaps = useMemo(() => matrix?.matrix?.[persona] ?? {}, [matrix, persona]);
   const enabledCaps = useMemo(() => Object.entries(personaCaps).filter(([, v]) => v).map(([k]) => k), [personaCaps]);
 
   if (isLoading) return <Typography sx={{ p: 3 }}>Loading…</Typography>;
@@ -45,7 +44,6 @@ export default function InstitutionDetailPage() {
   const byCode = new Map((catalog ?? []).map((c) => [c.module_code, c]));
   const shownUsers = userRole ? filteredUsers : users;
   const drilledClient = (clients ?? []).find((c) => c.code === drilled) ?? null;
-  const { data: drilledFunctions } = useSurfaceFunctions(id, drilled);
 
   return (
     <Box sx={{ p: 3, maxWidth: 1100 }}>
