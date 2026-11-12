@@ -63,6 +63,8 @@ export const Permission = {
   REPORT_VIEW: 'report:view',
   REPORT_DEPARTMENT: 'report:department',
   REPORT_INSTITUTION: 'report:institution',
+  REPORT_MANAGE: 'report:manage',
+  REPORT_EXPORT: 'report:export',
 
   // Notifications
   NOTIFICATION_SEND: 'notification:send',
@@ -83,6 +85,57 @@ export const Permission = {
   // Leave
   LEAVE_APPROVE: 'leave:approve',
   LEAVE_VIEW: 'leave:view',
+
+  // Student Lifecycle - admissions
+  ADMISSION_SUBMIT: 'admission:submit',
+  ADMISSION_FEE: 'admission:fee',
+  ADMISSION_APPROVE: 'admission:approve',
+  ADMISSION_ENROL: 'admission:enrol',
+
+  // Fees
+  FEE_VIEW: 'fee:view',
+  FEE_MANAGE: 'fee:manage',
+  FEE_COLLECT: 'fee:collect',
+  REFUND_SUBMIT: 'refund:submit',
+  REFUND_APPROVE: 'refund:approve',
+  REFUND_PAY: 'refund:pay',
+
+  // Progression
+  PROMOTION_APPROVE: 'promotion:approve',
+  WITHDRAWAL_VIEW: 'withdrawal:view',
+  WITHDRAWAL_APPROVE: 'withdrawal:approve',
+
+  // Exit / Transfer Certificate
+  TC_SUBMIT: 'tc:submit',
+  TC_CLEAR: 'tc:clear',
+  TC_APPROVE: 'tc:approve',
+  TC_ISSUE: 'tc:issue',
+
+  // Exams
+  EXAM_VIEW: 'exam:view',
+  EXAM_MANAGE: 'exam:manage',
+  EXAM_SCHEDULE: 'exam:schedule',
+  EXAM_APPROVE: 'exam:approve',
+  EXAM_CONDUCT: 'exam:conduct',
+  EXAM_EVALUATE: 'exam:evaluate',
+  EXAM_PUBLISH: 'exam:publish',
+
+  // Academics - grade scales, report cards, transcripts
+  ACADEMIC_VIEW: 'academic:view',
+  ACADEMIC_MANAGE: 'academic:manage',
+
+  // Discipline
+  DISCIPLINE_VIEW: 'discipline:view',
+  DISCIPLINE_MANAGE: 'discipline:manage',
+
+  // Integrations - API keys and webhooks
+  INTEGRATION_VIEW: 'integration:view',
+  INTEGRATION_MANAGE: 'integration:manage',
+
+  // Workflow
+  WORKFLOW_VIEW: 'workflow:view',
+  WORKFLOW_ACT: 'workflow:act',
+  WORKFLOW_ADMIN: 'workflow:admin',
 } as const
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission]

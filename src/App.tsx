@@ -14,6 +14,16 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
+import Admissions from '@features/admissions/pages/Admissions'
+import Fees from '@features/fees/pages/Fees'
+import Exams from '@features/exams/pages/Exams'
+import ExitRequests from '@features/exit/pages/ExitRequests'
+import Progression from '@features/progression/pages/Progression'
+import Academics from '@features/academics/pages/Academics'
+import Discipline from '@features/discipline/pages/Discipline'
+import Messaging from '@features/messaging/pages/Messaging'
+import Integrations from '@features/integrations/pages/Integrations'
+import ReportCatalog from '@features/reports/pages/ReportCatalog'
 import Students from '@features/students/pages/Students'
 import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
@@ -155,6 +165,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
             'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
             'leave:approve', 'leave:view',
+            'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+            'fee:view', 'fee:manage', 'fee:collect',
+            'refund:submit', 'refund:approve', 'refund:pay',
+            'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+            'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+            'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+            'exam:conduct', 'exam:evaluate', 'exam:publish',
+            'academic:view', 'academic:manage',
+            'discipline:view', 'discipline:manage',
+            'integration:view', 'integration:manage',
+            'report:manage', 'report:export',
+            'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
         if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
@@ -226,6 +248,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
                 'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
                 'leave:approve', 'leave:view',
+                'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+                'fee:view', 'fee:manage', 'fee:collect',
+                'refund:submit', 'refund:approve', 'refund:pay',
+                'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+                'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+                'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+                'exam:conduct', 'exam:evaluate', 'exam:publish',
+                'academic:view', 'academic:manage',
+                'discipline:view', 'discipline:manage',
+                'integration:view', 'integration:manage',
+                'report:manage', 'report:export',
+                'workflow:view', 'workflow:act', 'workflow:admin',
               ])
             }
           } catch {
@@ -398,6 +432,16 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
+                <Route path="admissions"            element={<Admissions />} />
+                <Route path="fees"                  element={<Fees />} />
+                <Route path="exams"                 element={<Exams />} />
+                <Route path="transfers"             element={<ExitRequests />} />
+                <Route path="progression"           element={<Progression />} />
+                <Route path="academics"             element={<Academics />} />
+                <Route path="discipline"            element={<Discipline />} />
+                <Route path="messaging"             element={<Messaging />} />
+                <Route path="integrations"          element={<Integrations />} />
+                <Route path="report-catalog"        element={<ReportCatalog />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
