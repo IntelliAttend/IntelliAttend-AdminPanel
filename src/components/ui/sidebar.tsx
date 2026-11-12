@@ -82,14 +82,20 @@ export interface SessionNavBarProps {
   avatarUrl?: string | null;
   /** Keep the sidebar expanded at all times instead of collapsing to an icon rail */
   persistent?: boolean;
+  /** Hide the sidebar completely */
+  hidden?: boolean;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false }: SessionNavBarProps) {
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false }: SessionNavBarProps) {
   const [isCollapsed, setIsCollapsed] = useState(!persistent);
   const location = useLocation();
   const pathname = location.pathname;
   const { mode } = useThemeMode();
   const isDark = mode === 'dark';
+  
+  if (hidden) {
+    return null;
+  }
   
   return (
     <motion.div

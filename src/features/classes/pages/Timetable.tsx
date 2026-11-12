@@ -43,6 +43,7 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  Download,
 } from 'lucide-react'
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -53,6 +54,12 @@ import { useClasses, type ClassData } from '../hooks/useClasses'
 import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
 import { getSubjectShortName } from '../../../shared/utils/subjectShortName'
+import { useSections } from '@hooks/useApi'
+import {
+  generateTimetablePdf,
+  type TimetablePdfDay,
+  type TimetablePdfEntry,
+} from '../utils/generateTimetablePdf'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAYS_LIST = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -95,6 +102,7 @@ const Timetable: React.FC = () => {
   const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
+  const { data: sectionRecords = [] } = useSections()
   const [open, setOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<ClassData | null>(null)
@@ -110,6 +118,13 @@ const Timetable: React.FC = () => {
   const sectionScrollRef = useRef<HTMLDivElement | null>(null)
   const [selectedFacultyDetails, setSelectedFacultyDetails] = useState<any>(null)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
+  const [pdfDownloading, setPdfDownloading] = useState(false)
+  // Instructors panel is hidden by default so the timetable gets the full
+  // content width. When open it becomes a real second column on desktop and a
+  // stacked card below the timetable on smaller screens.
+  const [instructorsOpen, setInstructorsOpen] = useState(false)
+  const timetableAreaRef = useRef<HTMLDivElement | null>(null)
+  const [timetableHeight, setTimetableHeight] = useState<number | null>(null)
 
   const handleNextSection = () => {
     const currentIndex = navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec)
@@ -525,6 +540,237 @@ const Timetable: React.FC = () => {
     return Array.from(mapping.values())
   }, [filteredClasses])
 
+  // ── Timetable height ────────────────────────────────────────────────────────
+  // The dashboard renders every page inside a fixed-height scroll container
+  // whose content above the grid (filters, toolbar, breadcrumbs) is filled in
+  // asynchronously: React Query data, slot definitions, lazily loaded fonts,
+  // icons and images. The route transition also *paints* the page with a
+  // translateY offset for 300 ms.
+  //
+  // A single measurement taken right after mount therefore captures a
+  // half-settled layout — and, because getBoundingClientRect includes the
+  // transition transform and the container's scroll offset, one that is
+  // slightly off — then never runs again (the container never resizes), so the
+  // grid stayed mis-sized until a full reload re-ran the effect.
+  //
+  // So instead of measuring once:
+  //   • use the grid's *flow* offset (offsetTop chain), which ignores the
+  //     transition transform and the scroll position entirely;
+  //   • use ResizeObserver on the container, the grid and every ancestor in
+  //     between, so any late growth above the grid (data, fonts, images)
+  //     triggers a re-measure;
+  //   • re-measure once fonts are ready and when the page/window resizes or
+  //     finishes loading;
+  //   • converge over a couple of animation frames instead of using a timer.
+  React.useLayoutEffect(() => {
+    const area = timetableAreaRef.current
+    if (!area) return
+    const main = (area.closest('main') ?? document.querySelector('main')) as HTMLElement | null
+    if (!main) return
+
+    /** Distance from the container's top edge to `el`, in layout (flow) space. */
+    const flowTop = (el: HTMLElement, container: HTMLElement): number | null => {
+      let y = 0
+      let node: HTMLElement | null = el
+      while (node && node !== container) {
+        y += node.offsetTop
+        const parent = node.offsetParent as HTMLElement | null
+        if (!parent || parent === node) {
+          node = null
+          break
+        }
+        node = parent
+      }
+      if (node === container) return y
+      // Defensive fallback: geometry relative to the container's scroll content.
+      const rect = el.getBoundingClientRect()
+      if (!rect.height) return null
+      return rect.top - container.getBoundingClientRect().top + container.scrollTop
+    }
+
+    const compute = (): number | null => {
+      const top = flowTop(area, main)
+      if (top === null) return null
+      const bottomPad = parseFloat(window.getComputedStyle(main).paddingBottom) || 0
+      const available = main.clientHeight - top - bottomPad
+      if (!Number.isFinite(available)) return null
+      return Math.round(Math.max(600, Math.min(available, 940)))
+    }
+
+    const measure = () => {
+      const next = compute()
+      if (next === null) return
+      // 1 px dead-band: keeps ResizeObserver feedback from oscillating.
+      setTimetableHeight((prev) => (prev !== null && Math.abs(prev - next) <= 1 ? prev : next))
+    }
+
+    let remaining = 0
+    let frame = 0
+    const settle = () => {
+      measure()
+      remaining -= 1
+      frame = remaining > 0 ? requestAnimationFrame(settle) : 0
+    }
+    // Measure synchronously first (so the grid never paints at a stale size,
+    // even in a background tab where animation frames are throttled), then
+    // converge over the next frames while the layout settles.
+    const schedule = () => {
+      measure()
+      if (frame) cancelAnimationFrame(frame)
+      remaining = 2
+      frame = requestAnimationFrame(settle)
+    }
+
+    schedule()
+
+    // Watch the container and every ancestor between the grid and the
+    // container: when the header/filters grow after their data (or fonts, or
+    // images) arrive, one of these boxes changes height and we re-measure.
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
+    if (observer) {
+      let node: HTMLElement | null = area
+      while (node && node !== main) {
+        observer.observe(node)
+        node = node.parentElement
+      }
+      observer.observe(main)
+    }
+
+    window.addEventListener('resize', schedule)
+    window.addEventListener('orientationchange', schedule)
+    window.addEventListener('load', schedule)
+
+    let disposed = false
+    const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts
+    fonts?.ready?.then(() => {
+      if (!disposed) schedule()
+    })
+
+    return () => {
+      disposed = true
+      if (frame) cancelAnimationFrame(frame)
+      observer?.disconnect()
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('orientationchange', schedule)
+      window.removeEventListener('load', schedule)
+    }
+  }, [
+    selectedSec,
+    selectedYear,
+    selectedDept,
+    instructorsOpen,
+    gridColumns.length,
+    courseMapping.length,
+    loading,
+    slotDefsLoading,
+  ])
+
+  // ─── PDF DOWNLOAD ───────────────────────────────────────────────────────────
+  // Academic year implied by the selected batch + study year (e.g. 2026 batch,
+  // 3rd year -> 2028-29). Semester comes from the sections feed when available.
+  const academicYearLabel = React.useMemo(() => {
+    if (!selectedYear) return ''
+    const batch = Number(selectedYear)
+    const study = batchStudyYear[selectedYear]
+    if (!Number.isFinite(batch)) return selectedYear
+    const startYear = batch + ((study && study > 0 ? study : 1) - 1)
+    return `${startYear}-${String(startYear + 1).slice(-2)}`
+  }, [selectedYear, batchStudyYear])
+
+  const sectionMeta = React.useMemo(() => {
+    if (!selectedDept || !selectedYear || !selectedSec) return undefined
+    const exact = `${selectedDept}-${selectedSec}_${selectedYear}`.toUpperCase()
+    return (
+      sectionRecords.find((s) => (s.name || '').toUpperCase() === exact) ||
+      sectionRecords.find((s) => {
+        const n = (s.name || '').toUpperCase()
+        return n.endsWith(`_${selectedYear}`) && n.includes(`-${selectedSec}_`)
+      })
+    )
+  }, [sectionRecords, selectedDept, selectedYear, selectedSec])
+
+  // Faculty slots store an email; show the real name when it is known.
+  const resolveFacultyName = React.useCallback(
+    (value?: string) => {
+      if (!value || value === 'N/A') return ''
+      const raw = value.trim()
+      if (!raw.includes('@')) return raw
+      const match = facultyList.find((f) => (f.email || '').toLowerCase() === raw.toLowerCase())
+      if (match) return (match.full_name || match.name || '').trim() || raw
+      const local = raw.split('@')[0]
+      return local
+        .replace(/[._-]+/g, ' ')
+        .toLowerCase()
+        .replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    },
+    [facultyList],
+  )
+
+  const handleDownloadTimetable = async () => {
+    if (!selectedDept || !selectedYear || !selectedSec || gridColumns.length === 0) {
+      setSnackbar({ message: 'Select a year and section with a timetable first', severity: 'error' })
+      return
+    }
+
+    setPdfDownloading(true)
+    try {
+      // Mirror the on-screen render plan (period spans, labs and merged breaks)
+      // so the PDF can never disagree with the timetable the user is looking at.
+      const days: TimetablePdfDay[] = DAYS_LIST.map((day) => ({
+        day,
+        entries: (renderPlan[day] || []).map((entry): TimetablePdfEntry => {
+          const slot = entry.slot
+          if (!slot) {
+            return { type: entry.type, columnIndex: entry.colIdx, span: entry.span }
+          }
+          const subjectName = slot.overrideSubjectName || slot.subjectName
+          const subjectCode = slot.overrideSubjectCode || slot.subjectCode
+          const room = (slot.overrideRoom || slot.room || '').trim()
+          // Cells show the subject label plus the room only — no faculty codes.
+          const meta = room && room !== 'N/A' ? `Room: ${room}` : ''
+
+          return {
+            type: entry.type,
+            columnIndex: entry.colIdx,
+            span: entry.span,
+            subjectShort: getSubjectShortName(subjectName, subjectCode, slot.shortName),
+            meta: meta || undefined,
+            isLab: slot.slotType === 'lab',
+          }
+        }),
+      }))
+
+      const departmentsByValue = new Map(departments)
+      const departmentLabel = departmentsByValue.get(selectedDept) || selectedDept
+
+      await generateTimetablePdf({
+        departmentLabel,
+        section: selectedSec,
+        batchYear: selectedYear,
+        studyYear: batchStudyYear[selectedYear],
+        academicYear: academicYearLabel,
+        semester: sectionMeta?.semester || undefined,
+        columns: gridColumns.map((c) => ({
+          type: c.type,
+          label: c.label,
+          timeRange: c.timeRange,
+        })),
+        days,
+        subjects: courseMapping.map((course) => ({
+          name: course.name,
+          faculty: resolveFacultyName(course.faculty),
+        })),
+      })
+
+      setSnackbar({ message: 'Timetable PDF downloaded', severity: 'success' })
+    } catch (err) {
+      console.error('Timetable PDF generation failed:', err)
+      setSnackbar({ message: 'Failed to generate timetable PDF', severity: 'error' })
+    } finally {
+      setPdfDownloading(false)
+    }
+  }
+
   const handleOpen = (slot?: ClassData) => {
     if (slot) {
       setEditingSlot(slot)
@@ -764,7 +1010,7 @@ const Timetable: React.FC = () => {
   }
 
   return (
-    <Box sx={{ pb: 2 }}>
+    <Box sx={{ pb: 0 }}>
 
       {/* Main Content Area */}
       {currentTab === 'weekly' ? (
@@ -772,8 +1018,8 @@ const Timetable: React.FC = () => {
           {selectedDept !== '' && (
             <Box>
               <Grid container spacing={3}>
-                <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', mb: 1.5, gap: 1.5 }}>
+                <Grid size={{ xs: 12 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'center', md: 'flex-start' }, mb: 2.5, gap: 0.75, rowGap: 1.25 }}>
               <TextField
                 select
                 size="small"
@@ -797,14 +1043,14 @@ const Timetable: React.FC = () => {
                       onClick={handlePrevSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) <= 0}
                       size="small"
-                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, p: 0.6, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
-                      <ChevronLeft size={20} />
+                      <ChevronLeft size={18} />
                     </IconButton>
                     <Box ref={sectionScrollRef} sx={{
-                      display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap',
+                      display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'nowrap',
                       overflowX: 'auto', flexShrink: 1, minWidth: 0,
-                      px: 1,
+                      px: 0.5,
                       scrollbarWidth: 'none',
                       WebkitOverflowScrolling: 'touch',
                       '&::-webkit-scrollbar': { display: 'none' },
@@ -821,10 +1067,10 @@ const Timetable: React.FC = () => {
                               flexShrink: 0,
                               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                               border: 'none', cursor: 'pointer',
-                              borderRadius: 8, px: 2, py: 0.85,
+                              borderRadius: 8, px: 1, py: 0.8,
                               fontFamily: 'inherit',
-                              fontSize: '0.82rem', fontWeight: isActive ? 800 : 600,
-                              letterSpacing: isActive ? '0.04em' : '0.02em',
+                              fontSize: '0.78rem', fontWeight: isActive ? 800 : 600,
+                              letterSpacing: isActive ? '0.03em' : '0.01em',
                               whiteSpace: 'nowrap',
                               transition: 'all 0.15s ease',
                               bgcolor: isActive ? theme.palette.primary.main : 'transparent',
@@ -846,11 +1092,79 @@ const Timetable: React.FC = () => {
                       onClick={handleNextSection} 
                       disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) >= navSequence.length - 1}
                       size="small"
-                      sx={{ flexShrink: 0, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
+                      sx={{ flexShrink: 0, p: 0.6, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
-                      <ChevronRight size={20} />
+                      <ChevronRight size={18} />
                     </IconButton>
                   </Box>
+                  <Box sx={{ flex: 1, display: { xs: 'none', md: 'block' } }} />
+                  <Button
+                    variant="contained"
+                    size="small"
+                    disableElevation
+                    onClick={handleDownloadTimetable}
+                    disabled={pdfDownloading || gridColumns.length === 0 || !selectedSec}
+                    startIcon={
+                      pdfDownloading ? (
+                        <CircularProgress size={14} sx={{ color: 'inherit' }} />
+                      ) : (
+                        <Download size={16} />
+                      )
+                    }
+                    sx={{
+                      height: 40,
+                      px: 2,
+                      flexShrink: 0,
+                      borderRadius: 2.5,
+                      textTransform: 'none',
+                      fontWeight: 700,
+                      fontSize: '0.8rem',
+                      letterSpacing: '0.01em',
+                      whiteSpace: 'nowrap',
+                      boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+                    }}
+                  >
+                    {pdfDownloading ? 'Generating…' : 'Download Timetable'}
+                  </Button>
+                  {courseMapping.length > 0 && (
+                    <>
+                      <Box
+                        sx={{
+                          display: { xs: 'none', sm: 'block' },
+                          width: '1px',
+                          height: 24,
+                          bgcolor: 'divider',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Tooltip title={instructorsOpen ? 'Hide Instructors' : 'Show Instructors'} arrow>
+                        <IconButton
+                          aria-label={instructorsOpen ? 'Hide Instructors' : 'Show Instructors'}
+                          aria-expanded={instructorsOpen}
+                          onClick={() => setInstructorsOpen((open) => !open)}
+                          sx={{
+                            width: 40,
+                            height: 40,
+                            flexShrink: 0,
+                            borderRadius: 2.5,
+                            bgcolor: 'background.paper',
+                            border: `1px solid ${theme.palette.divider}`,
+                            boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+                            color: 'primary.main',
+                            transition: 'all 0.18s ease',
+                            '&:hover': {
+                              bgcolor: theme.palette.primary.main,
+                              borderColor: theme.palette.primary.main,
+                              color: '#fff',
+                              boxShadow: `0 6px 18px ${alpha(theme.palette.primary.main, 0.35)}`,
+                            },
+                          }}
+                        >
+                          {instructorsOpen ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+                        </IconButton>
+                      </Tooltip>
+                    </>
+                  )}
                 </Box>
                 </Grid>
               </Grid>
@@ -859,8 +1173,18 @@ const Timetable: React.FC = () => {
           {hasSpecificFilter ? (
             filteredClasses.length > 0 || gridColumns.length > 0 ? (
               <Box>
-                <Grid container spacing={3}>
-                  <Grid size={{ xs: 12, lg: 8.5, xl: 9 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', lg: 'row' },
+                    alignItems: 'stretch',
+                    minWidth: 0,
+                  }}
+                >
+                  <Box
+                    ref={timetableAreaRef}
+                    sx={{ flex: '1 1 0%', minWidth: 0, display: 'flex', flexDirection: 'column' }}
+                  >
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={selectedSec}
@@ -879,13 +1203,15 @@ const Timetable: React.FC = () => {
                     WebkitOverflowScrolling: 'touch',
                   }}
                 >
-              <Table sx={{ borderCollapse: 'collapse', minWidth: 800 }}>
+              <Table sx={{ borderCollapse: 'collapse', minWidth: 620, height: timetableHeight ?? 'auto' }}>
                 <TableHead>
                   <TableRow>
                     <TableCell
                       align="center"
                       sx={{
                         fontWeight: 800,
+                        px: 1,
+                        py: 1,
                         bgcolor: alpha(theme.palette.divider, 0.05),
                         borderBottom: `2px solid ${theme.palette.divider}`,
                         borderRight: `1px solid ${theme.palette.divider}`,
@@ -900,6 +1226,8 @@ const Timetable: React.FC = () => {
                         align="center"
                         sx={{
                           fontWeight: 800,
+                          px: 1,
+                          py: 1,
                           bgcolor: alpha(theme.palette.divider, 0.05),
                           borderBottom: `2px solid ${theme.palette.divider}`,
                           borderRight: `1px solid ${theme.palette.divider}`,
@@ -966,7 +1294,8 @@ const Timetable: React.FC = () => {
                           bgcolor: alpha(theme.palette.divider, 0.03),
                           borderRight: `2px solid ${theme.palette.divider}`,
                           borderBottom: `1px solid ${theme.palette.divider}`,
-                          width: 100,
+                          width: 78,
+                          px: 1,
                           fontSize: '0.85rem',
                           color: 'text.primary',
                         }}
@@ -1160,23 +1489,48 @@ const Timetable: React.FC = () => {
             </TableContainer>
               </motion.div>
             </AnimatePresence>
-            </Grid>
-            
-            {/* Teaching Faculty Legend */}
+                  </Box>
+
+                  {/* Instructors — a real second column on desktop, stacked below
+                      the timetable on smaller screens. Never overlaps the grid. */}
             {courseMapping.length > 0 && (
-              <Grid size={{ xs: 12, lg: 3.5, xl: 3 }}>
-                <Box sx={{ 
-                  p: 2.5, 
-                  borderRadius: 4, 
-                  bgcolor: alpha(theme.palette.divider, 0.03), 
-                  border: `1px solid ${theme.palette.divider}`, 
-                  display: 'flex', 
-                  flexDirection: 'column',
-                  position: { lg: 'sticky' },
-                  top: { lg: 85 },
-                  maxHeight: { xs: 450, lg: 'calc(100vh - 120px)' },
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.02)'
-                }}>
+              <Box
+                component="aside"
+                aria-hidden={!instructorsOpen}
+                sx={{
+                  flexShrink: 0,
+                  minWidth: 0,
+                  width: { xs: '100%', lg: instructorsOpen ? '27%' : 0 },
+                  maxWidth: { xs: '100%', lg: instructorsOpen ? 400 : 0 },
+                  maxHeight: { xs: instructorsOpen ? 420 : 0, lg: 'none' },
+                  ml: { xs: 0, lg: instructorsOpen ? 2.5 : 0 },
+                  mt: { xs: instructorsOpen ? 2 : 0, lg: 0 },
+                  opacity: instructorsOpen ? 1 : 0,
+                  overflow: 'hidden',
+                  alignSelf: 'stretch',
+                  display: 'flex',
+                  pointerEvents: instructorsOpen ? 'auto' : 'none',
+                  transition:
+                    'width 0.26s ease, max-width 0.26s ease, max-height 0.26s ease, margin 0.26s ease, opacity 0.2s ease',
+                }}
+              >
+                <Box
+                  sx={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 0,
+                    height: { xs: 'auto', lg: '100%' },
+                    maxHeight: { xs: 420, lg: 'none' },
+                    p: 2.5,
+                    borderRadius: 4,
+                    bgcolor: 'background.paper',
+                    border: `1px solid ${theme.palette.divider}`,
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.02)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                  }}
+                >
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                       Instructors ({courseMapping.length})
@@ -1191,7 +1545,9 @@ const Timetable: React.FC = () => {
                     sx={{ 
                       overflowY: 'auto', 
                       flex: 1,
+                      minHeight: 0,
                       pr: 0.5,
+                      pb: 0.5,
                       '&::-webkit-scrollbar': { width: '4px' },
                       '&::-webkit-scrollbar-thumb': { background: alpha(theme.palette.text.primary, 0.1), borderRadius: '4px' },
                     }}
@@ -1298,10 +1654,10 @@ const Timetable: React.FC = () => {
                     })}
                   </Stack>
                 </Box>
-              </Grid>
+              </Box>
             )}
-            </Grid>
-            </Box>
+                </Box>
+              </Box>
           ) : (
             <Box
               sx={{

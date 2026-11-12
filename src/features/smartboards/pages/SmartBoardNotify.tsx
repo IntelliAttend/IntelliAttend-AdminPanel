@@ -10,18 +10,39 @@ import {
   Monitor, Search,
   AlertTriangle, CheckCircle2, XCircle, ChevronDown,
   Flame, ShieldAlert, CloudLightning, Bell, Activity,
-  Send
+  Siren, BellRing, Info, Send
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { SmartboardPreview } from '../components/SmartboardPreview'
 import { useSmartBoards, useSendSmartBoardNotification } from '../../../hooks/useApi'
 
 const PRIORITY_TIERS = [
-  { value: 'P0', label: 'Emergency', color: '#ef4444', defaultDuration: 60, icon: <AlertTriangle size={16} /> },
-  { value: 'P1', label: 'Alert', color: '#f59e0b', defaultDuration: 60, icon: <AlertTriangle size={16} /> },
-  { value: 'P2', label: 'Notice', color: '#0d9488', defaultDuration: 0, icon: <Bell size={16} /> },
-  { value: 'P3', label: 'Info', color: '#0284c7', defaultDuration: 5, icon: <Bell size={16} /> },
+  { value: 'P0', label: 'Emergency', color: '#dc2626', defaultDuration: 60, icon: <Siren size={16} /> },
+  { value: 'P1', label: 'Alert', color: '#d97706', defaultDuration: 60, icon: <AlertTriangle size={16} /> },
+  { value: 'P2', label: 'Notice', color: '#0d9488', defaultDuration: 0, icon: <BellRing size={16} /> },
+  { value: 'P3', label: 'Info', color: '#0284c7', defaultDuration: 5, icon: <Info size={16} /> },
 ]
+
+const DISPATCH_HOVER: Record<string, string> = {
+  P0: '#b91c1c',
+  P1: '#b45309',
+  P2: '#0f766e',
+  P3: '#0369a1',
+}
+
+/** Form fields that an emergency scenario template writes into. */
+const SCENARIO_FIELDS = [
+  'title',
+  'body',
+  'location',
+  'safe_exit',
+  'assembly_point',
+  'precautionary_steps',
+] as const
+
+type ScenarioField = (typeof SCENARIO_FIELDS)[number]
+type ScenarioContent = Record<ScenarioField, string>
 
 interface P0Scenario {
   id: string; name: string; icon: React.ReactNode; title: string; body: string;
@@ -34,7 +55,7 @@ const P0_SCENARIOS: P0Scenario[] = [
     id: 'fire', name: 'Fire Alarm', icon: <Flame size={16} />,
     title: 'FIRE ALARM — EVACUATE IMMEDIATELY',
     body: 'Fire/smoke has been detected in the building. Please evacuate immediately using the nearest exit. Do not use elevators.',
-    accent: '#ef4444',
+    accent: '#dc2626',
     location: '', safe_exit: 'Primary stairwells and ground floor exits', assembly_point: 'Main Campus Assembly Ground',
     precautionary_steps: ['Evacuate immediately', 'Do not use elevators', 'Stay low if smoke is present', 'Assist others if safe'],
   },
@@ -42,7 +63,7 @@ const P0_SCENARIOS: P0Scenario[] = [
     id: 'lockdown', name: 'Lockdown', icon: <ShieldAlert size={16} />,
     title: 'CAMPUS LOCKDOWN — SEEK SHELTER NOW',
     body: 'An active threat has been reported. Immediately lock and barricade doors, turn off lights, silence phones, and remain quiet.',
-    accent: '#ef4444',
+    accent: '#dc2626',
     location: 'Entire Campus',
     safe_exit: 'Do NOT evacuate. Shelter in place in nearest secure room.',
     assembly_point: 'N/A — Shelter in place until all-clear',
@@ -52,7 +73,7 @@ const P0_SCENARIOS: P0Scenario[] = [
     id: 'weather', name: 'Severe Weather', icon: <CloudLightning size={16} />,
     title: 'SEVERE WEATHER WARNING — SEEK INDOOR SHELTER',
     body: 'A severe weather warning has been issued. Remain indoors and seek shelter in interior corridors on ground levels.',
-    accent: '#f59e0b',
+    accent: '#d97706',
     location: '', safe_exit: '', assembly_point: '',
     precautionary_steps: ['Move away from windows', 'Seek shelter in interior rooms on lowest floor'],
   },
@@ -94,10 +115,17 @@ const SmartBoardNotify: React.FC = () => {
   const [selectedP0Scenario, setSelectedP0Scenario] = useState<string | null>(null)
   const [showEmergencyDetails, setShowEmergencyDetails] = useState(false)
 
+  /**
+   * Snapshot of the values the last applied scenario wrote into the form.
+   * It lets us drop only the content that still belongs to that preset, so
+   * anything the user typed over the top survives a priority change.
+   */
+  const [presetSnapshot, setPresetSnapshot] = useState<ScenarioContent | null>(null)
+
   const [form, setForm] = useState<{
     title: string;
     body: string;
-    priority: string;
+    priority: string | null;
     display_mode: string;
     target_type: 'all' | 'building' | 'board_ids';
     selectedBoardIds: string[];
@@ -111,7 +139,7 @@ const SmartBoardNotify: React.FC = () => {
   }>({
     title: '',
     body: '',
-    priority: 'P3',
+    priority: null,
     display_mode: 'default',
     target_type: preselectedBoardId ? 'board_ids' : 'all',
     selectedBoardIds: preselectedBoardId ? [preselectedBoardId] : [],
@@ -148,33 +176,68 @@ const SmartBoardNotify: React.FC = () => {
   }, [boards, form.target_type, form.selectedBuilding, form.searchQuery])
 
   const selectedTier = useMemo(() => {
-    return PRIORITY_TIERS.find(t => t.value === form.priority) || PRIORITY_TIERS[3]
+    return PRIORITY_TIERS.find(t => t.value === form.priority) ?? null
   }, [form.priority])
 
+  /**
+   * Removes scenario content that is still identical to the applied preset.
+   * Fields the user has edited since (anything that no longer matches the
+   * snapshot) are left untouched.
+   */
+  const clearPresetContent = () => {
+    if (!presetSnapshot) return
+    const stale = presetSnapshot
+
+    setForm(prev => {
+      const next = { ...prev }
+      let changed = false
+      for (const field of SCENARIO_FIELDS) {
+        if (prev[field] === stale[field]) {
+          next[field] = ''
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+
+    setPresetSnapshot(null)
+  }
+
   const handlePriorityChange = (val: string) => {
+    const isDeselecting = form.priority === val
     const tier = PRIORITY_TIERS.find(t => t.value === val)
+
+    // Leaving a priority (or switching to another one) must never carry the
+    // previous emergency preset into the new interface.
+    clearPresetContent()
+
     setForm(prev => ({
       ...prev,
-      priority: val,
-      duration_seconds: tier?.defaultDuration || null,
-      display_mode: val === 'P0' ? 'fullscreen' : 'default',
+      priority: isDeselecting ? null : val,
+      duration_seconds: isDeselecting ? null : tier?.defaultDuration ?? null,
+      display_mode: !isDeselecting && val === 'P0' ? 'fullscreen' : 'default',
     }))
-    if (val !== 'P0') {
+
+    if (isDeselecting || val !== 'P0') {
       setSelectedP0Scenario(null)
+      setShowEmergencyDetails(false)
     }
   }
 
   const handleP0ScenarioSelect = (scenario: P0Scenario) => {
-    setSelectedP0Scenario(scenario.id)
-    setForm(prev => ({
-      ...prev,
+    const content: ScenarioContent = {
       title: scenario.title,
       body: scenario.body,
       location: scenario.location,
       safe_exit: scenario.safe_exit,
       assembly_point: scenario.assembly_point,
       precautionary_steps: scenario.precautionary_steps.join('\n'),
-    }))
+    }
+
+    setSelectedP0Scenario(scenario.id)
+    // Switching between scenarios replaces the previous scenario's content.
+    setForm(prev => ({ ...prev, ...content }))
+    setPresetSnapshot(content)
     setShowEmergencyDetails(true)
   }
 
@@ -199,6 +262,8 @@ const SmartBoardNotify: React.FC = () => {
   }
 
   const handleSubmit = async () => {
+    if (!form.priority) return
+
     try {
       const targetValue = form.target_type === 'building'
         ? form.selectedBuilding === 'All' ? undefined : form.selectedBuilding
@@ -227,49 +292,97 @@ const SmartBoardNotify: React.FC = () => {
     } catch { /* handled by mutation */ }
   }
 
-  const targetLabel = useMemo(() => {
-    if (form.target_type === 'all') return `All ${boards?.length || 0} displays`
-    if (form.target_type === 'building') return `${form.selectedBuilding === 'All' ? boards?.length || 0 : filteredBoards.length} displays in ${form.selectedBuilding === 'All' ? 'all buildings' : form.selectedBuilding}`
-    return `${form.selectedBoardIds.length} target displays`
-  }, [form.target_type, form.selectedBuilding, form.selectedBoardIds.length, boards, filteredBoards.length])
+  const targetCount = useMemo(() => {
+    if (form.target_type === 'all') return boards?.length || 0
+    if (form.target_type === 'building') {
+      if (form.selectedBuilding === 'All') return boards?.length || 0
+      return (boards || []).filter(b => b.building === form.selectedBuilding).length
+    }
+    return form.selectedBoardIds.length
+  }, [form.target_type, form.selectedBuilding, form.selectedBoardIds.length, boards])
+
+  const hasTargets = form.target_type !== 'board_ids' || form.selectedBoardIds.length > 0
+  const hasContent = form.title.trim().length > 0 && form.body.trim().length > 0
+
+  const canDispatch = Boolean(form.priority) && hasContent && hasTargets && !sendMutation.isPending
+
+  const dispatchColor = selectedTier?.color ?? brandTeal
+  const dispatchHover = selectedTier ? DISPATCH_HOVER[selectedTier.value] : '#0f766e'
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Reveal as="div" delay={0.05} y={9}>
-      <Grid container spacing={2.5}>
-        {/* Left Column — Compose Broadcast */}
+      <Grid container spacing={{ xs: 2.5, md: 3 }} alignItems="flex-start">
+        {/* ─── Left Column — Compose Broadcast ─────────────────────────── */}
         <Grid size={{ xs: 12, md: 7 }}>
-          <Stack spacing={2.5}>
+          <Stack spacing={{ xs: 2, md: 2.5 }}>
             {/* Priority Selection */}
             <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Broadcast Priority Level
               </Typography>
+
               <Grid container spacing={1.25}>
                 {PRIORITY_TIERS.map(tier => {
                   const isSelected = form.priority === tier.value
                   return (
                     <Grid key={tier.value} size={{ xs: 6, sm: 3 }}>
                       <Box
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        aria-label={`${tier.label} priority${isSelected ? ', selected. Click to clear' : ''}`}
                         onClick={() => handlePriorityChange(tier.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            handlePriorityChange(tier.value)
+                          }
+                        }}
                         sx={{
+                          position: 'relative',
                           p: 1.5,
+                          height: '100%',
                           cursor: 'pointer',
+                          userSelect: 'none',
                           borderRadius: 2,
-                          border: '1px solid',
+                          border: '1.5px solid',
                           borderColor: isSelected ? tier.color : border,
-                          bgcolor: isSelected ? (isDark ? alpha(tier.color, 0.12) : alpha(tier.color, 0.08)) : (isDark ? '#18181b' : '#fafafa'),
-                          color: isSelected ? tier.color : 'text.secondary',
-                          transition: 'all 0.15s ease',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: 0.75,
-                          '&:hover': { borderColor: tier.color }
+                          bgcolor: isSelected
+                            ? alpha(tier.color, isDark ? 0.14 : 0.07)
+                            : (isDark ? '#18181b' : '#fafafa'),
+                          boxShadow: isSelected
+                            ? `0 10px 22px -16px ${alpha(tier.color, 0.9)}, inset 0 0 0 1px ${alpha(tier.color, 0.22)}`
+                            : 'none',
+                          transform: isSelected ? 'translateY(-1px)' : 'none',
+                          transition: 'border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease',
+                          outline: 'none',
+                          '&:hover': { borderColor: tier.color, transform: 'translateY(-1px)' },
+                          '&:focus-visible': { boxShadow: `0 0 0 3px ${alpha(tier.color, 0.28)}` },
                         }}
                       >
-                        {tier.icon}
-                        <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.75 }}>
+                          <Box
+                            sx={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 1.25,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              bgcolor: alpha(tier.color, isSelected ? 0.16 : 0.08),
+                              border: '1px solid',
+                              borderColor: alpha(tier.color, isSelected ? 0.35 : 0.14),
+                              color: isSelected ? tier.color : 'text.secondary',
+                              transition: 'background-color 0.18s ease, color 0.18s ease',
+                            }}
+                          >
+                            {tier.icon}
+                          </Box>
+                          {isSelected && <CheckCircle2 size={14} color={tier.color} />}
+                        </Box>
+                        <Typography sx={{ fontWeight: isSelected ? 700 : 600, fontSize: '0.74rem', lineHeight: 1.2, color: isSelected ? tier.color : 'text.primary' }}>
                           {tier.label}
                         </Typography>
                       </Box>
@@ -279,12 +392,17 @@ const SmartBoardNotify: React.FC = () => {
               </Grid>
             </Card>
 
-            {/* P0 Scenarios */}
+            {/* P0 Scenarios — only with an emergency priority selected */}
             {form.priority === 'P0' && (
-              <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: alpha('#ef4444', 0.3), bgcolor: isDark ? alpha('#ef4444', 0.04) : '#fef2f2' }}>
-                <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  Emergency Scenarios (1-Click Templates)
-                </Typography>
+              <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: alpha('#dc2626', 0.3), bgcolor: isDark ? alpha('#dc2626', 0.04) : '#fef2f2' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.5 }}>
+                  <Typography variant="caption" sx={{ color: '#dc2626', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    Emergency Scenarios
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.64rem', fontWeight: 600, color: alpha('#dc2626', 0.75) }}>
+                    1-click templates
+                  </Typography>
+                </Box>
                 <Grid container spacing={1}>
                   {P0_SCENARIOS.map(s => {
                     const isSelected = selectedP0Scenario === s.id
@@ -298,8 +416,8 @@ const SmartBoardNotify: React.FC = () => {
                             textAlign: 'center',
                             borderRadius: 1.5,
                             border: '1px solid',
-                            borderColor: isSelected ? s.accent : alpha(border, 0.6),
-                            bgcolor: isSelected ? alpha(s.accent, 0.15) : (isDark ? '#18181b' : '#ffffff'),
+                            borderColor: isSelected ? s.accent : alpha(border, 0.7),
+                            bgcolor: isSelected ? alpha(s.accent, isDark ? 0.18 : 0.12) : (isDark ? '#18181b' : '#ffffff'),
                             color: isSelected ? s.accent : 'text.secondary',
                             transition: 'all 0.15s ease',
                             display: 'flex',
@@ -310,7 +428,7 @@ const SmartBoardNotify: React.FC = () => {
                           }}
                         >
                           {s.icon}
-                          <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.72rem' }}>
+                          <Typography variant="caption" sx={{ fontWeight: isSelected ? 600 : 500, fontSize: '0.72rem' }}>
                             {s.name}
                           </Typography>
                         </Box>
@@ -321,7 +439,7 @@ const SmartBoardNotify: React.FC = () => {
               </Card>
             )}
 
-            {/* Message Body */}
+            {/* Message Content */}
             <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Message Content
@@ -342,7 +460,7 @@ const SmartBoardNotify: React.FC = () => {
                   fullWidth
                   required
                   multiline
-                  rows={4}
+                  rows={5}
                   value={form.body}
                   onChange={e => setForm(prev => ({ ...prev, body: e.target.value }))}
                   placeholder="The message that will appear on classroom SmartBoard displays..."
@@ -356,7 +474,7 @@ const SmartBoardNotify: React.FC = () => {
                       onClick={() => setShowEmergencyDetails(!showEmergencyDetails)}
                       sx={{
                         display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer',
-                        color: '#ef4444', fontWeight: 600, fontSize: '0.8rem',
+                        color: '#dc2626', fontWeight: 600, fontSize: '0.8rem',
                         userSelect: 'none', mb: showEmergencyDetails ? 1.5 : 0
                       }}
                     >
@@ -395,50 +513,52 @@ const SmartBoardNotify: React.FC = () => {
           </Stack>
         </Grid>
 
-        {/* Right Column — Target & Dispatch */}
+        {/* ─── Right Column — Preview, Targets & Dispatch ───────────────── */}
         <Grid size={{ xs: 12, md: 5 }}>
-          <Stack spacing={2.5}>
-            {/* Live Preview */}
-            <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                SmartBoard Screen Preview
-              </Typography>
-              <Box
-                sx={{
-                  p: 2,
-                  borderRadius: 2,
-                  bgcolor: isDark ? alpha(selectedTier.color, 0.08) : alpha(selectedTier.color, 0.05),
-                  border: '1px solid',
-                  borderColor: alpha(selectedTier.color, 0.3),
-                  borderLeft: `4px solid ${selectedTier.color}`,
-                }}
-              >
-                <Stack direction="row" spacing={1.5} alignItems="flex-start">
-                  <Box sx={{ color: selectedTier.color, mt: 0.25 }}>
-                    {selectedTier.icon}
-                  </Box>
-                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', color: 'text.primary', mb: 0.5 }}>
-                      {form.title || 'Broadcast Title'}
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', lineHeight: 1.5, wordBreak: 'break-word' }}>
-                      {form.body || 'Body message will appear on classroom displays...'}
-                    </Typography>
-                  </Box>
-                </Stack>
-              </Box>
-            </Card>
+          <Stack spacing={{ xs: 2, md: 2 }}>
+            {/* Live Preview — realistic 3D smartboard */}
+            <SmartboardPreview
+              priority={form.priority}
+              title={form.title}
+              body={form.body}
+              durationSeconds={form.duration_seconds}
+              onDismiss={() => {
+                if (form.priority) handlePriorityChange(form.priority)
+              }}
+            />
 
             {/* Target Selection */}
-            <Card sx={{ p: 2.5, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Target SmartBoards
-              </Typography>
-              <Stack spacing={1.5}>
+            <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Target SmartBoards
+                </Typography>
+                <Chip
+                  icon={<Monitor size={12} />}
+                  label={`${targetCount} selected`}
+                  size="small"
+                  sx={{
+                    height: 22,
+                    fontSize: '0.66rem',
+                    fontWeight: 700,
+                    bgcolor: alpha(brandTeal, isDark ? 0.16 : 0.08),
+                    color: brandTeal,
+                    border: '1px solid',
+                    borderColor: alpha(brandTeal, 0.22),
+                    '& .MuiChip-icon': { color: brandTeal, ml: 0.75 },
+                  }}
+                />
+              </Box>
+
+              <Stack spacing={1}>
                 <TextField
                   select size="small" fullWidth
                   value={form.target_type}
-                  onChange={e => setForm(prev => ({ ...prev, target_type: e.target.value as 'all' | 'building' | 'board_ids' }))}
+                  onChange={e => setForm(prev => ({
+                    ...prev,
+                    target_type: e.target.value as 'all' | 'building' | 'board_ids',
+                    searchQuery: '',
+                  }))}
                   slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.82rem' } } }}
                 >
                   <MenuItem value="all" sx={{ fontSize: '0.8rem' }}>All Campus Displays</MenuItem>
@@ -460,18 +580,25 @@ const SmartBoardNotify: React.FC = () => {
                       onChange={e => setForm(prev => ({ ...prev, searchQuery: e.target.value }))}
                       slotProps={{ input: { startAdornment: <Search size={14} style={{ marginRight: 6, opacity: 0.5 }} />, sx: { borderRadius: 1.5, fontSize: '0.8rem' } } }}
                       fullWidth />
-                    <Paper variant="outlined" sx={{ maxHeight: 180, overflow: 'auto', borderRadius: 2, borderColor: border }}>
+                    <Paper variant="outlined" sx={{ maxHeight: 148, overflow: 'auto', borderRadius: 1.5, borderColor: border }}>
                       <List dense disablePadding>
-                        <ListItem disablePadding sx={{ borderBottom: '1px solid', borderColor: border, px: 1.5, py: 0.5, bgcolor: headerBg }}>
-                          <Button size="small" onClick={selectAllFiltered} sx={{ fontSize: '0.7rem', textTransform: 'none', p: 0, minWidth: 'auto', color: brandTeal }}>
-                            {filteredBoards.every(b => form.selectedBoardIds.includes(b.board_id)) ? 'Deselect all' : `Select all (${filteredBoards.length})`}
+                        <ListItem disablePadding sx={{ borderBottom: '1px solid', borderColor: border, px: 1.5, py: 0.4, bgcolor: headerBg }}>
+                          <Button size="small" onClick={selectAllFiltered} sx={{ fontSize: '0.68rem', textTransform: 'none', p: 0, minWidth: 'auto', color: brandTeal }}>
+                            {filteredBoards.length > 0 && filteredBoards.every(b => form.selectedBoardIds.includes(b.board_id)) ? 'Deselect all' : `Select all (${filteredBoards.length})`}
                           </Button>
-                          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', fontSize: '0.7rem' }}>
+                          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', fontSize: '0.66rem' }}>
                             {form.selectedBoardIds.length} selected
                           </Typography>
                         </ListItem>
+                        {filteredBoards.length === 0 && (
+                          <ListItem sx={{ px: 1.5, py: 1.25 }}>
+                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                              No displays match this search.
+                            </Typography>
+                          </ListItem>
+                        )}
                         {filteredBoards.map(b => (
-                          <ListItem key={b.board_id} disablePadding onClick={() => toggleBoard(b.board_id)} sx={{ px: 1.5, py: 0.25, cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
+                          <ListItem key={b.board_id} disablePadding onClick={() => toggleBoard(b.board_id)} sx={{ px: 1.5, py: 0.15, cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
                             <Checkbox edge="start" checked={form.selectedBoardIds.includes(b.board_id)} size="small" sx={{ py: 0.25, color: brandTeal, '&.Mui-checked': { color: brandTeal } }} />
                             <ListItemIcon sx={{ minWidth: 22 }}><Monitor size={13} /></ListItemIcon>
                             <ListItemText primary={b.device_name || b.name || b.board_id.slice(0, 12)}
@@ -484,38 +611,46 @@ const SmartBoardNotify: React.FC = () => {
                     </Paper>
                   </>
                 )}
-
-                <Box sx={{ mt: 0.5 }}>
-                  <Chip icon={<Monitor size={12} />} label={targetLabel} size="small" sx={{ height: 22, fontSize: '0.7rem', fontWeight: 500 }} />
-                </Box>
               </Stack>
             </Card>
 
-            {/* Send Dispatch Button */}
-            <Button
-              variant="contained"
-              fullWidth
-              size="medium"
-              startIcon={<Send size={15} />}
-              onClick={handleSubmit}
-              disabled={!form.title || !form.body || (form.target_type === 'board_ids' && form.selectedBoardIds.length === 0) || sendMutation.isPending}
-              sx={{
-                py: 1.25,
-                borderRadius: 2,
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                bgcolor: form.priority === 'P0' ? '#ef4444' : form.priority === 'P1' ? '#f59e0b' : brandTeal,
-                '&:hover': { bgcolor: form.priority === 'P0' ? '#dc2626' : form.priority === 'P1' ? '#d97706' : '#0f766e' },
-              }}
-            >
-              {sendMutation.isPending ? 'Dispatching Broadcast...' : `Dispatch ${selectedTier.label} Broadcast`}
-            </Button>
+            {/* Dispatch */}
+            <Box>
+              <Button
+                variant="contained"
+                fullWidth
+                size="medium"
+                startIcon={<Send size={16} />}
+                onClick={handleSubmit}
+                disabled={!canDispatch}
+                sx={{
+                  py: 1.15,
+                  borderRadius: 2,
+                  fontWeight: 600,
+                  fontSize: '0.86rem',
+                  letterSpacing: '0.01em',
+                  bgcolor: dispatchColor,
+                  boxShadow: canDispatch ? `0 12px 26px -16px ${alpha(dispatchColor, 0.95)}` : 'none',
+                  '&:hover': { bgcolor: dispatchHover, boxShadow: `0 14px 28px -16px ${alpha(dispatchColor, 0.95)}` },
+                  '&.Mui-disabled': {
+                    bgcolor: isDark ? '#27272a' : '#e2e8f0',
+                    color: isDark ? '#71717a' : '#94a3b8',
+                  },
+                }}
+              >
+                {sendMutation.isPending
+                  ? 'Dispatching Broadcast...'
+                  : form.priority === 'P0'
+                    ? 'Dispatch Emergency Broadcast'
+                    : 'Dispatch Broadcast'}
+              </Button>
 
-            {sendMutation.isError && (
-              <Alert severity="error" icon={<XCircle size={15} />} sx={{ borderRadius: 2, fontSize: '0.8rem' }}>
-                {sendMutation.error?.message || 'Failed to dispatch notification.'}
-              </Alert>
-            )}
+              {sendMutation.isError && (
+                <Alert severity="error" icon={<XCircle size={15} />} sx={{ mt: 1.25, borderRadius: 2, fontSize: '0.8rem' }}>
+                  {sendMutation.error?.message || 'Failed to dispatch notification.'}
+                </Alert>
+              )}
+            </Box>
           </Stack>
         </Grid>
       </Grid>
