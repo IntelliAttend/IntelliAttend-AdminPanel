@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, mapRoleToAxis } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
@@ -35,7 +35,7 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-  const { setUser, setRole, setToken, setClaims, setPermissions } = useAuthStore();
+  const { setUser, setRole, setToken, setClaims, setPermissions, setContextualAccess } = useAuthStore();
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -172,11 +172,41 @@ const Login: React.FC = () => {
         // Permissions fetch failed — will be retried on next token refresh
       }
 
-      // Step 6: Redirect based on role
-      if (backendRole === 'faculty') navigate('/dashboard/faculty');
-      else if (backendRole === 'student') navigate('/dashboard/student');
-      else if (backendRole === 'hod') navigate('/dashboard/hod');
-      else if (backendRole === 'principal') navigate('/dashboard/oversight');
+      // Step 5c: Contextual persona overrides the legacy users.role for the
+      // Hostel/Store axes. Do this before redirecting so ProtectedRoute never
+      // sees a stale faculty axis and bounces the user to /403.
+      let effectiveRole = backendRole;
+      let effectiveAxis = mapRoleToAxis(backendRole);
+      try {
+        const accessRes = await fetch(`/api/v1/access/me`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (accessRes.ok) {
+          const access = await accessRes.json();
+          setContextualAccess({
+            persona: access.persona || null,
+            hostelId: access.hostel_id || null,
+            stockLocationId: access.stock_location_id || null,
+            capabilities: access.capabilities || [],
+          });
+          if (access.persona === 'warden' || access.persona === 'store_keeper') {
+            effectiveRole = access.persona;
+            effectiveAxis = access.persona === 'warden' ? 'hostel' : 'store';
+            setRole(effectiveRole as 'warden' | 'store_keeper');
+            setClaims({ role: effectiveRole, clearance_axis: effectiveAxis });
+          }
+        }
+      } catch {
+        // Best-effort here; AuthBootloader re-checks /access/me on token changes.
+      }
+
+      // Step 6: Redirect based on the effective role/axis
+      if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
+      else if (effectiveAxis === 'store') navigate('/dashboard/store');
+      else if (effectiveRole === 'faculty') navigate('/dashboard/faculty');
+      else if (effectiveRole === 'student') navigate('/dashboard/student');
+      else if (effectiveRole === 'hod') navigate('/dashboard/hod');
+      else if (effectiveRole === 'principal') navigate('/dashboard/oversight');
       else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);
