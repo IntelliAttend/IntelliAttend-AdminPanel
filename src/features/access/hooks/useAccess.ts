@@ -20,11 +20,12 @@ export const useRoleAssignments = () =>
     },
   })
 
-export const useAssignableUsers = () =>
+export const useAssignableUsers = (search: string) =>
   useQuery<AssignableUser[]>({
-    queryKey: [...ACCESS_KEY, 'users'],
+    queryKey: [...ACCESS_KEY, 'users', search],
     queryFn: async () => {
-      const { data } = await apiClient.get<AssignableUser[]>('/api/v1/access/users')
+      const query = search ? `?q=${encodeURIComponent(search)}` : ''
+      const { data } = await apiClient.get<AssignableUser[]>(`/api/v1/access/users${query}`)
       return data
     },
   })

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Alert,
   Box,
@@ -20,6 +20,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material'
 import { Plus, RefreshCw, Shield, Trash2 } from 'lucide-react'
@@ -54,8 +55,15 @@ const PERSONA_HELP: Record<Persona, string> = {
 }
 
 const RoleAssignments: React.FC = () => {
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
   const assignments = useRoleAssignments()
-  const users = useAssignableUsers()
+  const users = useAssignableUsers(search)
   const hostels = useHostelOptions()
   const locations = useStockLocationOptions()
   const createAssignment = useCreateRoleAssignment()
@@ -231,21 +239,31 @@ const RoleAssignments: React.FC = () => {
         <DialogTitle>{editing ? 'Edit role assignment' : 'Assign a role'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           {!editing && (
-            <FormControl fullWidth>
-              <InputLabel id="assignment-user-label">User</InputLabel>
-              <Select
-                labelId="assignment-user-label"
-                label="User"
-                value={userId}
-                onChange={(event) => setUserId(event.target.value)}
-              >
-                {(users.data || []).map((user) => (
-                  <MenuItem key={user.id} value={user.id}>
-                    {user.name} — {user.email}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <>
+              <TextField
+                fullWidth
+                size="small"
+                label="Find user (name or email)"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                helperText="Shows up to 100 matches — refine the search for large institutions."
+              />
+              <FormControl fullWidth>
+                <InputLabel id="assignment-user-label">User</InputLabel>
+                <Select
+                  labelId="assignment-user-label"
+                  label="User"
+                  value={userId}
+                  onChange={(event) => setUserId(event.target.value)}
+                >
+                  {(users.data || []).map((user) => (
+                    <MenuItem key={user.id} value={user.id}>
+                      {user.name} — {user.email}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </>
           )}
 
           <FormControl fullWidth>
