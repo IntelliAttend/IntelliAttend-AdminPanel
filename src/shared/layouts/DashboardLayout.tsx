@@ -109,6 +109,9 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Hostel seat inventory (warden) ---
   { text: 'Overview',           icon: <BedDouble size={20} />,          path: '/dashboard/hostel',                                allowedAxes: ['hostel'] },
+  { text: 'Masters',            icon: <ClipboardList size={20} />,      path: '/dashboard/hostel/masters',                        allowedAxes: ['hostel'] },
+  { text: 'Availability',       icon: <BarChart3 size={20} />,          path: '/dashboard/hostel/availability',                   allowedAxes: ['hostel'] },
+  { text: 'Allocations',        icon: <History size={20} />,            path: '/dashboard/hostel/allocations',                    allowedAxes: ['hostel'] },
 
   // --- Store / inventory (store keeper) ---
   { text: 'Overview',           icon: <Package size={20} />,            path: '/dashboard/store',                                 allowedAxes: ['store'] },

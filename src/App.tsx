@@ -69,6 +69,9 @@ import Reports from '@features/reports/pages/Reports'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import RoleAssignments from '@features/access/pages/RoleAssignments'
 import HostelOverview from '@features/hostel/pages/HostelOverview'
+import HostelMasters from '@features/hostel/pages/HostelMasters'
+import HostelAvailability from '@features/hostel/pages/HostelAvailability'
+import HostelAllocations from '@features/hostel/pages/HostelAllocations'
 import StoreOverview from '@features/store/pages/StoreOverview'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -466,6 +469,9 @@ function App() {
               {/* ── Hostel seat inventory (warden) ───────────────────────── */}
               <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis="hostel" />}>
                 <Route index element={<HostelOverview />} />
+                <Route path="masters" element={<HostelMasters />} />
+                <Route path="availability" element={<HostelAvailability />} />
+                <Route path="allocations" element={<HostelAllocations />} />
               </Route>
 
               {/* ── Store / inventory (store keeper) ─────────────────────── */}
