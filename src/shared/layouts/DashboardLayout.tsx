@@ -57,6 +57,9 @@ import {
   Minimize2,
   UserX,
   HelpCircle,
+  ShieldCheck,
+  BedDouble,
+  Package,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -102,6 +105,13 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
   { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
+  { text: 'Role Assignments',   icon: <ShieldCheck size={20} />,        path: '/dashboard/academic/role-assignments',              allowedAxes: ['academic'], requiredPermissions: ['user:update'] },
+
+  // --- Hostel seat inventory (warden) ---
+  { text: 'Overview',           icon: <BedDouble size={20} />,          path: '/dashboard/hostel',                                allowedAxes: ['hostel'] },
+
+  // --- Store / inventory (store keeper) ---
+  { text: 'Overview',           icon: <Package size={20} />,            path: '/dashboard/store',                                 allowedAxes: ['store'] },
 
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },

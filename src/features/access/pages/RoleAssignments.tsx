@@ -1,0 +1,332 @@
+import React, { useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Snackbar,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material'
+import { Plus, RefreshCw, Shield, Trash2 } from 'lucide-react'
+import {
+  useAssignableUsers,
+  useCreateRoleAssignment,
+  useDeactivateRoleAssignment,
+  useHostelOptions,
+  useRoleAssignments,
+  useStockLocationOptions,
+  useUpdateRoleAssignment,
+} from '../hooks/useAccess'
+import { PERSONAS } from '../types'
+import type { Persona, RoleAssignment } from '../types'
+
+const errorMessage = (error: unknown): string => {
+  const err = error as { response?: { data?: { detail?: unknown } } }
+  const detail = err.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  if (detail) return JSON.stringify(detail)
+  return 'Request failed'
+}
+
+const PERSONA_HELP: Record<Persona, string> = {
+  admin: 'Institution-wide administrator',
+  principal: 'Institution-wide oversight',
+  hod: 'Department head',
+  faculty: 'Teaching staff',
+  student: 'Student self-service',
+  warden: 'Hostel-scoped — pick one hostel',
+  store_keeper: 'Store-scoped — pick one stock location',
+}
+
+const RoleAssignments: React.FC = () => {
+  const assignments = useRoleAssignments()
+  const users = useAssignableUsers()
+  const hostels = useHostelOptions()
+  const locations = useStockLocationOptions()
+  const createAssignment = useCreateRoleAssignment()
+  const updateAssignment = useUpdateRoleAssignment()
+  const deactivateAssignment = useDeactivateRoleAssignment()
+
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<RoleAssignment | null>(null)
+  const [userId, setUserId] = useState('')
+  const [persona, setPersona] = useState<Persona>('warden')
+  const [hostelId, setHostelId] = useState('')
+  const [locationId, setLocationId] = useState('')
+  const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+
+  const openCreate = () => {
+    setEditing(null)
+    setUserId('')
+    setPersona('warden')
+    setHostelId('')
+    setLocationId('')
+    setDialogOpen(true)
+  }
+
+  const openEdit = (row: RoleAssignment) => {
+    setEditing(row)
+    setUserId(row.user_id)
+    setPersona((PERSONAS.includes(row.persona as Persona) ? row.persona : 'faculty') as Persona)
+    setHostelId(row.hostel_id || '')
+    setLocationId(row.stock_location_id || '')
+    setDialogOpen(true)
+  }
+
+  const save = async () => {
+    if (!editing && !userId) {
+      setSnack({ message: 'Select a user first', severity: 'error' })
+      return
+    }
+    if (persona === 'warden' && !hostelId) {
+      setSnack({ message: 'A warden must be scoped to a hostel', severity: 'error' })
+      return
+    }
+    if (persona === 'store_keeper' && !locationId) {
+      setSnack({ message: 'A store keeper must be scoped to a stock location', severity: 'error' })
+      return
+    }
+
+    const scope = {
+      hostel_id: persona === 'warden' ? hostelId : null,
+      stock_location_id: persona === 'store_keeper' ? locationId : null,
+    }
+
+    try {
+      if (editing) {
+        await updateAssignment.mutateAsync({ id: editing.id, persona, ...scope })
+        setSnack({ message: 'Role assignment updated', severity: 'success' })
+      } else {
+        await createAssignment.mutateAsync({ user_id: userId, persona, ...scope })
+        setSnack({ message: 'Role assignment created', severity: 'success' })
+      }
+      setDialogOpen(false)
+    } catch (error) {
+      setSnack({ message: errorMessage(error), severity: 'error' })
+    }
+  }
+
+  const deactivate = async (row: RoleAssignment) => {
+    try {
+      await deactivateAssignment.mutateAsync(row.id)
+      setSnack({ message: `${row.user_email} no longer holds that role`, severity: 'success' })
+    } catch (error) {
+      setSnack({ message: errorMessage(error), severity: 'error' })
+    }
+  }
+
+  const busy = createAssignment.isPending || updateAssignment.isPending || deactivateAssignment.isPending
+  const rows = assignments.data || []
+  const activeCount = rows.filter((row) => row.is_active).length
+
+  return (
+    <Box sx={{ p: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 3 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Shield size={22} /> Role Assignments
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            One active role and scope per email. Scope points directly at a hostel or a stock location.
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<RefreshCw size={16} />}
+            onClick={() => assignments.refetch()}
+          >
+            Refresh
+          </Button>
+          <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={openCreate}>
+            Assign role
+          </Button>
+        </Box>
+      </Box>
+
+      <Paper sx={{ p: 2 }}>
+        <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2 }}>
+          {activeCount} active assignment{activeCount === 1 ? '' : 's'} in this institution
+        </Typography>
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>User</TableCell>
+                <TableCell>Persona</TableCell>
+                <TableCell>Scope</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {assignments.isLoading && (
+                <TableRow>
+                  <TableCell colSpan={5} align="center">Loading assignments…</TableCell>
+                </TableRow>
+              )}
+              {assignments.isError && (
+                <TableRow>
+                  <TableCell colSpan={5} align="center">
+                    <Typography color="error" variant="body2">{errorMessage(assignments.error)}</Typography>
+                  </TableCell>
+                </TableRow>
+              )}
+              {!assignments.isLoading && !assignments.isError && rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} align="center">No role assignments yet.</TableCell>
+                </TableRow>
+              )}
+              {rows.map((row) => (
+                <TableRow key={row.id} hover>
+                  <TableCell>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.user_name}</Typography>
+                    <Typography variant="caption" color="text.secondary">{row.user_email}</Typography>
+                  </TableCell>
+                  <TableCell><Chip size="small" label={row.persona} /></TableCell>
+                  <TableCell>{row.hostel_name || row.stock_location_name || '—'}</TableCell>
+                  <TableCell>
+                    <Chip
+                      size="small"
+                      color={row.is_active ? 'success' : 'default'}
+                      label={row.is_active ? 'Active' : 'Inactive'}
+                    />
+                  </TableCell>
+                  <TableCell align="right">
+                    <Button size="small" onClick={() => openEdit(row)} disabled={busy}>Edit</Button>
+                    <Button
+                      size="small"
+                      color="error"
+                      startIcon={<Trash2 size={14} />}
+                      onClick={() => deactivate(row)}
+                      disabled={busy || !row.is_active}
+                    >
+                      Deactivate
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Paper>
+
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>{editing ? 'Edit role assignment' : 'Assign a role'}</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+          {!editing && (
+            <FormControl fullWidth>
+              <InputLabel id="assignment-user-label">User</InputLabel>
+              <Select
+                labelId="assignment-user-label"
+                label="User"
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+              >
+                {(users.data || []).map((user) => (
+                  <MenuItem key={user.id} value={user.id}>
+                    {user.name} — {user.email}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+
+          <FormControl fullWidth>
+            <InputLabel id="assignment-persona-label">Persona</InputLabel>
+            <Select
+              labelId="assignment-persona-label"
+              label="Persona"
+              value={persona}
+              onChange={(event) => {
+                const next = event.target.value as Persona
+                setPersona(next)
+                setHostelId('')
+                setLocationId('')
+              }}
+            >
+              {PERSONAS.map((item) => (
+                <MenuItem key={item} value={item}>{item}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Typography variant="caption" color="text.secondary">{PERSONA_HELP[persona]}</Typography>
+
+          {persona === 'warden' && (
+            <FormControl fullWidth>
+              <InputLabel id="assignment-hostel-label">Hostel</InputLabel>
+              <Select
+                labelId="assignment-hostel-label"
+                label="Hostel"
+                value={hostelId}
+                onChange={(event) => setHostelId(event.target.value)}
+              >
+                {(hostels.data || []).map((hostel) => (
+                  <MenuItem key={hostel.id} value={hostel.id}>
+                    {hostel.name} ({hostel.code})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+
+          {persona === 'store_keeper' && (
+            <FormControl fullWidth>
+              <InputLabel id="assignment-location-label">Stock location</InputLabel>
+              <Select
+                labelId="assignment-location-label"
+                label="Stock location"
+                value={locationId}
+                onChange={(event) => setLocationId(event.target.value)}
+              >
+                {(locations.data || []).map((location) => (
+                  <MenuItem key={location.id} value={location.id}>
+                    {location.name} ({location.code})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+
+          {(persona === 'warden' && (hostels.data || []).length === 0) && (
+            <Alert severity="info">Create a hostel master first; the warden scope needs one.</Alert>
+          )}
+          {(persona === 'store_keeper' && (locations.data || []).length === 0) && (
+            <Alert severity="info">Create a stock location first; the store scope needs one.</Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button variant="contained" onClick={save} disabled={busy}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={Boolean(snack)}
+        autoHideDuration={5000}
+        onClose={() => setSnack(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        {snack ? <Alert severity={snack.severity} onClose={() => setSnack(null)}>{snack.message}</Alert> : undefined}
+      </Snackbar>
+    </Box>
+  )
+}
+
+export default RoleAssignments

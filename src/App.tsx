@@ -67,6 +67,9 @@ import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
+import RoleAssignments from '@features/access/pages/RoleAssignments'
+import HostelOverview from '@features/hostel/pages/HostelOverview'
+import StoreOverview from '@features/store/pages/StoreOverview'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -116,7 +119,7 @@ const GlobalLoader = () => {
 
 // ─── Auth bootstrapper ────────────────────────────────────────────────────────
 const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
-  const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
+  const { setUser, setToken, setRole, setClaims, setPermissions, setContextualAccess, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
   const locationRef = useRef(location.pathname)
@@ -193,8 +196,33 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             }
           }
 
-          if (role) setRole(role as never)
-          setClaims({ ...claims, role })
+          // Contextual role wins over the legacy users.role: one email has one
+          // active persona + scope, assigned by the institution.
+          let effectiveRole = role
+          let effectiveAxis = (claims.clearance_axis as string) || mapRoleToAxis(role)
+          try {
+            const accessRes = await fetch(`/api/v1/access/me`, {
+              headers: { Authorization: `Bearer ${tokenResult.token}` },
+            })
+            if (accessRes.ok) {
+              const access = await accessRes.json()
+              setContextualAccess({
+                persona: access.persona || null,
+                hostelId: access.hostel_id || null,
+                stockLocationId: access.stock_location_id || null,
+                capabilities: access.capabilities || [],
+              })
+              if (access.persona === 'warden' || access.persona === 'store_keeper') {
+                effectiveRole = access.persona
+                effectiveAxis = access.persona === 'warden' ? 'hostel' : 'store'
+              }
+            }
+          } catch {
+            // Access lookup is best-effort at login; the pages re-check via API.
+          }
+
+          if (effectiveRole) setRole(effectiveRole as never)
+          setClaims({ ...claims, role: effectiveRole, clearance_axis: effectiveAxis })
 
           // Fetch granular permissions from the backend
           try {
@@ -234,14 +262,15 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
-            if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
-            else if (axis === 'infra') navigate('/dashboard/infrastructure')
-            else if (axis === 'faculty') navigate('/dashboard/faculty')
-            else if (axis === 'student') navigate('/dashboard/student')
-            else if (axis === 'hod') navigate('/dashboard/hod')
-            else if (axis === 'oversight') navigate('/dashboard/oversight')
-            else if (role) navigate('/dashboard/academic')
+            if (effectiveAxis === 'academic' || effectiveAxis === 'admin') navigate('/dashboard/academic')
+            else if (effectiveAxis === 'infra') navigate('/dashboard/infrastructure')
+            else if (effectiveAxis === 'faculty') navigate('/dashboard/faculty')
+            else if (effectiveAxis === 'student') navigate('/dashboard/student')
+            else if (effectiveAxis === 'hod') navigate('/dashboard/hod')
+            else if (effectiveAxis === 'oversight') navigate('/dashboard/oversight')
+            else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel')
+            else if (effectiveAxis === 'store') navigate('/dashboard/store')
+            else if (effectiveRole) navigate('/dashboard/academic')
           }
         } catch (error) {
           console.error('Token resolution failed', error)
@@ -260,7 +289,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       setAuthReady(true)
     })
     return () => unsubscribe()
-  }, [navigate, logout, setClaims, setPermissions, setLoading, setAuthReady, setRole, setToken, setUser])
+  }, [navigate, logout, setClaims, setContextualAccess, setPermissions, setLoading, setAuthReady, setRole, setToken, setUser])
 
   return <>{children}</>
 }
@@ -349,6 +378,8 @@ const RootRedirector = () => {
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
   if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />
   if (axis === 'oversight') return <Navigate to="/dashboard/oversight" replace />
+  if (axis === 'hostel') return <Navigate to="/dashboard/hostel" replace />
+  if (axis === 'store') return <Navigate to="/dashboard/store" replace />
   if (role) return <Navigate to="/dashboard/academic" replace />
   return <Navigate to="/login" replace />
 }
@@ -429,6 +460,17 @@ function App() {
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
                 <Route path="leave"                element={<LeaveApprovals />} />
+                <Route path="role-assignments"     element={<RoleAssignments />} />
+              </Route>
+
+              {/* ── Hostel seat inventory (warden) ───────────────────────── */}
+              <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis="hostel" />}>
+                <Route index element={<HostelOverview />} />
+              </Route>
+
+              {/* ── Store / inventory (store keeper) ─────────────────────── */}
+              <Route path="/dashboard/store" element={<FeatureLayout requiredAxis="store" />}>
+                <Route index element={<StoreOverview />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}

@@ -2,7 +2,14 @@ import { create } from 'zustand'
 import { type User } from 'firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
-export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board'
+export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board' | 'warden' | 'store_keeper'
+
+export interface ContextualAccess {
+  persona: string | null
+  hostelId: string | null
+  stockLocationId: string | null
+  capabilities: string[]
+}
 
 export interface AuthState {
   user: User | null
@@ -28,6 +35,12 @@ export interface AuthState {
   avatarUrl: string | null
   /** Granular permissions from /api/v1/auth/permissions */
   permissions: string[]
+  /** Contextual persona + scope from /api/v1/access/me (Hostel/Store modules). */
+  persona: string | null
+  hostelId: string | null
+  stockLocationId: string | null
+  capabilities: string[]
+  setContextualAccess: (access: ContextualAccess) => void
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
@@ -56,6 +69,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   claims: undefined,
   avatarUrl: localStorage.getItem('ia_admin_avatar') || null,
   permissions: JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]'),
+  persona: null,
+  hostelId: null,
+  stockLocationId: null,
+  capabilities: [],
+  setContextualAccess: (access) => set({
+    persona: access.persona,
+    hostelId: access.hostelId,
+    stockLocationId: access.stockLocationId,
+    capabilities: access.capabilities,
+  }),
   setUser: (user) => {
     const prevUser = useAuthStore.getState().user
     if (prevUser && user && prevUser.uid !== user.uid) {
@@ -104,6 +127,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       claims: undefined,
       avatarUrl: null,
       permissions: [],
+      persona: null,
+      hostelId: null,
+      stockLocationId: null,
+      capabilities: [],
     })
   },
 }))
@@ -121,6 +148,8 @@ export function mapRoleToAxis(role: string | null): string {
     case 'watchman':            return 'operational'
     case 'infrastructure_admin': return 'infra'
     case 'board':               return 'board'
+    case 'warden':              return 'hostel'
+    case 'store_keeper':        return 'store'
     default:                    return 'unknown'
   }
 }
