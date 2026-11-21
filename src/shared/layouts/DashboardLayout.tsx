@@ -60,6 +60,9 @@ import {
   ShieldCheck,
   BedDouble,
   Package,
+  ShoppingCart,
+  ClipboardCheck,
+  TrendingUp,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -115,6 +118,14 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Store / inventory (store keeper) ---
   { text: 'Overview',           icon: <Package size={20} />,            path: '/dashboard/store',                                 allowedAxes: ['store'] },
+  { text: 'Masters',            icon: <ClipboardList size={20} />,      path: '/dashboard/store/masters',                         allowedAxes: ['store'] },
+  { text: 'Stock & ledger',     icon: <Database size={20} />,           path: '/dashboard/store/stock',                           allowedAxes: ['store'] },
+  { text: 'Purchases',          icon: <ShoppingCart size={20} />,       path: '/dashboard/store/purchases',                       allowedAxes: ['store'] },
+  { text: 'Sales / issues',     icon: <FileUp size={20} />,             path: '/dashboard/store/sales',                           allowedAxes: ['store'] },
+  { text: 'Adjustments',        icon: <ClipboardCheck size={20} />,     path: '/dashboard/store/adjustments',                     allowedAxes: ['store'] },
+  { text: 'Indents',            icon: <History size={20} />,            path: '/dashboard/store/indents',                         allowedAxes: ['store'] },
+  { text: 'Planning',           icon: <TrendingUp size={20} />,         path: '/dashboard/store/planning',                        allowedAxes: ['store'] },
+  { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/store/reports',                        allowedAxes: ['store'] },
 
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },

@@ -73,6 +73,14 @@ import HostelMasters from '@features/hostel/pages/HostelMasters'
 import HostelAvailability from '@features/hostel/pages/HostelAvailability'
 import HostelAllocations from '@features/hostel/pages/HostelAllocations'
 import StoreOverview from '@features/store/pages/StoreOverview'
+import StoreMasters from '@features/store/pages/StoreMasters'
+import StoreStock from '@features/store/pages/StoreStock'
+import StorePurchases from '@features/store/pages/StorePurchases'
+import StoreSales from '@features/store/pages/StoreSales'
+import StoreAdjustments from '@features/store/pages/StoreAdjustments'
+import StoreIndents from '@features/store/pages/StoreIndents'
+import StorePlanning from '@features/store/pages/StorePlanning'
+import StoreReports from '@features/store/pages/StoreReports'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -477,6 +485,14 @@ function App() {
               {/* ── Store / inventory (store keeper) ─────────────────────── */}
               <Route path="/dashboard/store" element={<FeatureLayout requiredAxis="store" />}>
                 <Route index element={<StoreOverview />} />
+                <Route path="masters" element={<StoreMasters />} />
+                <Route path="stock" element={<StoreStock />} />
+                <Route path="purchases" element={<StorePurchases />} />
+                <Route path="sales" element={<StoreSales />} />
+                <Route path="adjustments" element={<StoreAdjustments />} />
+                <Route path="indents" element={<StoreIndents />} />
+                <Route path="planning" element={<StorePlanning />} />
+                <Route path="reports" element={<StoreReports />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
