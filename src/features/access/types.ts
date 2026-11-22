@@ -4,8 +4,16 @@ export const PERSONAS = [
   'hod',
   'faculty',
   'student',
+  'registrar',
+  'accounts',
+  'exam_cell',
+  'watchman',
   'warden',
+  'hostel_admin',
+  'kitchen_manager',
   'store_keeper',
+  'accountant',
+  'viewer',
 ] as const
 
 export type Persona = (typeof PERSONAS)[number]
@@ -30,6 +38,7 @@ export interface ScopeOption {
   id: string
   name: string
   code: string
+  location_type?: 'STORE' | 'KITCHEN'
 }
 
 export interface AssignableUser {

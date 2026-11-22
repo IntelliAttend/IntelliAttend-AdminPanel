@@ -5,15 +5,17 @@ import { Box, CircularProgress } from '@mui/material'
 interface ProtectedRouteProps {
   children: React.ReactNode
   allowedRoles?: unknown[]
-  requiredAxis?: string
+  requiredAxis?: string | string[]
+  /** Contextual capabilities from /api/v1/access/me (for example kitchen.view). */
+  requiredCapabilities?: string[]
 }
 
-export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) => {
+export const ProtectedRoute = ({ children, requiredAxis, requiredCapabilities }: ProtectedRouteProps) => {
   // authReady is the critical guard: it's false until onIdTokenChanged fires
   // for the first time. Without it, ProtectedRoute evaluates claims while they
   // are still undefined (because Firebase hasn't resolved yet), causing a
   // spurious redirect to /403 — the root cause of the intermittent lock-out.
-  const { user, loading, authReady, claims, role } = useAuthStore()
+  const { user, loading, authReady, claims, role, capabilities } = useAuthStore()
   const location = useLocation()
 
   // Show spinner while Firebase is resolving the session or authReady hasn't
@@ -32,9 +34,18 @@ export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) 
 
   if (requiredAxis) {
     const userAxis = (claims?.clearance_axis as string) || mapRoleToAxis(role)
-    if (userAxis !== requiredAxis) {
+    const allowed = Array.isArray(requiredAxis) ? requiredAxis : [requiredAxis]
+    if (!allowed.includes(userAxis)) {
       return <Navigate to="/403" replace />
     }
+  }
+
+  if (
+    requiredCapabilities &&
+    requiredCapabilities.length > 0 &&
+    !requiredCapabilities.every((capability) => capabilities.includes(capability))
+  ) {
+    return <Navigate to="/403" replace />
   }
 
   return <>{children}</>

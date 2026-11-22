@@ -89,7 +89,7 @@ export type PermissionValue = (typeof Permission)[keyof typeof Permission]
 
 // ── Role Definitions ──────────────────────────────────────────────
 
-export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'infrastructure_admin' | 'board'
+export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'infrastructure_admin' | 'board' | 'warden' | 'hostel_admin' | 'kitchen_manager' | 'store_keeper' | 'accountant' | 'viewer'
 
 /** Map role to its sidebar axis (used for route grouping) */
 export const ROLE_AXIS: Record<UserRole, string> = {
@@ -102,6 +102,12 @@ export const ROLE_AXIS: Record<UserRole, string> = {
   watchman: 'operational',
   infrastructure_admin: 'infra',
   board: 'board',
+  warden: 'hostel',
+  hostel_admin: 'hostel',
+  kitchen_manager: 'kitchen',
+  store_keeper: 'kitchen',
+  accountant: 'kitchen',
+  viewer: 'kitchen',
 }
 
 // ── Permission Checking Helpers ───────────────────────────────────

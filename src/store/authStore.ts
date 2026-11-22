@@ -2,7 +2,25 @@ import { create } from 'zustand'
 import { type User } from 'firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
-export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board' | 'warden' | 'store_keeper'
+export type UserRoleValue =
+  | 'admin'
+  | 'super_admin'
+  | 'faculty'
+  | 'student'
+  | 'hod'
+  | 'principal'
+  | 'watchman'
+  | 'infrastructure_admin'
+  | 'board'
+  | 'warden'
+  | 'hostel_admin'
+  | 'kitchen_manager'
+  | 'store_keeper'
+  | 'accountant'
+  | 'viewer'
+  | 'registrar'
+  | 'accounts'
+  | 'exam_cell'
 
 export interface ContextualAccess {
   persona: string | null
@@ -35,7 +53,7 @@ export interface AuthState {
   avatarUrl: string | null
   /** Granular permissions from /api/v1/auth/permissions */
   permissions: string[]
-  /** Contextual persona + scope from /api/v1/access/me (Hostel/Store modules). */
+  /** Contextual persona + scope from /api/v1/access/me (Hostel/Kitchen modules). */
   persona: string | null
   hostelId: string | null
   stockLocationId: string | null
@@ -149,8 +167,34 @@ export function mapRoleToAxis(role: string | null): string {
     case 'infrastructure_admin': return 'infra'
     case 'board':               return 'board'
     case 'warden':              return 'hostel'
-    case 'store_keeper':        return 'store'
+    case 'hostel_admin':        return 'hostel'
+    case 'kitchen_manager':     return 'kitchen'
+    case 'store_keeper':        return 'kitchen'
+    case 'accountant':          return 'kitchen'
+    case 'viewer':              return 'kitchen'
+    case 'registrar':
+    case 'accounts':
+    case 'exam_cell':           return 'academic'
     default:                    return 'unknown'
+  }
+}
+
+/**
+ * Contextual personas from /access/me override the legacy `users.role` axis.
+ * An explicit DB-backed `admin` assignment must win over a stale JWT/legacy
+ * role (for example a faculty claim) or admins cannot reach their modules.
+ * Other academic personas return null so the legacy role stays authoritative.
+ */
+export function mapPersonaToAxis(persona: string | null | undefined): string | null {
+  switch (persona) {
+    case 'admin':                 return 'academic'
+    case 'warden':
+    case 'hostel_admin':          return 'hostel'
+    case 'kitchen_manager':
+    case 'store_keeper':
+    case 'accountant':
+    case 'viewer':                return 'kitchen'
+    default:                      return null
   }
 }
 

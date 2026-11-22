@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 export interface LineFieldDef {
   name: string
   label: string
-  type?: 'text' | 'number' | 'select'
+  type?: 'text' | 'number' | 'date' | 'select'
   options?: { value: string; label: string }[]
   required?: boolean
 }
@@ -17,7 +17,7 @@ interface DocumentLineEditorProps<T extends Record<string, unknown>> {
   addLabel?: string
 }
 
-function DocumentLineEditor<T extends Record<string, unknown>>({
+export default function DocumentLineEditor<T extends Record<string, unknown>>({
   lines,
   fields,
   defaults,
@@ -59,7 +59,9 @@ function DocumentLineEditor<T extends Record<string, unknown>>({
                     onChange={(event) => update(index, field.name, event.target.value)}
                   >
                     {(field.options || []).map((option) => (
-                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )
@@ -69,10 +71,11 @@ function DocumentLineEditor<T extends Record<string, unknown>>({
                   key={field.name}
                   fullWidth
                   size="small"
-                  type={field.type === 'number' ? 'number' : 'text'}
+                  type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
                   label={field.label}
                   value={value === undefined || value === null ? '' : String(value)}
                   onChange={(event) => update(index, field.name, event.target.value)}
+                  InputLabelProps={field.type === 'date' ? { shrink: true } : undefined}
                 />
               )
             })}
@@ -102,5 +105,3 @@ function DocumentLineEditor<T extends Record<string, unknown>>({
     </Box>
   )
 }
-
-export default DocumentLineEditor

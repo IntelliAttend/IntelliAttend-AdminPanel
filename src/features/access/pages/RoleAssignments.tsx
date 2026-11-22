@@ -44,14 +44,25 @@ const errorMessage = (error: unknown): string => {
   return 'Request failed'
 }
 
+const HOSTEL_SCOPED: Persona[] = ['warden', 'hostel_admin']
+const LOCATION_SCOPED: Persona[] = ['store_keeper']
+
 const PERSONA_HELP: Record<Persona, string> = {
-  admin: 'Institution-wide administrator',
+  admin: 'Institution-wide administrator with full kitchen access',
   principal: 'Institution-wide oversight',
   hod: 'Department head',
   faculty: 'Teaching staff',
   student: 'Student self-service',
+  registrar: 'Admissions and office workflows',
+  accounts: 'Fees and reconciliation',
+  exam_cell: 'Examination scheduling',
+  watchman: 'Gate operations',
   warden: 'Hostel-scoped — pick one hostel',
-  store_keeper: 'Store-scoped — pick one stock location',
+  hostel_admin: 'Hostel-scoped, with full hostel and kitchen access',
+  kitchen_manager: 'Manages kitchen planning, recipes, stock and operations',
+  store_keeper: 'Kitchen store-scoped — pick one stock location',
+  accountant: 'Approves purchases and reviews kitchen reports',
+  viewer: 'Read-only kitchen and report access',
 }
 
 const RoleAssignments: React.FC = () => {
@@ -101,18 +112,18 @@ const RoleAssignments: React.FC = () => {
       setSnack({ message: 'Select a user first', severity: 'error' })
       return
     }
-    if (persona === 'warden' && !hostelId) {
-      setSnack({ message: 'A warden must be scoped to a hostel', severity: 'error' })
+    if (HOSTEL_SCOPED.includes(persona) && !hostelId) {
+      setSnack({ message: 'This persona must be scoped to a hostel', severity: 'error' })
       return
     }
-    if (persona === 'store_keeper' && !locationId) {
+    if (LOCATION_SCOPED.includes(persona) && !locationId) {
       setSnack({ message: 'A store keeper must be scoped to a stock location', severity: 'error' })
       return
     }
 
     const scope = {
-      hostel_id: persona === 'warden' ? hostelId : null,
-      stock_location_id: persona === 'store_keeper' ? locationId : null,
+      hostel_id: HOSTEL_SCOPED.includes(persona) ? hostelId : null,
+      stock_location_id: LOCATION_SCOPED.includes(persona) ? locationId : null,
     }
 
     try {
@@ -286,7 +297,7 @@ const RoleAssignments: React.FC = () => {
           </FormControl>
           <Typography variant="caption" color="text.secondary">{PERSONA_HELP[persona]}</Typography>
 
-          {persona === 'warden' && (
+          {HOSTEL_SCOPED.includes(persona) && (
             <FormControl fullWidth>
               <InputLabel id="assignment-hostel-label">Hostel</InputLabel>
               <Select
@@ -304,7 +315,7 @@ const RoleAssignments: React.FC = () => {
             </FormControl>
           )}
 
-          {persona === 'store_keeper' && (
+          {LOCATION_SCOPED.includes(persona) && (
             <FormControl fullWidth>
               <InputLabel id="assignment-location-label">Stock location</InputLabel>
               <Select
@@ -322,10 +333,10 @@ const RoleAssignments: React.FC = () => {
             </FormControl>
           )}
 
-          {(persona === 'warden' && (hostels.data || []).length === 0) && (
+          {(HOSTEL_SCOPED.includes(persona) && (hostels.data || []).length === 0) && (
             <Alert severity="info">Create a hostel master first; the warden scope needs one.</Alert>
           )}
-          {(persona === 'store_keeper' && (locations.data || []).length === 0) && (
+          {(LOCATION_SCOPED.includes(persona) && (locations.data || []).length === 0) && (
             <Alert severity="info">Create a stock location first; the store scope needs one.</Alert>
           )}
         </DialogContent>

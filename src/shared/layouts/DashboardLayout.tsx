@@ -61,7 +61,6 @@ import {
   BedDouble,
   Package,
   ShoppingCart,
-  ClipboardCheck,
   TrendingUp,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -79,6 +78,10 @@ interface SidebarRoute {
   allowedAxes: string[]
   /** If set, user must have ALL of these permissions to see this route */
   requiredPermissions?: string[]
+  /** Contextual kitchen capabilities from /api/v1/access/me. */
+  requiredCapabilities?: string[]
+  /** Show the route when at least one of these capabilities is present. */
+  requiredCapabilitiesAny?: string[]
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
@@ -116,16 +119,17 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Availability',       icon: <BarChart3 size={20} />,          path: '/dashboard/hostel/availability',                   allowedAxes: ['hostel'] },
   { text: 'Allocations',        icon: <History size={20} />,            path: '/dashboard/hostel/allocations',                    allowedAxes: ['hostel'] },
 
-  // --- Store / inventory (store keeper) ---
-  { text: 'Overview',           icon: <Package size={20} />,            path: '/dashboard/store',                                 allowedAxes: ['store'] },
-  { text: 'Masters',            icon: <ClipboardList size={20} />,      path: '/dashboard/store/masters',                         allowedAxes: ['store'] },
-  { text: 'Stock & ledger',     icon: <Database size={20} />,           path: '/dashboard/store/stock',                           allowedAxes: ['store'] },
-  { text: 'Purchases',          icon: <ShoppingCart size={20} />,       path: '/dashboard/store/purchases',                       allowedAxes: ['store'] },
-  { text: 'Sales / issues',     icon: <FileUp size={20} />,             path: '/dashboard/store/sales',                           allowedAxes: ['store'] },
-  { text: 'Adjustments',        icon: <ClipboardCheck size={20} />,     path: '/dashboard/store/adjustments',                     allowedAxes: ['store'] },
-  { text: 'Indents',            icon: <History size={20} />,            path: '/dashboard/store/indents',                         allowedAxes: ['store'] },
-  { text: 'Planning',           icon: <TrendingUp size={20} />,         path: '/dashboard/store/planning',                        allowedAxes: ['store'] },
-  { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/store/reports',                        allowedAxes: ['store'] },
+  // --- Hostel kitchen, food inventory & consumption ---
+  { text: 'Kitchen Overview',   icon: <LayoutDashboard size={20} />,   path: '/dashboard/kitchen',                                allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.view'] },
+  { text: 'Kitchen Masters',    icon: <ClipboardList size={20} />,      path: '/dashboard/kitchen/masters',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.ingredient.manage'] },
+  { text: 'Members & Counts',   icon: <Users size={20} />,              path: '/dashboard/kitchen/members',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.member.manage', 'kitchen.view'] },
+  { text: 'Menus',              icon: <BookOpen size={20} />,           path: '/dashboard/kitchen/menus',                          allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.menu.manage', 'kitchen.view'] },
+  { text: 'Recipes',            icon: <Package size={20} />,            path: '/dashboard/kitchen/recipes',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.recipe.manage', 'kitchen.view'] },
+  { text: 'Daily Planning',     icon: <TrendingUp size={20} />,         path: '/dashboard/kitchen/planning',                       allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.plan.manage', 'kitchen.plan.approve', 'kitchen.view'] },
+  { text: 'Stock & Ledger',     icon: <Database size={20} />,           path: '/dashboard/kitchen/stock',                          allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.stock.view'] },
+  { text: 'Purchases',          icon: <ShoppingCart size={20} />,       path: '/dashboard/kitchen/purchases',                      allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.purchase.manage', 'kitchen.purchase.approve', 'kitchen.view'] },
+  { text: 'Kitchen Operations', icon: <FileUp size={20} />,             path: '/dashboard/kitchen/operations',                     allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.issue.post', 'kitchen.consumption.post', 'kitchen.wastage.post', 'kitchen.view'] },
+  { text: 'Reports & Audit',    icon: <FileSpreadsheet size={20} />,    path: '/dashboard/kitchen/reports',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.report.view'] },
 
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
@@ -216,6 +220,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
   const permissions = useAuthStore((s) => s.permissions)
+  const capabilities = useAuthStore((s) => s.capabilities)
   // Faculty and Admin (academic) keep their sidebars persistently expanded
   // (15rem, the SessionNavBar open width) — other axes keep the collapsible
   // icon rail (3.05rem).
@@ -228,6 +233,12 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const hasPermissions = permissions.length > 0
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
+    if (r.requiredCapabilities && r.requiredCapabilities.length > 0) {
+      if (!r.requiredCapabilities.every((capability) => capabilities.includes(capability))) return false
+    }
+    if (r.requiredCapabilitiesAny && r.requiredCapabilitiesAny.length > 0) {
+      if (!r.requiredCapabilitiesAny.some((capability) => capabilities.includes(capability))) return false
+    }
     if (r.requiredPermissions && r.requiredPermissions.length > 0) {
       if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
       if (isAdminRole) return true

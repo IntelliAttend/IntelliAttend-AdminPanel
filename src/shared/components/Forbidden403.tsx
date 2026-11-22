@@ -19,6 +19,8 @@ export const Forbidden403 = () => {
     if (axis === 'student') return '/dashboard/student'
     if (axis === 'hod') return '/dashboard/hod'
     if (axis === 'oversight') return '/dashboard/oversight'
+    if (axis === 'hostel') return '/dashboard/hostel'
+    if (axis === 'kitchen') return '/dashboard/kitchen'
     return null
   }
 

@@ -1,4 +1,4 @@
-import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
+import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '@features/auth/store/authStore'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -72,15 +72,16 @@ import HostelOverview from '@features/hostel/pages/HostelOverview'
 import HostelMasters from '@features/hostel/pages/HostelMasters'
 import HostelAvailability from '@features/hostel/pages/HostelAvailability'
 import HostelAllocations from '@features/hostel/pages/HostelAllocations'
-import StoreOverview from '@features/store/pages/StoreOverview'
-import StoreMasters from '@features/store/pages/StoreMasters'
-import StoreStock from '@features/store/pages/StoreStock'
-import StorePurchases from '@features/store/pages/StorePurchases'
-import StoreSales from '@features/store/pages/StoreSales'
-import StoreAdjustments from '@features/store/pages/StoreAdjustments'
-import StoreIndents from '@features/store/pages/StoreIndents'
-import StorePlanning from '@features/store/pages/StorePlanning'
-import StoreReports from '@features/store/pages/StoreReports'
+import KitchenDashboard from '@features/kitchen/pages/KitchenDashboard'
+import KitchenMasters from '@features/kitchen/pages/KitchenMasters'
+import KitchenMembers from '@features/kitchen/pages/KitchenMembers'
+import KitchenMenus from '@features/kitchen/pages/KitchenMenus'
+import KitchenRecipes from '@features/kitchen/pages/KitchenRecipes'
+import KitchenPlanning from '@features/kitchen/pages/KitchenPlanning'
+import KitchenStock from '@features/kitchen/pages/KitchenStock'
+import KitchenPurchases from '@features/kitchen/pages/KitchenPurchases'
+import KitchenOperations from '@features/kitchen/pages/KitchenOperations'
+import KitchenReports from '@features/kitchen/pages/KitchenReports'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -223,9 +224,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 stockLocationId: access.stock_location_id || null,
                 capabilities: access.capabilities || [],
               })
-              if (access.persona === 'warden' || access.persona === 'store_keeper') {
+              const personaAxis = mapPersonaToAxis(access.persona)
+              if (personaAxis) {
                 effectiveRole = access.persona
-                effectiveAxis = access.persona === 'warden' ? 'hostel' : 'store'
+                effectiveAxis = personaAxis
               }
             }
           } catch {
@@ -280,7 +282,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (effectiveAxis === 'hod') navigate('/dashboard/hod')
             else if (effectiveAxis === 'oversight') navigate('/dashboard/oversight')
             else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel')
-            else if (effectiveAxis === 'store') navigate('/dashboard/store')
+            else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen')
             else if (effectiveRole) navigate('/dashboard/academic')
           }
         } catch (error) {
@@ -390,7 +392,7 @@ const RootRedirector = () => {
   if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />
   if (axis === 'oversight') return <Navigate to="/dashboard/oversight" replace />
   if (axis === 'hostel') return <Navigate to="/dashboard/hostel" replace />
-  if (axis === 'store') return <Navigate to="/dashboard/store" replace />
+  if (axis === 'kitchen') return <Navigate to="/dashboard/kitchen" replace />
   if (role) return <Navigate to="/dashboard/academic" replace />
   return <Navigate to="/login" replace />
 }
@@ -402,9 +404,15 @@ const RootRedirector = () => {
  * is the ONLY thing that changes when the user navigates.
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
-const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
+const FeatureLayout = ({
+  requiredAxis,
+  requiredCapabilities,
+}: {
+  requiredAxis: string | string[]
+  requiredCapabilities?: string[]
+}) => (
   <ErrorBoundary>
-    <ProtectedRoute requiredAxis={requiredAxis}>
+    <ProtectedRoute requiredAxis={requiredAxis} requiredCapabilities={requiredCapabilities}>
       <DashboardLayout />
     </ProtectedRoute>
   </ErrorBoundary>
@@ -482,17 +490,26 @@ function App() {
                 <Route path="allocations" element={<HostelAllocations />} />
               </Route>
 
-              {/* ── Store / inventory (store keeper) ─────────────────────── */}
-              <Route path="/dashboard/store" element={<FeatureLayout requiredAxis="store" />}>
-                <Route index element={<StoreOverview />} />
-                <Route path="masters" element={<StoreMasters />} />
-                <Route path="stock" element={<StoreStock />} />
-                <Route path="purchases" element={<StorePurchases />} />
-                <Route path="sales" element={<StoreSales />} />
-                <Route path="adjustments" element={<StoreAdjustments />} />
-                <Route path="indents" element={<StoreIndents />} />
-                <Route path="planning" element={<StorePlanning />} />
-                <Route path="reports" element={<StoreReports />} />
+              {/* ── Hostel kitchen, food inventory & consumption ERP ────── */}
+              <Route
+                path="/dashboard/kitchen"
+                element={
+                  <FeatureLayout
+                    requiredAxis={['kitchen', 'hostel', 'academic']}
+                    requiredCapabilities={['kitchen.view']}
+                  />
+                }
+              >
+                <Route index element={<KitchenDashboard />} />
+                <Route path="masters" element={<KitchenMasters />} />
+                <Route path="members" element={<KitchenMembers />} />
+                <Route path="menus" element={<KitchenMenus />} />
+                <Route path="recipes" element={<KitchenRecipes />} />
+                <Route path="planning" element={<KitchenPlanning />} />
+                <Route path="stock" element={<KitchenStock />} />
+                <Route path="purchases" element={<KitchenPurchases />} />
+                <Route path="operations" element={<KitchenOperations />} />
+                <Route path="reports" element={<KitchenReports />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
   Alert,
   Box,
@@ -25,8 +25,9 @@ import {
   Typography,
 } from '@mui/material'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { useStoreWrite } from '../hooks/useStore'
+import { useKitchenWrite } from '../hooks/useKitchen'
 import { apiErrorMessage } from '../utils/apiErrorMessage'
+import type { KitchenColumn } from './KitchenUi'
 
 export interface FieldOption {
   value: string | number
@@ -44,19 +45,14 @@ export interface FieldDef {
   helper?: string
 }
 
-export interface ColumnDef<T> {
-  key: string
-  label: string
-  render?: (row: T) => React.ReactNode
-}
-
-interface StoreEntityManagerProps<T extends { id: string }> {
+interface KitchenEntityManagerProps<T extends { id: string }> {
   title: string
   rows: T[]
   loading?: boolean
   error?: unknown
-  columns: ColumnDef<T>[]
+  columns: KitchenColumn<T>[]
   fields: FieldDef[]
+  /** Path below /api/v1/kitchen, e.g. "/masters/units". */
   path: string
   defaults?: Record<string, unknown>
   canWrite?: boolean
@@ -66,7 +62,7 @@ interface StoreEntityManagerProps<T extends { id: string }> {
   emptyText?: string
 }
 
-function StoreEntityManager<T extends { id: string }>({
+export default function KitchenEntityManager<T extends { id: string }>({
   title,
   rows,
   loading,
@@ -80,16 +76,16 @@ function StoreEntityManager<T extends { id: string }>({
   canDelete = true,
   onRefresh,
   emptyText = 'No records yet.',
-}: StoreEntityManagerProps<T>) {
-  const write = useStoreWrite()
+}: KitchenEntityManagerProps<T>) {
+  const write = useKitchenWrite()
+  const basePath = path.replace(/^\//, '')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<T | null>(null)
   const [form, setForm] = useState<Record<string, unknown>>({})
   const [busy, setBusy] = useState(false)
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
-  const setField = (name: string, value: unknown) =>
-    setForm((current) => ({ ...current, [name]: value }))
+  const setField = (name: string, value: unknown) => setForm((current) => ({ ...current, [name]: value }))
 
   const openCreate = () => {
     setEditing(null)
@@ -108,7 +104,7 @@ function StoreEntityManager<T extends { id: string }>({
       (field) =>
         field.required &&
         !field.editOnly &&
-        (form[field.name] === undefined || form[field.name] === '')
+        (form[field.name] === undefined || form[field.name] === null || form[field.name] === '')
     )
     if (missing) {
       setSnack({ message: `${missing.label} is required`, severity: 'error' })
@@ -160,12 +156,14 @@ function StoreEntityManager<T extends { id: string }>({
   }
 
   const showActions = canWrite && (canEdit || canDelete)
-  const basePath = path.replace(/^\//, '')
+  const colSpan = columns.length + (showActions ? 1 : 0)
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{title}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 1 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+          {title}
+        </Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
           {onRefresh && (
             <Button size="small" startIcon={<RefreshCw size={14} />} onClick={onRefresh}>
@@ -185,38 +183,48 @@ function StoreEntityManager<T extends { id: string }>({
           <TableHead>
             <TableRow>
               {columns.map((column) => (
-                <TableCell key={column.key} sx={{ fontWeight: 700 }}>{column.label}</TableCell>
+                <TableCell key={column.key} sx={{ fontWeight: 700, whiteSpace: 'nowrap' }} align={column.align}>
+                  {column.label}
+                </TableCell>
               ))}
               {showActions && <TableCell align="right" sx={{ fontWeight: 700 }}>Actions</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
             {loading && (
-              <TableRow><TableCell colSpan={columns.length + 1} align="center">Loading…</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={colSpan} align="center" sx={{ py: 3 }}>Loading…</TableCell>
+              </TableRow>
             )}
             {!loading && Boolean(error) && (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} align="center">
+                <TableCell colSpan={colSpan} align="center" sx={{ py: 3 }}>
                   <Typography color="error" variant="body2">{apiErrorMessage(error)}</Typography>
                 </TableCell>
               </TableRow>
             )}
             {!loading && !error && rows.length === 0 && (
-              <TableRow><TableCell colSpan={columns.length + 1} align="center">{emptyText}</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={colSpan} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                  {emptyText}
+                </TableCell>
+              </TableRow>
             )}
             {rows.map((row) => (
               <TableRow key={row.id} hover>
                 {columns.map((column) => (
-                  <TableCell key={column.key}>
+                  <TableCell key={column.key} align={column.align}>
                     {column.render
                       ? column.render(row)
                       : String((row as unknown as Record<string, unknown>)[column.key] ?? '—')}
                   </TableCell>
                 ))}
                 {showActions && (
-                  <TableCell align="right">
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     {canEdit && (
-                      <Button size="small" onClick={() => openEdit(row)} disabled={busy}>Edit</Button>
+                      <Button size="small" onClick={() => openEdit(row)} disabled={busy}>
+                        Edit
+                      </Button>
                     )}
                     {canDelete && (
                       <Button
@@ -260,10 +268,10 @@ function StoreEntityManager<T extends { id: string }>({
             }
             if (field.type === 'select') {
               return (
-                <FormControl key={field.name} fullWidth size="small">
-                  <InputLabel id={`store-field-${field.name}`}>{field.label}</InputLabel>
+                <FormControl fullWidth key={field.name} size="small">
+                  <InputLabel id={`kitchen-field-${field.name}`}>{field.label}</InputLabel>
                   <Select
-                    labelId={`store-field-${field.name}`}
+                    labelId={`kitchen-field-${field.name}`}
                     label={field.label}
                     value={value === undefined || value === null ? '' : String(value)}
                     onChange={(event) => setField(field.name, event.target.value)}
@@ -311,5 +319,3 @@ function StoreEntityManager<T extends { id: string }>({
     </Box>
   )
 }
-
-export default StoreEntityManager

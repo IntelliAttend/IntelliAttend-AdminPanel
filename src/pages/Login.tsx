@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore, mapRoleToAxis } from '../store/authStore';
+import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
@@ -189,10 +189,11 @@ const Login: React.FC = () => {
             stockLocationId: access.stock_location_id || null,
             capabilities: access.capabilities || [],
           });
-          if (access.persona === 'warden' || access.persona === 'store_keeper') {
+          const personaAxis = mapPersonaToAxis(access.persona);
+          if (personaAxis) {
             effectiveRole = access.persona;
-            effectiveAxis = access.persona === 'warden' ? 'hostel' : 'store';
-            setRole(effectiveRole as 'warden' | 'store_keeper');
+            effectiveAxis = personaAxis;
+            setRole(effectiveRole as 'warden' | 'hostel_admin' | 'kitchen_manager' | 'store_keeper' | 'accountant' | 'viewer');
             setClaims({ role: effectiveRole, clearance_axis: effectiveAxis });
           }
         }
@@ -202,7 +203,7 @@ const Login: React.FC = () => {
 
       // Step 6: Redirect based on the effective role/axis
       if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
-      else if (effectiveAxis === 'store') navigate('/dashboard/store');
+      else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen');
       else if (effectiveRole === 'faculty') navigate('/dashboard/faculty');
       else if (effectiveRole === 'student') navigate('/dashboard/student');
       else if (effectiveRole === 'hod') navigate('/dashboard/hod');
