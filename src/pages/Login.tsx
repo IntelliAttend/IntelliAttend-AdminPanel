@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '../store/authStore';
+import type { UserRoleValue } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
+import { API_BASE_URL } from '../config/apiClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
@@ -30,12 +32,58 @@ const toFriendlyLoginError = (err: unknown): string => {
   }
 };
 
+const toFriendlyResetError = (err: unknown): string => {
+  const code = (err as { code?: string })?.code || '';
+  switch (code) {
+    case 'auth/user-not-found':
+      return 'No account was found for that email address.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/too-many-requests':
+      return 'Too many reset requests. Please wait a moment and try again.';
+    case 'auth/network-request-failed':
+      return 'Unable to send the reset link. Check your connection and try again.';
+    default:
+      return 'Unable to send a password reset link. Please try again.';
+  }
+};
+
+const KNOWN_ROLES = new Set([
+  'admin', 'super_admin', 'faculty', 'student', 'hod', 'principal',
+  'warden', 'hostel_admin', 'kitchen_manager', 'store_keeper',
+  'accountant', 'viewer', 'registrar', 'accounts', 'exam_cell',
+]);
+
 const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState('');
+  const [forgotError, setForgotError] = useState('');
 
   const navigate = useNavigate();
-  const { setUser, setRole, setToken, setClaims, setPermissions, setContextualAccess } = useAuthStore();
+  const { setUser, setRole, setToken, setClaims, setPermissions, setContextualAccess, logout } = useAuthStore();
+
+  const handleForgotPassword = async () => {
+    setForgotError('');
+    setForgotMessage('');
+    const value = email.trim();
+    if (!value) {
+      setForgotError('Enter your email address first, then request a reset link.');
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, value);
+      setForgotMessage('Password reset link sent. Check your inbox.');
+    } catch (err: unknown) {
+      if (import.meta.env.DEV) console.warn('[auth] password reset failed', err)
+      setForgotError(toFriendlyResetError(err));
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -103,7 +151,7 @@ const Login: React.FC = () => {
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const response = await fetch(`/api/v1/auth/status`, {
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
@@ -117,29 +165,23 @@ const Login: React.FC = () => {
           const tokenResult = await fbUser.getIdTokenResult(true);
           backendRole = (tokenResult.claims?.role as string) || '';
         }
-      } catch {
+      } catch (error) {
         // Network error — try Firebase custom claims as fallback
+        if (import.meta.env.DEV) console.warn('[auth] role lookup failed', error)
         const tokenResult = await fbUser.getIdTokenResult(true);
         backendRole = (tokenResult.claims?.role as string) || '';
       }
 
-      // Step 4: Gate on known roles
-      if (!['admin', 'super_admin', 'faculty', 'student', 'hod', 'principal'].includes(backendRole)) {
-        await auth.signOut();
-        setError('Access denied. Unknown role.');
-        return;
-      }
-
-      // Step 5: Synchronize local state
+      // Step 4: Synchronize local state (the effective persona is applied below)
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);
-      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
+      setRole(backendRole as UserRoleValue);
       setClaims({ role: backendRole });
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`/api/v1/auth/permissions`, {
+        const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });
@@ -168,8 +210,9 @@ const Login: React.FC = () => {
             'leave:approve', 'leave:view',
           ]);
         }
-      } catch {
+      } catch (error) {
         // Permissions fetch failed — will be retried on next token refresh
+        if (import.meta.env.DEV) console.warn('[auth] permissions lookup failed', error)
       }
 
       // Step 5c: Contextual persona overrides the legacy users.role for the
@@ -178,7 +221,7 @@ const Login: React.FC = () => {
       let effectiveRole = backendRole;
       let effectiveAxis = mapRoleToAxis(backendRole);
       try {
-        const accessRes = await fetch(`/api/v1/access/me`, {
+        const accessRes = await fetch(`${API_BASE_URL}/api/v1/access/me`, {
           headers: { Authorization: `Bearer ${idToken}` },
         });
         if (accessRes.ok) {
@@ -193,15 +236,26 @@ const Login: React.FC = () => {
           if (personaAxis) {
             effectiveRole = access.persona;
             effectiveAxis = personaAxis;
-            setRole(effectiveRole as 'warden' | 'hostel_admin' | 'kitchen_manager' | 'store_keeper' | 'accountant' | 'viewer');
+            setRole(effectiveRole as UserRoleValue);
             setClaims({ role: effectiveRole, clearance_axis: effectiveAxis });
           }
         }
-      } catch {
+      } catch (error) {
         // Best-effort here; AuthBootloader re-checks /access/me on token changes.
+        if (import.meta.env.DEV) console.warn('[auth] contextual access lookup failed', error)
       }
 
-      // Step 6: Redirect based on the effective role/axis
+      // Authorize on the effective persona (DB-backed) with the legacy role as
+      // fallback. Kitchen/hostel personas are first-class users, not "unknown".
+      if (!KNOWN_ROLES.has(effectiveRole) && !KNOWN_ROLES.has(backendRole)) {
+        await auth.signOut();
+        logout();
+        setError('Access denied. Your account has no application role assigned.');
+        return;
+      }
+
+      // Redirect based on the effective role/axis. Kitchen personas land on
+      // the Kitchen Dashboard; other personas keep their existing dashboards.
       if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
       else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen');
       else if (effectiveRole === 'faculty') navigate('/dashboard/faculty');
@@ -220,9 +274,16 @@ const Login: React.FC = () => {
 
   return (
     <AuthUI
+      appName="Hostel Kitchen Management"
       onSubmitSignIn={handleLogin}
       error={error}
       loading={loading}
+      email={email}
+      onEmailChange={setEmail}
+      onForgotPassword={() => { void handleForgotPassword() }}
+      forgotLoading={forgotLoading}
+      forgotMessage={forgotMessage}
+      forgotError={forgotError}
     />
   );
 };

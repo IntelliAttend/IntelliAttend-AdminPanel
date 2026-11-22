@@ -3,6 +3,7 @@ import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/m
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
+import { API_BASE_URL } from '@config/apiClient'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -194,7 +195,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // If no role in claims, fetch from backend
           if (!role) {
             try {
-              const res = await fetch(`/api/v1/auth/status`, {
+              const res = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: tokenResult.token }),
@@ -203,8 +204,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 const data = await res.json()
                 role = data.role || ''
               }
-            } catch {
-              // Backend unreachable, role stays empty
+            } catch (error) {
+              // Backend unreachable: fall back to Firebase claims.
+              if (import.meta.env.DEV) console.warn('[auth] role lookup failed', error)
             }
           }
 
@@ -213,7 +215,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           let effectiveRole = role
           let effectiveAxis = (claims.clearance_axis as string) || mapRoleToAxis(role)
           try {
-            const accessRes = await fetch(`/api/v1/access/me`, {
+            const accessRes = await fetch(`${API_BASE_URL}/api/v1/access/me`, {
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
             if (accessRes.ok) {
@@ -230,8 +232,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 effectiveAxis = personaAxis
               }
             }
-          } catch {
+          } catch (error) {
             // Access lookup is best-effort at login; the pages re-check via API.
+            if (import.meta.env.DEV) console.warn('[auth] access lookup failed', error)
           }
 
           if (effectiveRole) setRole(effectiveRole as never)
@@ -239,7 +242,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           // Fetch granular permissions from the backend
           try {
-            const permRes = await fetch(`/api/v1/auth/permissions`, {
+            const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
               method: 'GET',
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
@@ -269,8 +272,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 'leave:approve', 'leave:view',
               ])
             }
-          } catch {
+          } catch (error) {
             // Permissions fetch failed — keep existing permissions from localStorage
+            if (import.meta.env.DEV) console.warn('[auth] permissions lookup failed', error)
           }
 
           const currentPath = locationRef.current

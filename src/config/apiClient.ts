@@ -24,10 +24,11 @@ import { auth } from './firebase';
 const RAW_URL = import.meta.env.VITE_API_BASE_URL;
 // In dev mode with Vite proxy, BASE_URL can be empty — requests go through
 // the proxy defined in vite.config.ts which forwards /api to the real backend.
-const BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL : '';
+export const API_BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL.trim().replace(/\/$/, '') : '';
+export const API_BASE_CONFIGURED = API_BASE_URL.length > 0;
 
 const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -70,6 +71,19 @@ apiClient.interceptors.response.use(
     // blow away React state and create infinite loops. Instead, 403 errors
     // propagate to React Query's error handling where each component can show
     // a contextual "access denied" message inline.
+
+    // Development diagnostics only. Never log headers, tokens, cookies or
+    // request bodies — the URL, status and error code are enough to debug a
+    // CORS/base-URL/auth failure.
+    if (import.meta.env.DEV) {
+      console.warn('[api] request failed', {
+        method: error.config?.method?.toUpperCase(),
+        url: `${API_BASE_URL}${url}`,
+        status,
+        code: error.code,
+        message: error.message,
+      });
+    }
 
     return Promise.reject(error);
   },

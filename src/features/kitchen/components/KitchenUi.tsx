@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   Alert,
   Box,
+  Button,
   Chip,
   Paper,
   Table,
@@ -30,6 +31,8 @@ interface KitchenTableProps<T> {
   rowKey: (row: T) => string
   loading?: boolean
   error?: unknown
+  onRetry?: () => void
+  retrying?: boolean
   emptyText?: string
   pageSize?: number
 }
@@ -40,6 +43,8 @@ export function KitchenTable<T>({
   rowKey,
   loading = false,
   error,
+  onRetry,
+  retrying = false,
   emptyText = 'No records yet.',
   pageSize = 10,
 }: KitchenTableProps<T>) {
@@ -79,7 +84,15 @@ export function KitchenTable<T>({
             {!loading && Boolean(error) && (
               <TableRow>
                 <TableCell colSpan={colSpan} align="center" sx={{ py: 4 }}>
-                  <Alert severity="error" sx={{ maxWidth: 520, mx: 'auto' }}>
+                  <Alert
+                    severity="error"
+                    sx={{ maxWidth: 520, mx: 'auto' }}
+                    action={onRetry ? (
+                      <Button color="inherit" size="small" onClick={onRetry} disabled={retrying}>
+                        {retrying ? 'Retrying…' : 'Retry'}
+                      </Button>
+                    ) : undefined}
+                  >
                     {apiErrorMessage(error)}
                   </Alert>
                 </TableCell>

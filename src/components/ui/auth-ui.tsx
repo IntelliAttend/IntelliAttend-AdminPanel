@@ -154,9 +154,27 @@ export interface AuthUIProps {
   onSubmitSignIn?: (event: React.FormEvent<HTMLFormElement>) => void;
   error?: string;
   loading?: boolean;
+  appName?: string;
+  email?: string;
+  onEmailChange?: (value: string) => void;
+  onForgotPassword?: () => void;
+  forgotLoading?: boolean;
+  forgotMessage?: string;
+  forgotError?: string;
 }
 
-export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
+export function AuthUI({
+  onSubmitSignIn,
+  error,
+  loading,
+  appName = 'Hostel Kitchen Management',
+  email = '',
+  onEmailChange,
+  onForgotPassword,
+  forgotLoading = false,
+  forgotMessage,
+  forgotError,
+}: AuthUIProps) {
   const [featureIndex, setFeatureIndex] = useState(0);
 
   React.useEffect(() => {
@@ -207,7 +225,7 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
         {/* Top-left branding */}
         <div className="absolute top-8 left-10 flex items-center gap-2.5 z-10">
           <img src={logoSquare} alt="IntelliAttend" className="h-8 w-8 object-contain" />
-          <span className="text-base font-bold text-slate-800 tracking-tight">IntelliAttend</span>
+          <span className="text-base font-bold text-slate-800 tracking-tight">{appName}</span>
         </div>
 
           {/* Center illustration + text */}
@@ -264,7 +282,7 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
           {/* Mobile-only logo */}
           <div className="flex flex-col items-center mb-8 md:hidden">
             <img src={logoSquare} alt="IntelliAttend" className="h-12 w-12 object-contain mb-2" />
-            <span className="text-lg font-bold text-slate-800">IntelliAttend</span>
+            <span className="text-lg font-bold text-slate-800">{appName}</span>
           </div>
 
           {/* Welcome header */}
@@ -273,7 +291,7 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
               Welcome Back
             </h1>
             <p className="text-sm text-slate-500">
-              Sign in with your email and password to continue.
+              Sign in to {appName} with your email and password.
             </p>
           </div>
 
@@ -300,6 +318,8 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
                   required
                   autoComplete="email"
                   disabled={loading}
+                  value={email}
+                  onChange={(event) => onEmailChange?.(event.target.value)}
                   className="ps-11"
                 />
                 <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
@@ -312,12 +332,14 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
                 <Label className="text-slate-600 text-[13px]">Password</Label>
-                <a
-                  href="#"
-                  className="text-xs font-medium text-[#14B8A6] hover:text-[#0d9488] transition-colors"
+                <button
+                  type="button"
+                  onClick={onForgotPassword}
+                  disabled={loading || forgotLoading}
+                  className="text-xs font-medium text-[#14B8A6] hover:text-[#0d9488] transition-colors disabled:opacity-50"
                 >
-                  Forgot password?
-                </a>
+                  {forgotLoading ? 'Sending…' : 'Forgot password?'}
+                </button>
               </div>
               <PasswordInput
                 name="password"
@@ -344,6 +366,17 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
               )}
             </button>
           </form>
+
+          {forgotMessage && (
+            <div role="status" className="mt-4 p-3 bg-emerald-50 text-emerald-700 text-sm rounded-xl border border-emerald-100">
+              {forgotMessage}
+            </div>
+          )}
+          {forgotError && (
+            <div role="alert" className="mt-4 p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100">
+              {forgotError}
+            </div>
+          )}
 
         </div>
       </div>

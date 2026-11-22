@@ -41,17 +41,26 @@ interface StatCardProps {
   value?: React.ReactNode
   loading?: boolean
   error?: unknown
+  onRetry?: () => void
+  retrying?: boolean
   caption?: React.ReactNode
   color?: string
 }
 
-const StatCard: React.FC<StatCardProps> = ({ label, value, loading, error, caption, color }) => (
+const StatCard: React.FC<StatCardProps> = ({ label, value, loading, error, onRetry, retrying, caption, color }) => (
   <Paper variant="outlined" sx={{ p: 2, minHeight: 96 }}>
     <Typography variant="caption" color="text.secondary">{label}</Typography>
     {error ? (
-      <Typography variant="body2" color="error" sx={{ mt: 1, fontSize: 13 }}>
-        {apiErrorMessage(error)}
-      </Typography>
+      <Box sx={{ mt: 1 }}>
+        <Typography variant="body2" color="error" sx={{ fontSize: 13 }}>
+          {apiErrorMessage(error)}
+        </Typography>
+        {onRetry && (
+          <Button size="small" onClick={onRetry} disabled={retrying} sx={{ mt: 0.5, p: 0 }}>
+            {retrying ? 'Retrying…' : 'Retry'}
+          </Button>
+        )}
+      </Box>
     ) : (
       <>
         <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.5, color: color ?? 'text.primary' }}>
@@ -144,6 +153,8 @@ const KitchenDashboard: React.FC = () => {
         value={`${row?.expected_count ?? 0} / ${row?.confirmed_count ?? 0}`}
         loading={mealCounts.isLoading && !dashboard.data?.meal_counts_today?.length}
         error={mealCounts.error}
+        onRetry={() => { void refreshAll() }}
+        retrying={refreshing}
         caption={<StatusChip status={row?.status ?? 'DRAFT'} />}
         color="#00838f"
       />
@@ -222,6 +233,8 @@ const KitchenDashboard: React.FC = () => {
             color={card.color}
             loading={dashboard.isLoading}
             error={dashboard.error}
+            onRetry={() => { void refreshAll() }}
+            retrying={refreshing}
           />
         ))}
         {mealCards}
@@ -238,6 +251,8 @@ const KitchenDashboard: React.FC = () => {
           rowKey={(row) => `${row.plan_id}:${row.meal_type}:${row.ingredient_id}`}
           loading={shortages.isLoading}
           error={shortages.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
           emptyText="No ingredient shortages reported."
         />
       </DashboardSection>
@@ -253,6 +268,8 @@ const KitchenDashboard: React.FC = () => {
           rowKey={(row) => row.id}
           loading={purchasePlans.isLoading}
           error={purchasePlans.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
           emptyText="No draft or submitted purchase plans."
         />
       </DashboardSection>
@@ -268,6 +285,8 @@ const KitchenDashboard: React.FC = () => {
           rowKey={(row) => row.id}
           loading={stock.isLoading}
           error={stock.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
           emptyText="No ingredients are below their reorder level."
         />
       </DashboardSection>
