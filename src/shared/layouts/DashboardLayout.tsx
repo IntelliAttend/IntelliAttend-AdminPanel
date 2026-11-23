@@ -23,7 +23,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { moduleForPath, pathFeatureAllowed, pathModuleAllowed, useMeContext } from '@hooks/useMeContext'
+import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathModuleAllowed, useMeContext } from '@hooks/useMeContext'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
@@ -238,6 +238,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     const requiredModule = moduleForPath(r.path)
     if (requiredModule && activeModules.size > 0 && !activeModules.has(requiredModule)) return false
     if (!pathFeatureAllowed(r.path, meContext?.surfaces)) return false
+    if (!pathCapabilityAllowed(r.path, meContext?.capability_denied)) return false
     if (r.requiredPermissions && r.requiredPermissions.length > 0) {
       if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
       if (isAdminRole) return true
@@ -679,7 +680,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) ? <Outlet /> : (
+                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">

@@ -69,6 +69,8 @@ export interface MeContext {
   modules: string[]
   surfaces: Surface[]
   capabilities: string[]
+  /** Capability codes the platform operator explicitly switched OFF for this persona. */
+  capability_denied: string[]
   permissions: string[]
   template: string
   dashboards: DashboardDeclaration[]
@@ -160,6 +162,21 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
   ['/dashboard/academic/smartboards/notify', 'smartboard', 'notify'],
   ['/dashboard/academic/smartboards', 'smartboard', 'live'],
 ]
+
+/**
+ * Routes owned by a persona capability. Only explicit OFF switches are
+ * enforced: an empty deny list changes nothing, so an institution that never
+ * touched the capability matrix keeps its current behaviour.
+ */
+const PATH_CAPABILITIES: Array<[string, string]> = [
+  ['/dashboard/academic/timetable', 'timetable.view'],
+]
+
+export function pathCapabilityAllowed(path: string, denied: string[] | undefined): boolean {
+  if (!denied || denied.length === 0) return true
+  const hit = PATH_CAPABILITIES.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
+  return !hit || !denied.includes(hit[1])
+}
 
 /**
  * True when the tenant owns the module that owns this route. An empty module
