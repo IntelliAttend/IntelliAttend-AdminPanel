@@ -23,7 +23,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { moduleForPath, pathFeatureAllowed, useMeContext } from '@hooks/useMeContext'
+import { moduleForPath, pathFeatureAllowed, pathModuleAllowed, useMeContext } from '@hooks/useMeContext'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
@@ -679,7 +679,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? (pathFeatureAllowed(location.pathname, meContext?.surfaces) ? <Outlet /> : (
+                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">

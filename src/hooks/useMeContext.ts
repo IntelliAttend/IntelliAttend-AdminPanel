@@ -161,6 +161,17 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
   ['/dashboard/academic/smartboards', 'smartboard', 'live'],
 ]
 
+/**
+ * True when the tenant owns the module that owns this route. An empty module
+ * list means the context endpoint has not loaded yet — fail open so the app
+ * stays usable, matching the sidebar's behaviour.
+ */
+export function pathModuleAllowed(path: string, modules: string[] | undefined): boolean {
+  if (!modules || modules.length === 0) return true
+  const required = moduleForPath(path)
+  return !required || modules.includes(required)
+}
+
 /** True when the route is allowed, or has no explicit function switch. */
 export function pathFeatureAllowed(path: string, surfaces: Surface[] | undefined): boolean {
   if (!surfaces) return true
