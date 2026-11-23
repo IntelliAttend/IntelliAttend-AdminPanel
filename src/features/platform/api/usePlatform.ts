@@ -107,3 +107,40 @@ export const useOpenSupport = () =>
 
 export const useCloseSupport = () =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/support-sessions/close`)
+
+export const usePlatformPlans = () =>
+  useQuery<any>({ queryKey: ['platform', 'plans'], queryFn: async () => (await apiClient.get(`${BASE}/plans`)).data })
+
+export const usePlatformFleet = () =>
+  useQuery<any>({ queryKey: ['platform', 'fleet'], queryFn: async () => (await apiClient.get(`${BASE}/fleet`)).data })
+
+export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
+  useQuery<any>({
+    queryKey: ['platform', 'audit-rows', institutionId, limit],
+    queryFn: async () =>
+      (await apiClient.get(`${BASE}/audit/rows`, { params: { institution_id: institutionId, limit } })).data,
+  })
+
+export const usePlatformSubscription = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'subscription', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/subscription`)).data,
+    enabled: !!id,
+  })
+
+export const usePlatformDomains = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'domains', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/domains`)).data,
+    enabled: !!id,
+  })
+
+export const usePlatformUsage = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'usage', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/usage`)).data,
+    enabled: !!id,
+  })
+
+export const useSetDomain = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/domains`)
