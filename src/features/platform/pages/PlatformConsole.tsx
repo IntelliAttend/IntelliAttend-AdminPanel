@@ -19,6 +19,7 @@ import {
   useSetCapability, useSetClient, useSetDomain, useSetFunction, useSetModule,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile,
 } from '../api/usePlatform'
+import { CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -373,24 +374,32 @@ export default function PlatformConsole() {
                     {/* 2b. SUBSCRIPTION */}
                     {detailTab === 1 && (
                       <PanelState loading={subscription.isLoading} error={subscription.error} onRetry={() => subscription.refetch()} empty={!list(subscription.data?.modules).length}>
-                        <Table size="small" sx={{ mt: 2 }}>
-                          <TableHead><TableRow><th>Module</th><th>Unlocks</th><th>Depends on</th><th>Enabled</th></TableRow></TableHead>
-                          <TableBody>
-                            {list(subscription.data?.modules).map((m: any) => (
-                              <TableRow key={m.code}>
-                                <TableCell>{m.name ?? human(m.code)}</TableCell>
-                                <TableCell>{m.label}</TableCell>
-                                <TableCell>{m.requires?.length ? m.requires.map(human).join(', ') : '—'}</TableCell>
-                                <TableCell><Switch checked={!!m.enabled} onChange={(e) => {
-                                  const next = e.target.checked
-                                  setModule.mutate({ module_code: m.code, enabled: next,
-                                    with_dependencies: next, plan_code: subscription.data?.plan_code },
-                                    { onSuccess: () => ok(`${m.name ?? human(m.code)} ${next ? 'enabled' : 'disabled'}.`), onError: fail })
-                                }} /></TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
+                        {groupBy(list(subscription.data?.modules), (m: any) => m.code, MODULE_GROUPS).map((group) => (
+                          <Box key={group.id} sx={{ mt: 2 }}>
+                            <Typography variant="subtitle2" color="primary">{group.label}</Typography>
+                            {group.description && (
+                              <Typography variant="caption" color="text.secondary" display="block">{group.description}</Typography>
+                            )}
+                            <Table size="small">
+                              <TableHead><TableRow><th>Module</th><th>Unlocks</th><th>Depends on</th><th>Enabled</th></TableRow></TableHead>
+                              <TableBody>
+                                {group.items.map((m: any) => (
+                                  <TableRow key={m.code}>
+                                    <TableCell>{m.name ?? human(m.code)}</TableCell>
+                                    <TableCell>{m.label}</TableCell>
+                                    <TableCell>{m.requires?.length ? m.requires.map(human).join(', ') : '—'}</TableCell>
+                                    <TableCell><Switch checked={!!m.enabled} onChange={(e) => {
+                                      const next = e.target.checked
+                                      setModule.mutate({ module_code: m.code, enabled: next,
+                                        with_dependencies: next, plan_code: subscription.data?.plan_code },
+                                        { onSuccess: () => ok(`${m.name ?? human(m.code)} ${next ? 'enabled' : 'disabled'}.`), onError: fail })
+                                    }} /></TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </Box>
+                        ))}
                         <Alert severity="info" sx={{ mt: 2 }}>
                           Reserved (not shipped): {list(subscription.data?.reserved).map(human).join(', ') || 'none'}
                         </Alert>
@@ -402,19 +411,27 @@ export default function PlatformConsole() {
                       <Box mt={2}>
                         <Typography variant="subtitle2" gutterBottom>Apps & devices</Typography>
                         <PanelState loading={clients.isLoading} error={clients.error} empty={!list(clients.data).length} onRetry={() => clients.refetch()}>
-                          <Table size="small">
-                            <TableHead><TableRow><th>App</th><th>Priority</th><th>Enabled</th></TableRow></TableHead>
-                            <TableBody>
-                              {list(clients.data).map((c: any) => (
-                                <TableRow key={c.code}>
-                                  <TableCell>{c.name ?? human(c.code)}</TableCell><TableCell>{c.priority}</TableCell>
-                                  <TableCell><Switch checked={!!c.enabled} onChange={(e) => setClient.mutate(
-                                    { client_code: c.code, enabled: e.target.checked },
-                                    { onSuccess: () => ok('App access updated.'), onError: fail })} /></TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                          {groupBy(list(clients.data), (c: any) => c.code, CLIENT_GROUPS).map((group) => (
+                            <Box key={group.id} sx={{ mb: 2 }}>
+                              <Typography variant="subtitle2" color="primary">{group.label}</Typography>
+                              {group.description && (
+                                <Typography variant="caption" color="text.secondary" display="block">{group.description}</Typography>
+                              )}
+                              <Table size="small">
+                                <TableHead><TableRow><th>App</th><th>Priority</th><th>Enabled</th></TableRow></TableHead>
+                                <TableBody>
+                                  {group.items.map((c: any) => (
+                                    <TableRow key={c.code}>
+                                      <TableCell>{c.name ?? human(c.code)}</TableCell><TableCell>{c.priority}</TableCell>
+                                      <TableCell><Switch checked={!!c.enabled} onChange={(e) => setClient.mutate(
+                                        { client_code: c.code, enabled: e.target.checked },
+                                        { onSuccess: () => ok('App access updated.'), onError: fail })} /></TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </Box>
+                          ))}
                         </PanelState>
                         <Divider sx={{ my: 2 }} />
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
@@ -424,19 +441,24 @@ export default function PlatformConsole() {
                           </TextField>
                         </Stack>
                         <PanelState loading={functions.isLoading} error={functions.error} empty={!list(functions.data).length} onRetry={() => functions.refetch()}>
-                          <Table size="small">
-                            <TableHead><TableRow><th>Function</th><th>Module</th><th>Enabled</th></TableRow></TableHead>
-                            <TableBody>
-                              {list(functions.data).map((fn: any) => (
-                                <TableRow key={fn.code}>
-                                  <TableCell>{fn.label ?? human(fn.code)}</TableCell><TableCell>{human(fn.module)}</TableCell>
-                                  <TableCell><Switch size="small" checked={!!fn.enabled} onChange={(e) => setFunction.mutate(
-                                    { client_code: featureClient, function_code: fn.code, enabled: e.target.checked },
-                                    { onSuccess: () => ok('Function switch updated.'), onError: fail })} /></TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                          {groupBy(list(functions.data), (fn: any) => fn.module, MODULE_GROUPS).map((group) => (
+                            <Box key={group.id} sx={{ mb: 2 }}>
+                              <Typography variant="caption" color="primary" fontWeight={700}>{group.label}</Typography>
+                              <Table size="small">
+                                <TableHead><TableRow><th>Function</th><th>Module</th><th>Enabled</th></TableRow></TableHead>
+                                <TableBody>
+                                  {group.items.map((fn: any) => (
+                                    <TableRow key={fn.code}>
+                                      <TableCell>{fn.label ?? human(fn.code)}</TableCell><TableCell>{human(fn.module)}</TableCell>
+                                      <TableCell><Switch size="small" checked={!!fn.enabled} onChange={(e) => setFunction.mutate(
+                                        { client_code: featureClient, function_code: fn.code, enabled: e.target.checked },
+                                        { onSuccess: () => ok('Function switch updated.'), onError: fail })} /></TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </Box>
+                          ))}
                         </PanelState>
                         <Divider sx={{ my: 2 }} />
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
@@ -554,8 +576,21 @@ export default function PlatformConsole() {
                 <CardContent>
                   <Typography variant="h6">{human(code)}</Typography>
                   <Typography variant="caption">{(p.shipping ?? []).length} shipping modules · {(p.modules ?? []).length} in plan</Typography>
-                  <Stack direction="row" flexWrap="wrap" gap={0.5} mt={1}>
-                    {(p.modules ?? []).map((m: string) => <Chip key={m} size="small" label={human(m)} color={(p.shipping ?? []).includes(m) ? 'primary' : 'default'} />)}
+                  <Stack spacing={0.5} mt={1}>
+                    {groupBy(
+                      (p.modules ?? []).map((m: string) => ({ code: m, shipping: (p.shipping ?? []).includes(m) })),
+                      (x: any) => x.code,
+                      MODULE_GROUPS,
+                    ).map((group) => (
+                      <Box key={group.id}>
+                        <Typography variant="caption" color="text.secondary">{group.label}</Typography>
+                        <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                          {group.items.map((x: any) => (
+                            <Chip key={x.code} size="small" label={human(x.code)} color={x.shipping ? 'primary' : 'default'} />
+                          ))}
+                        </Stack>
+                      </Box>
+                    ))}
                   </Stack>
                 </CardContent>
               </Card>
@@ -570,10 +605,18 @@ export default function PlatformConsole() {
           <PanelState loading={capabilities.isLoading} error={capabilities.error} onRetry={() => capabilities.refetch()}>
             <Card><CardContent>
               <Typography variant="h6" gutterBottom>Capability registry</Typography>
-              {Object.entries((capabilities.data?.capability_module ?? {}) as Record<string, string>).map(([cap, mod]: [string, string]) => (
-                <Stack key={cap} direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                  <Chip size="small" label={human(cap)} /><Typography variant="caption">from {human(mod)}</Typography>
-                </Stack>
+              {groupBy(
+                Object.entries((capabilities.data?.capability_module ?? {}) as Record<string, string>)
+                  .map(([cap, mod]: [string, string]) => ({ cap, mod: String(mod) })),
+                (x: any) => x.mod,
+                MODULE_GROUPS,
+              ).map((group) => (
+                <Box key={group.id} sx={{ mb: 1.5 }}>
+                  <Typography variant="subtitle2" color="primary">{group.label}</Typography>
+                  <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5}>
+                    {group.items.map((x: any) => <Chip key={x.cap} size="small" label={human(x.cap)} />)}
+                  </Stack>
+                </Box>
               ))}
             </CardContent></Card>
           </PanelState>
