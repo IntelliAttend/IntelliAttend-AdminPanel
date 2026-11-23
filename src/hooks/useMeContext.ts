@@ -169,7 +169,24 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
  * touched the capability matrix keeps its current behaviour.
  */
 const PATH_CAPABILITIES: Array<[string, string]> = [
+  // More specific paths first — matching is prefix-based.
+  ['/dashboard/academic/smartboards/media-push', 'board.update'],
+  ['/dashboard/academic/smartboards/notify', 'notify.send'],
+  ['/dashboard/academic/smartboards', 'board.display'],
   ['/dashboard/academic/timetable', 'timetable.view'],
+  ['/dashboard/academic/sessions', 'session.create'],
+  ['/dashboard/academic/attendance', 'attendance.view'],
+  ['/dashboard/academic/students', 'student.view'],
+  ['/dashboard/academic/faculty', 'faculty.view'],
+  ['/dashboard/academic/exams', 'exams.view'],
+  ['/dashboard/academic/fees', 'fees.view'],
+  ['/dashboard/academic/admissions', 'admissions.verify'],
+  ['/dashboard/academic/leave', 'leave.approve'],
+  ['/dashboard/academic/notifications', 'notify.send'],
+  ['/dashboard/academic/messaging', 'notify.send'],
+  ['/dashboard/academic/report-catalog', 'report.view'],
+  ['/dashboard/academic/reports', 'report.view'],
+  ['/dashboard/academic/settings', 'settings.edit'],
 ]
 
 export function pathCapabilityAllowed(path: string, denied: string[] | undefined): boolean {

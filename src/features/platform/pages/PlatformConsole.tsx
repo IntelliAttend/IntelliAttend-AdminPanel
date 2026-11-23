@@ -14,12 +14,13 @@ import {
   usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
   usePlatformDomains, usePlatformFunctions, usePlatformFleet,
   usePlatformInstitution, usePlatformInstitutions, usePlatformMatrix,
-  usePlatformPlans, usePlatformSupport, usePlatformSubscription,
+  usePlatformPersonas, usePlatformPlans, usePlatformSupport, usePlatformSubscription,
   usePlatformTemplates, usePlatformUsage, useCloseSupport, useCreateInstitution,
-  useSetCapability, useSetClient, useSetDomain, useSetFunction, useSetModule,
+  useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
+  useSetModule, useSetPersonaPresence,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile,
 } from '../api/usePlatform'
-import { CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
+import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -142,6 +143,7 @@ export default function PlatformConsole() {
   const clients = usePlatformClients(selected || null)
   const functions = usePlatformFunctions(selected || null, featureClient)
   const matrix = usePlatformMatrix(selected || null, matrixTemplate)
+  const personas = usePlatformPersonas(selected || null)
 
   const transition = useTransition(selected)
   const archetype = useArchetype(selected)
@@ -151,6 +153,8 @@ export default function PlatformConsole() {
   const setFunction = useSetFunction(selected)
   const setCapability = useSetCapability(selected)
   const setDomain = useSetDomain(selected)
+  const setPersonaPresence = useSetPersonaPresence(selected)
+  const setCapabilityTemplate = useSetCapabilityTemplate(selected)
   const createInstitution = useCreateInstitution()
   const openSupport = useOpenSupport()
   const closeSupport = useCloseSupport()
@@ -330,7 +334,7 @@ export default function PlatformConsole() {
 
                     <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
                       <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
-                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" />
+                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" />
                     </Tabs>
 
                     {/* 2a. OVERVIEW */}
@@ -557,6 +561,96 @@ export default function PlatformConsole() {
                           </Table>
                         </PanelState>
                       </Box>
+                    )}
+
+                    {/* 2g. AUTHORITY — per-tenant role topology with roll-up */}
+                    {detailTab === 6 && (
+                      <PanelState loading={personas.isLoading} error={personas.error} onRetry={() => personas.refetch()}>
+                        <Box mt={2}>
+                          <Alert severity="info" sx={{ mb: 2 }}>
+                            Define which authority roles exist here. Mark a role absent and its rights move
+                            to the nearest active authority — ultimately the Principal. Fine-tune individual
+                            rights in the <strong>Access</strong> tab.
+                          </Alert>
+
+                          <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+                            <TextField select size="small" label="Authority preset" sx={{ width: 230 }}
+                              value={personas.data?.template ?? 'departmental'}
+                              onChange={(e) => setCapabilityTemplate.mutate({ template: e.target.value },
+                                { onSuccess: () => ok('Authority preset applied.'), onError: fail })}>
+                              {['solo_operator', 'departmental', 'committee'].map((t) => (
+                                <MenuItem key={t} value={t}>{human(t)}</MenuItem>
+                              ))}
+                            </TextField>
+                            <Typography variant="caption" color="text.secondary">
+                              A preset seeds default rights; your switches below override it.
+                            </Typography>
+                          </Stack>
+
+                          <Typography variant="subtitle2" gutterBottom>Who exists in this institution</Typography>
+                          <Table size="small" sx={{ mb: 3 }}>
+                            <TableHead>
+                              <TableRow>
+                                <th>Authority</th><th>Reports to</th><th>Rights</th>
+                                <th>Inherits from</th><th>Present</th>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {(personas.data?.personas ?? []).map((p: any) => (
+                                <TableRow key={p.persona}>
+                                  <TableCell>
+                                    <Typography variant="body2" fontWeight={600}>{human(p.persona)}</Typography>
+                                  </TableCell>
+                                  <TableCell>{p.parent ? human(p.parent) : '—'}</TableCell>
+                                  <TableCell>{p.right_count}</TableCell>
+                                  <TableCell>
+                                    {p.inherited_from?.length
+                                      ? p.inherited_from.map((x: string) => <Chip key={x} size="small" label={human(x)} sx={{ mr: 0.5 }} color="info" />)
+                                      : '—'}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Switch size="small" checked={!!p.present} disabled={!!p.locked}
+                                      onChange={(e) => setPersonaPresence.mutate(
+                                        { persona: p.persona, present: e.target.checked },
+                                        { onSuccess: () => ok(`${human(p.persona)} ${e.target.checked ? 'added' : 'removed'}.`), onError: fail },
+                                      )} />
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+
+                          <Typography variant="subtitle2" gutterBottom>Effective rights by authority</Typography>
+                          <Stack spacing={1.5}>
+                            {(personas.data?.personas ?? []).map((p: any) => {
+                              const groups = groupBy(
+                                (p.rights ?? []).map((code: string) => ({ code })),
+                                (x: any) => CAPABILITY_TO_MODULE[x.code] ?? 'other',
+                                MODULE_GROUPS,
+                              )
+                              return (
+                                <Box key={p.persona} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+                                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+                                    <Typography variant="subtitle2">{human(p.persona)}</Typography>
+                                    {!p.present && <Chip size="small" label="absent" color="default" />}
+                                    <Typography variant="caption" color="text.secondary">({p.right_count} rights)</Typography>
+                                  </Stack>
+                                  {groups.length === 0
+                                    ? <Typography variant="caption" color="text.secondary">No rights</Typography>
+                                    : groups.map((g) => (
+                                      <Box key={g.id} sx={{ mb: 0.5 }}>
+                                        <Typography variant="caption" color="text.secondary">{g.label}</Typography>
+                                        <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5}>
+                                          {g.items.map((x: any) => <Chip key={x.code} size="small" label={human(x.code)} />)}
+                                        </Stack>
+                                      </Box>
+                                    ))}
+                                </Box>
+                              )
+                            })}
+                          </Stack>
+                        </Box>
+                      </PanelState>
                     )}
                   </CardContent>
                 </Card>

@@ -127,6 +127,19 @@ export const useTransition = (id: string) =>
 export const useArchetype = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/lifecycle/archetype`)
 
+export const usePlatformPersonas = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'personas', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/personas`)).data,
+    enabled: !!id,
+  })
+
+export const useSetPersonaPresence = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/personas`)
+
+export const useSetCapabilityTemplate = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/capability-template`)
+
 export const usePlatformPlans = () =>
   useQuery<any>({ queryKey: ['platform', 'plans'], queryFn: async () => (await apiClient.get(`${BASE}/plans`)).data })
 

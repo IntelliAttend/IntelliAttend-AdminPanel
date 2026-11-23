@@ -92,6 +92,34 @@ export const CLIENT_GROUPS: readonly CatalogGroup[] = [
   },
 ]
 
+/**
+ * Capability -> owning module. Mirrors the backend CAPABILITY_MODULE map so
+ * the authority screen can group rights by the same domains as modules/apps.
+ */
+export const CAPABILITY_TO_MODULE: Record<string, string> = {
+  'attendance.mark': 'attendance_core',
+  'attendance.view': 'attendance_core',
+  'timetable.view': 'attendance_core',
+  'timetable.publish': 'attendance_core',
+  'session.create': 'attendance_core',
+  'student.view': 'attendance_core',
+  'faculty.view': 'attendance_core',
+  'report.view': 'admin_console',
+  'report.export': 'admin_console',
+  'office.workflow': 'admin_console',
+  'settings.edit': 'admin_console',
+  'user.manage': 'admin_console',
+  'exams.schedule': 'examinations',
+  'exams.view': 'examinations',
+  'fees.view': 'fees',
+  'fees.reconcile': 'fees',
+  'admissions.verify': 'admissions',
+  'board.display': 'smartboard',
+  'board.update': 'smartboard',
+  'notify.send': 'notifications',
+  'leave.approve': 'leaves',
+}
+
 export interface ItemGroup<T> {
   id: string
   label: string
