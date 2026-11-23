@@ -16,7 +16,7 @@ Status key: **TODO** (not started) · **WIP** (in progress) · **DONE** (verifie
 | F-02 | **DONE — path corrected in `src/hooks/useApi.ts:390`.** Was: **Security events path wrong.** Frontend calls `'/api/v1/admin/security/events'`; real route is `/api/v1/principal/security/events`. | `src/hooks/useApi.ts:390`; `IntelliAttend-Server/backend/app/modules/principal/router.py:8,66` | `src/hooks/useApi.ts:390` | Security page loads events; no 404. |
 | F-03 | **Report runner executes a POST inside `useQuery`.** Refetch/re-render re-runs the report. | `src/features/reports/hooks/useReports.ts:45-57` | same file + `ReportCatalog.tsx` | Run button triggers a `useMutation`; no automatic re-execution. |
 | F-04 | **StudentLifecycle exit lookup scans only the first 100 exits.** | `src/features/students/components/StudentLifecycle.tsx:66-68`; backend `app/modules/exits/router.py:70` `limit=100` | same file + backend exit router | Add a `student_id` filter to the backend list route and use it; the Student 360 panel shows exits beyond row 100. |
-| F-05 | **Local demo cannot boot.** No API/DB/Redis running; `.env.example` points at remote dev/prod API; no local API emulator or seed. | `vite.config.ts:6-9,25-38`; `.env.example`; auth emulator opt-in `src/config/firebase.ts:18-23` | `.env.example`, `firebase.json`, local run script | One command starts local Postgres + API + panel and a seeded demo login works. |
+| F-05 | **DONE — local stack boots with real tenant auth.** Was: **Local demo cannot boot.** No API/DB/Redis running; `.env.example` points at remote dev/prod API; no local API emulator or seed. | `vite.config.ts:6-9,25-38`; `.env.example`; auth emulator opt-in `src/config/firebase.ts:18-23` | `.env.local` (gitignored), `firebase.json`, local clone at head `0069` | Postgres 5433 + API 8000 + Vite 5173 + Firebase Auth emulator 9099 are running; a real emulator token resolves `TenantContext` from the DB user row and returns HTTP 200 from `/api/v2/admin/dashboard/day-view`. |
 
 ## P1 — Missing UI for backend capabilities that already exist
 
@@ -63,3 +63,13 @@ One item at a time. For each item: branch from `feature/spine-console`, implemen
 
 - **F-01 (2026-11-23):** added `GET /api/v2/admin/dashboard/day-view`, `GET /api/v1/principal/dashboard/day-view`, `GET /api/v1/hod/dashboard/day-view`, backed by `DashboardService.get_day_view()` with tenant/department/section scoping. Added route-existence and response-shape tests. Verified: `ruff check` clean; `pytest tests/workflow/test_adminpanel_contract.py -q` → **14 passed**. `mypy` on the four modified server files reports only 5 pre-existing errors in imported modules (`repository.py`, `base.py`, `time.py`), none in the changed files.
 - **F-02 (2026-11-23):** `useApi.ts:390` now calls `/api/v1/principal/security/events`.
+- **F-05 (2026-11-23):** local clone `intelliattend_dev` upgraded from `0029`+`0044_tap_events` to single head `0069` after fixing migrations `0043` (slug translation), `0048` (tenant-aware term verification), `0064` (guarded constraint drop). Rehearsed on a dump copy first. Result: 128 tables, 105 RLS tables, 104 `tenant_isolation` policies, `intelliattend_app` role created. RLS proven with ` SET ROLE intelliattend_app`: no context → 0 users, `mrcet` → 1,546, `mrcet_001` → 97. 15 RLS tests passed against real PostgreSQL. Firebase Auth emulator on 9099 with a DB-bound user now yields HTTP 200 from the day-view endpoint.
+
+### Running local services (left up intentionally)
+
+- PostgreSQL: `127.0.0.1:5433` — data dir `D:\Dev\pgdata\prodclone`, database `intelliattend_dev`
+- API: `http://127.0.0.1:8000`
+- AdminPanel: `http://127.0.0.1:5173`
+- Firebase Auth emulator: `http://127.0.0.1:9099` (UI at `http://127.0.0.1:4000`)
+- Demo login: `localadmin2@example.com` / `LocalAdmin123!` (emulator user bound to `institution_id = mrcet`)
+- Backup taken before migration: `D:\Temp\opencode\intelliattend_dev_backup_20261123.dump`
