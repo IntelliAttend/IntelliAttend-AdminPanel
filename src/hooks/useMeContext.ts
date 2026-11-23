@@ -13,8 +13,33 @@ export interface DashboardDeclaration {
   route: string
 }
 
+export interface InstitutionIdentity {
+  id: string
+  name: string
+  legal_name: string
+  display_name: string
+  code: string | null
+  slug: string
+  institution_type: string
+  affiliation_board: string | null
+  affiliation_code: string | null
+  address: {
+    line1: string | null
+    line2: string | null
+    city: string | null
+    state: string | null
+    postal_code: string | null
+    country: string
+  }
+  contact: { email: string | null; phone: string | null }
+  fiscal_year_start_month: number
+  progression_rule: string
+  status: string
+}
+
 export interface MeContext {
   tenant_id: string | null
+  institution: InstitutionIdentity | null
   role: string
   persona: string | null
   plan: string

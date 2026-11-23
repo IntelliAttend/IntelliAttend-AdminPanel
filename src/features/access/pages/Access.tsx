@@ -50,6 +50,29 @@ export default function Access() {
             <Typography variant="body2">Template: {context.template}</Typography>
           </CardContent>
         </Card>
+        <Card sx={{ minWidth: 260, flex: 1.4 }}>
+          <CardContent>
+            <Typography variant="overline" color="text.secondary">Institution identity</Typography>
+            <Typography variant="h6">{context.institution?.legal_name || context.institution?.name || '—'}</Typography>
+            <Typography variant="body2">
+              {context.institution?.display_name} · {context.institution?.institution_type} · {context.institution?.progression_rule}
+            </Typography>
+            <Typography variant="body2">
+              Affiliation: {context.institution?.affiliation_board || '—'}
+              {context.institution?.affiliation_code ? ` (${context.institution.affiliation_code})` : ''}
+            </Typography>
+            <Typography variant="body2">
+              {[
+                context.institution?.address.line1,
+                context.institution?.address.city,
+                context.institution?.address.state,
+                context.institution?.address.country,
+              ].filter(Boolean).join(', ') || 'No address on file'}
+            </Typography>
+            <Typography variant="body2">Fiscal year starts: month {context.institution?.fiscal_year_start_month ?? '—'}</Typography>
+            <Typography variant="body2">Contact: {context.institution?.contact.email || '—'}</Typography>
+          </CardContent>
+        </Card>
         <Card sx={{ minWidth: 220, flex: 1 }}>
           <CardContent>
             <Typography variant="overline" color="text.secondary">Modules enabled</Typography>
