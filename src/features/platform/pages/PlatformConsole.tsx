@@ -23,8 +23,8 @@ import {
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
 
-const human = (code: string | null | undefined) =>
-  (code ?? '—').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+const human = (code: unknown) =>
+  String(code ?? '—').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
 const when = (v: any) => {
   if (!v) return '—'
@@ -199,7 +199,7 @@ export default function PlatformConsole() {
     !auditSearch || `${a.action} ${a.actor} ${detailText(a.detail)}`.toLowerCase().includes(auditSearch.toLowerCase()))
   const matrixEntries = Object.entries((matrix.data?.matrix ?? {}) as Record<string, any>)
     .flatMap(([persona, caps]: [string, any]) =>
-      Object.entries(caps as Record<string, boolean>)
+      Object.entries((caps ?? {}) as Record<string, boolean>)
         .filter(([cap]) => !capabilitySearch || `${persona} ${cap}`.toLowerCase().includes(capabilitySearch.toLowerCase()))
         .map(([cap, allowed]) => ({ persona, cap, allowed })))
 
@@ -311,7 +311,8 @@ export default function PlatformConsole() {
                       </div>
                       <Stack direction="row" spacing={1} flexWrap="wrap">
                         {list(lifecycle.data?.next_actions ?? []).map((a: any) => {
-                          const code = typeof a === 'string' ? a : a.action ?? a.code
+                          const code = String(typeof a === 'string' ? a : a?.action ?? a?.code ?? a ?? '')
+                          if (!code || code === 'undefined' || code === 'null') return null
                           return <Button key={code} size="small" color={code.includes('archive') || code.includes('suspend') ? 'error' : 'primary'}
                             onClick={() => doTransition(code)}>{human(code)}</Button>
                         })}
@@ -600,7 +601,11 @@ export default function PlatformConsole() {
       )}
 
       {/* 5. NETWORK & DOMAINS */}
-      {tab === 4 && (
+      {tab === 4 && (!selected ? (
+        <Alert severity="info" action={<Button size="small" onClick={() => setTab(1)}>Go to Tenants</Button>}>
+          Select a tenant in the Tenants tab to view and manage its hostnames.
+        </Alert>
+      ) : (
         <PanelState loading={domains.isLoading} error={domains.error} empty={!list(domains.data).length}>
           <Card><CardContent>
             <Typography variant="h6" gutterBottom>Hostnames for {tenantName || 'selected tenant'}</Typography>
@@ -620,7 +625,7 @@ export default function PlatformConsole() {
             <Button size="small" sx={{ mt: 2 }} onClick={() => { setTab(1); setDetailTab(3) }}>Manage hostnames</Button>
           </CardContent></Card>
         </PanelState>
-      )}
+      ))}
 
       {/* 6. OPERATIONS */}
       {tab === 5 && (

@@ -173,7 +173,8 @@ const Login: React.FC = () => {
       }
 
       // Step 6: Redirect based on role
-      if (backendRole === 'faculty') navigate('/dashboard/faculty');
+      if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
+      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
