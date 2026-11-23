@@ -37,6 +37,8 @@ import {
 } from '@mui/material'
 import { Banknote, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import { Can } from '@shared/components/Can'
+import { Permission } from '@shared/lib/rbac'
 import {
   useCollectFee,
   useDues,
@@ -259,27 +261,31 @@ export default function Fees() {
                     </TableCell>
                     <TableCell align="right">
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<Receipt size={14} />}
-                          onClick={() => {
-                            setSelected(row.student_id)
-                            setCollectOpen(true)
-                          }}
-                        >
-                          Collect
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="text"
-                          onClick={() => {
-                            setSelected(row.student_id)
-                            setRefundOpen(true)
-                          }}
-                        >
-                          Refund
-                        </Button>
+                        <Can permission={Permission.FEE_COLLECT}>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<Receipt size={14} />}
+                            onClick={() => {
+                              setSelected(row.student_id)
+                              setCollectOpen(true)
+                            }}
+                          >
+                            Collect
+                          </Button>
+                        </Can>
+                        <Can permission={Permission.REFUND_SUBMIT}>
+                          <Button
+                            size="small"
+                            variant="text"
+                            onClick={() => {
+                              setSelected(row.student_id)
+                              setRefundOpen(true)
+                            }}
+                          >
+                            Refund
+                          </Button>
+                        </Can>
                       </Stack>
                     </TableCell>
                   </TableRow>

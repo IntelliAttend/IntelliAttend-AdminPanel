@@ -29,7 +29,6 @@ const Profile: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const roleLabels: Record<string, string> = {
-    higher_auth: 'Higher Authority',
     super_admin: 'Super Admin (Infrastructure)',
     admin: 'Academic Administrator',
     faculty: 'Faculty Member',

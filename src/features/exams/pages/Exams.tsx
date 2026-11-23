@@ -29,6 +29,8 @@ import {
 } from '@mui/material'
 import { Award, DoorOpen, Play, Users } from 'lucide-react'
 import ActionSnackbar from '@shared/components/ActionSnackbar'
+import { Can } from '@shared/components/Can'
+import { Permission } from '@shared/lib/rbac'
 import { Reveal } from '@shared/components/Reveal'
 import {
   useAllocateSeating,
@@ -223,54 +225,60 @@ export default function Exams() {
             )}
 
             <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Users size={14} />}
-                disabled={register.isPending}
-                onClick={() =>
-                  run(
-                    () => register.mutateAsync(selected),
-                    'Candidates registered from the roster.',
-                  )
-                }
-              >
-                Register from roster
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<DoorOpen size={14} />}
-                onClick={() => {
-                  setRoomIds('')
-                  setSeatOpen(true)
-                }}
-              >
-                Allocate seats
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Award size={14} />}
-                disabled={evaluate.isPending}
-                onClick={() => run(() => evaluate.mutateAsync(selected), 'Exam graded.')}
-              >
-                Grade
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Play size={14} />}
-                disabled={act.isPending}
-                onClick={() =>
-                  run(
-                    () => act.mutateAsync({ cycleId: selected, action: 'publish' }),
-                    'Results published.',
-                  )
-                }
-              >
-                Publish results
-              </Button>
+              <Can permission={Permission.EXAM_MANAGE}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<Users size={14} />}
+                  disabled={register.isPending}
+                  onClick={() =>
+                    run(
+                      () => register.mutateAsync(selected),
+                      'Candidates registered from the roster.',
+                    )
+                  }
+                >
+                  Register from roster
+                </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<DoorOpen size={14} />}
+                  onClick={() => {
+                    setRoomIds('')
+                    setSeatOpen(true)
+                  }}
+                >
+                  Allocate seats
+                </Button>
+              </Can>
+              <Can permission={Permission.EXAM_EVALUATE}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<Award size={14} />}
+                  disabled={evaluate.isPending}
+                  onClick={() => run(() => evaluate.mutateAsync(selected), 'Exam graded.')}
+                >
+                  Grade
+                </Button>
+              </Can>
+              <Can permission={Permission.EXAM_PUBLISH}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<Play size={14} />}
+                  disabled={act.isPending}
+                  onClick={() =>
+                    run(
+                      () => act.mutateAsync({ cycleId: selected, action: 'publish' }),
+                      'Results published.',
+                    )
+                  }
+                >
+                  Publish results
+                </Button>
+              </Can>
             </Stack>
 
             {detail && detail.subjects.length > 0 && (

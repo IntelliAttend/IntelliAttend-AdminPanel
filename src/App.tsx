@@ -14,6 +14,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
+import Access from '@features/access/pages/Access'
 import Admissions from '@features/admissions/pages/Admissions'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
@@ -432,6 +433,7 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
+                <Route path="access"                element={<Access />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="fees"                  element={<Fees />} />
                 <Route path="exams"                 element={<Exams />} />
@@ -478,6 +480,7 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
@@ -507,6 +510,7 @@ function App() {
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
@@ -520,6 +524,7 @@ function App() {
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
               <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
                 <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
@@ -543,6 +548,7 @@ function App() {
               {/* ── Principal / Oversight ─────────────────────────────────── */}
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="departments"             element={<AllDepartments />} />
                 <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />
@@ -571,6 +577,7 @@ function App() {
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfrastructureDashboard />} />
+                <Route path="access"                element={<Access />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />

@@ -117,7 +117,6 @@ export function mapRoleToAxis(role: string | null): string {
     case 'super_admin':         return 'infra'
     case 'hod':                 return 'hod'
     case 'principal':           return 'oversight'
-    case 'higher_auth':         return 'higher_auth'
     case 'watchman':            return 'operational'
     case 'infrastructure_admin': return 'infra'
     case 'board':               return 'board'
