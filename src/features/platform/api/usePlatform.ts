@@ -108,6 +108,25 @@ export const useOpenSupport = () =>
 export const useCloseSupport = () =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/support-sessions/close`)
 
+export const useTenantLifecycle = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'lifecycle', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/lifecycle`)).data,
+    enabled: !!id,
+  })
+
+export const useLifecycleMachine = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'lifecycle-machine'],
+    queryFn: async () => (await apiClient.get(`${BASE}/lifecycle/machine`)).data,
+  })
+
+export const useTransition = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/lifecycle/transition`)
+
+export const useArchetype = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/lifecycle/archetype`)
+
 export const usePlatformPlans = () =>
   useQuery<any>({ queryKey: ['platform', 'plans'], queryFn: async () => (await apiClient.get(`${BASE}/plans`)).data })
 

@@ -1,65 +1,94 @@
 /**
- * Platform Console — Cloudflare-style control plane for IntelliAttend.
- *
- * Six sections, one decision each. No raw JSON, no database column names
- * presented to the operator, no school-data operations.
+ * Platform Console — Cloudflare-style control plane.
+ * Each screen has one job, real state, and an explicit empty/error state.
  */
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack,
-  Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs,
-  TextField, Typography,
+  DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
+  MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
+  TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
 import {
-  usePlatformAuditRows, usePlatformCapabilities,
-  usePlatformClients, usePlatformDashboard, usePlatformDomains,
-  usePlatformFleet, usePlatformFunctions, usePlatformInstitution,
-  usePlatformInstitutions, usePlatformMatrix, usePlatformPlans, usePlatformSubscription,
-  usePlatformSupport, usePlatformTemplates, usePlatformUsage,
-  useCloseSupport, useCreateInstitution, useOpenSupport, useSetCapability,
-  useSetClient, useSetDomain, useSetFunction, useSetModule, useSetStatus,
-  useUpdatePlatformProfile,
+  useArchetype, useLifecycleMachine, useOpenSupport, usePlatformAuditRows,
+  usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
+  usePlatformDomains, usePlatformFunctions, usePlatformFleet,
+  usePlatformInstitution, usePlatformInstitutions, usePlatformMatrix,
+  usePlatformPlans, usePlatformSupport, usePlatformSubscription,
+  usePlatformTemplates, usePlatformUsage, useCloseSupport, useCreateInstitution,
+  useSetCapability, useSetClient, useSetDomain, useSetFunction, useSetModule,
+  useTenantLifecycle, useTransition, useUpdatePlatformProfile,
 } from '../api/usePlatform'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
 
-const LABELS: Record<string, string> = {
-  name: 'Institution name', legal_name: 'Full legal name', display_name: 'Short name',
-  institution_type: 'Type', affiliation_board: 'Affiliation board',
-  affiliation_code: 'Affiliation code', address_line1: 'Address', city: 'City',
-  state: 'State', postal_code: 'Postal code', country: 'Country',
-  contact_email: 'Contact email', contact_phone: 'Contact phone',
-  progression_rule: 'Progression model', fiscal_year_start_month: 'Fiscal year starts (month)',
+const human = (code: string | null | undefined) =>
+  (code ?? '—').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+const when = (v: any) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
 }
-const GROUPS: Array<{ title: string; fields: string[] }> = [
-  { title: 'Identity', fields: ['name', 'legal_name', 'display_name', 'institution_type'] },
+
+const STATUS_COLORS: Record<string, 'success' | 'warning' | 'error' | 'info' | 'default'> = {
+  active: 'success', provisioning: 'info', configuring: 'info', validating: 'info',
+  suspended: 'warning', exiting: 'warning', archived: 'error',
+}
+
+const FIELD_GROUPS: Array<{ title: string; fields: string[] }> = [
+  { title: 'Identity', fields: ['name', 'legal_name', 'display_name', 'institution_type', 'timezone'] },
   { title: 'Affiliation', fields: ['affiliation_board', 'affiliation_code'] },
   { title: 'Location & contact', fields: ['address_line1', 'city', 'state', 'postal_code', 'country', 'contact_email', 'contact_phone'] },
 ]
 
-const when = (v: any) => (v ? new Date(v).toLocaleString() : '—')
-const detailText = (detail: any) =>
-  Object.entries(detail ?? {}).map(([k, v]) => `${LABELS[k] ?? k}: ${String(v)}`).join(' · ') || '—'
+const AUDIT_LABELS: Record<string, string> = {
+  plan: 'Plan', granted: 'Granted', roles: 'Roles', lifecycle_state: 'Lifecycle state',
+  module: 'Module', with_dependencies: 'With dependencies', client: 'App', function: 'Function',
+  domain: 'Hostname', is_primary: 'Primary', persona: 'Persona', capability: 'Capability',
+  allowed: 'Allowed', reason: 'Reason', session_id: 'Session', action: 'Action',
+  enabled: 'Enabled', name: 'Name', slug: 'Slug', archetype: 'Archetype',
+}
+
+function detailText(detail: any): string {
+  if (!detail || typeof detail !== 'object') return '—'
+  return Object.entries(detail).map(([k, v]) => {
+    const value = Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? human(JSON.stringify(v)) : String(v)
+    return `${AUDIT_LABELS[k] ?? human(k)}: ${value}`
+  }).join(' · ') || '—'
+}
+
+function PanelState({ loading, error, empty, onRetry, children }: {
+  loading?: boolean; error?: any; empty?: boolean; onRetry?: () => void; children: React.ReactNode
+}) {
+  if (loading) return <Box p={3}><CircularProgress size={22} /></Box>
+  if (error) return <Alert severity="error" action={onRetry ? <Button color="inherit" size="small" onClick={onRetry}>Retry</Button> : undefined}>Could not load this section.</Alert>
+  if (empty) return <Alert severity="info">Nothing to show here yet.</Alert>
+  return <>{children}</>
+}
 
 function downloadCsv(name: string, rows: any[]) {
   if (!rows.length) return
   const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
   const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])).join(','))].join('\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(a.href)
+  a.href = url; a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-function Field({ label, value, onChange }: { label: string; value: any; onChange: (v: any) => void }) {
-  return (
-    <TextField label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
-      size="small" fullWidth />
+function Field({ label, value, onChange, type = 'text', select, options }: {
+  label: string; value: any; onChange: (v: any) => void; type?: string;
+  select?: boolean; options?: string[]
+}) {
+  if (select) return (
+    <TextField select label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)} size="small" fullWidth>
+      {(options ?? []).map((o) => <MenuItem key={o} value={o}>{human(o)}</MenuItem>)}
+    </TextField>
   )
+  return <TextField label={label} type={type} value={value ?? ''} onChange={(e) => onChange(e.target.value)} size="small" fullWidth />
 }
 
 export default function PlatformConsole() {
@@ -67,453 +96,617 @@ export default function PlatformConsole() {
   const [selected, setSelected] = useState('')
   const [detailTab, setDetailTab] = useState(0)
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState<Record<string, any>>({})
   const [newDomain, setNewDomain] = useState('')
+  const [domainError, setDomainError] = useState('')
   const [supportReason, setSupportReason] = useState('')
+  const [supportInfo, setSupportInfo] = useState<any>(null)
   const [featureClient, setFeatureClient] = useState('student_mobile')
+  const [matrixTemplate, setMatrixTemplate] = useState('departmental')
+  const [capabilitySearch, setCapabilitySearch] = useState('')
+  const [fleetSearch, setFleetSearch] = useState('')
+  const [auditSearch, setAuditSearch] = useState('')
+  const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+  const [confirm, setConfirm] = useState<{ action: string; reason: string } | null>(null)
+  const [onboardOpen, setOnboardOpen] = useState(false)
+  const [onboard, setOnboard] = useState({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' })
+  const [onboardError, setOnboardError] = useState('')
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 250)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const notify = (message: string, severity: 'success' | 'error' = 'success') => setToast({ message, severity })
+  const fail = (e: any) => notify(e?.response?.data?.detail?.error_code || e?.message || 'Request failed', 'error')
+  const ok = (message: string) => notify(message)
 
   const dashboard = usePlatformDashboard()
-  const institutions = usePlatformInstitutions(query)
+  const institutions = usePlatformInstitutions(debouncedQuery, statusFilter)
   const detail = usePlatformInstitution(selected || null)
+  const lifecycle = useTenantLifecycle(selected || null)
+  const machine = useLifecycleMachine()
   const plans = usePlatformPlans()
   const capabilities = usePlatformCapabilities()
   const templates = usePlatformTemplates()
   const fleet = usePlatformFleet()
   const support = usePlatformSupport()
-  const auditRows = usePlatformAuditRows()
+  const auditRows = usePlatformAuditRows(selected)
+  const globalAuditRows = usePlatformAuditRows('', 100)
   const subscription = usePlatformSubscription(selected || null)
   const domains = usePlatformDomains(selected || null)
   const usage = usePlatformUsage(selected || null)
   const clients = usePlatformClients(selected || null)
   const functions = usePlatformFunctions(selected || null, featureClient)
-  const matrix = usePlatformMatrix(selected || null)
+  const matrix = usePlatformMatrix(selected || null, matrixTemplate)
 
+  const transition = useTransition(selected)
+  const archetype = useArchetype(selected)
+  const updateProfile = useUpdatePlatformProfile(selected)
   const setModule = useSetModule(selected)
   const setClient = useSetClient(selected)
   const setFunction = useSetFunction(selected)
   const setCapability = useSetCapability(selected)
-  const setStatus = useSetStatus(selected)
   const setDomain = useSetDomain(selected)
-  const updateProfile = useUpdatePlatformProfile(selected)
   const createInstitution = useCreateInstitution()
   const openSupport = useOpenSupport()
   const closeSupport = useCloseSupport()
 
-  const [onboard, setOnboard] = useState({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' })
-  const [onboardOpen, setOnboardOpen] = useState(false)
   const inst = detail.data
   const d = dashboard.data ?? {}
-  if (dashboard.isLoading) return <Box p={3}><CircularProgress size={24} /></Box>
+  const busyAny = dashboard.isLoading
+  const tenantName = inst?.display_name || inst?.name || selected
 
   const saveProfile = () => {
     const payload: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(form)) {
-      payload[key] = key === 'fiscal_year_start_month' ? Number(value) : value
+      if (key === 'fiscal_year_start_month') {
+        if (value === '' || Number(value) < 1 || Number(value) > 12) { fail({ message: 'Fiscal month must be 1–12' }); return }
+        payload[key] = Number(value)
+      } else if (key === 'institution_type' && value && !['k12', 'college', 'university', 'coaching'].includes(value)) {
+        fail({ message: 'Invalid institution type' }); return
+      } else if (key === 'contact_email' && value && !/^\S+@\S+\.\S+$/.test(value)) {
+        fail({ message: 'Invalid contact email' }); return
+      } else {
+        payload[key] = value
+      }
     }
-    updateProfile.mutate(payload)
+    updateProfile.mutate(payload, { onSuccess: () => { setForm({}); ok('Institution identity saved.') }, onError: fail })
   }
+
+  const doTransition = (action: string) => setConfirm({ action, reason: '' })
+  const submitTransition = () => {
+    if (!confirm) return
+    transition.mutate(
+      { action: confirm.action, reason: confirm.reason || null },
+      { onSuccess: () => { setConfirm(null); ok(`${human(confirm.action)} completed.`) }, onError: fail },
+    )
+  }
+
+  const activeSupport = useMemo(() => {
+    const rows = list(support.data)
+    const opened = [...rows].reverse().find((s: any) => s.action === 'SUPPORT_OPENED' && s.tenant === selected)
+    if (!opened) return null
+    const closedAfter = rows.some((s: any) => s.action === 'SUPPORT_CLOSED' && s.tenant === selected && new Date(s.at) > new Date(opened.at))
+    return closedAfter ? null : opened
+  }, [support.data, selected])
+
+  const filteredFleet = list(fleet.data).filter((b: any) =>
+    !fleetSearch || `${b.name} ${b.board_id} ${b.institution_id}`.toLowerCase().includes(fleetSearch.toLowerCase()))
+  const filteredAudit = list(auditRows.data).filter((a: any) =>
+    !auditSearch || `${a.action} ${a.actor} ${detailText(a.detail)}`.toLowerCase().includes(auditSearch.toLowerCase()))
+  const matrixEntries = Object.entries((matrix.data?.matrix ?? {}) as Record<string, any>)
+    .flatMap(([persona, caps]: [string, any]) =>
+      Object.entries(caps as Record<string, boolean>)
+        .filter(([cap]) => !capabilitySearch || `${persona} ${cap}`.toLowerCase().includes(capabilitySearch.toLowerCase()))
+        .map(([cap, allowed]) => ({ persona, cap, allowed })))
+
+  if (busyAny) return <Box p={3}><CircularProgress size={24} /></Box>
 
   return (
     <Box p={3} sx={{ maxWidth: 1300 }}>
       <Typography variant="h5" fontWeight={700} gutterBottom>Platform Console</Typography>
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        Control plane: tenants, subscriptions, access, domains and platform health. School data stays with school admins.
+        Control plane for tenants, subscriptions, access, domains and platform health.
       </Typography>
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }} variant="scrollable">
-        <Tab label="Overview" />
-        <Tab label="Tenants" />
-        <Tab label="Plans & Billing" />
-        <Tab label="Security & Access" />
-        <Tab label="Network & Domains" />
-        <Tab label="Operations" />
+        <Tab label="Overview" /><Tab label="Tenants" /><Tab label="Plans & Billing" />
+        <Tab label="Security & Access" /><Tab label="Network & Domains" /><Tab label="Operations" />
       </Tabs>
 
-      {/* OVERVIEW */}
+      {/* 1. OVERVIEW */}
       {tab === 0 && (
-        <Stack spacing={3}>
-          <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
-            {[
-              ['Active tenants', d.live_tenants],
-              ['Suspended', d.suspended],
-              ['Archived', d.archived],
-              ['Shipping modules', d.modules_shipping],
-              ['Users', d.users_total],
-              ['Boards online', `${d.boards_online ?? 0} / ${d.boards_total ?? 0}`],
-            ].map(([label, value]) => (
-              <Card key={String(label)} sx={{ minWidth: 170, flex: 1 }}>
-                <CardContent>
-                  <Typography variant="overline" color="text.secondary">{label}</Typography>
-                  <Typography variant="h4">{value ?? 0}</Typography>
-                </CardContent>
-              </Card>
-            ))}
-          </Stack>
-          <Stack direction="row" spacing={2}>
-            <Card sx={{ flex: 1 }}>
-              <CardContent>
+        <PanelState loading={dashboard.isLoading} error={dashboard.error} onRetry={() => dashboard.refetch()}>
+          <Stack spacing={3}>
+            <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
+              {[
+                ['Active tenants', d.live_tenants], ['Suspended', d.suspended], ['Archived', d.archived],
+                ['Shipping modules', d.modules_shipping], ['Users', d.users_total],
+                ['Boards online', `${d.boards_online ?? 0} / ${d.boards_total ?? 0}`],
+                ['Sessions today', d.sessions_today],
+              ].map(([label, value]) => (
+                <Card key={String(label)} sx={{ minWidth: 160, flex: 1, cursor: 'pointer' }} onClick={() => setTab(1)}>
+                  <CardContent>
+                    <Typography variant="overline" color="text.secondary">{label}</Typography>
+                    <Typography variant="h4">{value ?? 0}</Typography>
+                  </CardContent>
+                </Card>
+              ))}
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              <Card sx={{ flex: 1 }}><CardContent>
                 <Typography variant="h6" gutterBottom>Needs attention</Typography>
-                {list(d.attention).length === 0 ? <Typography variant="body2">Everything looks normal.</Typography> : (
-                  list(d.attention).map((a: any, i: number) => (
-                    <Alert key={i} severity={a.kind === 'fleet' ? 'warning' : 'info'} sx={{ mb: 1 }}>
-                      {a.text ?? `${a.kind ?? 'Notice'} — ${a.tenant ?? 'platform'}`}
-                    </Alert>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-            <Card sx={{ flex: 1 }}>
-              <CardContent>
-                <Typography variant="h6" gutterBottom>Recent activity</Typography>
-                {list(d.recent_activity).length === 0 ? <Typography variant="body2">No platform changes yet.</Typography> : (
-                  list(d.recent_activity).slice(0, 8).map((a: any, i: number) => (
-                    <Typography key={i} variant="body2">• {a.action} · {a.institution_id ?? 'platform'} · {when(a.created_at)}</Typography>
-                  ))
-                )}
-              </CardContent>
-            </Card>
+                {list(d.attention).length === 0 && <Alert severity="success">Everything looks normal.</Alert>}
+                {list(d.attention).map((a: any, i: number) => (
+                  <Alert key={i} severity={a.kind === 'fleet' ? 'warning' : 'info'} sx={{ mb: 1 }}
+                    action={<Button size="small" color="inherit" onClick={() => setTab(a.kind === 'fleet' ? 5 : 1)}>Open</Button>}>
+                    {a.text ?? `${human(a.kind)} — ${a.tenant ?? 'platform'}`}
+                  </Alert>
+                ))}
+                {list(d.expiring).map((x: any, i: number) => (
+                  <Alert key={`e${i}`} severity="warning">Module {human(x.module ?? x.code)} expires {when(x.expires_at)}.</Alert>
+                ))}
+              </CardContent></Card>
+              <Card sx={{ flex: 1 }}><CardContent>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="h6">Recent platform activity</Typography>
+                  <Tooltip title="Refresh"><IconButton size="small" onClick={() => dashboard.refetch()}><span>↻</span></IconButton></Tooltip>
+                </Stack>
+                {list(d.recent_activity).length === 0 && <Typography variant="body2">No activity yet.</Typography>}
+                {list(d.recent_activity).slice(0, 8).map((a: any, i: number) => (
+                  <Typography key={i} variant="body2">
+                    • {human(a.action)} · {a.tenant ?? a.institution_id ?? 'platform'} · {a.actor ?? ''} · {when(a.at ?? a.created_at)}
+                  </Typography>
+                ))}
+              </CardContent></Card>
+            </Stack>
           </Stack>
-        </Stack>
+        </PanelState>
       )}
 
-      {/* TENANTS */}
+      {/* 2. TENANTS */}
       {tab === 1 && (
         <Stack direction="row" spacing={2} alignItems="flex-start">
           <Box sx={{ flex: 1 }}>
             <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-              <TextField label="Search tenants" value={query} onChange={(e) => setQuery(e.target.value)} size="small" fullWidth />
-              <Button variant="contained" size="small" onClick={() => setOnboardOpen(true)}>Add tenant</Button>
+              <TextField label="Search tenants" value={query} onChange={(e) => setQuery(e.target.value)} size="small"
+                fullWidth InputProps={{ startAdornment: <InputAdornment position="start">⌕</InputAdornment> }} />
+              <TextField select label="Status" size="small" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ width: 140 }}>
+                <MenuItem value="">All</MenuItem>
+                {['active', 'provisioning', 'configuring', 'validating', 'suspended', 'archived'].map((s) => <MenuItem key={s} value={s}>{human(s)}</MenuItem>)}
+              </TextField>
             </Stack>
-            <Table size="small">
-              <TableHead><TableRow><th>Tenant</th><th>Plan</th><th>Status</th><th>Users</th></TableRow></TableHead>
-              <TableBody>
-                {list(institutions.data).map((i: any) => (
-                  <TableRow key={i.id} hover selected={selected === i.id}
-                    onClick={() => { setSelected(i.id); setForm({}); setDetailTab(0) }}>
-                    <TableCell>{i.name}<br /><Typography variant="caption">{i.slug}</Typography></TableCell>
-                    <TableCell>{i.plan_code ?? '—'}</TableCell>
-                    <TableCell><Chip size="small" label={i.status} color={i.status === 'active' ? 'success' : 'default'} /></TableCell>
-                    <TableCell>{i.user_count}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <PanelState loading={institutions.isLoading} error={institutions.error} empty={list(institutions.data).length === 0}
+              onRetry={() => institutions.refetch()}>
+              <Table size="small">
+                <TableHead><TableRow><th>Tenant</th><th>Plan</th><th>Status</th><th>Users</th><th>Boards</th></TableRow></TableHead>
+                <TableBody>
+                  {list(institutions.data).map((i: any) => (
+                    <TableRow key={i.id} hover selected={selected === i.id}
+                      onClick={() => { setSelected(i.id); setForm({}); setDetailTab(0); setSupportInfo(null) }}>
+                      <TableCell>{i.name}<br /><Typography variant="caption">{i.address}</Typography></TableCell>
+                      <TableCell>{human(i.plan_code)}</TableCell>
+                      <TableCell><Chip size="small" label={human(i.status)} color={STATUS_COLORS[i.status] ?? 'default'} /></TableCell>
+                      <TableCell>{i.user_count}</TableCell><TableCell>{i.board_count}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </PanelState>
+            <Button variant="contained" size="small" sx={{ mt: 2 }} onClick={() => { setOnboard({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' }); setOnboardError(''); setOnboardOpen(true) }}>Add tenant</Button>
           </Box>
 
           <Box sx={{ flex: 2 }}>
             {!selected ? <Alert severity="info">Select a tenant to manage it.</Alert> : (
-              <Card>
-                <CardContent>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-                    <div>
-                      <Typography variant="h6">{inst?.legal_name || inst?.name || selected}</Typography>
-                      <Typography variant="caption">Plan: {subscription.data?.plan_code ?? '—'} · Status: {inst?.status}</Typography>
-                    </div>
-                    <Stack direction="row" spacing={1}>
-                      <Button size="small" onClick={() => setStatus.mutate({ status: 'active' } as any)}>Activate</Button>
-                      <Button size="small" color="warning" onClick={() => setStatus.mutate({ status: 'suspended' } as any)}>Suspend</Button>
-                      <Button size="small" color="error" onClick={() => setStatus.mutate({ status: 'archived' } as any)}>Archive</Button>
+              <PanelState loading={detail.isLoading} error={detail.error} onRetry={() => detail.refetch()}>
+                <Card>
+                  <CardContent>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                      <div>
+                        <Typography variant="h6">{tenantName}</Typography>
+                        <Typography variant="caption">Plan: {human(subscription.data?.plan_code)} · State: {human(lifecycle.data?.state ?? inst?.status)}</Typography>
+                      </div>
+                      <Stack direction="row" spacing={1} flexWrap="wrap">
+                        {list(lifecycle.data?.next_actions ?? []).map((a: any) => {
+                          const code = typeof a === 'string' ? a : a.action ?? a.code
+                          return <Button key={code} size="small" color={code.includes('archive') || code.includes('suspend') ? 'error' : 'primary'}
+                            onClick={() => doTransition(code)}>{human(code)}</Button>
+                        })}
+                      </Stack>
                     </Stack>
-                  </Stack>
 
-                  {list(support.data).some((s: any) => s.institution_id === selected && !s.closed_at) && (
-                    <Alert severity="info" sx={{ mt: 2 }}>
-                      Support session open on this tenant — access is read-only and audited.
-                      <Button size="small" sx={{ ml: 1 }} onClick={() => {
-                        const s = list(support.data).find((x: any) => x.institution_id === selected && !x.closed_at)
-                        if (s) closeSupport.mutate({ session_id: s.id } as any)
-                      }}>Close now</Button>
-                    </Alert>
-                  )}
+                    {activeSupport && (
+                      <Alert severity="info" sx={{ mt: 2 }} action={
+                        <Button size="small" onClick={() => closeSupport.mutate({ session_id: activeSupport.id },
+                          { onSuccess: () => ok('Support access closed.'), onError: fail })}>Close now</Button>
+                      }>Support access recorded · {when(activeSupport.at)} · audit-only</Alert>
+                    )}
+                    {supportInfo && <Alert severity="success" sx={{ mt: 2 }}>Session {supportInfo.session_id} · expires {when(supportInfo.expires_at)}</Alert>}
 
-                  <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
-                    <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
-                    <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" />
-                  </Tabs>
+                    <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
+                      <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
+                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" />
+                    </Tabs>
 
-                  {detailTab === 0 && (
-                    <Stack spacing={2} mt={2}>
-                      <Stack direction="row" flexWrap="wrap" gap={1}>
-                        {Object.entries(usage.data ?? {}).filter(([k]) => k !== 'institution_id').map(([k, v]) => (
-                          <Chip key={k} label={`${k}: ${v}`} size="small" />
+                    {/* 2a. OVERVIEW */}
+                    {detailTab === 0 && (
+                      <Stack spacing={2} mt={2}>
+                        <Stack direction="row" flexWrap="wrap" gap={1}>
+                          {Object.entries(usage.data ?? {}).filter(([k]) => k !== 'institution_id').map(([k, v]) => (
+                            <Chip key={k} label={`${human(k)}: ${v}`} size="small" />
+                          ))}
+                        </Stack>
+                        {FIELD_GROUPS.map((group) => (
+                          <Box key={group.title}>
+                            <Typography variant="subtitle2" gutterBottom>{group.title}</Typography>
+                            <Stack direction="row" flexWrap="wrap" gap={1.5}>
+                              {group.fields.map((key) => (
+                                <Box key={key} sx={{ width: key === 'address_line1' ? '100%' : 230 }}>
+                                  {key === 'institution_type' ? (
+                                    <Field label="Institution type" select value={form[key] ?? inst?.[key]}
+                                      options={['k12', 'college', 'university', 'coaching']} onChange={(v) => setForm({ ...form, [key]: v })} />
+                                  ) : key === 'timezone' ? (
+                                    <Field label="Timezone" value={form[key] ?? inst?.[key]} onChange={(v) => setForm({ ...form, [key]: v })} />
+                                  ) : (
+                                    <Field label={human(key)} type={key === 'contact_email' ? 'email' : 'text'}
+                                      value={form[key] ?? inst?.[key]} onChange={(v) => setForm({ ...form, [key]: v })} />
+                                  )}
+                                </Box>
+                              ))}
+                            </Stack>
+                          </Box>
                         ))}
+                        <Stack direction="row" spacing={1}>
+                          <Field label="Progression model" select value={form.progression_rule ?? inst?.progression_rule ?? 'annual_grade'}
+                            options={['annual_grade', 'credit_based']} onChange={(v) => setForm({ ...form, progression_rule: v })} />
+                          <TextField label="Fiscal month" type="number" size="small" value={form.fiscal_year_start_month ?? inst?.fiscal_year_start_month ?? 7}
+                            inputProps={{ min: 1, max: 12 }} onChange={(e) => setForm({ ...form, fiscal_year_start_month: e.target.value })} />
+                        </Stack>
+                        <Button variant="contained" disabled={updateProfile.isPending} onClick={saveProfile}>Save identity</Button>
                       </Stack>
-                      {GROUPS.map((group) => (
-                        <Box key={group.title}>
-                          <Typography variant="subtitle2" gutterBottom>{group.title}</Typography>
-                          <Stack direction="row" flexWrap="wrap" gap={1.5}>
-                            {group.fields.map((key) => (
-                              <Box key={key} sx={{ width: key === 'address_line1' ? '100%' : 230 }}>
-                                <Field label={LABELS[key]} value={form[key] ?? (inst as any)?.[key]}
-                                  onChange={(v) => setForm({ ...form, [key]: v })} />
-                              </Box>
-                            ))}
-                          </Stack>
-                        </Box>
-                      ))}
-                      <Stack direction="row" spacing={1}>
-                        <TextField select label="Progression model" size="small" sx={{ width: 230 }}
-                          value={form.progression_rule ?? inst?.progression_rule ?? 'annual_grade'}
-                          onChange={(e) => setForm({ ...form, progression_rule: e.target.value })}>
-                          <MenuItem value="annual_grade">Annual grade (K-12)</MenuItem>
-                          <MenuItem value="credit_based">Credit based (college)</MenuItem>
-                        </TextField>
-                        <TextField label="Fiscal year starts (month)" type="number" size="small" sx={{ width: 200 }}
-                          value={form.fiscal_year_start_month ?? inst?.fiscal_year_start_month ?? 7}
-                          onChange={(e) => setForm({ ...form, fiscal_year_start_month: Number(e.target.value) })} />
-                      </Stack>
-                      <Button variant="contained" onClick={saveProfile}>Save identity</Button>
-                    </Stack>
-                  )}
+                    )}
 
-                  {detailTab === 1 && (
-                    <Box mt={2}>
-                      <Typography variant="subtitle2" gutterBottom>Modules enabled for this tenant</Typography>
-                      <Table size="small">
-                        <TableHead><TableRow><th>Module</th><th>What it unlocks</th><th>Depends on</th><th>Enabled</th></TableRow></TableHead>
-                        <TableBody>
-                          {list(subscription.data?.modules).map((m: any) => (
-                            <TableRow key={m.code}>
-                              <TableCell>{m.code}</TableCell>
-                              <TableCell>{m.label}</TableCell>
-                              <TableCell>{m.requires.length ? m.requires.join(', ') : '—'}</TableCell>
-                              <TableCell><Switch checked onChange={(e) => setModule.mutate({
-                                module_code: m.code, enabled: e.target.checked, with_dependencies: true,
-                              } as any)} /></TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </Box>
-                  )}
-
-                  {detailTab === 2 && (
-                    <Box mt={2}>
-                      <Typography variant="subtitle2" gutterBottom>Apps & devices</Typography>
-                      <Table size="small">
-                        <TableHead><TableRow><th>Surface</th><th>Enabled</th></TableRow></TableHead>
-                        <TableBody>
-                          {list(clients.data).map((c: any) => (
-                            <TableRow key={c.client_code}>
-                              <TableCell>{c.client_code.replace(/_/g, ' ')}</TableCell>
-                              <TableCell><Switch checked={!!c.enabled} onChange={(e) => setClient.mutate({
-                                client_code: c.client_code, enabled: e.target.checked,
-                              } as any)} /></TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                      <Divider sx={{ my: 2 }} />
-                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-                        <Typography variant="subtitle2">Function switches</Typography>
-                        <TextField select size="small" value={featureClient} sx={{ width: 230 }}
-                          onChange={(e) => setFeatureClient(e.target.value)}>
-                          {list(clients.data).map((c: any) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}
-                        </TextField>
-                      </Stack>
-                      <Table size="small">
-                        <TableHead><TableRow><th>Function</th><th>Backed by module</th><th>Enabled</th></TableRow></TableHead>
-                        <TableBody>
-                          {list(functions.data).map((fn: any) => (
-                            <TableRow key={fn.code}>
-                              <TableCell>{fn.label}</TableCell>
-                              <TableCell>{fn.module}</TableCell>
-                              <TableCell><Switch size="small" checked={!!fn.enabled} onChange={(e) => setFunction.mutate({
-                                client_code: featureClient, function_code: fn.code, enabled: e.target.checked,
-                              } as any)} /></TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                      <Divider sx={{ my: 2 }} />
-                      <Typography variant="subtitle2" gutterBottom>Persona capability overrides</Typography>
-                      <Table size="small">
-                        <TableHead><TableRow><th>Persona</th><th>Capability</th><th>Allowed</th></TableRow></TableHead>
-                        <TableBody>
-                          {Object.entries((matrix.data?.matrix ?? {}) as Record<string, any>).flatMap(([persona, caps]: [string, any]) =>
-                            Object.entries(caps as Record<string, boolean>).map(([cap, allowed]) => (
-                              <TableRow key={`${persona}-${cap}`}>
-                                <TableCell>{persona}</TableCell>
-                                <TableCell>{cap}</TableCell>
-                                <TableCell><Switch size="small" checked={!!allowed} onChange={(e) => setCapability.mutate({
-                                  persona, capability: cap, allowed: e.target.checked,
-                                } as any)} /></TableCell>
+                    {/* 2b. SUBSCRIPTION */}
+                    {detailTab === 1 && (
+                      <PanelState loading={subscription.isLoading} error={subscription.error} onRetry={() => subscription.refetch()} empty={!list(subscription.data?.modules).length}>
+                        <Table size="small" sx={{ mt: 2 }}>
+                          <TableHead><TableRow><th>Module</th><th>Unlocks</th><th>Depends on</th><th>Enabled</th></TableRow></TableHead>
+                          <TableBody>
+                            {list(subscription.data?.modules).map((m: any) => (
+                              <TableRow key={m.code}>
+                                <TableCell>{m.name ?? human(m.code)}</TableCell>
+                                <TableCell>{m.label}</TableCell>
+                                <TableCell>{m.requires?.length ? m.requires.map(human).join(', ') : '—'}</TableCell>
+                                <TableCell><Switch checked={!!m.enabled} onChange={(e) => {
+                                  const next = e.target.checked
+                                  setModule.mutate({ module_code: m.code, enabled: next,
+                                    with_dependencies: next, plan_code: subscription.data?.plan_code },
+                                    { onSuccess: () => ok(`${m.name ?? human(m.code)} ${next ? 'enabled' : 'disabled'}.`), onError: fail })
+                                }} /></TableCell>
                               </TableRow>
-                            ))
-                          )}
-                        </TableBody>
-                      </Table>
-                    </Box>
-                  )}
+                            ))}
+                          </TableBody>
+                        </Table>
+                        <Alert severity="info" sx={{ mt: 2 }}>
+                          Reserved (not shipped): {list(subscription.data?.reserved).map(human).join(', ') || 'none'}
+                        </Alert>
+                      </PanelState>
+                    )}
 
-                  {detailTab === 3 && (
-                    <Box mt={2}>
-                      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                        <TextField label="New hostname" value={newDomain} onChange={(e) => setNewDomain(e.target.value)} size="small" fullWidth />
-                        <Button variant="contained" onClick={() => {
-                          if (newDomain) setDomain.mutate({ domain: newDomain, is_primary: false } as any, { onSuccess: () => setNewDomain('') })
-                        }}>Add</Button>
-                      </Stack>
-                      <Table size="small">
-                        <TableHead><TableRow><th>Hostname</th><th>TLS</th><th>Primary</th></TableRow></TableHead>
-                        <TableBody>
-                          {list(domains.data).map((x: any) => (
-                            <TableRow key={x.id}>
-                              <TableCell>{x.domain}</TableCell>
-                              <TableCell><Chip size="small" label={x.tls_status} color={x.tls_status === 'issued' ? 'success' : 'default'} /></TableCell>
-                              <TableCell>{x.is_primary ? 'Yes' : '—'}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </Box>
-                  )}
+                    {/* 2c. ACCESS */}
+                    {detailTab === 2 && (
+                      <Box mt={2}>
+                        <Typography variant="subtitle2" gutterBottom>Apps & devices</Typography>
+                        <PanelState loading={clients.isLoading} error={clients.error} empty={!list(clients.data).length} onRetry={() => clients.refetch()}>
+                          <Table size="small">
+                            <TableHead><TableRow><th>App</th><th>Priority</th><th>Enabled</th></TableRow></TableHead>
+                            <TableBody>
+                              {list(clients.data).map((c: any) => (
+                                <TableRow key={c.code}>
+                                  <TableCell>{c.name ?? human(c.code)}</TableCell><TableCell>{c.priority}</TableCell>
+                                  <TableCell><Switch checked={!!c.enabled} onChange={(e) => setClient.mutate(
+                                    { client_code: c.code, enabled: e.target.checked },
+                                    { onSuccess: () => ok('App access updated.'), onError: fail })} /></TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </PanelState>
+                        <Divider sx={{ my: 2 }} />
+                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                          <Typography variant="subtitle2">Function switches</Typography>
+                          <TextField select size="small" value={featureClient} sx={{ width: 230 }} onChange={(e) => setFeatureClient(e.target.value)}>
+                            {list(clients.data).map((c: any) => <MenuItem key={c.code} value={c.code}>{c.name ?? human(c.code)}</MenuItem>)}
+                          </TextField>
+                        </Stack>
+                        <PanelState loading={functions.isLoading} error={functions.error} empty={!list(functions.data).length} onRetry={() => functions.refetch()}>
+                          <Table size="small">
+                            <TableHead><TableRow><th>Function</th><th>Module</th><th>Enabled</th></TableRow></TableHead>
+                            <TableBody>
+                              {list(functions.data).map((fn: any) => (
+                                <TableRow key={fn.code}>
+                                  <TableCell>{fn.label ?? human(fn.code)}</TableCell><TableCell>{human(fn.module)}</TableCell>
+                                  <TableCell><Switch size="small" checked={!!fn.enabled} onChange={(e) => setFunction.mutate(
+                                    { client_code: featureClient, function_code: fn.code, enabled: e.target.checked },
+                                    { onSuccess: () => ok('Function switch updated.'), onError: fail })} /></TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </PanelState>
+                        <Divider sx={{ my: 2 }} />
+                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                          <Typography variant="subtitle2">Capability template</Typography>
+                          <TextField select size="small" value={matrixTemplate} sx={{ width: 200 }} onChange={(e) => setMatrixTemplate(e.target.value)}>
+                            {Object.keys(templates.data ?? {}).map((t: string) => <MenuItem key={t} value={t}>{human(t)}</MenuItem>)}
+                          </TextField>
+                          <TextField label="Find capability" size="small" value={capabilitySearch} onChange={(e) => setCapabilitySearch(e.target.value)} />
+                        </Stack>
+                        <PanelState loading={matrix.isLoading} error={matrix.error} empty={!matrixEntries.length}>
+                          <Table size="small">
+                            <TableHead><TableRow><th>Persona</th><th>Capability</th><th>Allowed</th></TableRow></TableHead>
+                            <TableBody>
+                              {matrixEntries.map(({ persona, cap, allowed }) => (
+                                <TableRow key={`${persona}-${cap}`}>
+                                  <TableCell>{human(persona)}</TableCell><TableCell>{human(cap)}</TableCell>
+                                  <TableCell><Switch size="small" checked={!!allowed} onChange={(e) => setCapability.mutate(
+                                    { persona, capability: cap, allowed: e.target.checked },
+                                    { onSuccess: () => ok('Capability updated.'), onError: fail })} /></TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </PanelState>
+                      </Box>
+                    )}
 
-                  {detailTab === 4 && (
-                    <Box mt={2}>
-                      <Stack direction="row" spacing={1}>
-                        <TextField label="Reason" value={supportReason} onChange={(e) => setSupportReason(e.target.value)} size="small" fullWidth />
-                        <Button variant="contained" onClick={() => openSupport.mutate({ institution_id: selected, reason: supportReason } as any)}>Open session</Button>
-                      </Stack>
-                      <Alert severity="info" sx={{ mt: 2 }}>
-                        Support sessions are time-boxed, read-only and written to the audit ledger.
-                      </Alert>
-                    </Box>
-                  )}
+                    {/* 2d. DOMAINS */}
+                    {detailTab === 3 && (
+                      <Box mt={2}>
+                        <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                          <TextField label="New hostname" placeholder="campus.intelliattend.app" value={newDomain} error={!!domainError}
+                            helperText={domainError} onChange={(e) => { setNewDomain(e.target.value); setDomainError('') }} fullWidth />
+                          <Button variant="contained" onClick={() => {
+                            if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(newDomain.toLowerCase())) { setDomainError('Use a valid hostname, e.g. campus.intelliattend.app'); return }
+                            setDomain.mutate({ domain: newDomain, is_primary: false },
+                              { onSuccess: () => { setNewDomain(''); ok('Hostname added.') }, onError: fail })
+                          }}>Add</Button>
+                        </Stack>
+                        <PanelState loading={domains.isLoading} error={domains.error} empty={!list(domains.data).length} onRetry={() => domains.refetch()}>
+                          <Table size="small">
+                            <TableHead><TableRow><th>Hostname</th><th>TLS</th><th>Verified</th><th>Primary</th></TableRow></TableHead>
+                            <TableBody>
+                              {list(domains.data).map((x: any) => (
+                                <TableRow key={x.id}>
+                                  <TableCell>{x.domain}</TableCell>
+                                  <TableCell><Chip size="small" label={human(x.tls_status)} color={x.tls_status === 'issued' ? 'success' : 'default'} /></TableCell>
+                                  <TableCell>{when(x.verified_at)}</TableCell>
+                                  <TableCell>{x.is_primary ? 'Yes' : <Button size="small" onClick={() => setDomain.mutate(
+                                    { domain: x.domain, is_primary: true },
+                                    { onSuccess: () => ok('Primary hostname set.'), onError: fail })}>Make primary</Button>}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </PanelState>
+                      </Box>
+                    )}
 
-                  {detailTab === 5 && (
-                    <Box mt={2}>
-                      <Button size="small" onClick={() => downloadCsv(`audit-${selected}.csv`, list(auditRows.data))}>Export CSV</Button>
-                      <Table size="small" sx={{ mt: 1 }}>
-                        <TableHead><TableRow><th>Action</th><th>Actor</th><th>When</th><th>Detail</th></TableRow></TableHead>
-                        <TableBody>
-                          {list(auditRows.data).map((a: any) => (
-                            <TableRow key={a.id}>
-                              <TableCell>{a.action}</TableCell><TableCell>{a.actor}</TableCell>
-                              <TableCell>{when(a.created_at)}</TableCell><TableCell>{detailText(a.detail)}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </Box>
-                  )}
-                </CardContent>
-              </Card>
+                    {/* 2e. SUPPORT */}
+                    {detailTab === 4 && (
+                      <Box mt={2}>
+                        <Stack direction="row" spacing={1}>
+                          <TextField label="Reason" value={supportReason} onChange={(e) => setSupportReason(e.target.value)} fullWidth />
+                          <Button variant="contained" disabled={!supportReason.trim() || openSupport.isPending} onClick={async () => {
+                            try {
+                              const res: any = await openSupport.mutateAsync({ institution_id: selected, reason: supportReason })
+                              setSupportInfo(res); setSupportReason(''); ok('Support access recorded.')
+                            } catch (e) { fail(e) }
+                          }}>Record access</Button>
+                        </Stack>
+                        <Alert severity="info" sx={{ mt: 2 }}>
+                          This records audited, time-boxed support access. A live read-only session requires the WS ticket (not yet built).
+                        </Alert>
+                      </Box>
+                    )}
+
+                    {/* 2f. AUDIT */}
+                    {detailTab === 5 && (
+                      <Box mt={2}>
+                        <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                          <TextField label="Find in audit" size="small" value={auditSearch} onChange={(e) => setAuditSearch(e.target.value)} fullWidth />
+                          <Button size="small" onClick={() => downloadCsv(`audit-${selected}.csv`, filteredAudit)}>Export CSV</Button>
+                        </Stack>
+                        <PanelState loading={auditRows.isLoading} error={auditRows.error} empty={!filteredAudit.length} onRetry={() => auditRows.refetch()}>
+                          <Table size="small">
+                            <TableHead><TableRow><th>Action</th><th>Actor</th><th>When</th><th>Detail</th></TableRow></TableHead>
+                            <TableBody>
+                              {filteredAudit.map((a: any) => (
+                                <TableRow key={a.id}>
+                                  <TableCell>{human(a.action)}</TableCell><TableCell>{a.actor}</TableCell>
+                                  <TableCell>{when(a.created_at)}</TableCell><TableCell>{detailText(a.detail)}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </PanelState>
+                      </Box>
+                    )}
+                  </CardContent>
+                </Card>
+              </PanelState>
             )}
           </Box>
         </Stack>
       )}
 
-      {/* PLANS & BILLING */}
+      {/* 3. PLANS & BILLING */}
       {tab === 2 && (
-        <Stack spacing={2}>
-          <Alert severity="info">Plan defines which modules a tenant may enable. Invoice and renewal data requires a billing backend.</Alert>
+        <PanelState loading={plans.isLoading} error={plans.error} onRetry={() => plans.refetch()}>
+          <Alert severity="info" sx={{ mb: 2 }}>The plan decides which modules may be enabled. Invoices and renewal require a billing backend (not built).</Alert>
           <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
             {Object.entries(plans.data ?? {}).map(([code, p]: [string, any]) => (
               <Card key={code} sx={{ minWidth: 280, flex: 1 }}>
                 <CardContent>
-                  <Typography variant="h6">{code.replace(/_/g, ' ')}</Typography>
-                  <Typography variant="caption">{p.shipping.length} shipping modules</Typography>
+                  <Typography variant="h6">{human(code)}</Typography>
+                  <Typography variant="caption">{(p.shipping ?? []).length} shipping modules · {(p.modules ?? []).length} in plan</Typography>
                   <Stack direction="row" flexWrap="wrap" gap={0.5} mt={1}>
-                    {p.shipping.map((m: string) => <Chip key={m} size="small" label={m} />)}
+                    {(p.modules ?? []).map((m: string) => <Chip key={m} size="small" label={human(m)} color={(p.shipping ?? []).includes(m) ? 'primary' : 'default'} />)}
                   </Stack>
                 </CardContent>
               </Card>
             ))}
           </Stack>
-        </Stack>
+        </PanelState>
       )}
 
-      {/* SECURITY & ACCESS */}
+      {/* 4. SECURITY & ACCESS */}
       {tab === 3 && (
         <Stack spacing={2}>
-          <Card><CardContent>
-            <Typography variant="h6" gutterBottom>Capability registry</Typography>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Capabilities are the vocabulary. Persona overrides are granted inside a tenant under Tenants → Access.
-            </Typography>
-            <Stack direction="row" flexWrap="wrap" gap={0.5}>
-              {list(capabilities.data?.capabilities).map((c: string) => <Chip key={c} size="small" label={c} />)}
-            </Stack>
-            <Divider sx={{ my: 2 }} />
-            <Typography variant="subtitle2">Archetype templates</Typography>
-            <Stack direction="row" gap={1} mt={1}>
-              {Object.keys(templates.data ?? {}).map((t: string) => <Chip key={t} label={t.replace(/_/g, ' ')} />)}
-            </Stack>
-          </CardContent></Card>
-          <Alert severity="warning">Fraud rules, session freeze and global maintenance mode are planned — backend not yet built.</Alert>
+          <PanelState loading={capabilities.isLoading} error={capabilities.error} onRetry={() => capabilities.refetch()}>
+            <Card><CardContent>
+              <Typography variant="h6" gutterBottom>Capability registry</Typography>
+              {Object.entries((capabilities.data?.capability_module ?? {}) as Record<string, string>).map(([cap, mod]: [string, string]) => (
+                <Stack key={cap} direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+                  <Chip size="small" label={human(cap)} /><Typography variant="caption">from {human(mod)}</Typography>
+                </Stack>
+              ))}
+            </CardContent></Card>
+          </PanelState>
+          <PanelState loading={templates.isLoading} error={templates.error}>
+            <Card><CardContent>
+              <Typography variant="h6" gutterBottom>Archetype templates</Typography>
+              <Stack direction="row" flexWrap="wrap" gap={1}>
+                {Object.entries(templates.data ?? {}).map(([name, content]: [string, any]) => (
+                  <Card key={name} variant="outlined" sx={{ minWidth: 200 }}>
+                    <CardContent>
+                      <Typography variant="subtitle2">{human(name)}</Typography>
+                      <Typography variant="caption">{Object.keys(content ?? {}).length} personas</Typography>
+                      <Button size="small" disabled={!selected || archetype.isPending} onClick={() => archetype.mutate({ archetype: name },
+                        { onSuccess: () => ok('Archetype applied.'), onError: fail })}>Apply to {tenantName || 'tenant'}</Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </Stack>
+            </CardContent></Card>
+          </PanelState>
+          {list(machine.data?.states ?? []).length > 0 && (
+            <Alert severity="info">Lifecycle: {list(machine.data.states).map(human).join(' → ')}</Alert>
+          )}
         </Stack>
       )}
 
-      {/* NETWORK & DOMAINS */}
+      {/* 5. NETWORK & DOMAINS */}
       {tab === 4 && (
-        <Card><CardContent>
-          <Typography variant="h6" gutterBottom>Tenant hostnames</Typography>
-          {!selected ? <Alert severity="info">Choose a tenant under Tenants, then open its Domains tab.</Alert> : (
+        <PanelState loading={domains.isLoading} error={domains.error} empty={!list(domains.data).length}>
+          <Card><CardContent>
+            <Typography variant="h6" gutterBottom>Hostnames for {tenantName || 'selected tenant'}</Typography>
             <Table size="small">
               <TableHead><TableRow><th>Hostname</th><th>TLS</th><th>Primary</th></TableRow></TableHead>
               <TableBody>
                 {list(domains.data).map((x: any) => (
                   <TableRow key={x.id}>
                     <TableCell>{x.domain}</TableCell>
-                    <TableCell>{x.tls_status}</TableCell>
-                    <TableCell>{x.is_primary ? 'Yes' : '—'}</TableCell>
+                    <TableCell><Chip size="small" label={human(x.tls_status)} color={x.tls_status === 'issued' ? 'success' : 'default'} /></TableCell>
+                    <TableCell>{x.is_primary ? 'Yes' : <Button size="small" onClick={() => setDomain.mutate(
+                      { domain: x.domain, is_primary: true }, { onSuccess: () => ok('Primary hostname set.'), onError: fail })}>Make primary</Button>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          )}
-        </CardContent></Card>
+            <Button size="small" sx={{ mt: 2 }} onClick={() => { setTab(1); setDetailTab(3) }}>Manage hostnames</Button>
+          </CardContent></Card>
+        </PanelState>
       )}
 
-      {/* OPERATIONS */}
+      {/* 6. OPERATIONS */}
       {tab === 5 && (
         <Stack spacing={2}>
           <Card><CardContent>
-            <Stack direction="row" justifyContent="space-between">
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Typography variant="h6">SmartBoard fleet</Typography>
-              <Chip label={`${list(fleet.data).filter((b: any) => b.online).length} online`} color="success" size="small" />
+              <Chip label={`${list(fleet.data).filter((b: any) => b.online).length} online of ${list(fleet.data).length}`}
+                color={list(fleet.data).some((b: any) => b.online) ? 'success' : 'default'} size="small" />
             </Stack>
-            <Table size="small" sx={{ mt: 1 }}>
-              <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
-              <TableBody>
-                {list(fleet.data).slice(0, 50).map((b: any) => (
-                  <TableRow key={b.id}>
-                    <TableCell>{b.name}</TableCell><TableCell>{b.institution_id}</TableCell>
-                    <TableCell>{b.app_version ?? '—'}</TableCell><TableCell>{when(b.last_heartbeat_at)}</TableCell>
-                    <TableCell><Chip size="small" label={b.online ? 'Online' : 'Offline'} color={b.online ? 'success' : 'default'} /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => setFleetSearch(e.target.value)} sx={{ my: 2, width: 320 }} />
+            <PanelState loading={fleet.isLoading} error={fleet.error} empty={!filteredFleet.length} onRetry={() => fleet.refetch()}>
+              <Table size="small">
+                <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
+                <TableBody>
+                  {filteredFleet.map((b: any) => (
+                    <TableRow key={b.id}>
+                      <TableCell>{b.name}<br /><Typography variant="caption">{b.board_id}</Typography></TableCell>
+                      <TableCell>{b.institution_id}</TableCell><TableCell>{b.app_version ?? '—'}</TableCell>
+                      <TableCell>{when(b.last_heartbeat_at)}</TableCell>
+                      <TableCell><Chip size="small" label={b.status ?? (b.online ? 'online' : 'offline')} color={b.online ? 'success' : 'default'} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </PanelState>
           </CardContent></Card>
           <Stack direction="row" spacing={2}>
-            <Button variant="outlined" onClick={() => downloadCsv('platform-audit.csv', list(auditRows.data))}>Export audit ledger</Button>
-            <Button variant="outlined" onClick={() => setTab(4)}>Open support sessions</Button>
+            <Button variant="outlined" onClick={() => downloadCsv('platform-audit.csv', list(globalAuditRows.data))}>Export global audit</Button>
+            <Button variant="outlined" onClick={() => { setTab(1); setDetailTab(4) }}>Open support sessions</Button>
           </Stack>
           <Alert severity="info">Release rollout and global maintenance mode are planned — backend not yet built.</Alert>
         </Stack>
       )}
 
+      {/* ONBOARD DIALOG */}
       <Dialog open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Onboard a tenant</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <Field label="Institution name" value={onboard.name} onChange={(v) => setOnboard({ ...onboard, name: v })} />
+            <Field label="Institution name" value={onboard.name} onChange={(v) => setOnboard({
+              ...onboard, name: v,
+              slug: onboard.slug || v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32),
+            })} />
             <Field label="URL slug" value={onboard.slug} onChange={(v) => setOnboard({ ...onboard, slug: v })} />
+            <Typography variant="caption">Hostname: {onboard.slug || 'slug'}.intelliattend.app</Typography>
             <Field label="Timezone" value={onboard.timezone} onChange={(v) => setOnboard({ ...onboard, timezone: v })} />
-            <TextField select label="Plan" size="small" value={onboard.plan}
-              onChange={(e) => setOnboard({ ...onboard, plan: e.target.value })}>
-              {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => <MenuItem key={p} value={p}>{p.replace(/_/g, ' ')}</MenuItem>)}
-            </TextField>
-            <Alert severity="info">The plan decides which modules can be enabled. Nothing is deleted if you change it later.</Alert>
+            <Field label="Plan" select value={onboard.plan} options={['campus_core', 'smart_campus', 'campus_enterprise']}
+              onChange={(v) => setOnboard({ ...onboard, plan: v })} />
+            {onboardError && <Alert severity="error">{onboardError}</Alert>}
+            <Alert severity="info">The tenant starts in Provisioning. Use its lifecycle actions to configure and activate it.</Alert>
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOnboardOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={() => createInstitution.mutate(onboard as any, { onSuccess: () => setOnboardOpen(false) })}>Create tenant</Button>
+          <Button variant="contained" disabled={createInstitution.isPending} onClick={() => {
+            if (onboard.name.trim().length < 2) { setOnboardError('Name must be at least 2 characters.'); return }
+            if (!/^[a-z][a-z0-9-]{2,31}$/.test(onboard.slug)) { setOnboardError('Slug: lowercase letters, digits and hyphens, 3–32 chars, starting with a letter.'); return }
+            createInstitution.mutate(onboard, {
+              onSuccess: (res: any) => {
+                setOnboardOpen(false); ok('Tenant created — finish configuration through its lifecycle actions.')
+                if (res?.id) { setSelected(res.id); setDetailTab(0) }
+              },
+              onError: (e: any) => setOnboardError(e?.response?.data?.detail?.error_code ?? 'Could not create tenant'),
+            })
+          }}>Create tenant</Button>
         </DialogActions>
       </Dialog>
+
+      {/* LIFECYCLE CONFIRM */}
+      <Dialog open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{human(confirm?.action ?? '')}?</DialogTitle>
+        <DialogContent>
+          <TextField label="Reason (recommended)" value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
+            onChange={(e) => setConfirm(confirm ? { ...confirm, reason: e.target.value } : null)} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirm(null)}>Cancel</Button>
+          <Button variant="contained" disabled={transition.isPending} onClick={submitTransition}>Confirm</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+        <Alert severity={toast?.severity ?? 'success'} onClose={() => setToast(null)}>{toast?.message}</Alert>
+      </Snackbar>
     </Box>
   )
 }
