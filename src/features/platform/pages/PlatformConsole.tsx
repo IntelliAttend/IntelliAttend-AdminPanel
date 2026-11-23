@@ -14,11 +14,11 @@ import {
 import {
   usePlatformAuditRows, usePlatformCapabilities,
   usePlatformClients, usePlatformDashboard, usePlatformDomains,
-  usePlatformFleet, usePlatformInstitution, usePlatformInstitutions,
-  usePlatformMatrix, usePlatformPlans, usePlatformSubscription,
+  usePlatformFleet, usePlatformFunctions, usePlatformInstitution,
+  usePlatformInstitutions, usePlatformMatrix, usePlatformPlans, usePlatformSubscription,
   usePlatformSupport, usePlatformTemplates, usePlatformUsage,
   useCloseSupport, useCreateInstitution, useOpenSupport, useSetCapability,
-  useSetClient, useSetDomain, useSetModule, useSetStatus,
+  useSetClient, useSetDomain, useSetFunction, useSetModule, useSetStatus,
   useUpdatePlatformProfile,
 } from '../api/usePlatform'
 
@@ -70,6 +70,7 @@ export default function PlatformConsole() {
   const [form, setForm] = useState<Record<string, any>>({})
   const [newDomain, setNewDomain] = useState('')
   const [supportReason, setSupportReason] = useState('')
+  const [featureClient, setFeatureClient] = useState('student_mobile')
 
   const dashboard = usePlatformDashboard()
   const institutions = usePlatformInstitutions(query)
@@ -84,10 +85,12 @@ export default function PlatformConsole() {
   const domains = usePlatformDomains(selected || null)
   const usage = usePlatformUsage(selected || null)
   const clients = usePlatformClients(selected || null)
+  const functions = usePlatformFunctions(selected || null, featureClient)
   const matrix = usePlatformMatrix(selected || null)
 
   const setModule = useSetModule(selected)
   const setClient = useSetClient(selected)
+  const setFunction = useSetFunction(selected)
   const setCapability = useSetCapability(selected)
   const setStatus = useSetStatus(selected)
   const setDomain = useSetDomain(selected)
@@ -295,6 +298,28 @@ export default function PlatformConsole() {
                               <TableCell>{c.client_code.replace(/_/g, ' ')}</TableCell>
                               <TableCell><Switch checked={!!c.enabled} onChange={(e) => setClient.mutate({
                                 client_code: c.client_code, enabled: e.target.checked,
+                              } as any)} /></TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <Divider sx={{ my: 2 }} />
+                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                        <Typography variant="subtitle2">Function switches</Typography>
+                        <TextField select size="small" value={featureClient} sx={{ width: 230 }}
+                          onChange={(e) => setFeatureClient(e.target.value)}>
+                          {list(clients.data).map((c: any) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}
+                        </TextField>
+                      </Stack>
+                      <Table size="small">
+                        <TableHead><TableRow><th>Function</th><th>Backed by module</th><th>Enabled</th></TableRow></TableHead>
+                        <TableBody>
+                          {list(functions.data).map((fn: any) => (
+                            <TableRow key={fn.code}>
+                              <TableCell>{fn.label}</TableCell>
+                              <TableCell>{fn.module}</TableCell>
+                              <TableCell><Switch size="small" checked={!!fn.enabled} onChange={(e) => setFunction.mutate({
+                                client_code: featureClient, function_code: fn.code, enabled: e.target.checked,
                               } as any)} /></TableCell>
                             </TableRow>
                           ))}

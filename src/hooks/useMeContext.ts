@@ -45,6 +45,21 @@ export interface InstitutionIdentity {
   status: string
 }
 
+export interface SurfaceFunction {
+  code: string
+  label: string
+  module: string
+  enabled: boolean
+}
+
+export interface Surface {
+  code: string
+  name: string
+  enabled: boolean
+  priority: number
+  functions: SurfaceFunction[]
+}
+
 export interface MeContext {
   tenant_id: string | null
   institution: InstitutionIdentity | null
@@ -52,6 +67,7 @@ export interface MeContext {
   persona: string | null
   plan: string
   modules: string[]
+  surfaces: Surface[]
   capabilities: string[]
   permissions: string[]
   template: string
@@ -121,4 +137,38 @@ const MODULE_PATHS: Array<[string, string]> = [
 export function moduleForPath(path: string): string | null {
   const hit = MODULE_PATHS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
   return hit ? hit[1] : null
+}
+
+// Route-level function switches. If a path is not listed here, the module
+// gate alone decides (the backend enforces the same rule on its API).
+const PATH_FUNCTIONS: Array<[string, string, string]> = [
+  ['/dashboard/student/timetable', 'student_mobile', 'timetable'],
+  ['/dashboard/student/attendance', 'student_mobile', 'attendance'],
+  ['/dashboard/student/leave', 'student_mobile', 'leave'],
+  ['/dashboard/student/resources', 'student_mobile', 'resources'],
+  ['/dashboard/faculty/attendance', 'faculty_mobile', 'mark'],
+  ['/dashboard/faculty/sessions', 'faculty_mobile', 'schedule'],
+  ['/dashboard/faculty/leave', 'faculty_mobile', 'leaves'],
+  ['/dashboard/faculty/resources', 'faculty_mobile', 'resources'],
+  ['/dashboard/faculty/curriculum', 'faculty_mobile', 'curriculum'],
+  ['/dashboard/faculty/notifications', 'faculty_mobile', 'notify'],
+  ['/dashboard/academic/students', 'admin_web', 'people'],
+  ['/dashboard/academic/faculty', 'admin_web', 'people'],
+  ['/dashboard/academic/timetable', 'admin_web', 'timetable'],
+  ['/dashboard/academic/leave', 'admin_web', 'leaves'],
+  ['/dashboard/academic/smartboards/media-push', 'smartboard', 'media'],
+  ['/dashboard/academic/smartboards/notify', 'smartboard', 'notify'],
+  ['/dashboard/academic/smartboards', 'smartboard', 'live'],
+]
+
+/** True when the route is allowed, or has no explicit function switch. */
+export function pathFeatureAllowed(path: string, surfaces: Surface[] | undefined): boolean {
+  if (!surfaces) return true
+  const hit = PATH_FUNCTIONS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
+  if (!hit) return true
+  const [, clientCode, functionCode] = hit
+  const surface = surfaces.find((s) => s.code === clientCode)
+  if (!surface || !surface.enabled) return false
+  const fn = surface.functions.find((f) => f.code === functionCode)
+  return fn ? fn.enabled : true
 }

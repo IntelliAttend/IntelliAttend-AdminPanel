@@ -144,3 +144,15 @@ export const usePlatformUsage = (id: string | null) =>
 
 export const useSetDomain = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/domains`)
+
+export const usePlatformFunctions = (id: string | null, clientCode: string) =>
+  useQuery<any>({
+    queryKey: ['platform', 'functions', id, clientCode],
+    queryFn: async () =>
+      (await apiClient.get(`${BASE}/institutions/${id}/clients/${clientCode}/functions`)).data,
+    enabled: !!id && !!clientCode,
+  })
+
+// Note: function codes live under /functions; see router for the exact path.
+export const useSetFunction = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/functions`)
