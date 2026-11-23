@@ -65,6 +65,8 @@ One item at a time. For each item: branch from `feature/spine-console`, implemen
 - **F-02 (2026-11-23):** `useApi.ts:390` now calls `/api/v1/principal/security/events`.
 - **F-05 (2026-11-23):** local clone `intelliattend_dev` upgraded from `0029`+`0044_tap_events` to single head `0069` after fixing migrations `0043` (slug translation), `0048` (tenant-aware term verification), `0064` (guarded constraint drop). Rehearsed on a dump copy first. Result: 128 tables, 105 RLS tables, 104 `tenant_isolation` policies, `intelliattend_app` role created. RLS proven with ` SET ROLE intelliattend_app`: no context → 0 users, `mrcet` → 1,546, `mrcet_001` → 97. 15 RLS tests passed against real PostgreSQL. Firebase Auth emulator on 9099 with a DB-bound user now yields HTTP 200 from the day-view endpoint.
 
+- **Phase 1 switchboard (2026-11-23):** backend now serves `GET /api/v1/me/context` (tenant, role, plan, modules, capabilities, permissions, dashboards). AdminPanel consumes it via `useMeContext`; the sidebar hides paths whose module is not effective; `Access & Modules` screens render the live rights matrix; broken `higher_auth` and `security:view` gates removed; HOD/Principal day-view links pointed at their own axes; `<Can>` gates added to fee collection/refund and exam register/seat/grade/publish actions. Verified: 708 backend tests passed / 83 skipped / 0 failed; isolation baseline 0; `npx tsc -b` clean; `npm run lint` no errors; `npm run build` successful.
+
 ### Running local services (left up intentionally)
 
 - PostgreSQL: `127.0.0.1:5433` — data dir `D:\Dev\pgdata\prodclone`, database `intelliattend_dev`
