@@ -3,12 +3,16 @@
  * Everything on this screen comes from /api/v1/me/context: the server is the
  * single source of truth. It is intentionally read-only.
  */
+import { useState } from 'react'
 import {
-  Alert, Box, Card, CardContent, Chip, CircularProgress, Divider,
-  Stack, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
+  DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack,
+  TextField, Typography,
 } from '@mui/material'
 import { useAuthStore } from '@store/authStore'
-import { useMeContext } from '@hooks/useMeContext'
+import { useMeContext, useUpdateInstitutionProfile } from '@hooks/useMeContext'
+import { useCan } from '@shared/hooks/useCan'
+import { Permission } from '@shared/lib/rbac'
 
 const TITLE = { fontSize: 22, fontWeight: 700 }
 
@@ -24,6 +28,10 @@ function Chips({ items, color = 'primary' }: { items: string[]; color?: 'primary
 export default function Access() {
   const { data: context, isLoading, error } = useMeContext()
   const role = useAuthStore((s) => s.role)
+  const canEdit = useCan(Permission.CONFIG_UPDATE)
+  const updateProfile = useUpdateInstitutionProfile()
+  const [editOpen, setEditOpen] = useState(false)
+  const [form, setForm] = useState<Record<string, any>>({})
 
   if (isLoading) return <Box p={3}><CircularProgress size={24} /></Box>
   if (error || !context) return <Box p={3}><Alert severity="error">Could not load access context from the server.</Alert></Box>
@@ -36,9 +44,16 @@ export default function Access() {
   return (
     <Box p={3} sx={{ maxWidth: 1100 }}>
       <Typography sx={TITLE} gutterBottom>Access &amp; Modules</Typography>
-      <Typography variant="body2" color="text.secondary" gutterBottom>
-        Live view of what your institution has bought and what your role may do. Source: <code>/api/v1/me/context</code>.
-      </Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography variant="body2" color="text.secondary" gutterBottom>
+          Live view of what your institution has bought and what your role may do. Source: <code>/api/v1/me/context</code>.
+        </Typography>
+        {canEdit && context.institution && (
+          <Button size="small" variant="outlined" onClick={() => { setForm({ ...context.institution }); setEditOpen(true) }}>
+            Edit institution profile
+          </Button>
+        )}
+      </Stack>
 
       <Stack direction="row" flexWrap="wrap" useFlexGap gap={2} mt={2}>
         <Card sx={{ minWidth: 220, flex: 1 }}>
@@ -108,6 +123,55 @@ export default function Access() {
         If a module is disabled by the platform operator, its menu, dashboard card and API all disappear together.
         Your data is preserved and returns when the module is enabled again.
       </Alert>
+
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Edit institution identity</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            {[
+              ['name', 'Name'],
+              ['legal_name', 'Full legal name'],
+              ['display_name', 'Display name'],
+              ['institution_type', 'Type (k12/college/university/coaching)'],
+              ['affiliation_board', 'Affiliation board'],
+              ['affiliation_code', 'Affiliation code'],
+              ['address_line1', 'Address line 1'],
+              ['city', 'City'],
+              ['state', 'State'],
+              ['postal_code', 'Postal code'],
+              ['country', 'Country'],
+              ['contact_email', 'Contact email'],
+              ['contact_phone', 'Contact phone'],
+            ].map(([key, label]) => (
+              <TextField key={key} label={label} size="small" fullWidth
+                value={form[key] ?? ''} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+            ))}
+            <TextField select label="progression_rule" size="small" fullWidth
+              value={form.progression_rule ?? 'annual_grade'}
+              onChange={(e) => setForm({ ...form, progression_rule: e.target.value })}>
+              <MenuItem value="annual_grade">annual_grade</MenuItem>
+              <MenuItem value="credit_based">credit_based</MenuItem>
+            </TextField>
+            <TextField label="fiscal_year_start_month" type="number" size="small" fullWidth
+              value={form.fiscal_year_start_month ?? 7}
+              onChange={(e) => setForm({ ...form, fiscal_year_start_month: Number(e.target.value) })} />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditOpen(false)}>Cancel</Button>
+          <Button variant="contained" onClick={() => {
+            const payload: Record<string, unknown> = {}
+            for (const key of Object.keys(form)) {
+              if (['institution_type', 'progression_rule', 'fiscal_year_start_month'].includes(key)) {
+                if (form[key] !== '' && form[key] != null) payload[key] = key === 'fiscal_year_start_month' ? Number(form[key]) : form[key]
+              } else if (typeof form[key] === 'string') {
+                payload[key] = form[key]
+              }
+            }
+            updateProfile.mutate(payload, { onSuccess: () => setEditOpen(false) })
+          }}>Save</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

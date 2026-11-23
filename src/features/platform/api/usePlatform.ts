@@ -1,0 +1,109 @@
+/** Platform operator hooks. Every call is guarded server-side by super_admin. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
+
+const BASE = '/api/v1/platform'
+
+export const usePlatformDashboard = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'dashboard'],
+    queryFn: async () => (await apiClient.get(`${BASE}/dashboard`)).data,
+  })
+
+export const usePlatformInstitutions = (q = '', status = '') =>
+  useQuery<any>({
+    queryKey: ['platform', 'institutions', q, status],
+    queryFn: async () =>
+      (await apiClient.get(`${BASE}/institutions`, { params: { q, status } })).data,
+  })
+
+export const usePlatformInstitution = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'institution', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}`)).data,
+    enabled: !!id,
+  })
+
+export const usePlatformCatalog = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'catalog'],
+    queryFn: async () => (await apiClient.get(`${BASE}/catalog`)).data,
+  })
+
+export const usePlatformTemplates = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'templates'],
+    queryFn: async () => (await apiClient.get(`${BASE}/templates`)).data,
+  })
+
+export const usePlatformCapabilities = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'capabilities'],
+    queryFn: async () => (await apiClient.get(`${BASE}/capabilities`)).data,
+  })
+
+export const usePlatformAudit = (institutionId = '', limit = 50) =>
+  useQuery<any>({
+    queryKey: ['platform', 'audit', institutionId, limit],
+    queryFn: async () =>
+      (await apiClient.get(`${BASE}/audit`, { params: { institution_id: institutionId, limit } })).data,
+  })
+
+export const usePlatformSupport = (limit = 20) =>
+  useQuery<any>({
+    queryKey: ['platform', 'support'],
+    queryFn: async () => (await apiClient.get(`${BASE}/support-sessions`, { params: { limit } })).data,
+  })
+
+export const usePlatformClients = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'clients', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/clients`)).data,
+    enabled: !!id,
+  })
+
+export const usePlatformMatrix = (id: string | null, template = 'departmental') =>
+  useQuery<any>({
+    queryKey: ['platform', 'matrix', id, template],
+    queryFn: async () =>
+      (await apiClient.get(`${BASE}/institutions/${id}/capabilities`, { params: { template } })).data,
+    enabled: !!id,
+  })
+
+function usePlatformMutation<T extends Record<string, unknown>>(url: string | ((v: T) => string)) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (values: T) => {
+      const path = typeof url === 'function' ? url(values) : url
+      return (await apiClient.post(path, values)).data
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['platform'] })
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
+export const useSetModule = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/modules`)
+
+export const useSetClient = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/clients`)
+
+export const useSetCapability = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/capabilities`)
+
+export const useSetStatus = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/status`)
+
+export const useUpdatePlatformProfile = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/profile`)
+
+export const useCreateInstitution = () =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions`)
+
+export const useOpenSupport = () =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/support-sessions`)
+
+export const useCloseSupport = () =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/support-sessions/close`)

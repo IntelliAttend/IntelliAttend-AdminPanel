@@ -15,6 +15,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
 import Access from '@features/access/pages/Access'
+import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import Admissions from '@features/admissions/pages/Admissions'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
@@ -578,6 +579,7 @@ function App() {
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfrastructureDashboard />} />
                 <Route path="access"                element={<Access />} />
+                <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />

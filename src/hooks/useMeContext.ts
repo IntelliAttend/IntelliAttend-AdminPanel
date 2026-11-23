@@ -3,7 +3,7 @@
  * may do. The server decides modules, capabilities, permissions and dashboards;
  * the UI only renders that decision. Never hard-code a module/role gate again.
  */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 
 export interface DashboardDeclaration {
@@ -23,6 +23,16 @@ export interface InstitutionIdentity {
   institution_type: string
   affiliation_board: string | null
   affiliation_code: string | null
+  address_line1: string | null
+  address_line2: string | null
+  city: string | null
+  state: string | null
+  postal_code: string | null
+  country: string
+  contact_email: string | null
+  contact_phone: string | null
+  fiscal_year_start_month: number
+  progression_rule: string
   address: {
     line1: string | null
     line2: string | null
@@ -32,8 +42,6 @@ export interface InstitutionIdentity {
     country: string
   }
   contact: { email: string | null; phone: string | null }
-  fiscal_year_start_month: number
-  progression_rule: string
   status: string
 }
 
@@ -48,6 +56,20 @@ export interface MeContext {
   permissions: string[]
   template: string
   dashboards: DashboardDeclaration[]
+}
+
+export function useUpdateInstitutionProfile() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      const { data } = await apiClient.put('/api/v1/institution/profile', values)
+      return data
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+      void qc.invalidateQueries({ queryKey: ['institution', 'profile'] })
+    },
+  })
 }
 
 export function useMeContext() {
