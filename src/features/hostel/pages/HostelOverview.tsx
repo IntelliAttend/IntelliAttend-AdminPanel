@@ -21,6 +21,8 @@ import { useAuthStore } from '@store/authStore'
 import { useAvailability, useDashboard } from '../hooks/useHostel'
 
 const STAT_CARDS = [
+  { key: 'blocks', label: 'Blocks', color: '#00695c' },
+  { key: 'rooms', label: 'Rooms', color: '#3949ab' },
   { key: 'total', label: 'Total seats', color: '#1976d2' },
   { key: 'available', label: 'Available', color: '#2e7d32' },
   { key: 'occupied', label: 'Occupied', color: '#ed6c02' },
@@ -54,7 +56,7 @@ const HostelOverview: React.FC = () => {
         Hostel API.
       </Typography>
 
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' }, mb: 3 }}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)', lg: 'repeat(7, 1fr)' }, mb: 3 }}>
         {STAT_CARDS.map((card) => (
           <Card key={card.key} variant="outlined">
             <CardContent>

@@ -75,6 +75,8 @@ export interface AvailabilityItem {
 }
 
 export interface DashboardStats {
+  blocks: number
+  rooms: number
   total: number
   available: number
   occupied: number
