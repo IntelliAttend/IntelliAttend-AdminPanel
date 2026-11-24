@@ -1155,6 +1155,59 @@ const AdminAttendance: React.FC = () => {
   ])
 
 
+  // Lightweight detail builder for ANY section id — used for BOTH the locked
+  // (clicked) detail AND the temporary hover detail so both views are identical.
+  // For hover we use summaryData (already loaded for all sections) which gives
+  // present/absent/sessions counts. Roster pills are empty on hover (no extra
+  // API call) — they only populate once the section is clicked and locked,
+  // which triggers the per-session fetches already wired below.
+  const buildAdminDetailForSection = useCallback(
+    (sectionId: string): SectionOverviewDetail => {
+      const card = sections?.find((s) => s.id === sectionId)
+      const enrolledCount = card?.student_count ?? 0
+      const cardId = sectionId.trim().toLowerCase()
+      const cardName = (card?.name || '').trim().toLowerCase()
+
+      // Resolve the daily-summary row for this section (same logic as selectedSectionSummary).
+      const summaryRow = summaryData?.sections.find((s) => {
+        const sid = (s.section_id || '').trim().toLowerCase()
+        const sname = (s.section_name || '').trim().toLowerCase()
+        return sid === cardId || sname === cardId || (cardName && (sname === cardName || sid === cardName))
+      })
+
+      const sessionsCount = summaryRow?.sessions_count ?? 0
+      const hasConducted = sessionsCount > 0
+
+      const presentCount = hasConducted ? (summaryRow?.present ?? 0) : 0
+      const absentCount = hasConducted ? (summaryRow?.absent ?? 0) : 0
+      const accounted = presentCount + absentCount
+      const pct = accounted > 0 ? Math.round((presentCount / accounted) * 100) : 0
+      const studentsCount = enrolledCount > 0 ? enrolledCount : (summaryRow?.total_students ?? accounted)
+
+      return {
+        sectionLabel: card?.name ?? sectionId,
+        presentCount,
+        absentCount,
+        studentsCount,
+        sessionsCount,
+        pct,
+        // Roster pills are intentionally empty for the hover preview — they
+        // load only when the section is locked (clicked), which triggers the
+        // per-session detail fetches. The counts above are always accurate.
+        roster: { present: [], absent: [] },
+      }
+    },
+    [sections, summaryData]
+  )
+
+  // Hovered-section detail — drives the temporary preview in the detail panel
+  // while nothing is locked. Computed from already-loaded summaryData so
+  // hovering NEVER fires a new network request.
+  const adminHoveredDetail = useMemo<SectionOverviewDetail | null>(
+    () => (hoveredSectionId ? buildAdminDetailForSection(hoveredSectionId) : null),
+    [hoveredSectionId, buildAdminDetailForSection]
+  )
+
   // Props for the shared Sections Overview card (see ./SectionOverview). All
   // values are derived exactly as the card previously computed them inline.
   const adminSectionOverviewDetail = useMemo<SectionOverviewDetail | null>(() => {
@@ -1407,6 +1460,8 @@ const AdminAttendance: React.FC = () => {
         }}
         onNavigateSectionClass={(id) => navigate(`/dashboard/academic/classes/${id}`)}
         detail={adminSectionOverviewDetail}
+        hoverDetail={adminHoveredDetail}
+        enableHoverDetail
         presetLabel={presetLabel}
         sectionDateChips={sectionDateChips}
         detailLoading={summaryLoading || rosterLoading}

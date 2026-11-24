@@ -253,49 +253,6 @@ export const Sessions: React.FC = () => {
       </Box>
       </Reveal>
 
-      {/* ── Date Range Filter ─────────────────────────────────────────── */}
-      <Reveal as="div" delay={0.1} y={9}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mt: 2, mb: 0.5 }}>
-        <TextField
-          label="From Date"
-          type="date"
-          size="small"
-          value={dateFrom}
-          onChange={(e) => { setDateFrom(e.target.value); setPage(0) }}
-          InputLabelProps={{ shrink: true }}
-          sx={{ width: 160 }}
-        />
-        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>to</Typography>
-        <TextField
-          label="To Date"
-          type="date"
-          size="small"
-          value={dateTo}
-          onChange={(e) => { setDateTo(e.target.value); setPage(0) }}
-          InputLabelProps={{ shrink: true }}
-          sx={{ width: 160 }}
-        />
-        <Button
-          size="small"
-          variant="text"
-          startIcon={<Calendar size={14} />}
-          onClick={() => {
-            const d = new Date()
-            d.setMonth(d.getMonth() - 3)
-            setDateFrom(d.toISOString().slice(0, 10))
-            setDateTo(new Date().toISOString().slice(0, 10))
-            setPage(0)
-          }}
-          sx={{ borderRadius: 2, fontSize: '0.78rem', color: 'text.secondary', textTransform: 'none' }}
-        >
-          Reset (3 mo)
-        </Button>
-        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', ml: 'auto' }}>
-          {sessions?.length ?? 0} sessions in range
-        </Typography>
-      </Box>
-      </Reveal>
-
       {error && (
         <Reveal as="div" delay={0.12} y={9}>
         <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.82rem' }}>
@@ -358,6 +315,49 @@ export const Sessions: React.FC = () => {
             </Card>
           )
         })}
+      </Box>
+      </Reveal>
+
+      {/* ── Date Range Filter ─────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.22} y={9}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+        <TextField
+          label="From Date"
+          type="date"
+          size="small"
+          value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setPage(0) }}
+          InputLabelProps={{ shrink: true }}
+          sx={{ width: 160 }}
+        />
+        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>to</Typography>
+        <TextField
+          label="To Date"
+          type="date"
+          size="small"
+          value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setPage(0) }}
+          InputLabelProps={{ shrink: true }}
+          sx={{ width: 160 }}
+        />
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<Calendar size={14} />}
+          onClick={() => {
+            const d = new Date()
+            d.setMonth(d.getMonth() - 3)
+            setDateFrom(d.toISOString().slice(0, 10))
+            setDateTo(new Date().toISOString().slice(0, 10))
+            setPage(0)
+          }}
+          sx={{ borderRadius: 2, fontSize: '0.78rem', color: 'text.secondary', textTransform: 'none' }}
+        >
+          Reset (3 mo)
+        </Button>
+        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', ml: 'auto' }}>
+          {sessions?.length ?? 0} sessions in range
+        </Typography>
       </Box>
       </Reveal>
 

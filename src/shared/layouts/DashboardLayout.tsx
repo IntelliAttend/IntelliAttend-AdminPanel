@@ -177,6 +177,7 @@ const ContentLoader = () => (
 
 export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false)
   const [isNotificationFullScreen, setIsNotificationFullScreen] = useState(false)
@@ -196,7 +197,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // icon rail (3.05rem).
   const isFacultyAxis = currentAxis === 'faculty'
   const isPersistentAxis = isFacultyAxis || currentAxis === 'academic'
-  const sidebarWidth = isPersistentAxis ? '15rem' : '3.05rem'
+  const baseSidebarWidth = isPersistentAxis ? '15rem' : '3.05rem'
+  const sidebarWidth = sidebarCollapsed ? '0px' : baseSidebarWidth
   // If the server doesn't have a /permissions endpoint, admins see everything
   const isAdminRole = role === 'admin' || role === 'super_admin'
   const hasPermissions = permissions.length > 0
@@ -556,12 +558,22 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           backdropFilter: 'blur(8px)',
           borderBottom: `1px solid ${theme.palette.divider}`,
           zIndex: (t) => t.zIndex.drawer + 1,
+          transition: 'width 0.3s ease, margin-left 0.3s ease',
         }}
       >
         <Reveal as="div" delay={0.05} duration={0.45} y={-8} blur={2}>
         <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 1.5, sm: 3 } }}>
           <IconButton aria-label="Open navigation menu" color="inherit" edge="start" onClick={handleDrawerToggle}
             sx={{ mr: 1, display: { sm: 'none' }, color: 'text.primary' }}>
+            <MenuIcon size={22} />
+          </IconButton>
+          <IconButton
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            color="inherit"
+            edge="start"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' }, color: 'text.primary' }}
+          >
             <MenuIcon size={22} />
           </IconButton>
           <Typography variant="h6" noWrap component="div" sx={{ color: 'text.primary', fontWeight: 700, fontSize: { xs: '0.95rem', sm: '1.1rem' }, maxW: { xs: 160, sm: 'none' } }}>
@@ -597,7 +609,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       </AppBar>
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}
-      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 } }}>
+      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 }, transition: 'width 0.3s ease', overflow: 'hidden' }}>
         <Drawer
           variant="temporary" open={mobileOpen} onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
@@ -615,6 +627,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             profilePath={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
             avatarUrl={avatarUrl}
             persistent={isPersistentAxis}
+            hidden={sidebarCollapsed}
           />
         </Box>
       </Box>
@@ -630,6 +643,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           height: '100vh',
           overflowY: 'auto',
           overflowX: 'hidden',
+          transition: 'width 0.3s ease',
         }}
       >
         <Toolbar />
