@@ -38,7 +38,7 @@ import {
   useRecipes,
   useShortages,
 } from '../hooks/useKitchen'
-import { MEAL_TYPES } from '../types'
+import { MEAL_TYPES, mealLabel } from '../types'
 import type {
   MealPlanRecord,
   MealType,
@@ -76,8 +76,6 @@ const blankLine = (): PlanLine => ({
   servings_override: '',
   display_order: '1',
 })
-
-const titleCase = (value: string) => value.charAt(0) + value.slice(1).toLowerCase()
 
 const calculationSummary = (calculation: Record<string, unknown>) => {
   const parts = Object.entries(calculation).map(([key, value]) => {
@@ -164,6 +162,17 @@ const KitchenPlanning: React.FC = () => {
     }
   }
 
+  const planTomorrow = async () => {
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const planDate = tomorrow.toISOString().slice(0, 10)
+    await runAction(
+      '/meal-plans/generate-day',
+      `Planned all active sessions for ${planDate}`,
+      { plan_date: planDate, hostel_id: hostelId || undefined },
+    )
+  }
+
   const openCreate = () => {
     const matchingCount = countOptions.data?.find(
       (count) => count.meal_type === createForm.meal_type && (!createForm.hostel_id || count.hostel_id === createForm.hostel_id)
@@ -221,7 +230,7 @@ const KitchenPlanning: React.FC = () => {
   const planColumns: KitchenColumn<MealPlanRecord>[] = [
     { key: 'plan_date', label: 'Date' },
     { key: 'hostel', label: 'Hostel', render: (row) => hostelName(row.hostel_id) },
-    { key: 'meal_type', label: 'Meal', render: (row) => titleCase(row.meal_type) },
+    { key: 'meal_type', label: 'Meal', render: (row) => mealLabel(row.meal_type) },
     {
       key: 'expected_count',
       label: 'Expected',
@@ -338,7 +347,7 @@ const KitchenPlanning: React.FC = () => {
 
   const shortageColumns: KitchenColumn<ShortageRecord>[] = [
     { key: 'plan_date', label: 'Plan date' },
-    { key: 'meal_type', label: 'Meal', render: (row) => titleCase(row.meal_type) },
+    { key: 'meal_type', label: 'Meal', render: (row) => mealLabel(row.meal_type) },
     { key: 'status', label: 'Status', render: (row) => <StatusChip status={row.status} /> },
     { key: 'ingredient', label: 'Ingredient', render: (row) => row.ingredient_name },
     { key: 'unit', label: 'Unit', render: (row) => row.unit_code },
@@ -369,9 +378,14 @@ const KitchenPlanning: React.FC = () => {
         subtitle="Daily meal plans, ingredient requirements and shortages."
         actions={
           canManagePlans ? (
-            <Button variant="contained" onClick={openCreate}>
-              New meal plan
-            </Button>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Button variant="outlined" onClick={() => { void planTomorrow() }}>
+                Plan all sessions for tomorrow
+              </Button>
+              <Button variant="contained" onClick={openCreate}>
+                New meal plan
+              </Button>
+            </Box>
           ) : undefined
         }
       />
@@ -466,7 +480,7 @@ const KitchenPlanning: React.FC = () => {
         maxWidth="lg"
       >
         <DialogTitle>
-          Meal plan · {detail.data?.plan_date || ''} · {detail.data ? titleCase(detail.data.meal_type) : ''}
+          Meal plan · {detail.data?.plan_date || ''} · {detail.data ? mealLabel(detail.data.meal_type) : ''}
         </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           {detail.isLoading && <Typography variant="body2">Loading plan…</Typography>}
@@ -579,7 +593,7 @@ const KitchenPlanning: React.FC = () => {
               >
                 {MEAL_TYPES.map((meal) => (
                   <MenuItem key={meal} value={meal}>
-                    {titleCase(meal)}
+                    {mealLabel(meal)}
                   </MenuItem>
                 ))}
               </Select>

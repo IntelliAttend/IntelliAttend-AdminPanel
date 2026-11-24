@@ -27,14 +27,14 @@ import {
   useStock,
 } from '../hooks/useKitchen'
 import { MEAL_TYPES } from '../types'
-import type { MealType, PurchasePlanRecord, ShortageRecord, StockRecord } from '../types'
+import type {
+  KitchenDashboard as KitchenDashboardSnapshot,
+  PurchasePlanRecord,
+  ShortageRecord,
+  StockRecord,
+} from '../types'
+import { mealLabel } from '../types'
 import { apiErrorMessage } from '../utils/apiErrorMessage'
-
-const MEAL_LABELS: Record<MealType, string> = {
-  BREAKFAST: 'Breakfast',
-  LUNCH: 'Lunch',
-  DINNER: 'Dinner',
-}
 
 interface StatCardProps {
   label: string
@@ -138,6 +138,7 @@ const KitchenDashboard: React.FC = () => {
     { label: 'Shortage lines', value: dashboard.data?.shortage_lines, color: '#d32f2f' },
     { label: 'Consumed today (qty)', value: <NumberCell value={dashboard.data?.consumed_today_qty} /> },
     { label: 'Wasted today (qty)', value: <NumberCell value={dashboard.data?.wasted_today_qty} /> },
+    { label: 'Snack consumption today', value: <NumberCell value={dashboard.data?.snack_consumption_today_qty} />, color: '#00897b' },
   ]
 
   const todayMealRows = mealCounts.data?.length
@@ -149,7 +150,7 @@ const KitchenDashboard: React.FC = () => {
     return (
       <StatCard
         key={mealType}
-        label={`${MEAL_LABELS[mealType]} expected / confirmed`}
+        label={`${mealLabel(mealType)} expected / confirmed`}
         value={`${row?.expected_count ?? 0} / ${row?.confirmed_count ?? 0}`}
         loading={mealCounts.isLoading && !dashboard.data?.meal_counts_today?.length}
         error={mealCounts.error}
@@ -191,6 +192,21 @@ const KitchenDashboard: React.FC = () => {
     { key: 'ingredient_name', label: 'Ingredient' },
     { key: 'quantity', label: 'Qty', align: 'right', render: (row) => <NumberCell value={row.quantity} /> },
     { key: 'reorder_level', label: 'Reorder level', align: 'right', render: (row) => <NumberCell value={row.reorder_level} /> },
+  ]
+
+  type SnackMenuRow = NonNullable<KitchenDashboardSnapshot['todays_snack_menu']>[number]
+  type SnackRequirementRow = NonNullable<KitchenDashboardSnapshot['snack_requirements']>[number]
+  const snackMenuColumns: KitchenColumn<SnackMenuRow>[] = [
+    { key: 'meal_type', label: 'Session', render: (row) => mealLabel(row.meal_type) },
+    { key: 'snack_item', label: 'Snack item' },
+    { key: 'servings_override', label: 'Servings override', align: 'right', render: (row) => row.servings_override ?? '—' },
+  ]
+  const snackRequirementColumns: KitchenColumn<SnackRequirementRow>[] = [
+    { key: 'meal_type', label: 'Session', render: (row) => mealLabel(row.meal_type) },
+    { key: 'ingredient_name', label: 'Ingredient' },
+    { key: 'required_qty', label: 'Required', align: 'right', render: (row) => <NumberCell value={row.required_qty} /> },
+    { key: 'available_qty', label: 'Available', align: 'right', render: (row) => <NumberCell value={row.available_qty} /> },
+    { key: 'shortage_qty', label: 'Shortage', align: 'right', render: (row) => <NumberCell value={row.shortage_qty} /> },
   ]
 
   const pendingPurchases = (purchasePlans.data ?? []).filter(
@@ -288,6 +304,57 @@ const KitchenDashboard: React.FC = () => {
           onRetry={() => { void refreshAll() }}
           retrying={refreshing}
           emptyText="No ingredients are below their reorder level."
+        />
+      </DashboardSection>
+
+      <DashboardSection
+        title="Today's snack menu"
+        actionLabel="Manage snacks"
+        onAction={() => navigate('/dashboard/kitchen/snacks')}
+      >
+        <KitchenTable
+          rows={dashboard.data?.todays_snack_menu ?? []}
+          columns={snackMenuColumns}
+          rowKey={(row) => `${row.meal_type}:${row.recipe_id}`}
+          loading={dashboard.isLoading}
+          error={dashboard.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
+          emptyText="No snack menu planned for today."
+        />
+      </DashboardSection>
+
+      <DashboardSection
+        title="Tomorrow's snack menu"
+        actionLabel="Open planning"
+        onAction={() => navigate('/dashboard/kitchen/snacks')}
+      >
+        <KitchenTable
+          rows={dashboard.data?.tomorrows_snack_menu ?? []}
+          columns={snackMenuColumns}
+          rowKey={(row) => `${row.meal_type}:${row.recipe_id}`}
+          loading={dashboard.isLoading}
+          error={dashboard.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
+          emptyText="No snack menu planned for tomorrow."
+        />
+      </DashboardSection>
+
+      <DashboardSection
+        title="Snack ingredient requirements"
+        actionLabel="Open snacks"
+        onAction={() => navigate('/dashboard/kitchen/snacks')}
+      >
+        <KitchenTable
+          rows={dashboard.data?.snack_requirements ?? []}
+          columns={snackRequirementColumns}
+          rowKey={(row) => `${row.meal_type}:${row.ingredient_id}`}
+          loading={dashboard.isLoading}
+          error={dashboard.error}
+          onRetry={() => { void refreshAll() }}
+          retrying={refreshing}
+          emptyText="No snack requirements for today."
         />
       </DashboardSection>
 

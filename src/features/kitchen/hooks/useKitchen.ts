@@ -15,6 +15,7 @@ import type {
   LocationRecord,
   MealCountRecord,
   MealPlanRecord,
+  MealSessionRecord,
   MemberRecord,
   MenuRecord,
   PurchasePlanRecord,
@@ -22,6 +23,7 @@ import type {
   RecipeRecord,
   RoomOption,
   ShortageRecord,
+  SnackReportRecord,
   StockRecord,
   StockSummaryRecord,
   SupplierRecord,
@@ -92,6 +94,12 @@ export const useKitchenCapabilities = () => {
 }
 
 // ─── Lookups and masters ──────────────────────────────────────────────────────
+
+export const useMealSessions = () =>
+  useQuery<MealSessionRecord[]>({
+    queryKey: [...KITCHEN_KEY, 'masters', 'meal-sessions'],
+    queryFn: list<MealSessionRecord[]>('/meal-sessions'),
+  })
 
 export const useHostelOptions = () =>
   useQuery<HostelOption[]>({
@@ -325,6 +333,27 @@ export const useShortageReport = (dateFrom?: string, dateTo?: string) =>
   useQuery<ShortageRecord[]>({
     queryKey: [...KITCHEN_KEY, 'reports', 'shortages', dateFrom, dateTo],
     queryFn: list<ShortageRecord[]>(`/reports/shortages${withParams({ date_from: dateFrom, date_to: dateTo })}`),
+  })
+
+export interface SnackReportFilters {
+  dateFrom: string
+  dateTo: string
+  granularity?: 'daily' | 'weekly' | 'monthly'
+  session?: string
+  snackItem?: string
+}
+
+export const useSnackReport = (filters: SnackReportFilters) =>
+  useQuery<SnackReportRecord[]>({
+    queryKey: [...KITCHEN_KEY, 'reports', 'snacks', filters],
+    queryFn: list<SnackReportRecord[]>(`/reports/snacks${withParams({
+      date_from: filters.dateFrom,
+      date_to: filters.dateTo,
+      granularity: filters.granularity,
+      session: filters.session,
+      snack_item: filters.snackItem,
+    })}`),
+    enabled: Boolean(filters.dateFrom && filters.dateTo),
   })
 
 export const useAuditEvents = (limit = 100) =>

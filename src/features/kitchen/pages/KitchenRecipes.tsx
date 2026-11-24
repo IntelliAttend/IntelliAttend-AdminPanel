@@ -50,6 +50,7 @@ type CreateForm = {
   code: string
   description: string
   category: string
+  instructions: string
   base_servings: string
   effective_from: string
   is_active: boolean
@@ -60,6 +61,7 @@ type EditForm = {
   code: string
   description: string
   category: string
+  instructions: string
   base_servings: string
   is_active: boolean
 }
@@ -105,6 +107,7 @@ const KitchenRecipes: React.FC = () => {
     code: '',
     description: '',
     category: 'MAIN',
+    instructions: '',
     base_servings: '',
     effective_from: '',
     is_active: true,
@@ -117,6 +120,7 @@ const KitchenRecipes: React.FC = () => {
     code: '',
     description: '',
     category: '',
+    instructions: '',
     base_servings: '',
     is_active: true,
   })
@@ -159,6 +163,7 @@ const KitchenRecipes: React.FC = () => {
       code: '',
       description: '',
       category: 'MAIN',
+      instructions: '',
       base_servings: '',
       effective_from: '',
       is_active: true,
@@ -175,6 +180,7 @@ const KitchenRecipes: React.FC = () => {
       code: recipe.code,
       description: recipe.description || '',
       category: recipe.category || '',
+      instructions: recipe.instructions || '',
       base_servings: String(recipe.base_servings),
       is_active: recipe.is_active,
     })
@@ -202,6 +208,7 @@ const KitchenRecipes: React.FC = () => {
         code: createForm.code,
         description: createForm.description || undefined,
         category: createForm.category || 'MAIN',
+        instructions: createForm.instructions || null,
         base_servings: Number(createForm.base_servings),
         is_active: createForm.is_active,
         effective_from: createForm.effective_from || undefined,
@@ -229,6 +236,7 @@ const KitchenRecipes: React.FC = () => {
         code: editForm.code,
         description: editForm.description || null,
         category: editForm.category || null,
+        instructions: editForm.instructions || null,
         base_servings: Number(editForm.base_servings),
         is_active: editForm.is_active,
       })
@@ -430,9 +438,17 @@ const KitchenRecipes: React.FC = () => {
             />
             <TextField
               size="small"
-              label="Category"
+              label="Category (use SNACK for snacks)"
               value={createForm.category}
               onChange={(event) => setCreateField('category', event.target.value)}
+            />
+            <TextField
+              size="small"
+              multiline
+              minRows={2}
+              label="Preparation instructions"
+              value={createForm.instructions}
+              onChange={(event) => setCreateField('instructions', event.target.value)}
             />
             <TextField
               size="small"
@@ -508,9 +524,17 @@ const KitchenRecipes: React.FC = () => {
             />
             <TextField
               size="small"
-              label="Category"
+              label="Category (use SNACK for snacks)"
               value={editForm.category}
               onChange={(event) => setEditField('category', event.target.value)}
+            />
+            <TextField
+              size="small"
+              multiline
+              minRows={2}
+              label="Preparation instructions"
+              value={editForm.instructions}
+              onChange={(event) => setEditField('instructions', event.target.value)}
             />
             <TextField
               size="small"

@@ -41,6 +41,7 @@ type Snack = { message: string; severity: 'success' | 'error' }
 type IssueForm = {
   hostel_id: string
   issue_date: string
+  meal_type: string
   from_location_id: string
   to_location_id: string
   notes: string
@@ -108,6 +109,7 @@ const KitchenOperations: FC = () => {
   const [issueForm, setIssueForm] = useState<IssueForm>({
     hostel_id: '',
     issue_date: todayIso(),
+    meal_type: 'BREAKFAST',
     from_location_id: '',
     to_location_id: '',
     notes: '',
@@ -177,6 +179,7 @@ const KitchenOperations: FC = () => {
     setIssueForm({
       hostel_id: defaultHostel,
       issue_date: todayIso(),
+      meal_type: 'BREAKFAST',
       from_location_id: storeLocation?.id || locations.data?.[0]?.id || '',
       to_location_id: kitchenLocation?.id || locations.data?.[0]?.id || '',
       notes: '',
@@ -215,6 +218,7 @@ const KitchenOperations: FC = () => {
       () => write('post', '/issues', {
         hostel_id: issueForm.hostel_id,
         issue_date: issueForm.issue_date,
+        meal_type: issueForm.meal_type || undefined,
         from_location_id: issueForm.from_location_id,
         to_location_id: issueForm.to_location_id,
         notes: optional(issueForm.notes),
@@ -336,6 +340,7 @@ const KitchenOperations: FC = () => {
 
   const issueColumns: KitchenColumn<IssueRecord>[] = [
     { key: 'issue_date', label: 'Date' },
+    { key: 'meal_type', label: 'Session', render: (row) => (row.meal_type ? labelOf(row.meal_type) : '—') },
     { key: 'hostel', label: 'Hostel', render: (row) => hostelName(row.hostel_id) },
     { key: 'from_location', label: 'From', render: (row) => locationName(row.from_location_id) },
     { key: 'to_location', label: 'To', render: (row) => locationName(row.to_location_id) },
@@ -515,6 +520,16 @@ const KitchenOperations: FC = () => {
               onChange={(event) => setIssueForm((current) => ({ ...current, issue_date: event.target.value }))}
               InputLabelProps={{ shrink: true }}
             />
+            <TextField
+              select
+              size="small"
+              label="Meal / snack session"
+              value={issueForm.meal_type}
+              onChange={(event) => setIssueForm((current) => ({ ...current, meal_type: event.target.value }))}
+              sx={{ minWidth: 200 }}
+            >
+              {mealOptions.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+            </TextField>
             <TextField
               select
               size="small"

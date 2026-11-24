@@ -83,6 +83,7 @@ import KitchenStock from '@features/kitchen/pages/KitchenStock'
 import KitchenPurchases from '@features/kitchen/pages/KitchenPurchases'
 import KitchenOperations from '@features/kitchen/pages/KitchenOperations'
 import KitchenReports from '@features/kitchen/pages/KitchenReports'
+import KitchenSnacks from '@features/kitchen/pages/KitchenSnacks'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -514,6 +515,7 @@ function App() {
                 <Route path="purchases" element={<KitchenPurchases />} />
                 <Route path="operations" element={<KitchenOperations />} />
                 <Route path="reports" element={<KitchenReports />} />
+                <Route path="snacks" element={<KitchenSnacks />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}

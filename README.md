@@ -1,7 +1,8 @@
 # IntelliAttend Admin Panel
 
 React + TypeScript + Vite + MUI admin panel. The Hostel Kitchen Management
-screens are under `/dashboard/kitchen`.
+screens are under `/dashboard/kitchen`, including Snacks Management at
+`/dashboard/kitchen/snacks`.
 
 ## Local development
 

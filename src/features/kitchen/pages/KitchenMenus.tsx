@@ -31,11 +31,9 @@ import {
   useMenus,
   useRecipes,
 } from '../hooks/useKitchen'
-import { DAYS_OF_WEEK, MEAL_TYPES } from '../types'
+import { DAYS_OF_WEEK, MEAL_TYPES, mealLabel } from '../types'
 import type { MenuItemRecord, MenuRecord } from '../types'
 import { apiErrorMessage } from '../utils/apiErrorMessage'
-
-const titleCase = (value: string) => value.charAt(0) + value.slice(1).toLowerCase()
 
 interface Snack {
   message: string
@@ -73,11 +71,21 @@ const KitchenMenus: React.FC = () => {
     },
     {
       name: 'meal_type',
-      label: 'Meal type',
+      label: 'Meal / snack session',
       type: 'select',
-      options: MEAL_TYPES.map((meal) => ({ value: meal, label: titleCase(meal) })),
+      options: MEAL_TYPES.map((meal) => ({ value: meal, label: mealLabel(meal) })),
       required: true,
     },
+    {
+      name: 'schedule_type',
+      label: 'Schedule',
+      type: 'select',
+      options: [
+        { value: 'WEEKLY', label: 'Weekly template' },
+        { value: 'DATED', label: 'Specific date' },
+      ],
+    },
+    { name: 'menu_date', label: 'Menu date (dated menus)', type: 'date' },
     { name: 'notes', label: 'Notes' },
     { name: 'is_active', label: 'Active', type: 'checkbox' },
   ]
@@ -97,7 +105,9 @@ const KitchenMenus: React.FC = () => {
       label: 'Day',
       render: (row) => DAYS_OF_WEEK[row.day_of_week] ?? String(row.day_of_week),
     },
-    { key: 'meal_type', label: 'Meal', render: (row) => titleCase(row.meal_type) },
+    { key: 'meal_type', label: 'Session', render: (row) => mealLabel(row.meal_type) },
+    { key: 'schedule_type', label: 'Schedule', render: (row) => row.schedule_type },
+    { key: 'menu_date', label: 'Date', render: (row) => row.menu_date || '—' },
     {
       key: 'item_count',
       label: 'Items',
@@ -225,7 +235,7 @@ const KitchenMenus: React.FC = () => {
         columns={menuColumns}
         fields={menuFields}
         path="/menus"
-        defaults={{ is_active: true }}
+        defaults={{ is_active: true, schedule_type: 'WEEKLY', day_of_week: 0 }}
         canWrite={canManageMenus}
         canEdit={canManageMenus}
         canDelete={canManageMenus}
@@ -245,7 +255,7 @@ const KitchenMenus: React.FC = () => {
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <Typography variant="body2" color="text.secondary">
             {activeMenu
-              ? `${hostelName(activeMenu.hostel_id)} · ${DAYS_OF_WEEK[activeMenu.day_of_week] ?? activeMenu.day_of_week} · ${titleCase(activeMenu.meal_type)}`
+              ? `${hostelName(activeMenu.hostel_id)} · ${DAYS_OF_WEEK[activeMenu.day_of_week] ?? activeMenu.day_of_week} · ${mealLabel(activeMenu.meal_type)}`
               : ''}
           </Typography>
 

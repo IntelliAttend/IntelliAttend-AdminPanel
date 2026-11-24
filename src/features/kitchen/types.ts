@@ -1,5 +1,64 @@
-export const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER'] as const
+export const MEAL_TYPES = [
+  'BREAKFAST',
+  'MORNING_SNACK',
+  'LUNCH',
+  'EVENING_SNACK',
+  'DINNER',
+  'SPECIAL_SNACK',
+] as const
 export type MealType = (typeof MEAL_TYPES)[number]
+
+export const SNACK_SESSION_TYPES = [
+  'MORNING_SNACK',
+  'EVENING_SNACK',
+  'SPECIAL_SNACK',
+] as const
+export type SnackSessionType = (typeof SNACK_SESSION_TYPES)[number]
+
+export const MEAL_LABELS: Record<MealType, string> = {
+  BREAKFAST: 'Breakfast',
+  MORNING_SNACK: 'Morning Snacks',
+  LUNCH: 'Lunch',
+  EVENING_SNACK: 'Evening Snacks',
+  DINNER: 'Dinner',
+  SPECIAL_SNACK: 'Special Snacks',
+}
+
+export const mealLabel = (value: string): string =>
+  MEAL_LABELS[value as MealType] ?? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+
+export interface MealSessionRecord {
+  id: string
+  code: MealType
+  label: string
+  sort_order: number
+  is_snack: boolean
+  allow_multiple_items: boolean
+  is_active: boolean
+}
+
+export interface SnackReportRecord {
+  period: string
+  meal_type: SnackSessionType
+  snack_item: string
+  ingredient_id: string
+  ingredient_name: string
+  unit_code: string
+  expected_count: number
+  confirmed_count: number
+  required_qty: number
+  shortage_qty: number
+  consumed_qty: number
+  wastage_qty: number
+  estimated_cost: number
+  plan_status: string
+}
+
+export interface DayPlanResult {
+  plan_date: string
+  hostel_id: string
+  plans: MealPlanRecord[]
+}
 
 export const MEMBER_TYPES = ['STUDENT', 'STAFF', 'GUEST'] as const
 export type MemberType = (typeof MEMBER_TYPES)[number]
@@ -119,8 +178,11 @@ export interface MemberRecord {
   joined_on: string
   left_on?: string | null
   breakfast_enabled: boolean
+  morning_snack_enabled: boolean
   lunch_enabled: boolean
+  evening_snack_enabled: boolean
   dinner_enabled: boolean
+  special_snack_enabled: boolean
   is_active: boolean
   notes?: string | null
 }
@@ -150,6 +212,8 @@ export interface MenuRecord {
   name: string
   day_of_week: number
   meal_type: MealType
+  schedule_type: 'WEEKLY' | 'DATED'
+  menu_date?: string | null
   notes?: string | null
   is_active: boolean
   items: MenuItemRecord[]
@@ -181,6 +245,7 @@ export interface RecipeRecord {
   code: string
   description?: string | null
   category?: string | null
+  instructions?: string | null
   base_servings: number
   is_active: boolean
   current_version?: RecipeVersionRecord | null
@@ -343,6 +408,7 @@ export interface IssueRecord {
   id: string
   hostel_id: string
   issue_date: string
+  meal_type?: MealType | null
   from_location_id: string
   to_location_id: string
   status: 'DRAFT' | 'POSTED'
@@ -406,6 +472,24 @@ export interface KitchenDashboard {
   shortage_lines: number
   consumed_today_qty: number
   wasted_today_qty: number
+  snack_sessions?: Array<{
+    meal_type: SnackSessionType
+    expected_count: number
+    confirmed_count: number
+    plan_status: string | null
+  }>
+  todays_snack_menu?: Array<{ meal_type: SnackSessionType; recipe_id: string; snack_item: string; servings_override: number | null }>
+  tomorrows_snack_menu?: Array<{ meal_type: SnackSessionType; recipe_id: string; snack_item: string; servings_override: number | null }>
+  snack_requirements?: Array<{
+    meal_type: SnackSessionType
+    ingredient_id: string
+    ingredient_name: string
+    unit_code: string
+    required_qty: number
+    available_qty: number
+    shortage_qty: number
+  }>
+  snack_consumption_today_qty?: number
 }
 
 export interface ConsumptionReportRecord {

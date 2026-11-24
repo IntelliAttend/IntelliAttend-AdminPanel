@@ -31,7 +31,7 @@ import {
   useMembers,
   useRoomOptions,
 } from '../hooks/useKitchen'
-import { MEAL_TYPES, MEMBER_TYPES } from '../types'
+import { MEAL_TYPES, MEMBER_TYPES, mealLabel } from '../types'
 import type { MealCountRecord, MealType, MemberRecord } from '../types'
 import { apiErrorMessage } from '../utils/apiErrorMessage'
 
@@ -125,8 +125,11 @@ const KitchenMembers: React.FC = () => {
     { name: 'joined_on', label: 'Joined on', type: 'date', required: true },
     { name: 'left_on', label: 'Left on', type: 'date' },
     { name: 'breakfast_enabled', label: 'Breakfast enabled', type: 'checkbox' },
+    { name: 'morning_snack_enabled', label: 'Morning snacks enabled', type: 'checkbox' },
     { name: 'lunch_enabled', label: 'Lunch enabled', type: 'checkbox' },
+    { name: 'evening_snack_enabled', label: 'Evening snacks enabled', type: 'checkbox' },
     { name: 'dinner_enabled', label: 'Dinner enabled', type: 'checkbox' },
+    { name: 'special_snack_enabled', label: 'Special snacks enabled', type: 'checkbox' },
     { name: 'is_active', label: 'Active', type: 'checkbox' },
     { name: 'notes', label: 'Notes' },
   ]
@@ -135,8 +138,11 @@ const KitchenMembers: React.FC = () => {
     member_type: 'STUDENT',
     joined_on: todayIso(),
     breakfast_enabled: true,
+    morning_snack_enabled: true,
     lunch_enabled: true,
+    evening_snack_enabled: true,
     dinner_enabled: true,
+    special_snack_enabled: true,
     is_active: true,
   }
   const memberColumns: KitchenColumn<MemberRecord>[] = [
@@ -157,8 +163,11 @@ const KitchenMembers: React.FC = () => {
     { key: 'room_number', label: 'Room', render: (row) => row.room_number || '—' },
     { key: 'joined_on', label: 'Joined' },
     { key: 'breakfast_enabled', label: 'Breakfast', render: (row) => flagChip('B', row.breakfast_enabled) },
+    { key: 'morning_snack_enabled', label: 'Morning snacks', render: (row) => flagChip('MS', row.morning_snack_enabled) },
     { key: 'lunch_enabled', label: 'Lunch', render: (row) => flagChip('L', row.lunch_enabled) },
+    { key: 'evening_snack_enabled', label: 'Evening snacks', render: (row) => flagChip('ES', row.evening_snack_enabled) },
     { key: 'dinner_enabled', label: 'Dinner', render: (row) => flagChip('D', row.dinner_enabled) },
+    { key: 'special_snack_enabled', label: 'Special snacks', render: (row) => flagChip('SS', row.special_snack_enabled) },
     { key: 'is_active', label: 'Status', render: (row) => <StatusChip status={row.is_active ? 'ACTIVE' : 'INACTIVE'} /> },
   ]
 
@@ -177,7 +186,7 @@ const KitchenMembers: React.FC = () => {
 
   const mealCountColumns: KitchenColumn<MealCountRecord>[] = [
     { key: 'count_date', label: 'Date' },
-    { key: 'meal_type', label: 'Meal', render: (row) => <Chip size="small" variant="outlined" label={row.meal_type} /> },
+    { key: 'meal_type', label: 'Session', render: (row) => <Chip size="small" variant="outlined" label={mealLabel(row.meal_type)} /> },
     { key: 'expected_count', label: 'Expected', align: 'right', render: (row) => <NumberCell value={row.expected_count} /> },
     { key: 'confirmed_count', label: 'Confirmed', align: 'right', render: (row) => <NumberCell value={row.confirmed_count} /> },
     { key: 'status', label: 'Status', render: (row) => <StatusChip status={row.status} /> },
@@ -480,7 +489,7 @@ const KitchenMembers: React.FC = () => {
             onChange={(event) => setCountForm({ ...countForm, meal_type: event.target.value as MealType })}
           >
             {MEAL_TYPES.map((mealType) => (
-              <MenuItem key={mealType} value={mealType}>{mealType}</MenuItem>
+              <MenuItem key={mealType} value={mealType}>{mealLabel(mealType)}</MenuItem>
             ))}
           </TextField>
           <TextField

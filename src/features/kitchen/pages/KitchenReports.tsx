@@ -14,6 +14,7 @@ import {
   useConsumptionReport,
   useKitchenCapabilities,
   useShortageReport,
+  useSnackReport,
   useStockSummary,
   useWastageReport,
 } from '../hooks/useKitchen'
@@ -21,9 +22,11 @@ import type {
   AuditEventRecord,
   ConsumptionReportRecord,
   ShortageRecord,
+  SnackReportRecord,
   StockSummaryRecord,
   WastageReportRecord,
 } from '../types'
+import { mealLabel } from '../types'
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const labelOf = (value: string) =>
@@ -62,6 +65,7 @@ const KitchenReports: FC = () => {
   const wastage = useWastageReport(dateFrom, dateTo, canViewReports)
   const stock = useStockSummary()
   const shortages = useShortageReport(dateFrom, dateTo)
+  const snacks = useSnackReport({ dateFrom, dateTo })
   const audit = useAuditEvents(200)
 
   const consumptionData = consumption.data || []
@@ -102,6 +106,21 @@ const KitchenReports: FC = () => {
     ShortageQty: row.shortage_qty,
     Status: row.status,
   }))
+  const snackData = snacks.data || []
+  const snackRows: Record<string, unknown>[] = snackData.map((row) => ({
+    Period: row.period,
+    Session: mealLabel(row.meal_type),
+    SnackItem: row.snack_item,
+    Ingredient: row.ingredient_name,
+    Unit: row.unit_code,
+    ExpectedCount: row.expected_count,
+    ServedCount: row.confirmed_count,
+    RequiredQty: row.required_qty,
+    ShortageQty: row.shortage_qty,
+    ConsumedQty: row.consumed_qty,
+    WastageQty: row.wastage_qty,
+    EstimatedCost: row.estimated_cost,
+  }))
   const auditRows: Record<string, unknown>[] = auditData.map((row) => ({
     CreatedAt: row.created_at,
     Action: row.action,
@@ -114,7 +133,7 @@ const KitchenReports: FC = () => {
 
   const consumptionColumns: KitchenColumn<ConsumptionReportRecord>[] = [
     { key: 'date', label: 'Date' },
-    { key: 'meal_type', label: 'Meal', render: (row) => labelOf(row.meal_type) },
+    { key: 'meal_type', label: 'Meal', render: (row) => mealLabel(row.meal_type) },
     { key: 'ingredient_name', label: 'Ingredient' },
     { key: 'unit_code', label: 'Unit' },
     { key: 'quantity', label: 'Quantity', align: 'right', render: (row) => <NumberCell value={row.quantity} /> },
@@ -122,7 +141,7 @@ const KitchenReports: FC = () => {
 
   const wastageColumns: KitchenColumn<WastageReportRecord>[] = [
     { key: 'date', label: 'Date' },
-    { key: 'meal_type', label: 'Meal', render: (row) => labelOf(row.meal_type) },
+    { key: 'meal_type', label: 'Meal', render: (row) => mealLabel(row.meal_type) },
     { key: 'reason', label: 'Reason', render: (row) => labelOf(row.reason) },
     { key: 'ingredient_name', label: 'Ingredient' },
     { key: 'unit_code', label: 'Unit' },
@@ -153,13 +172,27 @@ const KitchenReports: FC = () => {
 
   const shortageColumns: KitchenColumn<ShortageRecord>[] = [
     { key: 'plan_date', label: 'Plan date' },
-    { key: 'meal_type', label: 'Meal', render: (row) => labelOf(row.meal_type) },
+    { key: 'meal_type', label: 'Meal', render: (row) => mealLabel(row.meal_type) },
     { key: 'ingredient_name', label: 'Ingredient' },
     { key: 'unit_code', label: 'Unit' },
     { key: 'required_qty', label: 'Required', align: 'right', render: (row) => <NumberCell value={row.required_qty} /> },
     { key: 'available_qty', label: 'Available', align: 'right', render: (row) => <NumberCell value={row.available_qty} /> },
     { key: 'shortage_qty', label: 'Shortage', align: 'right', render: (row) => <NumberCell value={row.shortage_qty} /> },
     { key: 'status', label: 'Status', render: (row) => <StatusChip status={row.status} /> },
+  ]
+
+  const snackColumns: KitchenColumn<SnackReportRecord>[] = [
+    { key: 'period', label: 'Period' },
+    { key: 'meal_type', label: 'Session', render: (row) => mealLabel(row.meal_type) },
+    { key: 'snack_item', label: 'Snack item' },
+    { key: 'ingredient_name', label: 'Ingredient' },
+    { key: 'expected_count', label: 'Expected', align: 'right' },
+    { key: 'confirmed_count', label: 'Served', align: 'right' },
+    { key: 'required_qty', label: 'Required', align: 'right', render: (row) => <NumberCell value={row.required_qty} /> },
+    { key: 'shortage_qty', label: 'Shortage', align: 'right', render: (row) => <NumberCell value={row.shortage_qty} /> },
+    { key: 'consumed_qty', label: 'Consumed', align: 'right', render: (row) => <NumberCell value={row.consumed_qty} /> },
+    { key: 'wastage_qty', label: 'Waste', align: 'right', render: (row) => <NumberCell value={row.wastage_qty} /> },
+    { key: 'estimated_cost', label: 'Cost', align: 'right', render: (row) => <NumberCell value={row.estimated_cost} /> },
   ]
 
   const auditColumns: KitchenColumn<AuditEventRecord>[] = [
@@ -222,6 +255,7 @@ const KitchenReports: FC = () => {
             <Tab label="Wastage" />
             <Tab label="Stock summary" />
             <Tab label="Shortages" />
+            <Tab label="Snacks" />
             {canViewAudit && <Tab label="Audit trail" />}
           </Tabs>
           {!canViewAudit && (
@@ -311,7 +345,29 @@ const KitchenReports: FC = () => {
             </>
           )}
 
-          {tab === 4 && canViewAudit && (
+          {tab === 4 && (
+            <>
+              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+                <MetricCard label="Snack report lines" value={snackData.length} />
+                <MetricCard label="Total required" value={sum(snackData.map((row) => row.required_qty))} />
+                <MetricCard label="Total consumed" value={sum(snackData.map((row) => row.consumed_qty))} />
+                <MetricCard label="Total wastage" value={sum(snackData.map((row) => row.wastage_qty))} />
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+                {exportButton(`kitchen-snacks-${dateFrom}-to-${dateTo}.csv`, snackRows)}
+              </Box>
+              <KitchenTable
+                rows={snackData}
+                columns={snackColumns}
+                rowKey={(row) => `${row.period}-${row.meal_type}-${row.snack_item}-${row.ingredient_id}`}
+                loading={snacks.isLoading}
+                error={snacks.error}
+                emptyText="No snack requirements or consumption in this date range."
+              />
+            </>
+          )}
+
+          {tab === 5 && canViewAudit && (
             <>
               <Alert severity="info" sx={{ mb: 2 }}>
                 Showing the latest {auditData.length} audit events.

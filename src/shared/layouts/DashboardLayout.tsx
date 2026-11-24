@@ -62,6 +62,7 @@ import {
   Package,
   ShoppingCart,
   TrendingUp,
+  Coffee,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -121,6 +122,7 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Hostel kitchen, food inventory & consumption ---
   { text: 'Kitchen Overview',   icon: <LayoutDashboard size={20} />,   path: '/dashboard/kitchen',                                allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.view'] },
+  { text: 'Snacks',             icon: <Coffee size={20} />,             path: '/dashboard/kitchen/snacks',                         allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.view', 'kitchen.menu.manage', 'kitchen.recipe.manage'] },
   { text: 'Kitchen Masters',    icon: <ClipboardList size={20} />,      path: '/dashboard/kitchen/masters',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.ingredient.manage'] },
   { text: 'Members & Counts',   icon: <Users size={20} />,              path: '/dashboard/kitchen/members',                        allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.member.manage', 'kitchen.view'] },
   { text: 'Menus',              icon: <BookOpen size={20} />,           path: '/dashboard/kitchen/menus',                          allowedAxes: ['kitchen', 'hostel', 'academic'], requiredCapabilitiesAny: ['kitchen.menu.manage', 'kitchen.view'] },
