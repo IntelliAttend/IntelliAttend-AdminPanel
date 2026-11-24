@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
+  Alert, Box, Button, Card, CardContent, Chip, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
   MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
@@ -21,6 +21,8 @@ import {
   useTenantLifecycle, useTransition, useUpdatePlatformProfile,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
+import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
+import OrgStructureScreen from './OrgStructureScreen'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -61,12 +63,16 @@ function detailText(detail: any): string {
   }).join(' · ') || '—'
 }
 
-function PanelState({ loading, error, empty, onRetry, children }: {
+function PanelState({ loading, error, empty, onRetry, children, emptyTitle, emptyMessage }: {
   loading?: boolean; error?: any; empty?: boolean; onRetry?: () => void; children: React.ReactNode
+  emptyTitle?: string; emptyMessage?: string
 }) {
-  if (loading) return <Box p={3}><CircularProgress size={22} /></Box>
-  if (error) return <Alert severity="error" action={onRetry ? <Button color="inherit" size="small" onClick={onRetry}>Retry</Button> : undefined}>Could not load this section.</Alert>
-  if (empty) return <Alert severity="info">Nothing to show here yet.</Alert>
+  if (loading) return <LoadingRows rows={4} columns={4} />
+  if (error) return <ErrorState message="Could not load this section from the server." onRetry={onRetry} />
+  if (empty) return <EmptyState
+    title={emptyTitle ?? 'Nothing here yet'}
+    message={emptyMessage ?? 'Data will appear here once the institution is configured.'}
+  />
   return <>{children}</>
 }
 
@@ -95,6 +101,7 @@ function Field({ label, value, onChange, type = 'text', select, options }: {
 
 export default function PlatformConsole() {
   const [tab, setTab] = useState(0)
+  const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable')
   const [selected, setSelected] = useState('')
   const [detailTab, setDetailTab] = useState(0)
   const [query, setQuery] = useState('')
@@ -208,43 +215,100 @@ export default function PlatformConsole() {
         .filter(([cap]) => !capabilitySearch || `${persona} ${cap}`.toLowerCase().includes(capabilitySearch.toLowerCase()))
         .map(([cap, allowed]) => ({ persona, cap, allowed })))
 
-  if (busyAny) return <Box p={3}><CircularProgress size={24} /></Box>
+  if (busyAny) return <InlineLoader label="Loading platform console…" />
+
+  const sections = [
+    { label: 'Overview', icon: '◫', note: 'Fleet health' },
+    { label: 'Tenants', icon: '▤', note: 'Institutions' },
+    { label: 'Plans & Billing', icon: '◈', note: 'Entitlements' },
+    { label: 'Security & Access', icon: '◇', note: 'Capabilities' },
+    { label: 'Network & Domains', icon: '◎', note: 'Hostnames' },
+    { label: 'Operations', icon: '⌁', note: 'Fleet & audit' },
+    { label: 'Organization', icon: '⑂', note: 'Authority' },
+  ]
 
   return (
-    <Box p={3} sx={{ maxWidth: 1300 }}>
-      <Typography variant="h5" fontWeight={700} gutterBottom>Platform Console</Typography>
-      <Typography variant="body2" color="text.secondary" gutterBottom>
-        Control plane for tenants, subscriptions, access, domains and platform health.
-      </Typography>
+    <Box sx={{ maxWidth: 1500, p: { xs: 2, md: 3 } }}>
+      <PageHeader
+        breadcrumb="PLATFORM / CONTROL PLANE"
+        title="Platform Console"
+        subtitle="Configure tenants, entitlements, authority and platform health from one control plane."
+        actions={
+          <TextField
+            select size="small" value={density} onChange={(e) => setDensity(e.target.value as any)}
+            sx={{ width: 140 }}
+          >
+            <MenuItem value="comfortable">Comfortable</MenuItem>
+            <MenuItem value="compact">Compact</MenuItem>
+          </TextField>
+        }
+      />
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }} variant="scrollable">
-        <Tab label="Overview" /><Tab label="Tenants" /><Tab label="Plans & Billing" />
-        <Tab label="Security & Access" /><Tab label="Network & Domains" /><Tab label="Operations" />
-      </Tabs>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '210px minmax(0,1fr)' }, gap: 2.5 }}>
+        <Box
+          component="nav"
+          aria-label="Platform sections"
+          sx={{
+            position: { md: 'sticky' }, top: { md: 16 }, alignSelf: 'start',
+            border: '1px solid', borderColor: 'divider', borderRadius: 2,
+            bgcolor: 'background.paper', p: 1,
+          }}
+        >
+          <Stack spacing={0.5}>
+            {sections.map((s, i) => (
+              <Button
+                key={s.label}
+                fullWidth
+                onClick={() => setTab(i)}
+                aria-current={tab === i ? 'page' : undefined}
+                sx={{
+                  justifyContent: 'flex-start', gap: 1.25, px: 1.25, py: 1,
+                  borderRadius: 1.5, textTransform: 'none',
+                  bgcolor: tab === i ? 'action.selected' : 'transparent',
+                  borderLeft: '3px solid',
+                  borderColor: tab === i ? 'primary.main' : 'transparent',
+                  color: tab === i ? 'primary.main' : 'text.primary',
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
+              >
+                <Box sx={{ width: 18, textAlign: 'center', fontSize: 15 }}>{s.icon}</Box>
+                <Box sx={{ textAlign: 'left', minWidth: 0 }}>
+                  <Typography variant="body2" fontWeight={tab === i ? 700 : 500} noWrap>{s.label}</Typography>
+                  <Typography variant="caption" color="text.secondary" noWrap>{s.note}</Typography>
+                </Box>
+              </Button>
+            ))}
+          </Stack>
+        </Box>
+
+        <Box sx={{ minWidth: 0 }}>
 
       {/* 1. OVERVIEW */}
       {tab === 0 && (
         <PanelState loading={dashboard.isLoading} error={dashboard.error} onRetry={() => dashboard.refetch()}>
-          <Stack spacing={3}>
-            <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
+          <Stack spacing={2.5}>
+            <Stack direction="row" flexWrap="wrap" useFlexGap gap={1.5}>
               {[
-                ['Active tenants', d.live_tenants], ['Suspended', d.suspended], ['Archived', d.archived],
-                ['Shipping modules', d.modules_shipping], ['Users', d.users_total],
-                ['Boards online', `${d.boards_online ?? 0} / ${d.boards_total ?? 0}`],
-                ['Sessions today', d.sessions_today],
-              ].map(([label, value]) => (
-                <Card key={String(label)} sx={{ minWidth: 160, flex: 1, cursor: 'pointer' }} onClick={() => setTab(1)}>
-                  <CardContent>
-                    <Typography variant="overline" color="text.secondary">{label}</Typography>
-                    <Typography variant="h4">{value ?? 0}</Typography>
-                  </CardContent>
-                </Card>
+                ['Active tenants', d.live_tenants, 'good'], ['Suspended', d.suspended, 'warn'],
+                ['Archived', d.archived, 'neutral'], ['Shipping modules', d.modules_shipping, 'neutral'],
+                ['Users', d.users_total, 'neutral'],
+                ['Boards online', `${d.boards_online ?? 0} / ${d.boards_total ?? 0}`, (d.boards_online ?? 0) > 0 ? 'good' : 'warn'],
+                ['Sessions today', d.sessions_today, 'neutral'],
+              ].map(([label, value, tone]) => (
+                <StatCard
+                  key={String(label)}
+                  label={String(label)}
+                  value={value as any}
+                  tone={tone as any}
+                  onClick={() => setTab(1)}
+                />
               ))}
             </Stack>
-            <Stack direction="row" spacing={2}>
-              <Card sx={{ flex: 1 }}><CardContent>
-                <Typography variant="h6" gutterBottom>Needs attention</Typography>
-                {list(d.attention).length === 0 && <Alert severity="success">Everything looks normal.</Alert>}
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+              <Panel title="Needs attention" subtitle="Items that require an operator decision" sx={{ flex: 1 }}>
+                {(list(d.attention).length === 0 && list(d.expiring).length === 0) && (
+                  <EmptyState title="All clear" message="No exceptions need attention right now." icon="✓" />
+                )}
                 {list(d.attention).map((a: any, i: number) => (
                   <Alert key={i} severity={a.kind === 'fleet' ? 'warning' : 'info'} sx={{ mb: 1 }}
                     action={<Button size="small" color="inherit" onClick={() => setTab(a.kind === 'fleet' ? 5 : 1)}>Open</Button>}>
@@ -254,19 +318,25 @@ export default function PlatformConsole() {
                 {list(d.expiring).map((x: any, i: number) => (
                   <Alert key={`e${i}`} severity="warning">Module {human(x.module ?? x.code)} expires {when(x.expires_at)}.</Alert>
                 ))}
-              </CardContent></Card>
-              <Card sx={{ flex: 1 }}><CardContent>
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography variant="h6">Recent platform activity</Typography>
-                  <Tooltip title="Refresh"><IconButton size="small" onClick={() => dashboard.refetch()}><span>↻</span></IconButton></Tooltip>
-                </Stack>
-                {list(d.recent_activity).length === 0 && <Typography variant="body2">No activity yet.</Typography>}
-                {list(d.recent_activity).slice(0, 8).map((a: any, i: number) => (
-                  <Typography key={i} variant="body2">
-                    • {human(a.action)} · {a.tenant ?? a.institution_id ?? 'platform'} · {a.actor ?? ''} · {when(a.at ?? a.created_at)}
-                  </Typography>
+              </Panel>
+              <Panel
+                title="Recent platform activity"
+                subtitle="Most recent audited operator actions"
+                sx={{ flex: 1 }}
+                actions={<Tooltip title="Refresh"><IconButton size="small" onClick={() => dashboard.refetch()}><span>↻</span></IconButton></Tooltip>}
+              >
+                {list(d.recent_activity).length === 0 ? (
+                  <EmptyState title="No activity yet" message="Operator actions will appear here as they happen." icon="◷" />
+                ) : list(d.recent_activity).slice(0, 8).map((a: any, i: number) => (
+                  <Stack key={i} direction="row" spacing={1} alignItems="baseline" sx={{ py: 0.35 }}>
+                    <StatusChip status={a.action?.replace(/_/g, ' ')} />
+                    <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
+                      {a.tenant ?? a.institution_id ?? 'platform'} · {a.actor ?? ''}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>{when(a.at ?? a.created_at)}</Typography>
+                  </Stack>
                 ))}
-              </CardContent></Card>
+              </Panel>
             </Stack>
           </Stack>
         </PanelState>
@@ -286,7 +356,7 @@ export default function PlatformConsole() {
             </Stack>
             <PanelState loading={institutions.isLoading} error={institutions.error} empty={list(institutions.data).length === 0}
               onRetry={() => institutions.refetch()}>
-              <Table size="small">
+              <Table size={density === 'compact' ? 'small' : 'medium'}>
                 <TableHead><TableRow><th>Tenant</th><th>Plan</th><th>Status</th><th>Users</th><th>Boards</th></TableRow></TableHead>
                 <TableBody>
                   {list(institutions.data).map((i: any) => (
@@ -384,7 +454,7 @@ export default function PlatformConsole() {
                             {group.description && (
                               <Typography variant="caption" color="text.secondary" display="block">{group.description}</Typography>
                             )}
-                            <Table size="small">
+                            <Table size={density === 'compact' ? 'small' : 'medium'}>
                               <TableHead><TableRow><th>Module</th><th>Unlocks</th><th>Depends on</th><th>Enabled</th></TableRow></TableHead>
                               <TableBody>
                                 {group.items.map((m: any) => (
@@ -421,7 +491,7 @@ export default function PlatformConsole() {
                               {group.description && (
                                 <Typography variant="caption" color="text.secondary" display="block">{group.description}</Typography>
                               )}
-                              <Table size="small">
+                              <Table size={density === 'compact' ? 'small' : 'medium'}>
                                 <TableHead><TableRow><th>App</th><th>Priority</th><th>Enabled</th></TableRow></TableHead>
                                 <TableBody>
                                   {group.items.map((c: any) => (
@@ -448,7 +518,7 @@ export default function PlatformConsole() {
                           {groupBy(list(functions.data), (fn: any) => fn.module, MODULE_GROUPS).map((group) => (
                             <Box key={group.id} sx={{ mb: 2 }}>
                               <Typography variant="caption" color="primary" fontWeight={700}>{group.label}</Typography>
-                              <Table size="small">
+                              <Table size={density === 'compact' ? 'small' : 'medium'}>
                                 <TableHead><TableRow><th>Function</th><th>Module</th><th>Enabled</th></TableRow></TableHead>
                                 <TableBody>
                                   {group.items.map((fn: any) => (
@@ -473,7 +543,7 @@ export default function PlatformConsole() {
                           <TextField label="Find capability" size="small" value={capabilitySearch} onChange={(e) => setCapabilitySearch(e.target.value)} />
                         </Stack>
                         <PanelState loading={matrix.isLoading} error={matrix.error} empty={!matrixEntries.length}>
-                          <Table size="small">
+                          <Table size={density === 'compact' ? 'small' : 'medium'}>
                             <TableHead><TableRow><th>Persona</th><th>Capability</th><th>Allowed</th></TableRow></TableHead>
                             <TableBody>
                               {matrixEntries.map(({ persona, cap, allowed }) => (
@@ -503,7 +573,7 @@ export default function PlatformConsole() {
                           }}>Add</Button>
                         </Stack>
                         <PanelState loading={domains.isLoading} error={domains.error} empty={!list(domains.data).length} onRetry={() => domains.refetch()}>
-                          <Table size="small">
+                          <Table size={density === 'compact' ? 'small' : 'medium'}>
                             <TableHead><TableRow><th>Hostname</th><th>TLS</th><th>Verified</th><th>Primary</th></TableRow></TableHead>
                             <TableBody>
                               {list(domains.data).map((x: any) => (
@@ -548,7 +618,7 @@ export default function PlatformConsole() {
                           <Button size="small" onClick={() => downloadCsv(`audit-${selected}.csv`, filteredAudit)}>Export CSV</Button>
                         </Stack>
                         <PanelState loading={auditRows.isLoading} error={auditRows.error} empty={!filteredAudit.length} onRetry={() => auditRows.refetch()}>
-                          <Table size="small">
+                          <Table size={density === 'compact' ? 'small' : 'medium'}>
                             <TableHead><TableRow><th>Action</th><th>Actor</th><th>When</th><th>Detail</th></TableRow></TableHead>
                             <TableBody>
                               {filteredAudit.map((a: any) => (
@@ -746,7 +816,7 @@ export default function PlatformConsole() {
         <PanelState loading={domains.isLoading} error={domains.error} empty={!list(domains.data).length}>
           <Card><CardContent>
             <Typography variant="h6" gutterBottom>Hostnames for {tenantName || 'selected tenant'}</Typography>
-            <Table size="small">
+            <Table size={density === 'compact' ? 'small' : 'medium'}>
               <TableHead><TableRow><th>Hostname</th><th>TLS</th><th>Primary</th></TableRow></TableHead>
               <TableBody>
                 {list(domains.data).map((x: any) => (
@@ -775,7 +845,7 @@ export default function PlatformConsole() {
             </Stack>
             <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => setFleetSearch(e.target.value)} sx={{ my: 2, width: 320 }} />
             <PanelState loading={fleet.isLoading} error={fleet.error} empty={!filteredFleet.length} onRetry={() => fleet.refetch()}>
-              <Table size="small">
+              <Table size={density === 'compact' ? 'small' : 'medium'}>
                 <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
                 <TableBody>
                   {filteredFleet.map((b: any) => (
@@ -797,6 +867,26 @@ export default function PlatformConsole() {
           <Alert severity="info">Release rollout and global maintenance mode are planned — backend not yet built.</Alert>
         </Stack>
       )}
+
+      {/* 7. ORGANIZATION */}
+      {tab === 6 && (
+        !selected ? (
+          <EmptyState
+            title="Select a tenant first"
+            message="Open the Tenants section and choose an institution to configure its authority structure."
+            icon="⑂"
+          />
+        ) : (
+          <OrgStructureScreen
+            institutionId={selected}
+            tenantName={tenantName || selected}
+            notify={ok}
+            fail={fail}
+          />
+        )
+      )}
+        </Box>
+      </Box>
 
       {/* ONBOARD DIALOG */}
       <Dialog open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">

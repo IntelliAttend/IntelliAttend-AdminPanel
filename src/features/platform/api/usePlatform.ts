@@ -134,6 +134,56 @@ export const usePlatformPersonas = (id: string | null) =>
     enabled: !!id,
   })
 
+export const usePlatformUsers = (id: string | null, q = '') =>
+  useQuery<any>({
+    queryKey: ['platform', 'users', id, q],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/users`, { params: { q } })).data,
+    enabled: !!id,
+  })
+
+export const usePlatformOrgPresets = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'org-presets'],
+    queryFn: async () => (await apiClient.get(`${BASE}/org-presets`)).data,
+  })
+
+export const usePlatformOrgStructure = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'org-structure', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/org-structure`)).data,
+    enabled: !!id,
+  })
+
+export const useApplyOrgPreset = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/org-structure/preset`)
+
+export const useAssignOrgBundle = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/org-structure/assignments`)
+
+export const useSaveRoleBundle = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/org-structure/bundles`)
+
+export const useRevokeOrgBundle = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (assignmentId: string) =>
+      (await apiClient.delete(`${BASE}/institutions/${id}/org-structure/assignments/${assignmentId}`)).data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['platform', 'org-structure', id] })
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
+export const useDeleteOrgUnit = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (unitId: string) =>
+      (await apiClient.delete(`${BASE}/institutions/${id}/org-structure/units/${unitId}`)).data,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform', 'org-structure', id] }),
+  })
+}
+
 export const useSetPersonaPresence = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/personas`)
 
