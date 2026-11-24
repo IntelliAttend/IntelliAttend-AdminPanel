@@ -14,7 +14,7 @@ import {
   usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
   usePlatformDomains, usePlatformFunctions, usePlatformFleet,
   usePlatformInstitution, usePlatformInstitutions, usePlatformMatrix,
-  usePlatformPersonas, usePlatformPlans, usePlatformSupport, usePlatformSubscription,
+  usePlatformPersonas, usePlatformSupport, usePlatformSubscription,
   usePlatformTemplates, usePlatformUsage, useCloseSupport, useCreateInstitution,
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
@@ -23,6 +23,7 @@ import {
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
+import PlanEditorScreen from './PlanEditorScreen'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -137,7 +138,6 @@ export default function PlatformConsole() {
   const detail = usePlatformInstitution(selected || null)
   const lifecycle = useTenantLifecycle(selected || null)
   const machine = useLifecycleMachine()
-  const plans = usePlatformPlans()
   const capabilities = usePlatformCapabilities()
   const templates = usePlatformTemplates()
   const fleet = usePlatformFleet()
@@ -731,37 +731,7 @@ export default function PlatformConsole() {
       )}
 
       {/* 3. PLANS & BILLING */}
-      {tab === 2 && (
-        <PanelState loading={plans.isLoading} error={plans.error} onRetry={() => plans.refetch()}>
-          <Alert severity="info" sx={{ mb: 2 }}>The plan decides which modules may be enabled. Invoices and renewal require a billing backend (not built).</Alert>
-          <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
-            {Object.entries(plans.data ?? {}).map(([code, p]: [string, any]) => (
-              <Card key={code} sx={{ minWidth: 280, flex: 1 }}>
-                <CardContent>
-                  <Typography variant="h6">{human(code)}</Typography>
-                  <Typography variant="caption">{(p.shipping ?? []).length} shipping modules · {(p.modules ?? []).length} in plan</Typography>
-                  <Stack spacing={0.5} mt={1}>
-                    {groupBy(
-                      (p.modules ?? []).map((m: string) => ({ code: m, shipping: (p.shipping ?? []).includes(m) })),
-                      (x: any) => x.code,
-                      MODULE_GROUPS,
-                    ).map((group) => (
-                      <Box key={group.id}>
-                        <Typography variant="caption" color="text.secondary">{group.label}</Typography>
-                        <Stack direction="row" flexWrap="wrap" gap={0.5}>
-                          {group.items.map((x: any) => (
-                            <Chip key={x.code} size="small" label={human(x.code)} color={x.shipping ? 'primary' : 'default'} />
-                          ))}
-                        </Stack>
-                      </Box>
-                    ))}
-                  </Stack>
-                </CardContent>
-              </Card>
-            ))}
-          </Stack>
-        </PanelState>
-      )}
+      {tab === 2 && <PlanEditorScreen notify={ok} fail={fail} />}
 
       {/* 4. SECURITY & ACCESS */}
       {tab === 3 && (

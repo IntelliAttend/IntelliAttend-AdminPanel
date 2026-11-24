@@ -141,6 +141,9 @@ export const usePlatformUsers = (id: string | null, q = '') =>
     enabled: !!id,
   })
 
+export const useSavePlan = () =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/plans`)
+
 export const usePlatformOrgPresets = () =>
   useQuery<any>({
     queryKey: ['platform', 'org-presets'],
