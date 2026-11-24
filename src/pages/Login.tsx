@@ -8,6 +8,8 @@ import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
 // error text (e.g. "Firebase: Error (auth/invalid-credential)") is never shown.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 const toFriendlyLoginError = (err: unknown): string => {
   const code = (err as { code?: string })?.code || '';
   switch (code) {
@@ -103,7 +105,7 @@ const Login: React.FC = () => {
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const response = await fetch(`/api/v1/auth/status`, {
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
