@@ -252,7 +252,7 @@ const KitchenMenus: React.FC = () => {
         maxWidth="md"
       >
         <DialogTitle>Menu items · {activeMenu?.name}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Typography variant="body2" color="text.secondary">
             {activeMenu
               ? `${hostelName(activeMenu.hostel_id)} · ${DAYS_OF_WEEK[activeMenu.day_of_week] ?? activeMenu.day_of_week} · ${mealLabel(activeMenu.meal_type)}`

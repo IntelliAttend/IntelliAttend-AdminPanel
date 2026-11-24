@@ -500,7 +500,7 @@ const KitchenOperations: FC = () => {
       {/* New issue */}
       <Dialog open={issueOpen} onClose={() => setIssueOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New stock issue</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
               select
@@ -586,7 +586,7 @@ const KitchenOperations: FC = () => {
       {/* New consumption */}
       <Dialog open={consumptionOpen} onClose={() => setConsumptionOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New consumption</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
               select
@@ -657,7 +657,7 @@ const KitchenOperations: FC = () => {
       {/* New wastage */}
       <Dialog open={wastageOpen} onClose={() => setWastageOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New wastage</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Alert severity="warning">
             Linking a posted consumption record records wastage as already posted; no second stock deduction occurs.
           </Alert>

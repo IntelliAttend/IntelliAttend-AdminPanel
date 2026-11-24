@@ -309,7 +309,7 @@ const KitchenDashboard: React.FC = () => {
 
       <DashboardSection
         title="Today's snack menu"
-        actionLabel="Manage snacks"
+        actionLabel="Manage sessions"
         onAction={() => navigate('/dashboard/kitchen/snacks')}
       >
         <KitchenTable
@@ -343,7 +343,7 @@ const KitchenDashboard: React.FC = () => {
 
       <DashboardSection
         title="Snack ingredient requirements"
-        actionLabel="Open snacks"
+        actionLabel="Open sessions"
         onAction={() => navigate('/dashboard/kitchen/snacks')}
       >
         <KitchenTable

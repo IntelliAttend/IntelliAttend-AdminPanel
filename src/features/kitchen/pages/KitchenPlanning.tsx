@@ -482,7 +482,7 @@ const KitchenPlanning: React.FC = () => {
         <DialogTitle>
           Meal plan · {detail.data?.plan_date || ''} · {detail.data ? mealLabel(detail.data.meal_type) : ''}
         </DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {detail.isLoading && <Typography variant="body2">Loading plan…</Typography>}
           {detail.isError && <Alert severity="error">{apiErrorMessage(detail.error)}</Alert>}
           {detail.data && (
@@ -572,7 +572,7 @@ const KitchenPlanning: React.FC = () => {
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New meal plan</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
               size="small"

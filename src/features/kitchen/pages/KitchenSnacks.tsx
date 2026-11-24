@@ -364,7 +364,7 @@ const KitchenSnacks = () => {
   return (
     <Box sx={{ p: 3 }}>
       <PageHeader
-        title="Snacks management"
+        title="Sessions management"
         subtitle="Configure snack sessions, menus, recipes, counts, requirements and reports in the existing kitchen workflow."
         actions={
           <Button size="small" startIcon={<RefreshCw size={14} />} onClick={() => {
@@ -499,7 +499,7 @@ const KitchenSnacks = () => {
       {/* Snack menu dialog */}
       <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>{menuEditing ? 'Edit snack menu' : 'New snack menu'}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField size="small" label="Menu name" value={menuForm.name} onChange={(event) => setMenuForm({ ...menuForm, name: event.target.value })} required />
           <FormControl size="small" fullWidth>
             <InputLabel>Session</InputLabel>
@@ -554,7 +554,7 @@ const KitchenSnacks = () => {
       {/* Snack recipe dialog */}
       <Dialog open={recipeOpen} onClose={() => setRecipeOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>New snack recipe</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField size="small" label="Snack name" value={recipeForm.name} onChange={(event) => setRecipeForm({ ...recipeForm, name: event.target.value })} />
           <TextField size="small" label="Code" value={recipeForm.code} onChange={(event) => setRecipeForm({ ...recipeForm, code: event.target.value })} />
           <TextField size="small" type="number" label="Recipe base servings" value={recipeForm.base_servings} onChange={(event) => setRecipeForm({ ...recipeForm, base_servings: event.target.value })} />
@@ -582,7 +582,7 @@ const KitchenSnacks = () => {
       {/* Expected counts dialog */}
       <Dialog open={countOpen} onClose={() => setCountOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Expected students by session</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {MEAL_TYPES.map((code) => (
             <TextField
               key={code}
@@ -591,6 +591,8 @@ const KitchenSnacks = () => {
               label={`${mealLabel(code)} — expected students`}
               value={countForm[code] ?? '0'}
               onChange={(event) => setCountForm({ ...countForm, [code]: event.target.value })}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ inputMode: 'numeric', min: 0 }}
             />
           ))}
           <FormControlLabel control={<Switch checked={true} disabled />} label="Snack counts are stored separately from main meals" />

@@ -420,7 +420,7 @@ const KitchenRecipes: React.FC = () => {
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>New recipe</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
               size="small"
@@ -506,7 +506,7 @@ const KitchenRecipes: React.FC = () => {
 
       <Dialog open={Boolean(editRecipe)} onClose={() => setEditRecipe(null)} fullWidth maxWidth="sm">
         <DialogTitle>Edit recipe metadata</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
               size="small"
@@ -582,7 +582,7 @@ const KitchenRecipes: React.FC = () => {
         maxWidth="lg"
       >
         <DialogTitle>Versions · {detail.data?.name || 'Recipe'}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {detail.isLoading && <Typography variant="body2">Loading recipe…</Typography>}
           {detail.isError && <Alert severity="error">{apiErrorMessage(detail.error)}</Alert>}
 

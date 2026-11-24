@@ -479,7 +479,7 @@ const KitchenPurchases: FC = () => {
       {/* Purchase plan approval */}
       <Dialog open={Boolean(approvePlan)} onClose={() => setApprovePlan(null)} fullWidth maxWidth="md">
         <DialogTitle>Approve purchase plan</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Alert severity="info">
             Edit the approved quantity for each line. Requested quantities are used as the default.
           </Alert>
@@ -522,7 +522,7 @@ const KitchenPurchases: FC = () => {
       {/* Purchase plan rejection */}
       <Dialog open={Boolean(rejectPlan)} onClose={() => setRejectPlan(null)} fullWidth maxWidth="sm">
         <DialogTitle>Reject purchase plan</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             fullWidth
             size="small"
@@ -542,7 +542,7 @@ const KitchenPurchases: FC = () => {
       {/* New purchase plan */}
       <Dialog open={planOpen} onClose={() => setPlanOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New purchase plan</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
               size="small"
@@ -591,7 +591,7 @@ const KitchenPurchases: FC = () => {
       {/* New receipt */}
       <Dialog open={receiptOpen} onClose={() => setReceiptOpen(false)} fullWidth maxWidth="lg">
         <DialogTitle>New goods receipt</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
               select

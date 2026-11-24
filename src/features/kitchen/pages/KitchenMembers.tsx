@@ -429,7 +429,7 @@ const KitchenMembers: React.FC = () => {
 
       <Dialog open={generateOpen} onClose={() => setGenerateOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Generate meal counts</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             fullWidth
             size="small"
@@ -460,7 +460,7 @@ const KitchenMembers: React.FC = () => {
 
       <Dialog open={recordOpen} onClose={() => setRecordOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Record meal count</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             select
             fullWidth
