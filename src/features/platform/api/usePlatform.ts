@@ -178,6 +178,11 @@ export const useRevokeOrgBundle = (id: string) => {
   })
 }
 
+export const useLinkOrgUnitResource = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(
+    (v) => `${BASE}/institutions/${id}/org-structure/units/${v.unit_id}/resource`,
+  )
+
 export const useDeleteOrgUnit = (id: string) => {
   const qc = useQueryClient()
   return useMutation({

@@ -76,6 +76,14 @@ export interface MeContext {
   dashboards: DashboardDeclaration[]
 }
 
+export function useMyOrgUnits() {
+  return useQuery<{ units: Array<{ id: string; code: string; name: string; kind: string; parent_id: string | null; bound: boolean }> }>({
+    queryKey: ['me', 'org-units'],
+    queryFn: async () => (await apiClient.get('/api/v1/me/org-units')).data,
+    staleTime: 60_000,
+  })
+}
+
 export function useUpdateInstitutionProfile() {
   const qc = useQueryClient()
   return useMutation({

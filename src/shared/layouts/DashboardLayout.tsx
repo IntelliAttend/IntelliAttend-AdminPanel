@@ -20,10 +20,12 @@ import {
   Tooltip,
   Menu,
   MenuItem,
+  Select,
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathModuleAllowed, useMeContext } from '@hooks/useMeContext'
+import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathModuleAllowed, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
+import { getActiveScope, setActiveScope } from '@config/scope'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
@@ -229,6 +231,13 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const isAdminRole = role === 'admin' || role === 'super_admin'
   const hasPermissions = permissions.length > 0
   const { data: meContext } = useMeContext()
+  const orgUnits = useMyOrgUnits()
+  const [activeScope, setActiveScopeState] = useState<string>(getActiveScope() ?? '')
+  useEffect(() => {
+    const sync = () => setActiveScopeState(getActiveScope() ?? '')
+    window.addEventListener('ia_scope_changed', sync)
+    return () => window.removeEventListener('ia_scope_changed', sync)
+  }, [])
   const activeModules = new Set(meContext?.modules ?? [])
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
@@ -606,6 +615,29 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
+            {(orgUnits.data?.units?.length ?? 0) > 0 && (
+              <Tooltip title="Active organizational scope — the backend re-checks authority for this node">
+                <Select
+                  size="small"
+                  value={activeScope}
+                  displayEmpty
+                  inputProps={{ 'aria-label': 'Active organizational scope' }}
+                  onChange={(e) => {
+                    const value = String(e.target.value || '')
+                    setActiveScope(value || null)
+                    setActiveScopeState(value)
+                  }}
+                  sx={{ height: 32, minWidth: 140, fontSize: 12, mr: 0.5 }}
+                >
+                  <MenuItem value="">Institution (all)</MenuItem>
+                  {(orgUnits.data?.units ?? []).map((u: any) => (
+                    <MenuItem key={u.id} value={u.id}>
+                      {u.name}{u.bound ? '  ●' : ''}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </Tooltip>
+            )}
             <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
             <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
               <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}

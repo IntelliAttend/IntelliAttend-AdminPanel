@@ -15,6 +15,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
 import { auth } from './firebase';
+import { getActiveScope } from './scope';
 
 // ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
 // In CI/CD, secrets are written to .env.production before `npm run build`.
@@ -37,6 +38,12 @@ apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  // Active organizational node. The backend verifies the binding and
+  // capabilities; this header only selects which scope the request targets.
+  const scope = getActiveScope();
+  if (scope) {
+    config.headers['X-Org-Unit'] = scope;
   }
   return config;
 });

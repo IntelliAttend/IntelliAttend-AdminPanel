@@ -15,8 +15,9 @@ import {
   MenuItem, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material'
 import {
-  useApplyOrgPreset, useAssignOrgBundle, useDeleteOrgUnit, usePlatformOrgPresets,
-  usePlatformOrgStructure, usePlatformUsers, useRevokeOrgBundle, useSaveRoleBundle,
+  useApplyOrgPreset, useAssignOrgBundle, useDeleteOrgUnit, useLinkOrgUnitResource,
+  usePlatformOrgPresets, usePlatformOrgStructure, usePlatformUsers,
+  useRevokeOrgBundle, useSaveRoleBundle,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import { EmptyState, ErrorState, InlineLoader, Panel, SectionLabel, ToolbarRow } from '../ui'
@@ -75,6 +76,37 @@ function TreeBranch({
           onSelect={onSelect} onDelete={onDelete} depth={depth + 1}
         />
       ))}
+    </Box>
+  )
+}
+
+function ResourceLink({
+  unit, institutionId, notify, fail,
+}: {
+  unit: any
+  institutionId: string
+  notify: (m: string) => void
+  fail: (e: any) => void
+}) {
+  const link = useLinkOrgUnitResource(institutionId)
+  const [type, setType] = useState(unit?.resource_type ?? '')
+  const [id, setId] = useState(unit?.resource_id ?? '')
+  if (!unit || unit.kind === 'root') return null
+  return (
+    <Box sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+      <SectionLabel note="optional — enables row-level filtering">Business resource</SectionLabel>
+      <Stack direction="row" spacing={1}>
+        <TextField size="small" label="Type" placeholder="department" value={type}
+          onChange={(e) => setType(e.target.value)} sx={{ width: 120 }} />
+        <TextField size="small" label="Resource ID" placeholder="dept-cs" value={id}
+          onChange={(e) => setId(e.target.value)} sx={{ flex: 1 }} />
+      </Stack>
+      <Button size="small" variant="text" sx={{ mt: 1 }} disabled={link.isPending || !type.trim() || !id.trim()}
+        onClick={() => link.mutate(
+          { unit_id: unit.id, resource_type: type, resource_id: id },
+          { onSuccess: () => notify('Node linked — scoped queries now filter by this subtree.'), onError: fail },
+        )}
+      >Save link</Button>
     </Box>
   )
 }
@@ -202,6 +234,13 @@ export default function OrgStructureScreen({
                 Data scope: {assignments.filter((a: any) => a.org_unit_id === selectedUnit).length}
                 {' '}{assignments.filter((a: any) => a.org_unit_id === selectedUnit).length === 1 ? 'binding' : 'bindings'} here
               </Typography>
+              <ResourceLink
+                key={selectedUnit}
+                unit={units.find((u: any) => u.id === selectedUnit)}
+                institutionId={institutionId}
+                notify={notify}
+                fail={fail}
+              />
             </Box>
           )}
         </Panel>
