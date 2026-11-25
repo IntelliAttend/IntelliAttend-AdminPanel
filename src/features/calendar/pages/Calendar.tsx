@@ -481,7 +481,6 @@ const AcademicCalendar: React.FC = () => {
                         ))}
                       </Stack>
                       <Divider sx={{ borderColor: border, my: 1.5 }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>DECLARATIONS</Typography>
                       {dayProfile.declarations.length === 0 ? null : (
                         <Stack spacing={0.75} sx={{ my: 1 }}>
                           {dayProfile.declarations.map((d) => (
