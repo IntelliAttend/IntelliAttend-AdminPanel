@@ -10,7 +10,7 @@ import 'react-day-picker/dist/style.css'
 import { Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import {
-  useCalendarTasks, useCreateCalendarTask, useUpdateCalendarTask, useSetCalendarTaskStatus,
+  useCalendarTaskMarkers, useCalendarTasks, useCreateCalendarTask, useUpdateCalendarTask, useSetCalendarTaskStatus,
   useDeleteCalendarTask, useDayProfile, useHolidays, useCreateHoliday, useUpdateHoliday,
   useDeleteHoliday, type HolidayPayload, type HolidayRecord, type CalendarTask,
 } from '@hooks/useApi'
@@ -86,6 +86,7 @@ const AcademicCalendar: React.FC = () => {
   const updateTaskMutation = useUpdateCalendarTask()
   const setTaskStatusMutation = useSetCalendarTaskStatus()
   const deleteTaskMutation = useDeleteCalendarTask()
+  const { data: taskMarkers = {} } = useCalendarTaskMarkers(month.getFullYear(), month.getMonth() + 1)
 
   const declaredDates = useMemo(() => {
     const set = new Set<string>()
@@ -96,6 +97,27 @@ const AcademicCalendar: React.FC = () => {
     }
     return set
   }, [holidays, holidaysPrev, holidaysNext])
+
+  const declarationColorByDate = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const h of [...(holidaysPrev || []), ...holidays, ...(holidaysNext || [])]) {
+      const code = h.category_code || h.kind || 'holiday'
+      const start = fromLocalDate(h.date)
+      const end = h.end_date ? fromLocalDate(h.end_date) : start
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        map[toLocalDate(d)] = CATEGORY_COLORS[code] || '#64748b'
+      }
+    }
+    return map
+  }, [holidays, holidaysPrev, holidaysNext])
+
+  const categoryModifiers = useMemo(() => {
+    const modifiers: Record<string, (day: Date) => boolean> = {}
+    for (const [code] of CATEGORY_OPTIONS) {
+      modifiers[code] = (day) => declarationColorByDate[toLocalDate(day)] === CATEGORY_COLORS[code]
+    }
+    return modifiers
+  }, [declarationColorByDate])
 
   const isDisabledDate = useCallback((date: Date) => declaredDates.has(toLocalDate(date)), [declaredDates])
 
@@ -380,7 +402,16 @@ const AcademicCalendar: React.FC = () => {
                 alignItems: 'center',
                 '& .rdp': { '--rdp-accent-color': '#10b981 !important', '--rdp-background-color': 'transparent !important', '--rdp-selected-color': '#ffffff !important', '--rdp-range_middle-background-color': isDark ? 'rgba(16,185,129,0.2)' : '#d1fae5', color: 'text.primary', margin: 0 },
                 '& .rdp-month_caption': { display: 'none' },
-                '& .rdp-day_today': { fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 },
+                '& .rdp-day': { position: 'relative' },
+                '& .rdp-day_today': { fontWeight: 800, boxShadow: 'inset 0 0 0 2px #10b981', borderRadius: '50%' },
+                '& .rdp-day_declared::after': {
+                  content: '""', position: 'absolute', bottom: 3, left: 'calc(50% - 4px)',
+                  width: 5, height: 5, borderRadius: '50%', backgroundColor: 'currentColor',
+                },
+                '& .rdp-day_hasTasks::after': {
+                  content: '""', position: 'absolute', bottom: 3, left: 'calc(50% + 4px)',
+                  width: 5, height: 5, borderRadius: '50%', backgroundColor: '#0d9488',
+                },
               }}
             >
               <DayPicker
@@ -391,7 +422,12 @@ const AcademicCalendar: React.FC = () => {
                 today={new Date()}
                 selected={selectedDatesArray}
                 disabled={isDisabledDate}
-                modifiers={{ sundayOff: (date: Date) => date.getDay() === 0 }}
+                modifiers={{
+                  sundayOff: (date: Date) => date.getDay() === 0,
+                  declared: (date: Date) => Boolean(declarationColorByDate[toLocalDate(date)]),
+                  hasTasks: (date: Date) => Boolean(taskMarkers[toLocalDate(date)]),
+                  ...categoryModifiers,
+                }}
                 modifiersStyles={{
                   sundayOff: {
                     color: '#ef4444',
@@ -399,6 +435,10 @@ const AcademicCalendar: React.FC = () => {
                     backgroundColor: alpha('#ef4444', 0.06),
                     borderRadius: '50%',
                   },
+                  ...Object.fromEntries(
+                    CATEGORY_OPTIONS.map(([code]) => [code, { color: CATEGORY_COLORS[code] }]),
+                  ),
+                  hasTasks: { color: '#0d9488' },
                 }}
                 onDayClick={(day) => {
                   if (!selectionMode) {
@@ -413,16 +453,39 @@ const AcademicCalendar: React.FC = () => {
               <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, fontSize: '0.76rem', textAlign: 'center' }}>
                 {formatSelection()}
               </Typography>
-              <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', justifyContent: 'center', mt: 1.5 }}>
-                {CATEGORY_OPTIONS.map(([code, label]) => (
-                  <Box key={code} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: CATEGORY_COLORS[code] }} />
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>{label.split(' —')[0]}</Typography>
+              <Box sx={{ mt: 2, pt: 1.5, borderTop: `1px solid ${border}`, width: '100%' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', fontWeight: 600 }}>
+                  HOW TO READ THIS CALENDAR
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', mt: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                    <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: alpha('#ef4444', 0.08), color: '#ef4444', display: 'grid', placeItems: 'center', fontSize: '0.7rem', fontWeight: 700 }}>1</Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Red date — holiday / weekly off</Typography>
                   </Box>
-                ))}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: '#ef4444' }} />
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Sunday — weekly holiday</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                    <Box sx={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid #10b981' }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Green ring — today</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                    <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: '#10b981' }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Filled green — selected</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                    <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#ef4444' }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Dot under date — declaration</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                    <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#0d9488' }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>Dot under date — task / event</Typography>
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', justifyContent: 'center', mt: 1 }}>
+                  {CATEGORY_OPTIONS.map(([code, label]) => (
+                    <Box key={code} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: CATEGORY_COLORS[code] }} />
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>{label.split(' —')[0]}</Typography>
+                    </Box>
+                  ))}
                 </Box>
               </Box>
             </Box>

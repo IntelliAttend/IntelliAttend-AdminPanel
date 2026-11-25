@@ -545,6 +545,18 @@ const invalidateDayTasks = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day'] });
 };
 
+export const useCalendarTaskMarkers = (year: number, month: number) =>
+  useQuery<Record<string, number>>({
+    queryKey: ['admin', 'calendar', 'day-tasks', 'markers', year, month],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/day-tasks/markers', {
+        params: { year, month },
+      });
+      return data as Record<string, number>;
+    },
+    staleTime: 10_000,
+  });
+
 export const useCreateCalendarTask = () => {
   const queryClient = useQueryClient();
   return useMutation({
