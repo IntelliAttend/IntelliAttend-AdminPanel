@@ -382,7 +382,7 @@ const AcademicCalendar: React.FC = () => {
                 flexDirection: 'column',
                 alignItems: 'center',
                 '& .rdp': { '--rdp-accent-color': '#10b981 !important', '--rdp-background-color': 'transparent !important', '--rdp-selected-color': '#ffffff !important', '--rdp-range_middle-background-color': isDark ? 'rgba(16,185,129,0.2)' : '#d1fae5', color: 'text.primary', margin: 0 },
-                '& .rdp-caption': { display: 'none' },
+                '& .rdp-month_caption': { display: 'none' },
                 '& .rdp-day_today': { fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 },
               }}
             >
@@ -572,7 +572,6 @@ const AcademicCalendar: React.FC = () => {
                       )}
 
                       <Divider sx={{ borderColor: border, my: 1.5 }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>DECLARE AS</Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
                         {CATEGORY_OPTIONS.map(([code, label]) => (
                           <Button key={code} size="small" variant="outlined" onClick={() => quickDeclare(code)}
