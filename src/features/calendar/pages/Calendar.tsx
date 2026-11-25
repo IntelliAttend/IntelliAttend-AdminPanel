@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, FormControl, FormControlLabel, IconButton, MenuItem, Radio, RadioGroup,
   Snackbar, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, alpha, useTheme,
@@ -10,9 +10,10 @@ import 'react-day-picker/dist/style.css'
 import { Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import {
-  useCalendarTaskMarkers, useCalendarTasks, useCreateCalendarTask, useUpdateCalendarTask, useSetCalendarTaskStatus,
-  useDeleteCalendarTask, useDayProfile, useHolidays, useCreateHoliday, useUpdateHoliday,
-  useDeleteHoliday, type HolidayPayload, type HolidayRecord, type CalendarTask,
+  useCalendarSources, useCalendarTaskMarkers, useCalendarTasks, useCreateCalendarTask,
+  useUpdateCalendarTask, useDeleteCalendarTask, useDayProfile,
+  useHolidays, useCreateHoliday, useUpdateHoliday, useDeleteHoliday,
+  type AgendaItem, type HolidayPayload, type HolidayRecord, type CalendarTask,
 } from '@hooks/useApi'
 
 const toLocalDate = (d: Date) =>
@@ -73,7 +74,9 @@ const AcademicCalendar: React.FC = () => {
     start_time: '', end_time: '', notes: '',
   })
   const [taskError, setTaskError] = useState('')
+  const [hiddenSources, setHiddenSources] = useState<Set<string>>(new Set())
 
+  const { data: sources = [] } = useCalendarSources()
   const { data: holidays = [], isLoading, refetch } = useHolidays(currentYear)
   const { data: holidaysPrev } = useHolidays(currentYear - 1)
   const { data: holidaysNext } = useHolidays(currentYear + 1)
@@ -84,9 +87,13 @@ const AcademicCalendar: React.FC = () => {
   const { data: dayTasks = [] } = useCalendarTasks(drawerDate)
   const createTaskMutation = useCreateCalendarTask()
   const updateTaskMutation = useUpdateCalendarTask()
-  const setTaskStatusMutation = useSetCalendarTaskStatus()
   const deleteTaskMutation = useDeleteCalendarTask()
   const { data: taskMarkers = {} } = useCalendarTaskMarkers(month.getFullYear(), month.getMonth() + 1)
+
+  const visibleSources = useMemo(
+    () => new Set(sources.filter((s) => s.visible_by_default && !hiddenSources.has(s.code)).map((s) => s.code)),
+    [sources, hiddenSources],
+  )
 
   const declaredDates = useMemo(() => {
     const set = new Set<string>()
@@ -98,10 +105,29 @@ const AcademicCalendar: React.FC = () => {
     return set
   }, [holidays, holidaysPrev, holidaysNext])
 
+  const rangeDates = useMemo(() => {
+    const set = new Set<string>()
+    const first = new Date(month.getFullYear(), month.getMonth(), 1)
+    const last = new Date(month.getFullYear(), month.getMonth() + 1, 0)
+    for (const h of [...(holidaysPrev || []), ...holidays, ...(holidaysNext || [])]) {
+      const code = h.category_code || h.kind || 'holiday'
+      if (sources.length && !visibleSources.has(code)) continue
+      if (!h.end_date || h.end_date === h.date) continue
+      const start = fromLocalDate(h.date)
+      const end = fromLocalDate(h.end_date)
+      if (start > last || end < first) continue
+      for (let d = new Date(Math.max(start.getTime(), first.getTime())); d <= end && d <= last; d.setDate(d.getDate() + 1)) {
+        set.add(toLocalDate(d))
+      }
+    }
+    return set
+  }, [holidays, holidaysPrev, holidaysNext, month, sources, visibleSources])
+
   const declarationColorByDate = useMemo(() => {
     const map: Record<string, string> = {}
     for (const h of [...(holidaysPrev || []), ...holidays, ...(holidaysNext || [])]) {
       const code = h.category_code || h.kind || 'holiday'
+      if (sources.length && !visibleSources.has(code)) continue
       const start = fromLocalDate(h.date)
       const end = h.end_date ? fromLocalDate(h.end_date) : start
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
@@ -109,7 +135,10 @@ const AcademicCalendar: React.FC = () => {
       }
     }
     return map
-  }, [holidays, holidaysPrev, holidaysNext])
+  }, [holidays, holidaysPrev, holidaysNext, sources, visibleSources])
+
+  const sourceColor = (code: string) =>
+    sources.find((source) => source.code === code)?.color || CATEGORY_COLORS[code] || '#64748b'
 
   const categoryModifiers = useMemo(() => {
     const modifiers: Record<string, (day: Date) => boolean> = {}
@@ -215,6 +244,18 @@ const AcademicCalendar: React.FC = () => {
     setCategoryCode(category)
     setDrawerDate(null)
     setStep(1)
+  }
+
+  const editAgendaItem = (item: AgendaItem) => {
+    if (item.origin === 'day_task') {
+      const task = dayTasks.find((t) => t.id === item.id)
+      if (task) openTaskForm(task)
+      return
+    }
+    const declaration = [...holidays, ...(holidaysPrev || []), ...(holidaysNext || [])].find(
+      (h) => h.id === item.id,
+    )
+    if (declaration) openWizard(declaration)
   }
 
   const setField = (field: string, value: string) =>
@@ -371,6 +412,9 @@ const AcademicCalendar: React.FC = () => {
                 <ChevronRight size={18} />
               </IconButton>
               <Chip label={month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} size="small" variant="outlined" sx={{ ml: 1, fontSize: '0.7rem' }} />
+              <Button size="small" onClick={() => { setMonth(new Date()); setDrawerDate(today()) }} sx={{ ml: 1, minWidth: 0, fontSize: '0.7rem', textTransform: 'none', color: brandTeal }}>
+                Today
+              </Button>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {selectionMode ? (
@@ -388,6 +432,30 @@ const AcademicCalendar: React.FC = () => {
             </Box>
           </Box>
 
+          {sources.length > 0 && (
+            <Box sx={{ px: 3, py: 1.25, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', borderBottom: `1px solid ${border}` }}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', mr: 0.5 }}>CALENDARS</Typography>
+              {sources.map((source) => {
+                const visible = !hiddenSources.has(source.code)
+                return (
+                  <Chip
+                    key={source.id}
+                    size="small"
+                    variant={visible ? 'filled' : 'outlined'}
+                    label={source.label}
+                    onClick={() => setHiddenSources((prev) => {
+                      const next = new Set(prev)
+                      if (next.has(source.code)) next.delete(source.code)
+                      else next.add(source.code)
+                      return next
+                    })}
+                    sx={{ fontSize: '0.66rem', height: 24, bgcolor: visible ? alpha(source.color, 0.14) : 'transparent', color: visible ? source.color : 'text.disabled', borderColor: source.color }}
+                  />
+                )
+              })}
+            </Box>
+          )}
+
           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: 'stretch' }}>
             {/* Calendar slides left when a day is opened */}
             <Box
@@ -403,6 +471,7 @@ const AcademicCalendar: React.FC = () => {
                 '& .rdp': { '--rdp-accent-color': '#10b981 !important', '--rdp-background-color': 'transparent !important', '--rdp-selected-color': '#ffffff !important', '--rdp-range_middle-background-color': isDark ? 'rgba(16,185,129,0.2)' : '#d1fae5', color: 'text.primary', margin: 0 },
                 '& .rdp-month_caption': { display: 'none' },
                 '& .rdp-day': { position: 'relative' },
+                '& .rdp-day_inRange': { backgroundColor: isDark ? 'rgba(99,102,241,0.16)' : '#eef2ff', borderRadius: 8 },
                 '& .rdp-day_today': { fontWeight: 800, boxShadow: 'inset 0 0 0 2px #10b981', borderRadius: '50%' },
                 '& .rdp-day_declared::after': {
                   content: '""', position: 'absolute', bottom: 3, left: 'calc(50% - 4px)',
@@ -425,7 +494,8 @@ const AcademicCalendar: React.FC = () => {
                 modifiers={{
                   sundayOff: (date: Date) => date.getDay() === 0,
                   declared: (date: Date) => Boolean(declarationColorByDate[toLocalDate(date)]),
-                  hasTasks: (date: Date) => Boolean(taskMarkers[toLocalDate(date)]),
+                  hasTasks: (date: Date) => Boolean(taskMarkers[toLocalDate(date)] && visibleSources.has('day_tasks')),
+                  inRange: (date: Date) => rangeDates.has(toLocalDate(date)),
                   ...categoryModifiers,
                 }}
                 modifiersStyles={{
@@ -517,62 +587,35 @@ const AcademicCalendar: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', py: 2 }}>Loading day…</Typography>
                   ) : dayProfile ? (
                     <>
-                      {dayProfile.declarations.length === 0 ? null : (
-                        <Stack spacing={0.75} sx={{ my: 1 }}>
-                          {dayProfile.declarations.map((d) => (
-                            <Box key={d.id} sx={{ p: 1, borderRadius: 1.5, border: `1px solid ${border}` }}>
-                              <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                                <Typography variant="body2" sx={{ fontSize: '0.78rem', fontWeight: 600 }}>{d.name}</Typography>
-                                <Chip size="small" label={d.category_code.replace('_', ' ')} sx={{ fontSize: '0.6rem', height: 18, bgcolor: alpha(CATEGORY_COLORS[d.category_code] || '#64748b', 0.12), color: CATEGORY_COLORS[d.category_code] || '#64748b' }} />
-                              </Box>
-                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>
-                                {d.reason_code || d.impact} · v{d.version_no || 1}
-                              </Typography>
-                            </Box>
-                          ))}
-                        </Stack>
-                      )}
-
-                      <Divider sx={{ borderColor: border, my: 1.5 }} />
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>
-                          DAY TASKS & EVENTS ({dayTasks.length})
-                        </Typography>
+                      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
                         <Button size="small" onClick={() => openTaskForm()} sx={{ minWidth: 0, fontSize: '0.68rem', textTransform: 'none', color: brandTeal }}>
-                          + Add
+                          + Add task
                         </Button>
                       </Box>
 
-                      {dayTasks.length === 0 && !showTaskForm ? (
+                      {(dayProfile.agenda || []).length === 0 ? (
                         <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.76rem', my: 1 }}>
-                          No tasks or events on this date.
+                          Nothing on this day yet.
                         </Typography>
                       ) : (
                         <Stack spacing={0.75} sx={{ my: 1 }}>
-                          {dayTasks.map((task) => (
-                            <Box key={task.id} sx={{ p: 1, borderRadius: 1.5, border: `1px solid ${border}`, bgcolor: task.status === 'done' ? alpha(brandTeal, 0.04) : 'transparent' }}>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                <Checkbox
-                                  size="small"
-                                  checked={task.status === 'done'}
-                                  onChange={(e) => setTaskStatusMutation.mutate({ id: task.id, status: e.target.checked ? 'done' : 'planned' })}
-                                  sx={{ p: 0.5, color: brandTeal }}
-                                />
-                                <Box sx={{ flex: 1, minWidth: 0 }}>
-                                  <Typography variant="body2" sx={{ fontSize: '0.78rem', fontWeight: 600, textDecoration: task.status === 'done' ? 'line-through' : 'none' }}>
-                                    {task.title}
-                                  </Typography>
-                                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>
-                                    {task.task_type.replace('_', ' ')}
-                                    {task.start_time ? ` · ${task.start_time}${task.end_time ? `–${task.end_time}` : ''}` : ''}
-                                    {task.status !== 'planned' ? ` · ${task.status.replace('_', ' ')}` : ''}
-                                  </Typography>
+                          {(dayProfile.agenda || []).map((item) => (
+                            <Box key={`${item.origin}-${item.id}`} sx={{ p: 1, borderRadius: 1.5, border: `1px solid ${border}`, display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box sx={{ width: 4, alignSelf: 'stretch', borderRadius: 2, bgcolor: item.color }} />
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                                  <Typography variant="body2" sx={{ fontSize: '0.78rem', fontWeight: 600 }}>{item.title}</Typography>
+                                  <Chip size="small" label={item.source_label} sx={{ fontSize: '0.6rem', height: 18, bgcolor: alpha(item.color, 0.12), color: item.color }} />
                                 </Box>
-                                <Tooltip title="Edit"><IconButton size="small" onClick={() => openTaskForm(task)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
-                                <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTaskMutation.mutate(task.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>
+                                  {item.start_time ? `${item.start_time}${item.end_time ? `–${item.end_time}` : ''}` : 'All day'}
+                                  {item.status ? ` · ${item.status.replace('_', ' ')}` : ''}
+                                  {item.origin === 'day_task' && item.payload?.task_type ? ` · ${String(item.payload.task_type).replace('_', ' ')}` : ''}
+                                </Typography>
                               </Box>
-                              {task.notes && (
-                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem', display: 'block', mt: 0.5 }}>{task.notes}</Typography>
+                              <Tooltip title="Edit"><IconButton size="small" onClick={() => editAgendaItem(item)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
+                              {item.origin === 'day_task' && (
+                                <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTaskMutation.mutate(item.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                               )}
                             </Box>
                           ))}
@@ -736,7 +779,10 @@ const AcademicCalendar: React.FC = () => {
                 <RadioGroup value={categoryCode} onChange={(e) => { setCategoryCode(e.target.value as CategoryCode); setIsHalfDay(false) }}>
                   {CATEGORY_OPTIONS.map(([value, label]) => (
                     <FormControlLabel key={value} value={value} control={<Radio size="small" sx={{ '&.Mui-checked': { color: brandTeal } }} />}
-                      label={<Typography sx={{ fontSize: '0.8rem' }}>{label}</Typography>} />
+                      label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sourceColor(value) }} />
+                        <Typography sx={{ fontSize: '0.8rem' }}>{label}</Typography>
+                      </Box>} />
                   ))}
                 </RadioGroup>
               </FormControl>

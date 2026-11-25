@@ -470,6 +470,53 @@ export interface HolidayPayload {
   half_day_boundary_time?: string | null;
 }
 
+export interface CalendarSource {
+  id: string;
+  code: string;
+  label: string;
+  color: string;
+  module: string;
+  authority_roles: string[];
+  visible_by_default: boolean;
+  is_active: boolean;
+}
+
+export const useCalendarSources = () =>
+  useQuery<CalendarSource[]>({
+    queryKey: ['admin', 'calendar', 'sources'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/sources');
+      return data as CalendarSource[];
+    },
+    staleTime: 60_000,
+  });
+
+export const useUpdateCalendarSource = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, payload }: { code: string; payload: Partial<CalendarSource> }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/sources/${code}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+};
+
+export interface AgendaItem {
+  id: number;
+  origin: 'declaration' | 'day_task';
+  source_code: string;
+  source_label: string;
+  color: string;
+  title: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  status: string;
+  payload?: Record<string, unknown>;
+}
+
 export interface DayProfile {
   date: string;
   teaching_state: string;
@@ -481,6 +528,8 @@ export interface DayProfile {
   working_days: number[];
   grid_id?: string | null;
   follows_weekday?: number | null;
+  sources?: CalendarSource[];
+  agenda?: AgendaItem[];
   declarations: Array<{
     id: number;
     category_code: string;
