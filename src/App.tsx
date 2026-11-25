@@ -500,7 +500,7 @@ function App() {
                 path="/dashboard/kitchen"
                 element={
                   <FeatureLayout
-                    requiredAxis={['kitchen', 'hostel', 'academic']}
+                    requiredAxis={['kitchen', 'academic']}
                     requiredCapabilities={['kitchen.view']}
                   />
                 }
