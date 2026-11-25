@@ -316,9 +316,6 @@ const AcademicCalendar: React.FC = () => {
     }
   }
 
-  const fmtMinutes = (value?: number | null) =>
-    value == null ? '—' : `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
-
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
       <Reveal as="div" delay={0.05} y={9}>
@@ -457,30 +454,6 @@ const AcademicCalendar: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', py: 2 }}>Loading day…</Typography>
                   ) : dayProfile ? (
                     <>
-                      <Box sx={{ p: 1.25, borderRadius: 2, bgcolor: alpha(brandTeal, 0.08), mb: 1.5 }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>EFFECTIVE STATE</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.84rem', textTransform: 'capitalize' }}>
-                          {dayProfile.teaching_state.replace('_', ' ')}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                          {dayProfile.is_teaching_day ? 'Teaching day' : 'No regular teaching'}
-                          {dayProfile.follows_weekday ? ` · follows ISO ${dayProfile.follows_weekday}` : ''}
-                        </Typography>
-                      </Box>
-                      <Stack spacing={0.5} sx={{ mb: 1.5 }}>
-                        {[
-                          ['ISO weekday', String(dayProfile.weekday)],
-                          ['Timetable date', dayProfile.timetable_date],
-                          ['Window', `${fmtMinutes(dayProfile.teaching_window_start)} – ${fmtMinutes(dayProfile.teaching_window_end)}`],
-                          ['Working week', dayProfile.working_days.join(', ')],
-                        ].map(([label, value]) => (
-                          <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>{label}</Typography>
-                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, textAlign: 'right' }}>{value}</Typography>
-                          </Box>
-                        ))}
-                      </Stack>
-                      <Divider sx={{ borderColor: border, my: 1.5 }} />
                       {dayProfile.declarations.length === 0 ? null : (
                         <Stack spacing={0.75} sx={{ my: 1 }}>
                           {dayProfile.declarations.map((d) => (
