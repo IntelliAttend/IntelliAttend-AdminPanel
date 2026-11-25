@@ -25,6 +25,7 @@ import Timetable from '@features/classes/pages/Timetable'
 import AcademicCalendar from '@features/calendar/pages/Calendar'
 import ExamSessions from '@features/calendar/pages/ExamSessions'
 import ScheduledActions from '@features/calendar/pages/ScheduledActions'
+import PlanningGrids from '@features/calendar/pages/PlanningGrids'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
@@ -425,6 +426,7 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
+                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
@@ -565,6 +567,7 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
+                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />

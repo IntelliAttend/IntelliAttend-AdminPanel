@@ -554,6 +554,113 @@ export const useDayProfile = (day?: string | null) =>
     staleTime: 10_000,
   });
 
+export interface PlanningPeriod {
+  id: number;
+  grid_id: string;
+  period_number: number;
+  label: string;
+  start_time: string;
+  end_time: string;
+  kind: 'class' | 'break' | 'lab';
+  sort_order: number;
+}
+
+export interface PlanningGrid {
+  id: string;
+  code: string;
+  name: string;
+  scope_type: string;
+  scope_id?: string | null;
+  is_default: boolean;
+  source: string;
+  periods: PlanningPeriod[];
+}
+
+export interface PlanningGridPayload {
+  code: string;
+  name: string;
+  scope_type?: string;
+  scope_id?: string | null;
+  is_default?: boolean;
+}
+
+export interface PlanningPeriodPayload {
+  period_number: number;
+  label: string;
+  start_time: string;
+  end_time: string;
+  kind?: string;
+  sort_order?: number;
+}
+
+export const usePlanningGrids = () =>
+  useQuery<PlanningGrid[]>({
+    queryKey: ['admin', 'planning', 'grids'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/planning/grids');
+      return data as PlanningGrid[];
+    },
+    staleTime: 30_000,
+  });
+
+const invalidatePlanningGrids = (queryClient: ReturnType<typeof useQueryClient>) =>
+  queryClient.invalidateQueries({ queryKey: ['admin', 'planning', 'grids'] });
+
+export const useCreatePlanningGrid = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: PlanningGridPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/planning/grids', payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useUpdatePlanningGrid = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: PlanningGridPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useCreatePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, payload }: { gridId: string; payload: PlanningPeriodPayload }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/planning/grids/${gridId}/periods`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useUpdatePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, periodId, payload }: { gridId: string; periodId: number; payload: PlanningPeriodPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useDeletePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, periodId }: { gridId: string; periodId: number }) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
 export interface CalendarExamSession {
   id: number;
   exam_name: string;
