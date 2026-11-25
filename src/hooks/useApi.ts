@@ -505,6 +505,90 @@ export const useDayProfile = (day?: string | null) =>
     staleTime: 10_000,
   });
 
+export interface CalendarTask {
+  id: number;
+  target_date: string;
+  title: string;
+  notes?: string | null;
+  task_type: 'task' | 'event' | 'reminder' | 'follow_up';
+  status: 'planned' | 'in_progress' | 'done' | 'cancelled';
+  start_time?: string | null;
+  end_time?: string | null;
+  assignee_id?: string | null;
+  created_by?: string | null;
+}
+
+export interface CalendarTaskPayload {
+  target_date: string;
+  title: string;
+  task_type: string;
+  status: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  notes?: string | null;
+  assignee_id?: string | null;
+}
+
+export const useCalendarTasks = (day?: string | null) =>
+  useQuery<CalendarTask[]>({
+    queryKey: ['admin', 'calendar', 'day-tasks', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/day-tasks', { params: { day } });
+      return data as CalendarTask[];
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
+
+const invalidateDayTasks = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day-tasks'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day'] });
+};
+
+export const useCreateCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarTaskPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/day-tasks', payload);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useUpdateCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarTaskPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/day-tasks/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useSetCalendarTaskStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const { data } = await apiClient.patch(`/api/v2/admin/calendar/day-tasks/${id}/status`, { status });
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useDeleteCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/day-tasks/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
 export const useHolidays = (year?: number) =>
   useQuery<HolidayRecord[]>({
     queryKey: ['admin', 'holidays', year],

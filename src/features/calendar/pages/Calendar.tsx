@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, FormControl, FormControlLabel, IconButton, MenuItem, Radio, RadioGroup,
   Snackbar, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, alpha, useTheme,
@@ -10,8 +10,9 @@ import 'react-day-picker/dist/style.css'
 import { Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import {
-  useDayProfile, useHolidays, useCreateHoliday, useUpdateHoliday, useDeleteHoliday,
-  type HolidayPayload, type HolidayRecord,
+  useCalendarTasks, useCreateCalendarTask, useUpdateCalendarTask, useSetCalendarTaskStatus,
+  useDeleteCalendarTask, useDayProfile, useHolidays, useCreateHoliday, useUpdateHoliday,
+  useDeleteHoliday, type HolidayPayload, type HolidayRecord, type CalendarTask,
 } from '@hooks/useApi'
 
 const toLocalDate = (d: Date) =>
@@ -30,6 +31,8 @@ const CATEGORY_OPTIONS: [CategoryCode, string][] = [
   ['academic_plan', 'Academic plan — informational'],
   ['event', 'Event — no regular classes'],
 ]
+const TASK_TYPES = ['task', 'event', 'reminder', 'follow_up']
+const TASK_STATUSES = ['planned', 'in_progress', 'done', 'cancelled']
 const CATEGORY_COLORS: Record<string, string> = {
   holiday: '#ef4444',
   working: '#0d9488',
@@ -63,6 +66,13 @@ const AcademicCalendar: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryCode>('all')
   const [selectionMode, setSelectionMode] = useState(false)
   const [drawerDate, setDrawerDate] = useState<string | null>(null)
+  const [showTaskForm, setShowTaskForm] = useState(false)
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
+  const [taskForm, setTaskForm] = useState({
+    title: '', task_type: 'task', status: 'planned',
+    start_time: '', end_time: '', notes: '',
+  })
+  const [taskError, setTaskError] = useState('')
 
   const { data: holidays = [], isLoading, refetch } = useHolidays(currentYear)
   const { data: holidaysPrev } = useHolidays(currentYear - 1)
@@ -71,6 +81,11 @@ const AcademicCalendar: React.FC = () => {
   const updateMutation = useUpdateHoliday()
   const deleteMutation = useDeleteHoliday()
   const { data: dayProfile, isLoading: dayLoading } = useDayProfile(drawerDate)
+  const { data: dayTasks = [] } = useCalendarTasks(drawerDate)
+  const createTaskMutation = useCreateCalendarTask()
+  const updateTaskMutation = useUpdateCalendarTask()
+  const setTaskStatusMutation = useSetCalendarTaskStatus()
+  const deleteTaskMutation = useDeleteCalendarTask()
 
   const declaredDates = useMemo(() => {
     const set = new Set<string>()
@@ -182,6 +197,50 @@ const AcademicCalendar: React.FC = () => {
 
   const setField = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }))
+
+  const setTaskField = (field: string, value: string) =>
+    setTaskForm((prev) => ({ ...prev, [field]: value }))
+
+  const openTaskForm = (task?: CalendarTask) => {
+    setTaskError('')
+    setEditingTaskId(task?.id ?? null)
+    setTaskForm(task ? {
+      title: task.title,
+      task_type: task.task_type,
+      status: task.status,
+      start_time: task.start_time || '',
+      end_time: task.end_time || '',
+      notes: task.notes || '',
+    } : { title: '', task_type: 'task', status: 'planned', start_time: '', end_time: '', notes: '' })
+    setShowTaskForm(true)
+  }
+
+  const saveTask = async () => {
+    setTaskError('')
+    if (!drawerDate) return
+    if (!taskForm.title.trim()) { setTaskError('Give the task a title'); return }
+    if (taskForm.end_time && !taskForm.start_time) { setTaskError('Start time is required'); return }
+    const payload = {
+      target_date: drawerDate,
+      title: taskForm.title.trim(),
+      task_type: taskForm.task_type,
+      status: taskForm.status,
+      start_time: taskForm.start_time || null,
+      end_time: taskForm.end_time || null,
+      notes: taskForm.notes || null,
+    }
+    try {
+      if (editingTaskId) {
+        await updateTaskMutation.mutateAsync({ id: editingTaskId, payload })
+      } else {
+        await createTaskMutation.mutateAsync(payload)
+      }
+      setShowTaskForm(false)
+      setToast('Day task saved')
+    } catch (err: any) {
+      setTaskError(err?.response?.data?.detail || 'Failed to save day task')
+    }
+  }
 
   const next = () => {
     setError('')
@@ -423,11 +482,7 @@ const AcademicCalendar: React.FC = () => {
                       </Stack>
                       <Divider sx={{ borderColor: border, my: 1.5 }} />
                       <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>DECLARATIONS</Typography>
-                      {dayProfile.declarations.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.76rem', my: 1 }}>
-                          None. Sunday is the weekly holiday by default.
-                        </Typography>
-                      ) : (
+                      {dayProfile.declarations.length === 0 ? null : (
                         <Stack spacing={0.75} sx={{ my: 1 }}>
                           {dayProfile.declarations.map((d) => (
                             <Box key={d.id} sx={{ p: 1, borderRadius: 1.5, border: `1px solid ${border}` }}>
@@ -442,6 +497,81 @@ const AcademicCalendar: React.FC = () => {
                           ))}
                         </Stack>
                       )}
+
+                      <Divider sx={{ borderColor: border, my: 1.5 }} />
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>
+                          DAY TASKS & EVENTS ({dayTasks.length})
+                        </Typography>
+                        <Button size="small" onClick={() => openTaskForm()} sx={{ minWidth: 0, fontSize: '0.68rem', textTransform: 'none', color: brandTeal }}>
+                          + Add
+                        </Button>
+                      </Box>
+
+                      {dayTasks.length === 0 && !showTaskForm ? (
+                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.76rem', my: 1 }}>
+                          No tasks or events on this date.
+                        </Typography>
+                      ) : (
+                        <Stack spacing={0.75} sx={{ my: 1 }}>
+                          {dayTasks.map((task) => (
+                            <Box key={task.id} sx={{ p: 1, borderRadius: 1.5, border: `1px solid ${border}`, bgcolor: task.status === 'done' ? alpha(brandTeal, 0.04) : 'transparent' }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                <Checkbox
+                                  size="small"
+                                  checked={task.status === 'done'}
+                                  onChange={(e) => setTaskStatusMutation.mutate({ id: task.id, status: e.target.checked ? 'done' : 'planned' })}
+                                  sx={{ p: 0.5, color: brandTeal }}
+                                />
+                                <Box sx={{ flex: 1, minWidth: 0 }}>
+                                  <Typography variant="body2" sx={{ fontSize: '0.78rem', fontWeight: 600, textDecoration: task.status === 'done' ? 'line-through' : 'none' }}>
+                                    {task.title}
+                                  </Typography>
+                                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>
+                                    {task.task_type.replace('_', ' ')}
+                                    {task.start_time ? ` · ${task.start_time}${task.end_time ? `–${task.end_time}` : ''}` : ''}
+                                    {task.status !== 'planned' ? ` · ${task.status.replace('_', ' ')}` : ''}
+                                  </Typography>
+                                </Box>
+                                <Tooltip title="Edit"><IconButton size="small" onClick={() => openTaskForm(task)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
+                                <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTaskMutation.mutate(task.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                              </Box>
+                              {task.notes && (
+                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem', display: 'block', mt: 0.5 }}>{task.notes}</Typography>
+                              )}
+                            </Box>
+                          ))}
+                        </Stack>
+                      )}
+
+                      {showTaskForm && (
+                        <Box sx={{ p: 1.5, mb: 1.5, borderRadius: 2, border: `1px solid ${border}`, bgcolor: isDark ? alpha('#fff', 0.02) : '#f8fafc' }}>
+                          <Stack spacing={1.25}>
+                            <TextField label="Title" value={taskForm.title} onChange={(e) => setTaskField('title', e.target.value)} fullWidth size="small" />
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <TextField select label="Type" value={taskForm.task_type} onChange={(e) => setTaskField('task_type', e.target.value)} fullWidth size="small">
+                                {TASK_TYPES.map((t) => <MenuItem key={t} value={t}>{t.replace('_', ' ')}</MenuItem>)}
+                              </TextField>
+                              <TextField select label="Status" value={taskForm.status} onChange={(e) => setTaskField('status', e.target.value)} fullWidth size="small">
+                                {TASK_STATUSES.map((s) => <MenuItem key={s} value={s}>{s.replace('_', ' ')}</MenuItem>)}
+                              </TextField>
+                            </Box>
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <TextField label="Start" type="time" value={taskForm.start_time} onChange={(e) => setTaskField('start_time', e.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                              <TextField label="End" type="time" value={taskForm.end_time} onChange={(e) => setTaskField('end_time', e.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                            </Box>
+                            <TextField label="Notes" value={taskForm.notes} onChange={(e) => setTaskField('notes', e.target.value)} fullWidth size="small" multiline minRows={2} />
+                            {taskError && <Alert severity="error" sx={{ fontSize: '0.7rem' }}>{taskError}</Alert>}
+                            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+                              <Button size="small" onClick={() => setShowTaskForm(false)} sx={{ fontSize: '0.7rem' }}>Cancel</Button>
+                              <Button size="small" variant="contained" onClick={saveTask} disabled={createTaskMutation.isPending || updateTaskMutation.isPending} sx={{ fontSize: '0.7rem', bgcolor: brandTeal }}>
+                                {editingTaskId ? 'Save' : 'Add task'}
+                              </Button>
+                            </Box>
+                          </Stack>
+                        </Box>
+                      )}
+
                       <Divider sx={{ borderColor: border, my: 1.5 }} />
                       <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>DECLARE AS</Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
