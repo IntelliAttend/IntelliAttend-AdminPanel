@@ -6,6 +6,7 @@ import {
   TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, alpha, useTheme,
 } from '@mui/material'
 import { DayPicker } from 'react-day-picker'
+import { useNavigate } from 'react-router-dom'
 import 'react-day-picker/dist/style.css'
 import { Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
@@ -75,6 +76,7 @@ const AcademicCalendar: React.FC = () => {
   })
   const [taskError, setTaskError] = useState('')
   const [hiddenSources, setHiddenSources] = useState<Set<string>>(new Set())
+  const navigate = useNavigate()
 
   const { data: sources = [] } = useCalendarSources()
   const { data: holidays = [], isLoading, refetch } = useHolidays(currentYear)
@@ -247,6 +249,11 @@ const AcademicCalendar: React.FC = () => {
   }
 
   const editAgendaItem = (item: AgendaItem) => {
+    if (item.origin === 'exam_session') {
+      setDrawerDate(null)
+      navigate('/dashboard/academic/exam-sessions')
+      return
+    }
     if (item.origin === 'day_task') {
       const task = dayTasks.find((t) => t.id === item.id)
       if (task) openTaskForm(task)
@@ -611,6 +618,9 @@ const AcademicCalendar: React.FC = () => {
                                   {item.start_time ? `${item.start_time}${item.end_time ? `–${item.end_time}` : ''}` : 'All day'}
                                   {item.status ? ` · ${item.status.replace('_', ' ')}` : ''}
                                   {item.origin === 'day_task' && item.payload?.task_type ? ` · ${String(item.payload.task_type).replace('_', ' ')}` : ''}
+                                  {item.origin === 'exam_session' && (
+                                    ` · ${[item.payload?.series, item.payload?.session_label, item.payload?.syllabus, item.payload?.room_id].filter(Boolean).join(' · ')}`
+                                  )}
                                 </Typography>
                               </Box>
                               <Tooltip title="Edit"><IconButton size="small" onClick={() => editAgendaItem(item)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>

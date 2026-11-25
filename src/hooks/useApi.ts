@@ -506,7 +506,7 @@ export const useUpdateCalendarSource = () => {
 
 export interface AgendaItem {
   id: number;
-  origin: 'declaration' | 'day_task';
+  origin: 'declaration' | 'day_task' | 'exam_session';
   source_code: string;
   source_label: string;
   color: string;
@@ -553,6 +553,205 @@ export const useDayProfile = (day?: string | null) =>
     enabled: Boolean(day),
     staleTime: 10_000,
   });
+
+export interface CalendarExamSession {
+  id: number;
+  exam_name: string;
+  series?: string | null;
+  session_label?: string | null;
+  syllabus?: string | null;
+  course_code?: string | null;
+  section_id?: string | null;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  seating_start_time?: string | null;
+  seating_end_time?: string | null;
+  room_id?: string | null;
+  declaration_id?: number | null;
+  status: string;
+  version_no: number;
+}
+
+export interface CalendarExamSessionPayload {
+  exam_name: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  series?: string | null;
+  session_label?: string | null;
+  syllabus?: string | null;
+  course_code?: string | null;
+  section_id?: string | null;
+  seating_start_time?: string | null;
+  seating_end_time?: string | null;
+  room_id?: string | null;
+  declaration_id?: number | null;
+  status?: string;
+}
+
+export const useExamSessions = (day?: string | null) =>
+  useQuery<CalendarExamSession[]>({
+    queryKey: ['admin', 'calendar', 'exam-sessions', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/exam-sessions', { params: { day } });
+      return data as CalendarExamSession[];
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
+
+const invalidateExamSessions = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'exam-sessions'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day'] });
+};
+
+export const useCreateExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarExamSessionPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/exam-sessions', payload);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export const useUpdateExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarExamSessionPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/exam-sessions/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export const useDeleteExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/exam-sessions/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export interface CalendarAction {
+  id: number;
+  name: string;
+  action_type: string;
+  module_code: string;
+  trigger_type: 'time' | 'calendar_event' | 'threshold';
+  trigger_date?: string | null;
+  trigger_time?: string | null;
+  source_code?: string | null;
+  scope_type: string;
+  scope_id?: string | null;
+  conditions: Record<string, unknown>;
+  payload: Record<string, unknown>;
+  enabled: boolean;
+  status: string;
+  version_no: number;
+  last_dispatched_on?: string | null;
+  dispatch_count: number;
+}
+
+export interface ActionRegistryItem {
+  code: string;
+  label: string;
+  module: string;
+  description: string;
+  authority_roles: string[];
+}
+
+export interface CalendarActionPayload {
+  name: string;
+  action_type: string;
+  module_code: string;
+  trigger_type: string;
+  trigger_date?: string | null;
+  trigger_time?: string | null;
+  source_code?: string | null;
+  scope_type?: string;
+  scope_id?: string | null;
+  conditions?: Record<string, unknown>;
+  payload?: Record<string, unknown>;
+  enabled?: boolean;
+  status?: string;
+}
+
+export const useCalendarActions = () =>
+  useQuery<CalendarAction[]>({
+    queryKey: ['admin', 'calendar', 'actions'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions');
+      return data as CalendarAction[];
+    },
+    staleTime: 30_000,
+  });
+
+export const useActionRegistry = () =>
+  useQuery<ActionRegistryItem[]>({
+    queryKey: ['admin', 'calendar', 'actions', 'registry'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions/registry');
+      return data as ActionRegistryItem[];
+    },
+    staleTime: 300_000,
+  });
+
+export const useDueCalendarActions = (day?: string | null, atTime?: string | null) =>
+  useQuery<CalendarAction[]>({
+    queryKey: ['admin', 'calendar', 'actions', 'due', day, atTime],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions/due', {
+        params: { day, at_time: atTime },
+      });
+      return data as CalendarAction[];
+    },
+    enabled: Boolean(day && atTime),
+    staleTime: 5_000,
+  });
+
+const invalidateCalendarActions = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'actions'] });
+};
+
+export const useCreateCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarActionPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/actions', payload);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
+
+export const useUpdateCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarActionPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/actions/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
+
+export const useDeleteCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/actions/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
 
 export interface CalendarTask {
   id: number;
