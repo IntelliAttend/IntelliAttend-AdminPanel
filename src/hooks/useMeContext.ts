@@ -137,6 +137,7 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/timetable', 'attendance_core'],
   ['/dashboard/academic/sessions', 'attendance_core'],
   ['/dashboard/academic/attendance', 'attendance_core'],
+  ['/dashboard/student', 'student_app'],
   ['/dashboard/infrastructure', 'admin_console'],
   ['/dashboard/oversight', 'admin_console'],
   ['/dashboard/hod', 'attendance_core'],
