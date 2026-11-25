@@ -1,4 +1,5 @@
 import React from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Box,
   Chip,
@@ -15,6 +16,7 @@ import {
 } from '@mui/material'
 import { useAuthStore } from '@store/authStore'
 import EntityManager, { type ColumnDef, type FieldDef } from '../components/EntityManager'
+import HostelPlans from './HostelPlans'
 import {
   useBlocks,
   useCategories,
@@ -40,9 +42,17 @@ const statusChip = (status: string) => (
 const asOptions = (rows: { id: string; name: string }[] | undefined) =>
   (rows || []).map((row) => ({ value: row.id, label: row.name }))
 
+const PLANS_TAB = 6
+
 const HostelMasters: React.FC = () => {
-  const [tab, setTab] = React.useState(0)
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [tab, setTab] = React.useState(tabParam === 'plans' ? PLANS_TAB : 0)
   const hostelId = useAuthStore((state) => state.hostelId)
+
+  React.useEffect(() => {
+    if (tabParam === 'plans') setTab(PLANS_TAB)
+  }, [tabParam])
 
   const hostels = useHostels()
   const blocks = useBlocks()
@@ -151,7 +161,7 @@ const HostelMasters: React.FC = () => {
     <Box sx={{ p: 3 }}>
       <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>Hostel masters</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Blocks, floors, categories, rooms and seats. Every write is scoped to your assigned hostel.
+        Blocks, floors, categories, rooms, seats and joining plans. Every write is scoped to your assigned hostel.
       </Typography>
 
       <Tabs value={tab} onChange={(_, value: number) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }}>
@@ -161,6 +171,7 @@ const HostelMasters: React.FC = () => {
         <Tab label="Categories" />
         <Tab label="Rooms" />
         <Tab label="Seats" />
+        <Tab label="Joining Plans" />
       </Tabs>
 
       {tab === 0 && (
@@ -254,6 +265,7 @@ const HostelMasters: React.FC = () => {
           onRefresh={() => seats.refetch()}
         />
       )}
+      {tab === PLANS_TAB && <HostelPlans embedded />}
     </Box>
   )
 }

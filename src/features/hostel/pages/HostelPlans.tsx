@@ -45,7 +45,12 @@ type Notice = { message: string; severity: 'success' | 'error' } | null
 const money = (value: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value || 0)
 
-const HostelPlans: React.FC = () => {
+interface HostelPlansProps {
+  /** Embedded inside Hostel Masters: hide the page title and use compact spacing. */
+  embedded?: boolean
+}
+
+const HostelPlans: React.FC<HostelPlansProps> = ({ embedded = false }) => {
   const [tab, setTab] = React.useState(0)
   const [notice, setNotice] = React.useState<Notice>(null)
   const [busy, setBusy] = React.useState(false)
@@ -196,16 +201,20 @@ const HostelPlans: React.FC = () => {
   const activePlan = itemsPlan ? plans.data?.find((plan) => plan.id === itemsPlan.id) || itemsPlan : null
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-        <Package color="primary" />
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>Hostel joining plans</Typography>
-      </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Configure packages, stock and purchase history for hostel admissions. Seat allocation stays separate.
-      </Typography>
+    <Box sx={embedded ? { pt: 1 } : { p: 3 }}>
+      {!embedded && (
+        <>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+            <Package color="primary" />
+            <Typography variant="h5" sx={{ fontWeight: 700 }}>Hostel joining plans</Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Configure packages, stock and purchase history for hostel admissions. Seat allocation stays separate.
+          </Typography>
+        </>
+      )}
 
-      <Tabs value={tab} onChange={(_, value: number) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }}>
+      <Tabs value={tab} onChange={(_, value: number) => setTab(value)} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
         <Tab label="Plans" />
         <Tab label="Items" />
         <Tab label="Inventory" />
