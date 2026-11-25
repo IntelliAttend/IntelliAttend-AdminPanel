@@ -18,7 +18,7 @@
  */
 
 import React from 'react'
-import { useMeContext } from '@hooks/useMeContext'
+import { useMeContext as useMeContextHook } from '@hooks/useMeContext'
 import { useAuthStore } from '@store/authStore'
 import { type PermissionValue, hasPermission, hasAllPermissions, hasAnyPermission } from '@shared/lib/rbac'
 
@@ -69,6 +69,20 @@ export function Can({
  *     <Button>Publish timetable</Button>
  *   </CanCapability>
  */
+/** Render children only when the tenant's plan enables a feature flag. */
+export function CanFeatureFlag({
+  flag, fallback = null, children,
+}: {
+  flag: string
+  fallback?: React.ReactNode
+  children: React.ReactNode
+}): React.ReactElement | null {
+  const { data } = useMeContextHook()
+  return data?.feature_flags?.[flag] === false
+    ? (fallback as React.ReactElement | null)
+    : <>{children}</>
+}
+
 export function CanCapability({
   capability,
   fallback = null,
@@ -78,7 +92,7 @@ export function CanCapability({
   fallback?: React.ReactNode
   children: React.ReactNode
 }): React.ReactElement | null {
-  const { data } = useMeContext()
+  const { data } = useMeContextHook()
   const denied = data?.capability_denied ?? []
   return denied.includes(capability) ? (fallback as React.ReactElement | null) : <>{children}</>
 }

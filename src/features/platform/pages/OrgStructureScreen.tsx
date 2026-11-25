@@ -17,7 +17,7 @@ import {
 import {
   useApplyOrgPreset, useAssignOrgBundle, useDeleteOrgUnit, useLinkOrgUnitResource,
   usePlatformOrgPresets, usePlatformOrgStructure, usePlatformUsers,
-  useRevokeOrgBundle, useSaveRoleBundle,
+  useRevokeOrgBundle, useSaveRoleBundle, useSetModuleSeat, useTransferOrgBundle,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import { EmptyState, ErrorState, InlineLoader, Panel, SectionLabel, ToolbarRow } from '../ui'
@@ -136,6 +136,13 @@ export default function OrgStructureScreen({
   const [bundleName, setBundleName] = useState('')
   const [userId, setUserId] = useState('')
   const [inherit, setInherit] = useState(true)
+  const transfer = useTransferOrgBundle(institutionId)
+  const setSeat = useSetModuleSeat(institutionId)
+  const [seatUser, setSeatUser] = useState('')
+  const [transferUserId, setTransferUserId] = useState('')
+  const [transferFrom, setTransferFrom] = useState('')
+  const [transferTo, setTransferTo] = useState('')
+  const [transferReason, setTransferReason] = useState('')
 
   const units = list(structure.data?.units)
   const bundles = list(structure.data?.bundles)
@@ -348,12 +355,55 @@ export default function OrgStructureScreen({
                       {bundleNameOf(a.bundle_id)} @ {unitName(a.org_unit_id)} {a.inherit ? '↳' : '•'}
                     </Typography>
                   </Box>
+                  <Tooltip title="Transfer to another node">
+                    <IconButton size="small" onClick={() => {
+                      setTransferUserId(a.user_id); setTransferFrom(a.org_unit_id)
+                      setTransferTo(''); setTransferReason('')
+                    }}><span style={{ fontSize: 12 }}>→</span></IconButton>
+                  </Tooltip>
                   <IconButton size="small" onClick={() => revoke.mutate(a.id, {
                     onSuccess: () => notify('Binding revoked — access ends immediately.'),
                     onError: (e: any) => fail(e?.response?.data?.detail ?? e),
                   })}><span style={{ fontSize: 12 }}>×</span></IconButton>
                 </Stack>
               ))}
+            </Box>
+            {transferUserId && (
+              <Box sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                <SectionLabel note="current token is invalidated immediately">Transfer binding</SectionLabel>
+                <TextField select size="small" fullWidth label="To node" value={transferTo}
+                  onChange={(e) => setTransferTo(e.target.value)} sx={{ mb: 1 }}>
+                  {units.map((u: any) => <MenuItem key={u.id} value={u.id}>{u.name}</MenuItem>)}
+                </TextField>
+                <TextField size="small" fullWidth label="Reason" value={transferReason}
+                  onChange={(e) => setTransferReason(e.target.value)} sx={{ mb: 1 }} />
+                <Button size="small" variant="contained" disabled={!transferTo || !transferReason.trim() || transfer.isPending}
+                  onClick={() => transfer.mutate(
+                    {
+                      user_id: transferUserId, from_unit_id: transferFrom, to_unit_id: transferTo,
+                      bundle_id: selectedBundle ?? '', reason: transferReason,
+                    },
+                    {
+                      onSuccess: () => { setTransferUserId(''); notify('Transferred — user must sign in again.') },
+                      onError: (e: any) => fail(e?.response?.data?.detail ?? e),
+                    },
+                  )}
+                >Confirm transfer</Button>
+              </Box>
+            )}
+            <Divider />
+            <Box>
+              <SectionLabel note="requires the plan's seat_licensing flag">Module seat licence</SectionLabel>
+              <TextField select size="small" fullWidth label="Person" value={seatUser}
+                onChange={(e) => setSeatUser(e.target.value)} sx={{ mb: 1 }}>
+                {userRows.map((u: any) => <MenuItem key={u.id} value={u.id}>{u.name || u.email}</MenuItem>)}
+              </TextField>
+              <Button size="small" variant="outlined" fullWidth disabled={!seatUser || setSeat.isPending}
+                onClick={() => setSeat.mutate(
+                  { user_id: seatUser, module_code: 'examinations', enabled: true },
+                  { onSuccess: () => notify('Examination seat assigned.'), onError: (e: any) => fail(e?.response?.data?.detail ?? e) },
+                )}
+              >Assign examination seat</Button>
             </Box>
           </Stack>
         </Panel>

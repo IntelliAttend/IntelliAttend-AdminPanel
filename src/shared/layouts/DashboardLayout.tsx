@@ -24,8 +24,9 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathModuleAllowed, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
+import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
+import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { NotificationBell } from '@features/notifications/components/NotificationBell'
@@ -232,6 +233,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const hasPermissions = permissions.length > 0
   const { data: meContext } = useMeContext()
   const orgUnits = useMyOrgUnits()
+  const supportSessions = useActiveSupportSessions(role === 'super_admin')
   const [activeScope, setActiveScopeState] = useState<string>(getActiveScope() ?? '')
   useEffect(() => {
     const sync = () => setActiveScopeState(getActiveScope() ?? '')
@@ -247,6 +249,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     const requiredModule = moduleForPath(r.path)
     if (requiredModule && activeModules.size > 0 && !activeModules.has(requiredModule)) return false
     if (!pathFeatureAllowed(r.path, meContext?.surfaces)) return false
+    if (!pathFeatureFlagAllowed(r.path, meContext?.feature_flags)) return false
     if (!pathCapabilityAllowed(r.path, meContext?.capability_denied)) return false
     if (r.requiredPermissions && r.requiredPermissions.length > 0) {
       if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
@@ -589,7 +592,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   )
 
   return (
-    <Box sx={{ display: 'flex', bgcolor: theme.palette.background.default, minHeight: '100vh', overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', bgcolor: theme.palette.background.default, minHeight: '100vh', overflow: 'hidden' }}>
 
       {/* ── Top AppBar — NEVER re-renders on route change ── */}
       <AppBar
@@ -665,6 +668,21 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         </Reveal>
       </AppBar>
 
+      {(supportSessions.data?.length ?? 0) > 0 && (
+        <Box role="status" sx={{
+          flex: '0 0 100%', width: '100%', alignSelf: 'flex-start', order: -1,
+          bgcolor: 'warning.main', color: 'warning.contrastText', px: 2, py: 0.75,
+          fontSize: 12.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1,
+          position: 'relative', zIndex: (t) => t.zIndex.drawer + 2,
+        }}>
+          <span>⚠</span>
+          <span>
+            BREAK-GLASS SUPPORT SESSION ACTIVE — tenant {supportSessions.data?.[0]?.tenant ?? 'unknown'} ·
+            read-only; financial mutations are blocked.
+          </span>
+        </Box>
+      )}
+
       {/* ── Sidebar — NEVER re-renders on route change ── */}
       <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 } }}>
         <Drawer
@@ -712,7 +730,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) ? <Outlet /> : (
+                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">

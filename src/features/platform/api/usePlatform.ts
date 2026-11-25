@@ -141,6 +141,21 @@ export const usePlatformUsers = (id: string | null, q = '') =>
     enabled: !!id,
   })
 
+export const useActiveSupportSessions = (enabled: boolean) =>
+  useQuery<any[]>({
+    queryKey: ['platform', 'support-sessions', 'active'],
+    queryFn: async () => {
+      const data = await apiClient.get(`${BASE}/support-sessions`, { params: { limit: 50 } })
+      const rows: any[] = Array.isArray(data.data) ? data.data : data.data?.items ?? []
+      const closed = new Set(
+        rows.filter((r: any) => r.action === 'SUPPORT_CLOSED').map((r: any) => r.detail?.session_id),
+      )
+      return rows.filter((r: any) => r.action === 'SUPPORT_OPENED' && !closed.has(r.id))
+    },
+    enabled,
+    refetchInterval: 30_000,
+  })
+
 export const useSavePlan = () =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/plans`)
 
@@ -177,6 +192,12 @@ export const useRevokeOrgBundle = (id: string) => {
     },
   })
 }
+
+export const useSetModuleSeat = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/module-seats`)
+
+export const useTransferOrgBundle = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/org-structure/assignments/transfer`)
 
 export const useLinkOrgUnitResource = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(

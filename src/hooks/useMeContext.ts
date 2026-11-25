@@ -69,6 +69,8 @@ export interface MeContext {
   modules: string[]
   surfaces: Surface[]
   capabilities: string[]
+  /** Commercial feature flags from the tenant's editable plan definition. */
+  feature_flags: Record<string, boolean>
   /** Capability codes the platform operator explicitly switched OFF for this persona. */
   capability_denied: string[]
   permissions: string[]
@@ -197,6 +199,21 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   ['/dashboard/academic/reports', 'report.view'],
   ['/dashboard/academic/settings', 'settings.edit'],
 ]
+
+/**
+ * Routes behind a plan feature flag. The backend enforces the same flag with
+ * gated_feature_flag; this keeps the UI honest so a page is not offered for a
+ * feature the tenant did not buy.
+ */
+// Feature flags gate actions, not whole pages: basic exams remain available
+// on the core plan while seating automation / auto-grading need the add-on.
+const PATH_FEATURE_FLAGS: Array<[string, string]> = []
+
+export function pathFeatureFlagAllowed(path: string, flags: Record<string, boolean> | undefined): boolean {
+  if (!flags || Object.keys(flags).length === 0) return true
+  const hit = PATH_FEATURE_FLAGS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
+  return !hit || flags[hit[1]] !== false
+}
 
 export function pathCapabilityAllowed(path: string, denied: string[] | undefined): boolean {
   if (!denied || denied.length === 0) return true

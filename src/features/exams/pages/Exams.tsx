@@ -29,7 +29,7 @@ import {
 } from '@mui/material'
 import { Award, DoorOpen, Play, Users } from 'lucide-react'
 import ActionSnackbar from '@shared/components/ActionSnackbar'
-import { Can } from '@shared/components/Can'
+import { Can, CanFeatureFlag } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
 import { Reveal } from '@shared/components/Reveal'
 import {
@@ -240,28 +240,32 @@ export default function Exams() {
                 >
                   Register from roster
                 </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<DoorOpen size={14} />}
-                  onClick={() => {
-                    setRoomIds('')
-                    setSeatOpen(true)
-                  }}
-                >
-                  Allocate seats
-                </Button>
+                <CanFeatureFlag flag="exam_automation">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<DoorOpen size={14} />}
+                    onClick={() => {
+                      setRoomIds('')
+                      setSeatOpen(true)
+                    }}
+                  >
+                    Allocate seats
+                  </Button>
+                </CanFeatureFlag>
               </Can>
               <Can permission={Permission.EXAM_EVALUATE}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Award size={14} />}
-                  disabled={evaluate.isPending}
-                  onClick={() => run(() => evaluate.mutateAsync(selected), 'Exam graded.')}
-                >
-                  Grade
-                </Button>
+                <CanFeatureFlag flag="exam_automation">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Award size={14} />}
+                    disabled={evaluate.isPending}
+                    onClick={() => run(() => evaluate.mutateAsync(selected), 'Exam graded.')}
+                  >
+                    Grade
+                  </Button>
+                </CanFeatureFlag>
               </Can>
               <Can permission={Permission.EXAM_PUBLISH}>
                 <Button
