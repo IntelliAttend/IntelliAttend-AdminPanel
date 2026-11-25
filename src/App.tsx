@@ -22,6 +22,7 @@ import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
 import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
+import AcademicCalendar from '@features/calendar/pages/Calendar'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
@@ -419,6 +420,7 @@ function App() {
                 <Route path="classes"               element={<Classes />} />
                 <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
+                <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
@@ -498,6 +500,7 @@ function App() {
                 <Route path="sessions/:sessionId"     element={<DepartmentSessionDetail />} />
                 <Route path="students/:studentId"     element={<StudentDetail />} />
                 <Route path="timetable"               element={<DepartmentTimetable />} />
+                <Route path="calendar"                element={<AcademicCalendar />} />
                 <Route path="curriculum"              element={<Curriculum />} />
                 <Route path="leave"                   element={<LeaveApprovals />} />
                 <Route path="notifications"           element={<NotificationsList />} />
@@ -531,6 +534,7 @@ function App() {
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
                 <Route path="classes"                 element={<Classes />} />
                 <Route path="classes/:sectionId"      element={<SectionDetail />} />
+                <Route path="calendar"                element={<AcademicCalendar />} />
                 <Route path="curriculum"              element={<Curriculum />} />
                 <Route path="allocation"              element={<Allocation />} />
                 <Route path="security"                element={<PrincipalSecurity />} />
@@ -554,6 +558,7 @@ function App() {
                 <Route path="classes"               element={<Classes />} />
                 <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
+                <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />

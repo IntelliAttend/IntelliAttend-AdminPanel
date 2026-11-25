@@ -433,8 +433,77 @@ export const useUpdateSettings = () => {
 export interface HolidayRecord {
   id: number;
   date: string;
+  end_date?: string | null;
   name: string;
+  category_code: 'holiday' | 'working' | 'exam' | 'academic_plan' | 'event';
+  kind?: string; // legacy alias
+  reason_code?: string | null;
+  notes?: string | null;
+  follows_day?: number | null;
+  scope_type?: string;
+  scope_id?: string | null;
+  is_half_day?: boolean;
+  half_day_part?: string | null;
+  half_day_boundary_time?: string | null;
+  payload?: Record<string, unknown>;
+  status?: string;
+  version_no?: number;
+  source_module?: string;
+  declared_by?: string | null;
+  declared_at?: string | null;
 }
+
+export interface HolidayPayload {
+  date: string;
+  end_date?: string | null;
+  name: string;
+  category_code: string;
+  kind?: string;
+  payload?: Record<string, unknown>;
+  reason_code?: string | null;
+  notes?: string | null;
+  follows_day?: number | null;
+  scope_type: string;
+  scope_id?: string | null;
+  is_half_day: boolean;
+  half_day_part?: string | null;
+  half_day_boundary_time?: string | null;
+}
+
+export interface DayProfile {
+  date: string;
+  teaching_state: string;
+  is_teaching_day: boolean;
+  weekday: number;
+  timetable_date: string;
+  teaching_window_start?: number | null;
+  teaching_window_end?: number | null;
+  working_days: number[];
+  grid_id?: string | null;
+  follows_weekday?: number | null;
+  declarations: Array<{
+    id: number;
+    category_code: string;
+    name: string;
+    impact: string;
+    reason_code?: string | null;
+    scope_type: string;
+    scope_id?: string | null;
+    payload?: Record<string, unknown>;
+    version_no?: number;
+  }>;
+}
+
+export const useDayProfile = (day?: string | null) =>
+  useQuery<DayProfile>({
+    queryKey: ['admin', 'calendar', 'day', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/holidays/day', { params: { day } });
+      return data as DayProfile;
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
 
 export const useHolidays = (year?: number) =>
   useQuery<HolidayRecord[]>({
@@ -450,8 +519,21 @@ export const useHolidays = (year?: number) =>
 export const useCreateHoliday = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { date: string; name: string }) => {
+    mutationFn: async (payload: HolidayPayload) => {
       const { data } = await apiClient.post('/api/v2/admin/holidays', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+    },
+  });
+};
+
+export const useUpdateHoliday = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: HolidayPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/holidays/${id}`, payload);
       return data;
     },
     onSuccess: () => {
