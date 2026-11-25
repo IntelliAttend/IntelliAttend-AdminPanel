@@ -71,6 +71,7 @@ import {
   ShieldAlert,
   MessageSquare,
   KeyRound,
+  Bus,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -120,6 +121,7 @@ const masterSidebarConfig: SidebarRoute[] = [
     { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'] },
     { text: 'Discipline', icon: <ShieldAlert size={20} />, path: '/dashboard/academic/discipline', allowedAxes: ['academic'], requiredPermissions: ['discipline:view'] },
     { text: 'Messaging', icon: <MessageSquare size={20} />, path: '/dashboard/academic/messaging', allowedAxes: ['academic'], requiredPermissions: ['notification:view'] },
+    { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'] },
     { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'] },
   { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'] },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'] },

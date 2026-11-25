@@ -24,6 +24,7 @@ import Progression from '@features/progression/pages/Progression'
 import Academics from '@features/academics/pages/Academics'
 import Discipline from '@features/discipline/pages/Discipline'
 import Messaging from '@features/messaging/pages/Messaging'
+import Transport from '@features/transport/pages/Transport'
 import Integrations from '@features/integrations/pages/Integrations'
 import ReportCatalog from '@features/reports/pages/ReportCatalog'
 import Students from '@features/students/pages/Students'
@@ -443,6 +444,7 @@ function App() {
                 <Route path="academics"             element={<Academics />} />
                 <Route path="discipline"            element={<Discipline />} />
                 <Route path="messaging"             element={<Messaging />} />
+                <Route path="transport"             element={<Transport />} />
                 <Route path="integrations"          element={<Integrations />} />
                 <Route path="report-catalog"        element={<ReportCatalog />} />
                 <Route path="students"              element={<Students />} />

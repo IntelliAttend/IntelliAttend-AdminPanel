@@ -120,6 +120,7 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/report-catalog', 'admin_console'],
   ['/dashboard/academic/reports', 'admin_console'],
   ['/dashboard/academic/messaging', 'notifications'],
+  ['/dashboard/academic/transport', 'transport'],
   ['/dashboard/academic/notifications', 'notifications'],
   ['/dashboard/academic/curriculum', 'syllabus'],
   ['/dashboard/academic/leave', 'leaves'],
