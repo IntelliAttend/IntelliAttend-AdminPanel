@@ -51,6 +51,8 @@ import {
   Building2,
   Layers,
   ClipboardList,
+  ClipboardCheck,
+  UserPlus,
   FileSpreadsheet,
   CalendarClock,
   Maximize2,
@@ -120,6 +122,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Availability',       icon: <BarChart3 size={20} />,          path: '/dashboard/hostel/availability',                   allowedAxes: ['hostel'] },
   { text: 'Allocations',        icon: <History size={20} />,            path: '/dashboard/hostel/allocations',                    allowedAxes: ['hostel'] },
   { text: 'Joining Package',    icon: <ShoppingCart size={20} />,       path: '/dashboard/hostel/joining',                       allowedAxes: ['hostel'] },
+  { text: 'Attendance',         icon: <ClipboardCheck size={20} />,     path: '/dashboard/hostel/attendance',                    allowedAxes: ['hostel'] },
+  { text: 'Guest Beds',         icon: <UserPlus size={20} />,           path: '/dashboard/hostel/guests',                        allowedAxes: ['hostel'] },
 
   // --- Hostel kitchen, food inventory & consumption ---
   { text: 'Kitchen Overview',   icon: <LayoutDashboard size={20} />,   path: '/dashboard/kitchen',                                allowedAxes: ['kitchen', 'academic'], requiredCapabilitiesAny: ['kitchen.view'] },

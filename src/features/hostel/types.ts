@@ -207,3 +207,123 @@ export interface HostelPlanReport {
 export interface HostelPlanInventoryReport {
   items: Array<HostelInventoryRow & { consumed: number }>
 }
+
+// ── Daily attendance & guest beds ──────────────────────────────────────────
+
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'ON_LEAVE' | 'OUTSIDE_HOSTEL' | 'NOT_MARKED'
+
+export interface AttendanceRecord {
+  id: string
+  hostel_id: string
+  student_id: string
+  student_name: string | null
+  hostel_name: string | null
+  room_number: string | null
+  seat_code: string | null
+  attendance_date: string
+  status: AttendanceStatus
+  check_in_at: string | null
+  check_out_at: string | null
+  expected_return_at: string | null
+  remarks: string | null
+}
+
+export interface AttendanceDashboard {
+  attendance_date: string
+  total_students: number
+  present: number
+  absent: number
+  on_leave: number
+  outside_hostel: number
+  expected_to_return: number
+  not_marked: number
+}
+
+export interface LeaveRecord {
+  id: string
+  hostel_id: string
+  student_id: string
+  student_name: string | null
+  leave_type: string
+  reason: string | null
+  valid_from: string
+  valid_until: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  approved_by: string | null
+  approved_at: string | null
+}
+
+export interface TemporaryBed {
+  id: string
+  hostel_id: string
+  seat_id: string
+  seat_code: string | null
+  room_number: string | null
+  student_id: string | null
+  leave_record_id: string | null
+  source: 'VACANT' | 'APPROVED_LEAVE'
+  valid_from: string
+  valid_until: string
+  reason: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RELEASED' | 'EXPIRED'
+  approved_by: string | null
+  approved_at: string | null
+}
+
+export interface GuestRecord {
+  id: string
+  hostel_id: string
+  full_name: string
+  contact_number: string
+  id_reference: string | null
+  purpose: string
+  person_visited: string | null
+  arrival_at: string
+  expected_departure_at: string
+  status: string
+  approved_by: string | null
+  remarks: string | null
+}
+
+export interface GuestAllocation {
+  id: string
+  hostel_id: string
+  guest_id: string
+  guest_name: string | null
+  seat_id: string
+  seat_code: string | null
+  room_number: string | null
+  availability_id: string | null
+  valid_from: string
+  valid_until: string
+  status: 'PENDING' | 'APPROVED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'EXPIRED' | 'CANCELLED'
+  approved_by: string | null
+  checked_in_at: string | null
+  checked_out_at: string | null
+  remarks: string | null
+}
+
+export interface HostelOperationsDashboard {
+  total_students: number
+  present: number
+  absent: number
+  on_leave: number
+  available_beds: number
+  temporary_beds: number
+  current_guests: number
+  expected_checkouts: number
+  overdue_checkouts: number
+  room_occupancy: Array<{
+    room: string
+    total: number
+    permanent: number
+    temporary: number
+    available: number
+    unavailable: number
+  }>
+}
+
+export interface HostelOperationsReport {
+  rows: Array<Record<string, unknown>>
+  summary: Record<string, number>
+}

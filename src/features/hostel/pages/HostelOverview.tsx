@@ -136,6 +136,12 @@ const HostelOverview: React.FC = () => {
         <Button variant="outlined" onClick={() => navigate('/dashboard/hostel/masters?tab=plans')}>
           Configure joining plans
         </Button>
+        <Button variant="outlined" onClick={() => navigate('/dashboard/hostel/attendance')}>
+          Daily attendance
+        </Button>
+        <Button variant="outlined" onClick={() => navigate('/dashboard/hostel/guests')}>
+          Guest beds
+        </Button>
       </Box>
     </Box>
   )
