@@ -119,6 +119,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Masters',            icon: <ClipboardList size={20} />,      path: '/dashboard/hostel/masters',                        allowedAxes: ['hostel'] },
   { text: 'Availability',       icon: <BarChart3 size={20} />,          path: '/dashboard/hostel/availability',                   allowedAxes: ['hostel'] },
   { text: 'Allocations',        icon: <History size={20} />,            path: '/dashboard/hostel/allocations',                    allowedAxes: ['hostel'] },
+  { text: 'Joining Package',    icon: <ShoppingCart size={20} />,       path: '/dashboard/hostel/joining',                       allowedAxes: ['hostel'] },
+  { text: 'Plans & Stock',      icon: <Package size={20} />,            path: '/dashboard/hostel/plans',                         allowedAxes: ['hostel'] },
 
   // --- Hostel kitchen, food inventory & consumption ---
   { text: 'Kitchen Overview',   icon: <LayoutDashboard size={20} />,   path: '/dashboard/kitchen',                                allowedAxes: ['kitchen', 'academic'], requiredCapabilitiesAny: ['kitchen.view'] },

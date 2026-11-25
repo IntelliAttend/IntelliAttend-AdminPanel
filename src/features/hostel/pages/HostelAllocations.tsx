@@ -1,4 +1,5 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Alert,
   Box,
@@ -45,6 +46,7 @@ const seatLabel = (seats: { id: string; seat_code: string; room_id: string }[] |
 }
 
 const HostelAllocations: React.FC = () => {
+  const navigate = useNavigate()
   const [tab, setTab] = React.useState(0)
   const [searchInput, setSearchInput] = React.useState('')
   const [search, setSearch] = React.useState('')
@@ -163,6 +165,12 @@ const HostelAllocations: React.FC = () => {
                   <TableCell><Chip size="small" color="success" label={row.status} /></TableCell>
                   <TableCell>{row.remarks || '—'}</TableCell>
                   <TableCell align="right">
+                    <Button
+                      size="small"
+                      onClick={() => navigate(`/dashboard/hostel/joining?allocation=${encodeURIComponent(row.id)}`)}
+                    >
+                      Package
+                    </Button>
                     <Button
                       size="small"
                       color="error"

@@ -121,3 +121,89 @@ export interface DashboardFilters {
   categoryId?: string
   floorId?: string
 }
+
+// ── Hostel joining plans ────────────────────────────────────────────────────
+
+export interface HostelItem {
+  id: string
+  hostel_id: string
+  name: string
+  code: string
+  category: string
+  description: string | null
+  unit: string
+  is_active: boolean
+}
+
+export interface HostelInventoryRow {
+  item_id: string
+  item_name: string
+  item_code: string
+  category: string
+  unit: string
+  quantity_on_hand: number
+  reorder_level: number
+}
+
+export interface HostelPlanItem {
+  id: string
+  item_id: string
+  item_name: string
+  item_code: string
+  unit: string
+  quantity: number
+}
+
+export interface HostelPlan {
+  id: string
+  hostel_id: string
+  name: string
+  code: string
+  description: string | null
+  image_url: string | null
+  price: number
+  sort_order: number
+  is_active: boolean
+  items: HostelPlanItem[]
+  purchase_count: number
+}
+
+export interface HostelPlanPurchaseItem {
+  item_name: string
+  item_code: string
+  unit: string
+  quantity: number
+}
+
+export interface HostelPlanPurchase {
+  id: string
+  hostel_id: string
+  plan_id: string
+  plan_name: string
+  plan_code: string
+  plan_price: number
+  student_id: string
+  student_name: string | null
+  allocation_id: string
+  status: string
+  purchased_at: string
+  items: HostelPlanPurchaseItem[]
+}
+
+export interface HostelPlanReport {
+  plans: Array<{
+    plan_id: string
+    plan_name: string
+    plan_code: string
+    students: number
+    sales: number
+    revenue: number
+  }>
+  total_students: number
+  total_sales: number
+  total_revenue: number
+}
+
+export interface HostelPlanInventoryReport {
+  items: Array<HostelInventoryRow & { consumed: number }>
+}

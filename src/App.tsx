@@ -70,6 +70,8 @@ import Reports from '@features/reports/pages/Reports'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import RoleAssignments from '@features/access/pages/RoleAssignments'
 import HostelOverview from '@features/hostel/pages/HostelOverview'
+import HostelJoining from '@features/hostel/pages/HostelJoining'
+import HostelPlans from '@features/hostel/pages/HostelPlans'
 import HostelMasters from '@features/hostel/pages/HostelMasters'
 import HostelAvailability from '@features/hostel/pages/HostelAvailability'
 import HostelAllocations from '@features/hostel/pages/HostelAllocations'
@@ -491,6 +493,8 @@ function App() {
               <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis="hostel" />}>
                 <Route index element={<HostelOverview />} />
                 <Route path="masters" element={<HostelMasters />} />
+                <Route path="joining" element={<HostelJoining />} />
+                <Route path="plans" element={<HostelPlans />} />
                 <Route path="availability" element={<HostelAvailability />} />
                 <Route path="allocations" element={<HostelAllocations />} />
               </Route>
