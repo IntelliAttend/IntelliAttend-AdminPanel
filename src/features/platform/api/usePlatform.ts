@@ -224,6 +224,15 @@ export const useAssignRole = (id: string) =>
 export const useUnassignRole = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/roles/assignments/remove`)
 
+export const useSaveRoleCapabilities = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { role_key: string; capabilities: Record<string, boolean> }>({
+    mutationFn: async ({ role_key, capabilities }) =>
+      (await apiClient.post(`${BASE}/institutions/${id}/roles/${role_key}/capabilities`, { capabilities })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'roles', id] }),
+  })
+}
+
 export const useEffectiveAccess = (id: string) =>
   useMutation<any, unknown, { user_id: string }>({
     mutationFn: async (body) =>

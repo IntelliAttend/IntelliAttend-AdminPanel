@@ -13,8 +13,9 @@ import {
 } from '@mui/material'
 import { Panel, SectionLabel, StatusChip } from '../ui'
 import {
-  useAssignRole, useDeleteRole, useEffectiveAccess, usePlatformPermissions,
-  usePlatformRoles, usePlatformUsers, useSaveRole, useUnassignRole,
+  useAssignRole, useDeleteRole, useEffectiveAccess, usePlatformCapabilities,
+  usePlatformPermissions, usePlatformRoles, usePlatformUsers, useSaveRole,
+  useSaveRoleCapabilities, useUnassignRole,
 } from '../api/usePlatform'
 
 const AXES = ['academic', 'infra', 'faculty', 'student', 'hod', 'oversight', 'operational']
@@ -23,6 +24,8 @@ const SCOPES = ['self', 'class', 'department', 'program', 'campus', 'institution
 const EMPTY = {
   role_key: '', name: '', description: '', axis: 'academic',
   scope_class: 'department', rank: 0, use_static_floor: false,
+  permissions: {} as Record<string, boolean>,
+  capabilities: {} as Record<string, boolean>,
 }
 
 export default function RolesScreen({
@@ -35,13 +38,15 @@ export default function RolesScreen({
   const roles = usePlatformRoles(institutionId || null)
   const users = usePlatformUsers(institutionId || null)
   const permissions = usePlatformPermissions()
+  const capabilityCatalog = usePlatformCapabilities()
   const save = useSaveRole(institutionId)
+  const saveCapabilities = useSaveRoleCapabilities(institutionId)
   const remove = useDeleteRole(institutionId)
   const assign = useAssignRole(institutionId)
   const unassign = useUnassignRole(institutionId)
   const effective = useEffectiveAccess(institutionId)
 
-  const [draft, setDraft] = useState({ ...EMPTY, permissions: {} as Record<string, boolean> })
+  const [draft, setDraft] = useState({ ...EMPTY })
   const [selected, setSelected] = useState<string | null>(null)
   const [userId, setUserId] = useState('')
   const [assignRoleKey, setAssignRoleKey] = useState('')
@@ -63,6 +68,7 @@ export default function RolesScreen({
         axis: found.axis ?? 'academic', scope_class: found.scope_class,
         rank: found.rank, use_static_floor: found.use_static_floor,
         permissions: found.permissions ?? {},
+        capabilities: found.capabilities ?? {},
       })
     }
   }, [selected, roleRows])
@@ -100,7 +106,7 @@ export default function RolesScreen({
               ))}
             </Stack>
             <Button size="small" sx={{ mt: 1 }} onClick={() => {
-              setSelected(null); setDraft({ ...EMPTY, permissions: {} })
+              setSelected(null); setDraft({ ...EMPTY })
             }}>New role</Button>
           </Box>
           <Box sx={{ flex: 1 }}>
@@ -151,6 +157,36 @@ export default function RolesScreen({
                   </Box>
                 ))}
               </Box>
+              {selected && (
+                <>
+                  <Divider />
+                  <Typography variant="caption" color="text.secondary">
+                    Capability switches for this role — click to cycle: default → OFF → ON
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.4}>
+                    {(capabilityCatalog.data?.capabilities ?? []).map((code: string) => {
+                      const value = draft.capabilities[code]
+                      return (
+                        <Chip key={code} size="small"
+                          color={value === false ? 'error' : value === true ? 'success' : 'default'}
+                          label={`${code}${value === false ? ' OFF' : value === true ? ' ON' : ''}`}
+                          onClick={() => setField('capabilities', {
+                            ...draft.capabilities,
+                            [code]: value === undefined ? false : value === false ? true : undefined,
+                          })} />
+                      )
+                    })}
+                  </Stack>
+                  <Button size="small" variant="outlined" disabled={saveCapabilities.isPending}
+                    onClick={() => saveCapabilities.mutate(
+                      { role_key: selected, capabilities: draft.capabilities },
+                      {
+                        onSuccess: () => notify('Capability switches saved.'),
+                        onError: (e: any) => fail(e?.response?.data?.detail ?? e),
+                      },
+                    )}>Save capability switches</Button>
+                </>
+              )}
               <Stack direction="row" spacing={1}>
                 <Button variant="contained" size="small" disabled={save.isPending || !draft.role_key || !draft.name}
                   onClick={saveRole}>Save role</Button>
