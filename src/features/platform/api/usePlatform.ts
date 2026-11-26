@@ -233,6 +233,62 @@ export const useSaveRoleCapabilities = (id: string) => {
   })
 }
 
+export const usePlatformGroups = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'groups', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/groups`)).data,
+    enabled: !!id,
+  })
+
+export const useSaveGroup = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/groups`)
+
+export const useDeleteGroup = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (groupId) =>
+      (await apiClient.delete(`${BASE}/institutions/${id}/groups/${groupId}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'groups', id] }),
+  })
+}
+
+export const useGroupMember = (id: string, remove = false) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { group_id: string; user_id: string }>({
+    mutationFn: async (body) =>
+      (await apiClient.post(`${BASE}/institutions/${id}/groups/members${remove ? '/remove' : ''}`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'groups', id] }),
+  })
+}
+
+export const useGroupRole = (id: string, remove = false) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, Record<string, unknown>>({
+    mutationFn: async (body) =>
+      (await apiClient.post(`${BASE}/institutions/${id}/groups/roles${remove ? '/remove' : ''}`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'groups', id] }),
+  })
+}
+
+export const usePlatformTokens = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'tokens', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/tokens`)).data,
+    enabled: !!id,
+  })
+
+export const useCreateToken = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/tokens`)
+
+export const useRevokeToken = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { token_id: string }>({
+    mutationFn: async (body) =>
+      (await apiClient.post(`${BASE}/institutions/${id}/tokens/revoke`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'tokens', id] }),
+  })
+}
+
 export const useEffectiveAccess = (id: string) =>
   useMutation<any, unknown, { user_id: string }>({
     mutationFn: async (body) =>

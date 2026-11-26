@@ -25,6 +25,7 @@ import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
 import RolesScreen from './RolesScreen'
+import GroupsTokensScreen from './GroupsTokensScreen'
 import PlanEditorScreen from './PlanEditorScreen'
 
 const list = (data: any): any[] =>
@@ -229,6 +230,7 @@ export default function PlatformConsole() {
     { label: 'Operations', icon: '⌁', note: 'Fleet & audit' },
     { label: 'Organization', icon: '⑂', note: 'Authority' },
   { label: 'Roles & Authority', icon: '◈', note: 'Custom roles' },
+  { label: 'Groups & Tokens', icon: '⌘', note: 'Policies & integrations' },
   ]
 
   return (
@@ -879,6 +881,19 @@ export default function PlatformConsole() {
           />
         ) : (
           <RolesScreen institutionId={selected} notify={ok} fail={fail} />
+        )
+      )}
+
+      {/* 9. GROUPS & TOKENS */}
+      {tab === 8 && (
+        !selected ? (
+          <EmptyState
+            title="Select a tenant first"
+            message="Choose an institution to manage its groups and API tokens."
+            icon="⌘"
+          />
+        ) : (
+          <GroupsTokensScreen institutionId={selected} notify={ok} fail={fail} />
         )
       )}
         </Box>
