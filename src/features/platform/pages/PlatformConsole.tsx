@@ -9,6 +9,7 @@ import {
   MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
+import { useNavigate } from 'react-router-dom'
 import {
   useArchetype, useLifecycleMachine, useOpenSupport, usePlatformAuditRows,
   usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
@@ -101,6 +102,7 @@ function Field({ label, value, onChange, type = 'text', select, options }: {
 }
 
 export default function PlatformConsole() {
+  const navigate = useNavigate()
   const [tab, setTab] = useState(0)
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable')
   const [selected, setSelected] = useState('')
@@ -234,13 +236,22 @@ export default function PlatformConsole() {
         title="Platform Console"
         subtitle="Configure tenants, entitlements, authority and platform health from one control plane."
         actions={
-          <TextField
-            select size="small" value={density} onChange={(e) => setDensity(e.target.value as any)}
-            sx={{ width: 140 }}
-          >
-            <MenuItem value="comfortable">Comfortable</MenuItem>
-            <MenuItem value="compact">Compact</MenuItem>
-          </TextField>
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" size="small"
+              onClick={() => navigate(selected
+                ? `/dashboard/infrastructure/platform/setup?mode=update&institution=${selected}`
+                : '/dashboard/infrastructure/platform/setup?mode=new')}
+            >
+              Setup & Customize
+            </Button>
+            <TextField
+              select size="small" value={density} onChange={(e) => setDensity(e.target.value as any)}
+              sx={{ width: 140 }}
+            >
+              <MenuItem value="comfortable">Comfortable</MenuItem>
+              <MenuItem value="compact">Compact</MenuItem>
+            </TextField>
+          </Stack>
         }
       />
 

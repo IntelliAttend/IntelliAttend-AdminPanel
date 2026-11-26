@@ -16,6 +16,7 @@ import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
 import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
+import SetupWizard from '@features/platform/pages/SetupWizard'
 import Admissions from '@features/admissions/pages/Admissions'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
@@ -582,6 +583,7 @@ function App() {
                 <Route index                        element={<InfrastructureDashboard />} />
                 <Route path="access"                element={<Access />} />
                 <Route path="platform"              element={<PlatformConsole />} />
+                <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
