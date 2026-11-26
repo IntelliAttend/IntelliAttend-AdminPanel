@@ -279,6 +279,16 @@ export default function SetupWizard() {
                   ))}
                 </TextField>
               )}
+              {(() => {
+                const slug = String(config.identity?.slug ?? institutionId ?? '')
+                if (!slug) return null
+                const base = import.meta.env.VITE_TENANT_BASE_DOMAIN || 'intelliattend.app'
+                return (
+                  <Alert severity="info" sx={{ mt: 2, maxWidth: 560 }}>
+                    This institution will be served at <strong>https://{slug}.{base}</strong>
+                  </Alert>
+                )
+              })()}
               {!!drafts.data?.items?.length && (
                 <Box sx={{ mt: 2 }}>
                   <SectionTitle>Resume a draft</SectionTitle>
