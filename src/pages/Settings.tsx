@@ -13,7 +13,8 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
 import { useThemeMode } from '@shared/theme/ThemeContext'
-import { useAuthStore, mapRoleToAxis } from '@store/authStore'
+import { useAuthStore } from '@store/authStore'
+import { useEffectiveAxis } from '@hooks/useMeContext'
 import { useSettings, useUpdateSettings, useHolidays, useCreateHoliday, useDeleteHoliday } from '@hooks/useApi'
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
@@ -22,8 +23,8 @@ const Settings: React.FC = () => {
   const theme = useTheme()
   const { mode, toggleTheme } = useThemeMode()
   const isDark = mode === 'dark'
-  const { user, role, avatarUrl, setAvatarUrl } = useAuthStore()
-  const currentAxis = mapRoleToAxis(role ?? null)
+  const { user, avatarUrl, setAvatarUrl } = useAuthStore()
+  const currentAxis = useEffectiveAxis()
   const isStudent = currentAxis === 'student'
   const isFaculty = currentAxis === 'faculty'
   const { data: studentProfile } = useStudentProfile()

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { type User } from 'firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
-export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board'
+export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board'
 
 export interface AuthState {
   user: User | null
@@ -118,9 +118,22 @@ export function mapRoleToAxis(role: string | null): string {
     case 'hod':                 return 'hod'
     case 'principal':           return 'oversight'
     case 'watchman':            return 'operational'
-    case 'infrastructure_admin': return 'infra'
+    case 'institution_admin':   return 'infra'
     case 'board':               return 'board'
     default:                    return 'unknown'
   }
+}
+
+/**
+ * One resolver for the UI partition. The server-provided axis comes from the
+ * role the super admin defined; the Firebase claim and hardcoded map are only
+ * fallbacks for older deployments.
+ */
+export function resolveAxis(
+  role: string | null,
+  claims: Record<string, unknown> | undefined,
+  serverAxis?: string | null,
+): string {
+  return (serverAxis as string) || (claims?.clearance_axis as string) || mapRoleToAxis(role)
 }
 

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, Suspense } from 'react'
-import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
+import React, { useState, useEffect, useMemo, Suspense } from 'react'
+import { useAuthStore } from '@features/auth/store/authStore'
 import {
   Box,
   Drawer,
@@ -24,7 +24,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
+import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useEffectiveAxis, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
 import { auth } from '@shared/lib/firebase'
@@ -221,10 +221,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const { mode, toggleTheme } = useThemeMode()
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, role, claims, avatarUrl } = useAuthStore()
+  const { user, role, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
 
-  const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
+  const currentAxis = useEffectiveAxis()
   const permissions = useAuthStore((s) => s.permissions)
   // Faculty and Admin (academic) keep their sidebars persistently expanded
   // (15rem, the SessionNavBar open width) — other axes keep the collapsible
@@ -262,6 +262,21 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     }
     return true
   })
+
+  // The sidebar hides a link without permissions; the outlet must refuse the
+  // same page when someone navigates by URL.
+  const routePermissions = useMemo(() => {
+    const matches = masterSidebarConfig.filter(
+      (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
+    )
+    matches.sort((a, b) => b.path.length - a.path.length)
+    return matches[0]?.requiredPermissions ?? []
+  }, [location.pathname])
+  const permissionsAllowed =
+    routePermissions.length === 0 ||
+    (hasPermissions
+      ? routePermissions.every((p) => permissions.includes(p))
+      : isAdminRole)
 
   const [drawerNotifications, setDrawerNotifications] = useState<any[]>([])
 
@@ -734,7 +749,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) ? <Outlet /> : (
+                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">

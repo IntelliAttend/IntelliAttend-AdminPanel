@@ -1,4 +1,5 @@
-import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
+import { useAuthStore } from '@features/auth/store/authStore'
+import { useEffectiveAxis } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -133,6 +134,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const axis = useEffectiveAxis()
   const locationRef = useRef(location.pathname)
 
   useEffect(() => {
@@ -272,7 +274,6 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
@@ -370,7 +371,8 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 }
 
 const RootRedirector = () => {
-  const { claims, role, user, authReady } = useAuthStore()
+  const { role, user, authReady } = useAuthStore()
+  const axis = useEffectiveAxis()
 
   if (!authReady) {
     return <GlobalLoader />
@@ -380,7 +382,6 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
   if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />

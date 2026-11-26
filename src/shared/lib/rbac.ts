@@ -142,7 +142,7 @@ export type PermissionValue = (typeof Permission)[keyof typeof Permission]
 
 // ── Role Definitions ──────────────────────────────────────────────
 
-export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'infrastructure_admin' | 'board'
+export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'institution_admin' | 'board'
 
 /** Map role to its sidebar axis (used for route grouping) */
 export const ROLE_AXIS: Record<UserRole, string> = {
@@ -153,7 +153,7 @@ export const ROLE_AXIS: Record<UserRole, string> = {
   admin: 'academic',
   super_admin: 'infra',
   watchman: 'operational',
-  infrastructure_admin: 'infra',
+  institution_admin: 'infra',
   board: 'board',
 }
 

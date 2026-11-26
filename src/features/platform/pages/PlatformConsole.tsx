@@ -24,6 +24,7 @@ import {
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
+import RolesScreen from './RolesScreen'
 import PlanEditorScreen from './PlanEditorScreen'
 
 const list = (data: any): any[] =>
@@ -227,6 +228,7 @@ export default function PlatformConsole() {
     { label: 'Network & Domains', icon: '◎', note: 'Hostnames' },
     { label: 'Operations', icon: '⌁', note: 'Fleet & audit' },
     { label: 'Organization', icon: '⑂', note: 'Authority' },
+  { label: 'Roles & Authority', icon: '◈', note: 'Custom roles' },
   ]
 
   return (
@@ -864,6 +866,19 @@ export default function PlatformConsole() {
             notify={ok}
             fail={fail}
           />
+        )
+      )}
+
+      {/* 8. ROLES & AUTHORITY */}
+      {tab === 7 && (
+        !selected ? (
+          <EmptyState
+            title="Select a tenant first"
+            message="Choose an institution to define its roles and assignments."
+            icon="◈"
+          />
+        ) : (
+          <RolesScreen institutionId={selected} notify={ok} fail={fail} />
         )
       )}
         </Box>

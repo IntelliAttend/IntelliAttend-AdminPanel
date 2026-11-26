@@ -2,17 +2,19 @@ import { Box, Typography, Button, alpha, useTheme, Chip } from '@mui/material'
 import { ShieldAlert, LogIn, LayoutDashboard } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { auth } from '@config/firebase'
-import { useAuthStore, mapRoleToAxis } from '@store/authStore'
+import { useAuthStore } from '@store/authStore'
+import { useEffectiveAxis } from '@hooks/useMeContext'
 
 export const Forbidden403 = () => {
   const navigate = useNavigate()
   const theme = useTheme()
-  const { role, claims, logout } = useAuthStore()
+  const { role, logout } = useAuthStore()
+  const serverAxis = useEffectiveAxis()
 
   // Determine the user's correct dashboard so "Go to Dashboard" routes correctly
   // rather than going to "/" which could trigger another spurious /403 redirect.
   const getCorrectDashboard = () => {
-    const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role)
+    const axis = serverAxis
     if (axis === 'academic' || axis === 'admin') return '/dashboard/academic'
     if (axis === 'infra') return '/dashboard/infrastructure'
     if (axis === 'faculty') return '/dashboard/faculty'

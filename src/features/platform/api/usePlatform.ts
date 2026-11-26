@@ -36,6 +36,12 @@ export const usePlatformTemplates = () =>
     queryFn: async () => (await apiClient.get(`${BASE}/templates`)).data,
   })
 
+export const usePlatformPermissions = () =>
+  useQuery<{ permissions: string[]; by_module: Record<string, string[]> }>({
+    queryKey: ['platform', 'permissions'],
+    queryFn: async () => (await apiClient.get(`${BASE}/permissions`)).data,
+  })
+
 export const usePlatformCapabilities = () =>
   useQuery<any>({
     queryKey: ['platform', 'capabilities'],
@@ -192,6 +198,37 @@ export const useRevokeOrgBundle = (id: string) => {
     },
   })
 }
+
+export const usePlatformRoles = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'roles', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/roles`)).data,
+    enabled: !!id,
+  })
+
+export const useSaveRole = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/roles`)
+
+export const useDeleteRole = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (roleKey) =>
+      (await apiClient.delete(`${BASE}/institutions/${id}/roles/${roleKey}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'roles', id] }),
+  })
+}
+
+export const useAssignRole = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/roles/assignments`)
+
+export const useUnassignRole = (id: string) =>
+  usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/roles/assignments/remove`)
+
+export const useEffectiveAccess = (id: string) =>
+  useMutation<any, unknown, { user_id: string }>({
+    mutationFn: async (body) =>
+      (await apiClient.post(`${BASE}/institutions/${id}/roles/effective-access`, body)).data,
+  })
 
 export const useSetModuleSeat = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/module-seats`)

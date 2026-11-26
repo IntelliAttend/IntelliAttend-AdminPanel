@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { resolveAxis, useAuthStore } from '@store/authStore'
 
 export interface DashboardDeclaration {
   id: string
@@ -76,12 +77,32 @@ export interface MeContext {
   permissions: string[]
   template: string
   dashboards: DashboardDeclaration[]
+  /** Role the super admin defined for this person (key, label, axis, scope). */
+  role_definition: {
+    role_key: string
+    name: string
+    axis: string | null
+    scope_class: string
+    use_static_floor: boolean
+  } | null
+  /** UI partition chosen by the super admin. Preferred over the hardcoded map. */
+  role_axis: string | null
+}
+
+/** The effective UI axis: server-defined role → Firebase claim → legacy map. */
+export function useEffectiveAxis(): string {
+  const { data } = useMeContext()
+  const role = useAuthStore((s) => s.role)
+  const claims = useAuthStore((s) => s.claims)
+  return resolveAxis(role, claims, data?.role_axis)
 }
 
 export function useMyOrgUnits() {
+  const token = useAuthStore((s) => s.token)
   return useQuery<{ units: Array<{ id: string; code: string; name: string; kind: string; parent_id: string | null; bound: boolean }> }>({
     queryKey: ['me', 'org-units'],
     queryFn: async () => (await apiClient.get('/api/v1/me/org-units')).data,
+    enabled: !!token,
     staleTime: 60_000,
   })
 }
@@ -101,12 +122,16 @@ export function useUpdateInstitutionProfile() {
 }
 
 export function useMeContext() {
+  // Never fire this anonymously. A 401 would reach the global interceptor,
+  // which signs out, which re-triggers this query — a render loop on /login.
+  const token = useAuthStore((s) => s.token)
   return useQuery<MeContext>({
     queryKey: ['me', 'context'],
     queryFn: async () => {
       const { data } = await apiClient.get<MeContext>('/api/v1/me/context')
       return data
     },
+    enabled: !!token,
     staleTime: 60_000,
     retry: 1,
   })

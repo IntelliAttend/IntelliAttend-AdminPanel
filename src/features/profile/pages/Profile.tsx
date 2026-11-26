@@ -35,7 +35,7 @@ const Profile: React.FC = () => {
     student: 'Student',
     hod: 'Head of Department',
     principal: 'Principal / Dean',
-    infrastructure_admin: 'Infrastructure Administrator',
+    institution_admin: 'Institution Administrator',
     watchman: 'Security Officer',
     board: 'SmartBoard Device',
   }
@@ -98,7 +98,7 @@ const Profile: React.FC = () => {
   const profileId = rawId ? String(rawId).trim() : 'Not available'
 
   const idLabel =
-    role === 'admin' || role === 'super_admin' || role === 'infrastructure_admin'
+    role === 'admin' || role === 'super_admin' || role === 'institution_admin'
       ? 'Admin ID'
       : role === 'student'
       ? 'Student ID'
