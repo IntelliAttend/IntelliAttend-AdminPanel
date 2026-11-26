@@ -5,7 +5,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
-import { resolveAxis, useAuthStore } from '@store/authStore'
+import { resolveAxis } from '@shared/lib/axis'
+import { useAuthStore } from '@store/authStore'
 
 export interface DashboardDeclaration {
   id: string
