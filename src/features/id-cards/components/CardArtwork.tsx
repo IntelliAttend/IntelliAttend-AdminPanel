@@ -1,0 +1,73 @@
+import '../id-card.css'
+import type { CardTemplateMock, InstitutionMock, LogicalCardMock, PersonMock } from '../types'
+import { CarsCard, FlowerCard, HeroCard, ProfessionalCard } from './templates'
+
+interface Props {
+  side: 'front' | 'back'
+  card: LogicalCardMock
+  person: PersonMock
+  template: CardTemplateMock
+  institution: InstitutionMock
+  className?: string
+}
+
+export default function CardArtwork({ side, card, person, template, institution, className }: Props) {
+  const code = (template?.code || '').toUpperCase()
+  const style = template?.frontStyle || ''
+  const audience = template?.audience || ''
+  const id = template?.id || ''
+
+  // 1. CARS-01 — Cars & Bikes Student ID (Automotive racing theme)
+  if (code.includes('CARS') || style === 'speed' || audience === 'student_vehicles' || id.includes('cars')) {
+    return (
+      <CarsCard
+        side={side}
+        card={card}
+        person={person}
+        template={template}
+        institution={institution}
+        className={className}
+      />
+    )
+  }
+
+  // 2. FLOWER-01 — Modern Flower Student ID (Pastel floral theme)
+  if (code.includes('FLOWER') || style === 'floral' || audience === 'student_floral' || id.includes('flower')) {
+    return (
+      <FlowerCard
+        side={side}
+        card={card}
+        person={person}
+        template={template}
+        institution={institution}
+        className={className}
+      />
+    )
+  }
+
+  // 3. HERO-01 — Superhero Student ID (Comic superhero adventure theme)
+  if (code.includes('HERO') || style === 'hero' || audience === 'student_hero' || id.includes('hero')) {
+    return (
+      <HeroCard
+        side={side}
+        card={card}
+        person={person}
+        template={template}
+        institution={institution}
+        className={className}
+      />
+    )
+  }
+
+  // 4. PRO-01 — Professional Staff ID (Executive navy & silver formal theme)
+  return (
+    <ProfessionalCard
+      side={side}
+      card={card}
+      person={person}
+      template={template}
+      institution={institution}
+      className={className}
+    />
+  )
+}

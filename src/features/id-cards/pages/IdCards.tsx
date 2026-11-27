@@ -1,0 +1,1541 @@
+import { useMemo, useRef, useState } from 'react'
+import {
+  Alert, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
+  DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
+  Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
+  Tabs, TextField, Tooltip, Typography, alpha, useTheme,
+} from '@mui/material'
+import {
+  CreditCard, CheckCircle2, Clock, LayoutGrid, Sparkles, Search,
+  Eye, Printer, Download, RefreshCw, RotateCcw, ShieldCheck, Check,
+  AlertTriangle, ClipboardList, X
+} from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Reveal } from '@shared/components/Reveal'
+import { useIdCardsStore } from '../api/viewModel'
+import {
+  cardKeys, useApproveOrder, useBookOrder, useGenerateCard, useIssueCard, useReissueCard,
+} from '../api/hooks'
+import { errorCode, errorMessage } from '../api/types'
+import { duplicateMessage, findExistingCardRecordInStore } from '../service'
+import CardArtwork from '../components/CardArtwork'
+import StatusChip from '../components/StatusChip'
+import { exportCardPdf, printCardElement } from '../utils/exportCard'
+import type { CardTemplateMock, LogicalCardMock, PersonType } from '../types'
+
+const ROLES: PersonType[] = ['student', 'faculty', 'staff']
+const ROLE_LABELS: Record<PersonType, string> = { student: 'Student', faculty: 'Faculty', staff: 'Others' }
+const PREVIEW_GENERATED_AT = '2026-11-24T00:00:00.000Z'
+
+const TABS = [
+  { key: 0, label: 'Templates', icon: <LayoutGrid size={15} /> },
+  { key: 1, label: 'Book a Card', icon: <Sparkles size={15} /> },
+  { key: 2, label: 'Orders', icon: <ClipboardList size={15} /> },
+  { key: 3, label: 'Cards Directory', icon: <CreditCard size={15} /> },
+] as const
+
+const getInitials = (name?: string): string => {
+  if (!name) return 'ID'
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || 'ID'
+}
+
+export default function IdCards() {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
+  const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
+  const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
+  const cardBg = isDark ? '#121212' : '#ffffff'
+  const brandTeal = '#0d9488'
+
+  const queryClient = useQueryClient()
+  const { store, loading: storeLoading, error: storeError } = useIdCardsStore()
+  const directoryPeople = store.people
+  const directoryLoading = storeLoading
+  const bookMutation = useBookOrder()
+  const approveMutation = useApproveOrder()
+  const generateMutation = useGenerateCard()
+  const issueMutation = useIssueCard()
+  const reissueMutation = useReissueCard()
+  const [tab, setTab] = useState(0)
+
+  // Booking Form State
+  const [personId, setPersonId] = useState('')
+  const [personSearch, setPersonSearch] = useState('')
+  const [personType, setPersonType] = useState<PersonType>('student')
+  const [templateId, setTemplateId] = useState('')
+  const [note, setNote] = useState('')
+
+  // Filters & Search
+  const [orderSearch, setOrderSearch] = useState('')
+  const [orderStatusFilter, setOrderStatusFilter] = useState('ALL')
+  const [cardSearch, setCardSearch] = useState('')
+  const [cardStatusFilter, setCardStatusFilter] = useState('ALL')
+  const [templateAudienceFilter, setTemplateAudienceFilter] = useState<'ALL' | 'STUDENT' | 'PROFESSIONAL'>('ALL')
+
+  // Pagination
+  const [ordersPage, setOrdersPage] = useState(0)
+  const [ordersRowsPerPage, setOrdersRowsPerPage] = useState(10)
+  const [cardsPage, setCardsPage] = useState(0)
+  const [cardsRowsPerPage, setCardsRowsPerPage] = useState(10)
+
+  // UI Feedback & Modals
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [preview, setPreview] = useState<LogicalCardMock | null>(null)
+  const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front')
+  const [templatePreview, setTemplatePreview] = useState<CardTemplateMock | null>(null)
+  const printRef = useRef<HTMLDivElement | null>(null)
+
+  const show = (text: string, error = false) => setFeedback({ text, error })
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    await queryClient.invalidateQueries({ queryKey: cardKeys.all })
+    setIsRefreshing(false)
+    show('Data reloaded from server.')
+  }
+
+  // Filtered Options for Booking
+  const people = directoryPeople.filter((person) => person.type === personType)
+  const availableTemplates = store.templates.filter((template) =>
+    personType === 'student' ? template.audience.startsWith('student_') : template.audience === 'professional',
+  )
+  const searchedPeople = people.filter((person) => {
+    const query = personSearch.trim().toLowerCase()
+    if (!query) return false
+    return [
+      person.name, person.rollNumber, person.email, person.designation,
+      person.department, person.branch, person.section, person.className,
+      person.academicYear, person.id,
+    ]
+      .filter(Boolean)
+      .some((value) => (value ?? '').toLowerCase().includes(query))
+  })
+  const selectedPerson = directoryPeople.find((person) => person.id === personId)
+  const existingRecord = useMemo(
+    () => (selectedPerson ? findExistingCardRecordInStore(store, selectedPerson.id) : null),
+    [store, selectedPerson],
+  )
+  const selectedTemplate = store.templates.find((template) => template.id === templateId)
+  const previewPerson = preview ? directoryPeople.find((person) => person.id === preview.personId) : undefined
+  const previewTemplate = preview ? store.templates.find((item) => item.id === preview.templateId) : undefined
+
+  // KPI Metrics
+  const metrics = useMemo(() => {
+    const total = store.cards.length
+    const active = store.cards.filter((c) => ['ACTIVE', 'ISSUED'].includes(c.status)).length
+    const pendingOrders = store.orders.filter((o) => o.status === 'PENDING').length
+    const templateCount = store.templates.filter((t) => t.enabled).length
+    return { total, active, pendingOrders, templateCount }
+  }, [store.cards, store.orders, store.templates])
+
+  const METRIC_CARDS = [
+    { label: 'Total Issued Cards', value: metrics.total, icon: <CreditCard size={18} />, color: '#0d9488' },
+    { label: 'Active Badges', value: metrics.active, icon: <CheckCircle2 size={18} />, color: '#10b981' },
+    { label: 'Pending Orders', value: metrics.pendingOrders, icon: <Clock size={18} />, color: '#f59e0b' },
+    { label: 'Card Templates', value: metrics.templateCount, icon: <LayoutGrid size={18} />, color: '#0284c7' },
+  ]
+
+  // Filtered Templates
+  const filteredTemplates = useMemo(() => {
+    return store.templates.filter((t) => {
+      if (templateAudienceFilter === 'STUDENT') return t.audience.startsWith('student_')
+      if (templateAudienceFilter === 'PROFESSIONAL') return t.audience === 'professional'
+      return true
+    })
+  }, [store.templates, templateAudienceFilter])
+
+  // Filtered Orders
+  const filteredOrders = useMemo(() => {
+    return store.orders.filter((order) => {
+      if (orderStatusFilter !== 'ALL' && order.status !== orderStatusFilter) return false
+      if (orderSearch.trim()) {
+        const q = orderSearch.toLowerCase()
+        const person = directoryPeople.find((p) => p.id === order.personId)
+        const matchRef = order.ref.toLowerCase().includes(q)
+        const matchName = (person?.name || '').toLowerCase().includes(q)
+        const matchId = order.personId.toLowerCase().includes(q)
+        if (!matchRef && !matchName && !matchId) return false
+      }
+      return true
+    })
+  }, [store.orders, directoryPeople, orderStatusFilter, orderSearch])
+
+  // Filtered Cards
+  const filteredCards = useMemo(() => {
+    return store.cards.filter((card) => {
+      if (cardStatusFilter !== 'ALL' && card.status !== cardStatusFilter) return false
+      if (cardSearch.trim()) {
+        const q = cardSearch.toLowerCase()
+        const person = directoryPeople.find((p) => p.id === card.personId)
+        const matchId = card.id.toLowerCase().includes(q)
+        const matchRef = card.verificationRef.toLowerCase().includes(q)
+        const matchName = (person?.name || '').toLowerCase().includes(q)
+        const matchRoll = (person?.rollNumber || '').toLowerCase().includes(q)
+        if (!matchId && !matchRef && !matchName && !matchRoll) return false
+      }
+      return true
+    })
+  }, [store.cards, directoryPeople, cardStatusFilter, cardSearch])
+
+  const onBook = async () => {
+    if (!selectedPerson?.backendRole) {
+      show('Select a valid person from the tenant directory.', true)
+      return
+    }
+    const existing = findExistingCardRecordInStore(store, selectedPerson.id)
+    if (existing) {
+      show(duplicateMessage(selectedPerson, existing), true)
+      return
+    }
+    try {
+      const result = await bookMutation.mutateAsync({
+        template_id: Number(templateId),
+        person_id: selectedPerson.id,
+        person_role: selectedPerson.backendRole,
+        customisation: note ? { note } : null,
+      })
+      show(`Booking confirmed: ${result.id_code}`)
+      setNote('')
+      setPersonId('')
+      setPersonSearch('')
+      setTemplateId('')
+      setTab(2)
+    } catch (error) {
+      const code = errorCode(error)
+      const live = findExistingCardRecordInStore(store, selectedPerson.id)
+      show(
+        live && code === 'ACTIVE_CARD_EXISTS'
+          ? duplicateMessage(selectedPerson, live)
+          : errorMessage(error),
+        true,
+      )
+    }
+  }
+
+  const onAction = async (action: 'approve' | 'generate' | 'issue', id: string) => {
+    try {
+      if (action === 'approve') {
+        const order = await approveMutation.mutateAsync(id)
+        show(`Order ${order.id_code} approved.`)
+      } else if (action === 'generate') {
+        const card = await generateMutation.mutateAsync(id)
+        show(`Card ${card.card_number} generated.`)
+      } else {
+        const card = store.cards.find((item) => item.orderId === id)
+        if (!card) {
+          show('Generate the card first.', true)
+          return
+        }
+        const issued = await issueMutation.mutateAsync(card.id)
+        show(`Card ${issued.card_number} issued.`)
+      }
+    } catch (error) {
+      show(errorMessage(error), true)
+    }
+  }
+
+  const onCardAction = async (action: 'regenerate' | 'lost' | 'preview', card: LogicalCardMock) => {
+    if (action === 'preview') {
+      setPreview(card)
+      setPreviewSide('front')
+      return
+    }
+    try {
+      const reason = action === 'lost'
+        ? 'Reported lost or damaged from the admin console'
+        : 'Card artwork regeneration requested'
+      const result = await reissueMutation.mutateAsync({ cardId: card.id, reason })
+      show(
+        action === 'lost'
+          ? `Card blocked; replacement ${result.card_number} created.`
+          : `Replacement artwork ${result.card_number} created.`,
+      )
+    } catch (error) {
+      show(errorMessage(error), true)
+    }
+  }
+
+  const sampleCard = (template: CardTemplateMock): LogicalCardMock => {
+    const person = directoryPeople.find((item) =>
+      template.audience === 'professional' ? item.type !== 'student' : item.type === 'student',
+    ) || directoryPeople[0]
+    return {
+      id: 'PREVIEW-CARD',
+      orderId: 'PREVIEW-ORDER',
+      personId: person.id,
+      personType: person.type,
+      templateId: template.id,
+      verificationRef: 'IA-PREVIEW-0001',
+      status: 'ISSUED',
+      generatedAt: PREVIEW_GENERATED_AT,
+      artworkVersion: 1,
+    }
+  }
+
+  const samplePerson = (template: CardTemplateMock) =>
+    directoryPeople.find((item) =>
+      template.audience === 'professional' ? item.type !== 'student' : item.type === 'student',
+    ) || directoryPeople[0]
+
+  return (
+    <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {/* ── Page Header ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.05} y={9}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
+              Identity Cards & Badge Studio
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
+              Design templates, book personalized cards, manage issuance, and export print-ready badges.
+            </Typography>
+          </Box>
+
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<RefreshCw size={14} className={isRefreshing ? 'spin' : ''} />}
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              sx={{
+                borderRadius: 2,
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                borderColor: border,
+                color: 'text.secondary',
+                '&:hover': { borderColor: brandTeal, color: brandTeal },
+              }}
+            >
+              {isRefreshing ? 'Refreshing...' : 'Refresh'}
+            </Button>
+
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<RotateCcw size={14} />}
+              onClick={() => {
+                void handleRefresh()
+              }}
+              sx={{
+                borderRadius: 2,
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                borderColor: border,
+                color: 'text.secondary',
+                '&:hover': { borderColor: '#ef4444', color: '#ef4444' },
+              }}
+            >
+              Reload Data
+            </Button>
+
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Sparkles size={15} />}
+              onClick={() => setTab(1)}
+              sx={{
+                borderRadius: 2,
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                bgcolor: brandTeal,
+                '&:hover': { bgcolor: '#0f766e' },
+              }}
+            >
+              Book New Card
+            </Button>
+          </Stack>
+        </Box>
+      </Reveal>
+
+      {/* ── Feedback Notification ──────────────────────────────────────── */}
+      {feedback && (
+        <Reveal as="div" delay={0.08} y={6}>
+          <Alert
+            severity={feedback.error ? 'error' : 'success'}
+            onClose={() => setFeedback(null)}
+            sx={{ borderRadius: 2, fontSize: '0.84rem' }}
+          >
+            {feedback.text}
+          </Alert>
+        </Reveal>
+      )}
+
+      {storeLoading && (
+        <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.84rem' }}>
+          Loading cards and directory from the server…
+        </Alert>
+      )}
+      {storeError && (
+        <Alert severity="error" sx={{ borderRadius: 2, fontSize: '0.84rem' }}>
+          Unable to load card data. Use Reload Data to try again.
+        </Alert>
+      )}
+
+      {/* ── KPI Metric Cards Strip ────────────────────────────────────── */}
+      <Reveal as="div" delay={0.12} y={9}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
+          {METRIC_CARDS.map((m) => (
+            <Card
+              key={m.label}
+              sx={{
+                p: 2,
+                borderRadius: 2.5,
+                boxShadow: 'none',
+                border: '1px solid',
+                borderColor: border,
+                bgcolor: cardBg,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.75,
+              }}
+            >
+              <Box
+                sx={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 2,
+                  bgcolor: alpha(m.color, 0.12),
+                  color: m.color,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {m.icon}
+              </Box>
+              <Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.1, color: 'text.primary', mb: 0.25 }}>
+                  {m.value}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.72rem' }}>
+                  {m.label}
+                </Typography>
+              </Box>
+            </Card>
+          ))}
+        </Box>
+      </Reveal>
+
+      {/* ── Navigation Tabs ──────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.16} y={9}>
+        <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
+          <Tabs
+            value={tab}
+            onChange={(_event, value: number) => setTab(value)}
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{
+              minHeight: 38,
+              '& .MuiTab-root': {
+                textTransform: 'none',
+                fontWeight: 500,
+                fontSize: '0.82rem',
+                minHeight: 38,
+                py: 0.5,
+                px: 2,
+                color: 'text.secondary',
+                '&.Mui-selected': { color: `${brandTeal} !important`, fontWeight: 600 },
+              },
+              '& .MuiTabs-indicator': { height: 2, bgcolor: brandTeal },
+            }}
+          >
+            {TABS.map((item) => (
+              <Tab
+                key={item.key}
+                value={item.key}
+                label={
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    {item.label}
+                    {item.key === 2 && metrics.pendingOrders > 0 && (
+                      <Chip
+                        label={metrics.pendingOrders}
+                        size="small"
+                        sx={{
+                          height: 18,
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          bgcolor: alpha('#f59e0b', 0.16),
+                          color: '#d97706',
+                        }}
+                      />
+                    )}
+                  </Box>
+                }
+                icon={item.icon}
+                iconPosition="start"
+              />
+            ))}
+          </Tabs>
+        </Box>
+      </Reveal>
+
+      {/* ── Tab Content ──────────────────────────────────────────────── */}
+      <Reveal as="div" delay={0.2} y={9}>
+        {/* TAB 0: TEMPLATES CATALOG */}
+        {tab === 0 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+            {/* Filter Pills */}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
+              <Stack direction="row" spacing={1}>
+                {(['ALL', 'STUDENT', 'PROFESSIONAL'] as const).map((filter) => (
+                  <Chip
+                    key={filter}
+                    label={filter === 'ALL' ? 'All Templates' : filter === 'STUDENT' ? 'Student Themes' : 'Professional'}
+                    clickable
+                    size="small"
+                    onClick={() => setTemplateAudienceFilter(filter)}
+                    sx={{
+                      borderRadius: 1.5,
+                      fontWeight: 500,
+                      fontSize: '0.78rem',
+                      bgcolor: templateAudienceFilter === filter ? alpha(brandTeal, 0.15) : 'transparent',
+                      color: templateAudienceFilter === filter ? brandTeal : 'text.secondary',
+                      border: '1px solid',
+                      borderColor: templateAudienceFilter === filter ? brandTeal : border,
+                    }}
+                  />
+                ))}
+              </Stack>
+              <Typography variant="caption" color="text.secondary">
+                Showing {filteredTemplates.length} templates
+              </Typography>
+            </Box>
+
+            {/* Template Cards Grid */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 2.5 }}>
+              {filteredTemplates.map((template) => (
+                <Card
+                  key={template.id}
+                  sx={{
+                    borderRadius: 2.5,
+                    border: '1px solid',
+                    borderColor: border,
+                    bgcolor: cardBg,
+                    boxShadow: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    transition: 'all 0.2s ease',
+                    '&:hover': {
+                      borderColor: alpha(brandTeal, 0.5),
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.06)',
+                      transform: 'translateY(-2px)',
+                    },
+                  }}
+                >
+                  {/* Color Accent Top Bar */}
+                  <Box sx={{ height: 4, bgcolor: template.accent || brandTeal }} />
+
+                  <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', flexGrow: 1, gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>{template.code}</Typography>
+                        <Chip
+                          size="small"
+                          label={template.audience.startsWith('student_') ? 'Student' : 'Staff'}
+                          sx={{
+                            height: 20,
+                            fontSize: '0.68rem',
+                            fontWeight: 600,
+                            bgcolor: template.audience.startsWith('student_') ? alpha('#1d4ed8', 0.1) : alpha('#0d9488', 0.1),
+                            color: template.audience.startsWith('student_') ? '#1d4ed8' : '#0d9488',
+                          }}
+                        />
+                      </Box>
+                      <StatusChip status={template.enabled ? 'ACTIVE' : 'RETIRED'} />
+                    </Box>
+
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{template.name}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {template.description}
+                      </Typography>
+                    </Box>
+
+                    {/* Miniature Artwork Preview */}
+                    <Box
+                      sx={{
+                        my: 0.5,
+                        p: 1.5,
+                        borderRadius: 2,
+                        bgcolor: isDark ? '#18181b' : '#f8fafc',
+                        border: '1px solid',
+                        borderColor: border,
+                        display: 'flex',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Box sx={{ width: '100%', maxWidth: 150, pointerEvents: 'none' }}>
+                        <CardArtwork
+                          side="front"
+                          card={sampleCard(template)}
+                          person={samplePerson(template)}
+                          template={template}
+                          institution={store.institution}
+                        />
+                      </Box>
+                    </Box>
+
+                    <Divider sx={{ my: 0.5 }} />
+
+                    {/* Actions */}
+                    <Stack direction="row" spacing={1} sx={{ mt: 'auto' }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        fullWidth
+                        startIcon={<Eye size={13} />}
+                        onClick={() => setTemplatePreview(template)}
+                        sx={{
+                          borderRadius: 1.75,
+                          fontSize: '0.74rem',
+                          textTransform: 'none',
+                          borderColor: border,
+                          color: 'text.primary',
+                        }}
+                      >
+                        Front & Back
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        fullWidth
+                        startIcon={<Sparkles size={13} />}
+                        onClick={() => {
+                          setTemplateId(template.id)
+                          setPersonType(template.audience === 'professional' ? 'faculty' : 'student')
+                          setTab(1)
+                        }}
+                        sx={{
+                          borderRadius: 1.75,
+                          fontSize: '0.74rem',
+                          textTransform: 'none',
+                          bgcolor: brandTeal,
+                          '&:hover': { bgcolor: '#0f766e' },
+                        }}
+                      >
+                        Use
+                      </Button>
+                    </Stack>
+                  </Box>
+                </Card>
+              ))}
+            </Box>
+          </Box>
+        )}
+
+        {/* TAB 1: BOOK A CARD STUDIO */}
+        {tab === 1 && (
+          <Grid container spacing={3}>
+            {/* Form Column */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none', overflow: 'hidden' }}>
+                <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Sparkles size={16} color={brandTeal} />
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                    Card Booking & Configuration
+                  </Typography>
+                </Box>
+
+                <Box sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                  {/* Role Type Selection */}
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 1 }}>
+                      1. RECIPIENT PERSON CATEGORY
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      {ROLES.map((role) => (
+                        <Button
+                          key={role}
+                          size="small"
+                          variant={personType === role ? 'contained' : 'outlined'}
+                          onClick={() => {
+                            setPersonType(role)
+                            setPersonId('')
+                            setPersonSearch('')
+                            setTemplateId('')
+                          }}
+                          sx={{
+                            borderRadius: 2,
+                            textTransform: 'capitalize',
+                            fontSize: '0.8rem',
+                            fontWeight: 500,
+                            flex: 1,
+                            bgcolor: personType === role ? brandTeal : 'transparent',
+                            borderColor: personType === role ? brandTeal : border,
+                            color: personType === role ? '#fff' : 'text.primary',
+                            '&:hover': {
+                              bgcolor: personType === role ? '#0f766e' : alpha(brandTeal, 0.08),
+                              borderColor: brandTeal,
+                            },
+                          }}
+                        >
+                          {ROLE_LABELS[role]}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Box>
+
+                  {/* Person Search */}
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 0.75 }}>
+                      2. SEARCH PERSON ({directoryLoading ? 'loading…' : `${people.length} available`})
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      value={personSearch}
+                      onChange={(e) => setPersonSearch(e.target.value)}
+                      placeholder={`Search ${personType} by name, roll number or ID...`}
+                      InputProps={{
+                        startAdornment: <Search size={16} style={{ marginRight: 8, opacity: 0.6 }} />,
+                      }}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          bgcolor: isDark ? '#121212' : '#ffffff',
+                        },
+                      }}
+                    />
+
+                    {selectedPerson && (
+                      <Box sx={{
+                        mt: 1, p: 1, display: 'flex', alignItems: 'center', gap: 1.25,
+                        borderRadius: 2, border: '1px solid', borderColor: alpha(brandTeal, 0.35),
+                        bgcolor: alpha(brandTeal, 0.08),
+                      }}>
+                        <Avatar sx={{ width: 30, height: 30, bgcolor: brandTeal, fontSize: '0.75rem' }}>
+                          {getInitials(selectedPerson.name)}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography sx={{ fontSize: '0.82rem', fontWeight: 700 }} noWrap>
+                            {selectedPerson.name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" noWrap display="block">
+                            {selectedPerson.rollNumber ?? selectedPerson.designation ?? selectedPerson.id}
+                          </Typography>
+                        </Box>
+                        <Button
+                          size="small"
+                          onClick={() => { setPersonId(''); setPersonSearch('') }}
+                          sx={{ textTransform: 'none', fontSize: '0.75rem', color: 'text.secondary' }}
+                        >
+                          Clear
+                        </Button>
+                      </Box>
+                    )}
+
+                    {selectedPerson && existingRecord && (
+                      <Alert severity="warning" sx={{ mt: 1, borderRadius: 2, fontSize: '0.8rem' }}>
+                        {duplicateMessage(selectedPerson, existingRecord)}
+                      </Alert>
+                    )}
+
+                    {!selectedPerson && personSearch.trim().length > 0 && (
+                    <Box sx={{
+                      mt: 1, maxHeight: 190, overflowY: 'auto', borderRadius: 2,
+                      border: '1px solid', borderColor: border,
+                      bgcolor: isDark ? '#141416' : '#ffffff',
+                    }}>
+                      {searchedPeople.length === 0 && (
+                        <Typography variant="body2" color="text.secondary" sx={{ p: 1.5, fontSize: '0.82rem' }}>
+                          No {ROLE_LABELS[personType].toLowerCase()} found for that search.
+                        </Typography>
+                      )}
+                      {searchedPeople.map((person) => (
+                        <Button
+                          key={person.id}
+                          fullWidth
+                          onClick={() => {
+                            setPersonId(person.id)
+                            setPersonSearch('')
+                          }}
+                          sx={{
+                            justifyContent: 'flex-start', textTransform: 'none', gap: 1.25,
+                            p: 1, borderRadius: 0,
+                            borderBottom: '1px solid',
+                            borderColor: border,
+                            bgcolor: personId === person.id ? alpha(brandTeal, 0.08) : 'transparent',
+                            '&:hover': { bgcolor: alpha(brandTeal, 0.06) },
+                          }}
+                        >
+                          <Avatar sx={{ width: 30, height: 30, bgcolor: alpha(brandTeal, 0.18), color: brandTeal, fontSize: '0.72rem' }}>
+                            {getInitials(person.name)}
+                          </Avatar>
+                          <Box sx={{ textAlign: 'left', minWidth: 0 }}>
+                            <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }} noWrap>
+                              {person.name}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                              {person.rollNumber ?? person.designation ?? person.id}
+                            </Typography>
+                          </Box>
+                        </Button>
+                      ))}
+                    </Box>
+                    )}
+                  </Box>
+
+                  {/* Template Select */}
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 0.75 }}>
+                      3. CHOOSE BADGE TEMPLATE
+                    </Typography>
+                    <TextField
+                      select
+                      fullWidth
+                      size="small"
+                      value={templateId}
+                      onChange={(e) => setTemplateId(e.target.value)}
+                      SelectProps={{ native: true }}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          bgcolor: isDark ? '#121212' : '#ffffff',
+                        },
+                      }}
+                    >
+                      <option value="">— Select template —</option>
+                      {availableTemplates.map((template) => (
+                        <option key={template.id} value={template.id}>
+                          {template.code} — {template.name}
+                        </option>
+                      ))}
+                    </TextField>
+                  </Box>
+
+                  {/* Note */}
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 0.75 }}>
+                      4. ISSUANCE NOTE (OPTIONAL)
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      placeholder="e.g. Regular admission ID card issuance"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      multiline
+                      minRows={2}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          bgcolor: isDark ? '#121212' : '#ffffff',
+                        },
+                      }}
+                    />
+                  </Box>
+
+                  <Button
+                    variant="contained"
+                    size="large"
+                    onClick={onBook}
+                    disabled={!personId || !templateId || Boolean(existingRecord)}
+                    startIcon={<Check size={16} />}
+                    sx={{
+                      mt: 1,
+                      borderRadius: 2,
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      bgcolor: brandTeal,
+                      '&:hover': { bgcolor: '#0f766e' },
+                    }}
+                  >
+                    Confirm & Book Card
+                  </Button>
+                </Box>
+              </Card>
+            </Grid>
+
+            {/* Preview Column */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none', height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                    Live Preview & Metadata
+                  </Typography>
+                  <Chip
+                    size="small"
+                    label={selectedTemplate ? selectedTemplate.code : 'No template'}
+                    sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }}
+                  />
+                </Box>
+
+                <Box sx={{ p: 2.5, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {/* Interactive Card Canvas */}
+                  <Box
+                    sx={{
+                      p: 3,
+                      borderRadius: 2,
+                      bgcolor: isDark ? '#18181b' : '#f8fafc',
+                      border: '1px solid',
+                      borderColor: border,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {selectedTemplate && selectedPerson ? (
+                      <Box sx={{ width: '100%', maxWidth: 220 }}>
+                        <CardArtwork
+                          side="front"
+                          card={{
+                            id: 'PREVIEW-LIVE',
+                            orderId: 'PREVIEW-ORDER',
+                            personId: selectedPerson.id,
+                            personType: selectedPerson.type,
+                            templateId: selectedTemplate.id,
+                            verificationRef: 'IA-PREVIEW-0001',
+                            status: 'GENERATED',
+                            generatedAt: PREVIEW_GENERATED_AT,
+                            artworkVersion: 1,
+                          }}
+                          person={selectedPerson}
+                          template={selectedTemplate}
+                          institution={store.institution}
+                        />
+                      </Box>
+                    ) : (
+                      <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
+                        <CreditCard size={36} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>Select a person and template</Typography>
+                        <Typography variant="caption">The live card artwork will render here</Typography>
+                      </Box>
+                    )}
+                  </Box>
+
+                  {/* Summary Spec List */}
+                  <Box sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: border, bgcolor: isDark ? '#141416' : '#fff' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
+                      SUMMARY METADATA
+                    </Typography>
+                    <Grid container spacing={1.5}>
+                      <Grid size={{ xs: 6 }}>
+                        <Typography variant="caption" color="text.secondary">Recipient</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.name ?? '—'}</Typography>
+                      </Grid>
+                      <Grid size={{ xs: 6 }}>
+                        <Typography variant="caption" color="text.secondary">ID / Roll</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.rollNumber ?? selectedPerson?.id ?? '—'}</Typography>
+                      </Grid>
+                      <Grid size={{ xs: 6 }}>
+                        <Typography variant="caption" color="text.secondary">Institution</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{store.institution.name}</Typography>
+                      </Grid>
+                    </Grid>
+                  </Box>
+                </Box>
+              </Card>
+            </Grid>
+          </Grid>
+        )}
+
+        {/* TAB 2: ORDERS MANAGEMENT */}
+        {tab === 2 && (
+          <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none', overflow: 'hidden' }}>
+            {/* Filter Toolbar */}
+            <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 1.5 }}>
+              <TextField
+                size="small"
+                placeholder="Search orders by ref or person..."
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                InputProps={{
+                  startAdornment: <Search size={15} style={{ marginRight: 8, color: '#94a3b8' }} />,
+                }}
+                sx={{
+                  flexGrow: 1,
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: 2,
+                    fontSize: '0.82rem',
+                    bgcolor: isDark ? '#121212' : '#ffffff',
+                  },
+                }}
+              />
+
+              <Select
+                size="small"
+                value={orderStatusFilter}
+                onChange={(e) => setOrderStatusFilter(e.target.value)}
+                sx={{
+                  minWidth: 150,
+                  height: 38,
+                  borderRadius: 2,
+                  fontSize: '0.8rem',
+                  bgcolor: isDark ? '#121212' : '#ffffff',
+                }}
+              >
+                <MenuItem value="ALL">All Statuses</MenuItem>
+                <MenuItem value="PENDING">Pending</MenuItem>
+                <MenuItem value="APPROVED">Approved</MenuItem>
+                <MenuItem value="GENERATED">Generated</MenuItem>
+              </Select>
+            </Box>
+
+            {/* Orders Table */}
+            <Table size="small">
+              <TableHead sx={{ bgcolor: headerBg }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Order Ref</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Recipient Person</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Template</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Status</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredOrders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
+                      <ClipboardList size={32} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>No card orders found</Typography>
+                      <Typography variant="caption">Book a new card to begin</Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredOrders
+                    .slice(ordersPage * ordersRowsPerPage, ordersPage * ordersRowsPerPage + ordersRowsPerPage)
+                    .map((order) => {
+                      const person = directoryPeople.find((p) => p.id === order.personId)
+                      const template = store.templates.find((t) => t.id === order.templateId)
+                      const card = store.cards.find((c) => c.orderId === order.id)
+
+                      return (
+                        <TableRow
+                          key={order.id}
+                          sx={{
+                            '&:hover': { bgcolor: isDark ? '#18181b' : '#f8fafc' },
+                          }}
+                        >
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.8rem', fontFamily: 'monospace' }}>
+                            {order.ref}
+                          </TableCell>
+                          <TableCell>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                              <Avatar
+                                sx={{
+                                  width: 28,
+                                  height: 28,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  bgcolor: alpha(brandTeal, 0.15),
+                                  color: brandTeal,
+                                }}
+                              >
+                                {getInitials(person?.name)}
+                              </Avatar>
+                              <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>
+                                  {person?.name ?? order.personId}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {person?.rollNumber ?? person?.designation ?? order.personType}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              label={template?.code ?? '—'}
+                              sx={{
+                                height: 20,
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                bgcolor: alpha(template?.accent || '#94a3b8', 0.1),
+                                color: template?.accent || 'text.primary',
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <StatusChip status={order.status} />
+                          </TableCell>
+                          <TableCell align="right">
+                            <Stack direction="row" spacing={1} justifyContent="flex-end">
+                              {order.status === 'PENDING' && (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  startIcon={<Check size={12} />}
+                                  onClick={() => onAction('approve', order.id)}
+                                  sx={{
+                                    borderRadius: 1.5,
+                                    fontSize: '0.72rem',
+                                    textTransform: 'none',
+                                    bgcolor: '#10b981',
+                                    '&:hover': { bgcolor: '#059669' },
+                                  }}
+                                >
+                                  Approve
+                                </Button>
+                              )}
+                              {!card && order.status === 'APPROVED' && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<Sparkles size={12} />}
+                                  onClick={() => onAction('generate', order.id)}
+                                  sx={{
+                                    borderRadius: 1.5,
+                                    fontSize: '0.72rem',
+                                    textTransform: 'none',
+                                    borderColor: brandTeal,
+                                    color: brandTeal,
+                                  }}
+                                >
+                                  Generate
+                                </Button>
+                              )}
+                              {!card && order.status === 'PENDING' && (
+                                <Tooltip title="Approve the order first">
+                                  <span>
+                                    <Button size="small" variant="outlined" disabled sx={{ borderRadius: 1.5, fontSize: '0.72rem' }}>
+                                      Generate
+                                    </Button>
+                                  </span>
+                                </Tooltip>
+                              )}
+                              {card && card.status === 'GENERATED' && (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  startIcon={<ShieldCheck size={12} />}
+                                  onClick={() => onAction('issue', order.id)}
+                                  sx={{
+                                    borderRadius: 1.5,
+                                    fontSize: '0.72rem',
+                                    textTransform: 'none',
+                                    bgcolor: brandTeal,
+                                  }}
+                                >
+                                  Issue
+                                </Button>
+                              )}
+                              {card && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<Eye size={12} />}
+                                  onClick={() => onCardAction('preview', card)}
+                                  sx={{
+                                    borderRadius: 1.5,
+                                    fontSize: '0.72rem',
+                                    textTransform: 'none',
+                                    borderColor: border,
+                                    color: 'text.secondary',
+                                  }}
+                                >
+                                  Preview
+                                </Button>
+                              )}
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                )}
+              </TableBody>
+            </Table>
+
+            <TablePagination
+              component="div"
+              count={filteredOrders.length}
+              page={ordersPage}
+              onPageChange={(_e, p) => setOrdersPage(p)}
+              rowsPerPage={ordersRowsPerPage}
+              onRowsPerPageChange={(e) => {
+                setOrdersRowsPerPage(parseInt(e.target.value, 10))
+                setOrdersPage(0)
+              }}
+              rowsPerPageOptions={[5, 10, 25]}
+            />
+          </Card>
+        )}
+
+        {/* TAB 3: CARDS DIRECTORY */}
+        {tab === 3 && (
+          <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none', overflow: 'hidden' }}>
+            {/* Filter Toolbar */}
+            <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'center' }, gap: 1.5 }}>
+              <TextField
+                size="small"
+                placeholder="Search cards by ID, holder name, or roll number..."
+                value={cardSearch}
+                onChange={(e) => setCardSearch(e.target.value)}
+                InputProps={{
+                  startAdornment: <Search size={15} style={{ marginRight: 8, color: '#94a3b8' }} />,
+                }}
+                sx={{
+                  flexGrow: 1,
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: 2,
+                    fontSize: '0.82rem',
+                    bgcolor: isDark ? '#121212' : '#ffffff',
+                  },
+                }}
+              />
+
+              <Select
+                size="small"
+                value={cardStatusFilter}
+                onChange={(e) => setCardStatusFilter(e.target.value)}
+                sx={{
+                  minWidth: 150,
+                  height: 38,
+                  borderRadius: 2,
+                  fontSize: '0.8rem',
+                  bgcolor: isDark ? '#121212' : '#ffffff',
+                }}
+              >
+                <MenuItem value="ALL">All Statuses</MenuItem>
+                <MenuItem value="ISSUED">Issued</MenuItem>
+                <MenuItem value="ACTIVE">Active</MenuItem>
+                <MenuItem value="BLOCKED">Blocked</MenuItem>
+              </Select>
+            </Box>
+
+            {/* Cards Table */}
+            <Table size="small">
+              <TableHead sx={{ bgcolor: headerBg }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Card ID</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Cardholder</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Template</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Verification Code</TableCell>
+                  <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Status</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredCards.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
+                      <CreditCard size={32} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>No identity cards issued yet</Typography>
+                      <Typography variant="caption">Approve and generate cards in the Orders tab</Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredCards
+                    .slice(cardsPage * cardsRowsPerPage, cardsPage * cardsRowsPerPage + cardsRowsPerPage)
+                    .map((card) => {
+                      const person = directoryPeople.find((p) => p.id === card.personId)
+                      const template = store.templates.find((t) => t.id === card.templateId)
+
+                      return (
+                        <TableRow
+                          key={card.id}
+                          sx={{
+                            '&:hover': { bgcolor: isDark ? '#18181b' : '#f8fafc' },
+                          }}
+                        >
+                          <TableCell sx={{ fontWeight: 600, fontSize: '0.8rem', fontFamily: 'monospace' }}>
+                            {card.id}
+                          </TableCell>
+                          <TableCell>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                              <Avatar
+                                sx={{
+                                  width: 28,
+                                  height: 28,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  bgcolor: alpha(brandTeal, 0.15),
+                                  color: brandTeal,
+                                }}
+                              >
+                                {getInitials(person?.name)}
+                              </Avatar>
+                              <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>
+                                  {person?.name ?? card.personId}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {person?.rollNumber ?? person?.designation ?? card.personType}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              label={template?.code ?? '—'}
+                              sx={{
+                                height: 20,
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                bgcolor: alpha(template?.accent || '#94a3b8', 0.1),
+                                color: template?.accent || 'text.primary',
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                            {card.verificationRef}
+                          </TableCell>
+                          <TableCell>
+                            <StatusChip status={card.status} />
+                          </TableCell>
+                          <TableCell align="right">
+                            <Stack direction="row" spacing={0.75} justifyContent="flex-end">
+                              <Button
+                                size="small"
+                                variant="contained"
+                                startIcon={<Eye size={12} />}
+                                onClick={() => onCardAction('preview', card)}
+                                sx={{
+                                  borderRadius: 1.5,
+                                  fontSize: '0.72rem',
+                                  textTransform: 'none',
+                                  bgcolor: brandTeal,
+                                  '&:hover': { bgcolor: '#0f766e' },
+                                }}
+                              >
+                                View / Print
+                              </Button>
+                              <Tooltip title="Regenerate artwork without changing card number">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => onCardAction('regenerate', card)}
+                                  sx={{ borderRadius: 1.5, border: '1px solid', borderColor: border }}
+                                >
+                                  <RotateCcw size={13} />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Report Lost or Stolen">
+                                <IconButton
+                                  size="small"
+                                  color="error"
+                                  onClick={() => onCardAction('lost', card)}
+                                  sx={{ borderRadius: 1.5, border: '1px solid', borderColor: border }}
+                                >
+                                  <AlertTriangle size={13} />
+                                </IconButton>
+                              </Tooltip>
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                )}
+              </TableBody>
+            </Table>
+
+            <TablePagination
+              component="div"
+              count={filteredCards.length}
+              page={cardsPage}
+              onPageChange={(_e, p) => setCardsPage(p)}
+              rowsPerPage={cardsRowsPerPage}
+              onRowsPerPageChange={(e) => {
+                setCardsRowsPerPage(parseInt(e.target.value, 10))
+                setCardsPage(0)
+              }}
+              rowsPerPageOptions={[5, 10, 25]}
+            />
+          </Card>
+        )}
+      </Reveal>
+
+      {/* ── Card Preview & Print Modal ────────────────────────────────── */}
+      <Dialog
+        open={Boolean(preview && previewPerson && previewTemplate)}
+        onClose={() => setPreview(null)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            bgcolor: cardBg,
+            border: '1px solid',
+            borderColor: border,
+          },
+        }}
+      >
+        <DialogTitle sx={{ px: 3, py: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              Physical Badge Preview
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Reference: {preview?.verificationRef}
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setPreview(null)}>
+            <X size={16} />
+          </IconButton>
+        </DialogTitle>
+        <Divider />
+        <DialogContent sx={{ p: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2.5 }}>
+          {preview && previewPerson && previewTemplate && (
+            <>
+              {/* Front/Back Flip Toggle */}
+              <Stack direction="row" spacing={1}>
+                <Button
+                  size="small"
+                  variant={previewSide === 'front' ? 'contained' : 'outlined'}
+                  onClick={() => setPreviewSide('front')}
+                  sx={{
+                    borderRadius: 2,
+                    fontSize: '0.78rem',
+                    textTransform: 'none',
+                    bgcolor: previewSide === 'front' ? brandTeal : 'transparent',
+                    borderColor: brandTeal,
+                  }}
+                >
+                  Front Side
+                </Button>
+                <Button
+                  size="small"
+                  variant={previewSide === 'back' ? 'contained' : 'outlined'}
+                  onClick={() => setPreviewSide('back')}
+                  sx={{
+                    borderRadius: 2,
+                    fontSize: '0.78rem',
+                    textTransform: 'none',
+                    bgcolor: previewSide === 'back' ? brandTeal : 'transparent',
+                    borderColor: brandTeal,
+                  }}
+                >
+                  Back Side
+                </Button>
+              </Stack>
+
+              {/* Printable Canvas */}
+              <Box
+                ref={printRef}
+                className="ia-idcard-print"
+                sx={{
+                  width: '100%',
+                  maxWidth: 320,
+                  boxShadow: '0 8px 28px rgba(0,0,0,0.15)',
+                  borderRadius: '14px',
+                  overflow: 'hidden',
+                  bgcolor: 'transparent',
+                }}
+              >
+                <CardArtwork
+                  side={previewSide}
+                  card={preview}
+                  person={previewPerson}
+                  template={previewTemplate}
+                  institution={store.institution}
+                />
+              </Box>
+
+              <Typography variant="caption" color="text.secondary" align="center">
+                Security QR code encodes official verification reference {preview.verificationRef}
+              </Typography>
+            </>
+          )}
+        </DialogContent>
+        <Divider />
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button
+            size="small"
+            startIcon={<Printer size={14} />}
+            onClick={printCardElement}
+            sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.8rem' }}
+          >
+            Print Card
+          </Button>
+          <Button
+            size="small"
+            startIcon={<Download size={14} />}
+            onClick={() => {
+              if (printRef.current) {
+                void exportCardPdf(printRef.current, `${preview?.verificationRef ?? 'card'}-${previewSide}.pdf`)
+              }
+            }}
+            sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.8rem' }}
+          >
+            Export PDF
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setPreview(null)}
+            sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.8rem', bgcolor: brandTeal }}
+          >
+            Done
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Template Front & Back Modal ──────────────────────────────── */}
+      <Dialog
+        open={Boolean(templatePreview)}
+        onClose={() => setTemplatePreview(null)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            bgcolor: cardBg,
+            border: '1px solid',
+            borderColor: border,
+          },
+        }}
+      >
+        <DialogTitle sx={{ px: 3, py: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              {templatePreview?.name} ({templatePreview?.code})
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Theme: {templatePreview?.frontStyle} · Audience: {templatePreview?.audience}
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setTemplatePreview(null)}>
+            <X size={16} />
+          </IconButton>
+        </DialogTitle>
+        <Divider />
+        <DialogContent sx={{ p: 3 }}>
+          {templatePreview && (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
+              {(['front', 'back'] as const).map((side) => (
+                <Box key={side} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+                    {side.toUpperCase()} SIDE
+                  </Typography>
+                  <Box sx={{ width: '100%', maxWidth: 260, boxShadow: '0 8px 24px rgba(0,0,0,0.08)', borderRadius: '14px', overflow: 'hidden' }}>
+                    <CardArtwork
+                      side={side}
+                      card={sampleCard(templatePreview)}
+                      person={samplePerson(templatePreview)}
+                      template={templatePreview}
+                      institution={store.institution}
+                    />
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </DialogContent>
+        <Divider />
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => setTemplatePreview(null)}
+            sx={{ borderRadius: 2, textTransform: 'none', bgcolor: brandTeal }}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  )
+}

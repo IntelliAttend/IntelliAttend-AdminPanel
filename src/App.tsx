@@ -66,6 +66,8 @@ import StudentProgress from '@features/student-self/pages/StudentProgress'
 import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
+import IdCards from '@features/id-cards/pages/IdCards'
+import Rfid from '@features/rfid/pages/Rfid'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -428,6 +430,8 @@ function App() {
                 <Route path="curriculum"            element={<Curriculum />} />
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
+                <Route path="id-cards"              element={<IdCards />} />
+                <Route path="rfid"                  element={<Rfid />} />
                 <Route path="leave"                element={<LeaveApprovals />} />
               </Route>
 
