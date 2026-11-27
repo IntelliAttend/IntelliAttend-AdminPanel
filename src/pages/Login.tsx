@@ -86,7 +86,7 @@ const Login: React.FC = () => {
         else if (mockRole === 'student') navigate('/dashboard/student');
         else if (mockRole === 'hod') navigate('/dashboard/hod');
         else if (mockRole === 'principal') navigate('/dashboard/oversight');
-        else if (mockRole === 'super_admin') navigate('/dashboard/infrastructure');
+        else if (mockRole === 'super_admin') navigate('/platform/id-cards');
         else navigate('/dashboard/academic');
 
         setLoading(false);
@@ -121,6 +121,22 @@ const Login: React.FC = () => {
         // Network error — try Firebase custom claims as fallback
         const tokenResult = await fbUser.getIdTokenResult(true);
         backendRole = (tokenResult.claims?.role as string) || '';
+      }
+
+      // Platform operators are not in the school users table, so /auth/status
+      // has no role for them. Ask the platform API before rejecting the login.
+      if (!backendRole) {
+        try {
+          const res = await fetch(`/api/v1/platform/me`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            backendRole = data.role || '';
+          }
+        } catch {
+          // Not a platform operator — role stays empty.
+        }
       }
 
       // Step 4: Gate on known roles
@@ -173,7 +189,8 @@ const Login: React.FC = () => {
       }
 
       // Step 6: Redirect based on role
-      if (backendRole === 'faculty') navigate('/dashboard/faculty');
+      if (backendRole === 'super_admin') navigate('/platform/id-cards');
+      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
