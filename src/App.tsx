@@ -13,6 +13,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
+import VerifyCard from '@pages/VerifyCard'
 import Dashboard from '@features/dashboard/pages/Dashboard'
 import Students from '@features/students/pages/Students'
 import StudentDetail from '@features/students/pages/StudentDetail'
@@ -67,7 +68,17 @@ import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
 import IdCards from '@features/id-cards/pages/IdCards'
+import InstitutionSettings from '@features/id-cards/pages/InstitutionSettings'
+import WorkflowConfiguration from '@features/id-cards/pages/WorkflowConfiguration'
 import Rfid from '@features/rfid/pages/Rfid'
+import PlatformGuard from '@features/idcard-platform/components/PlatformGuard'
+import PlatformShell from '@features/idcard-platform/components/PlatformShell'
+import IdCardPlatformDashboard from '@features/idcard-platform/pages/IdCardPlatformDashboard'
+import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatformAdmins'
+import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
+import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
+import IdCardPlatformQr from '@features/idcard-platform/pages/IdCardPlatformQr'
+import IdCardPlatformWorkflows from '@features/idcard-platform/pages/IdCardPlatformWorkflows'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -159,7 +170,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'leave:approve', 'leave:view',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify'
+        if (!localStorage.getItem('ia_admin_user') && !isPublicPath) {
           logout()
           navigate('/login')
         }
@@ -249,7 +261,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           console.error('Token resolution failed', error)
         }
       } else {
-        if (locationRef.current !== '/login') {
+        // The public QR verification page must stay reachable without a login.
+        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify'
+        if (!isPublic) {
           logout()
           navigate('/login')
         }
@@ -386,10 +400,22 @@ function App() {
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
+              {/* Public QR verification — reached only by scanning a printed card. */}
+              <Route path="/verify" element={<VerifyCard />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
+
+              {/* ── Platform ID Card governance (no tenant data) ─────────── */}
+              <Route path="/platform/id-cards" element={<PlatformGuard><PlatformShell /></PlatformGuard>}>
+                <Route index element={<IdCardPlatformDashboard />} />
+                <Route path="admins" element={<IdCardPlatformAdmins />} />
+                <Route path="templates" element={<IdCardPlatformTemplates />} />
+                <Route path="features" element={<IdCardPlatformFeatures />} />
+                <Route path="qr" element={<IdCardPlatformQr />} />
+                <Route path="workflows" element={<IdCardPlatformWorkflows />} />
+              </Route>
 
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
@@ -431,6 +457,8 @@ function App() {
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
                 <Route path="id-cards"              element={<IdCards />} />
+                <Route path="id-cards/settings"     element={<InstitutionSettings />} />
+                <Route path="id-cards/workflow"     element={<WorkflowConfiguration />} />
                 <Route path="rfid"                  element={<Rfid />} />
                 <Route path="leave"                element={<LeaveApprovals />} />
               </Route>

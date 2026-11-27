@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
+  Alert, Avatar, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
   Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
   Tabs, TextField, Tooltip, Typography, alpha, useTheme,
@@ -8,20 +8,28 @@ import {
 import {
   CreditCard, CheckCircle2, Clock, LayoutGrid, Sparkles, Search,
   Eye, Printer, Download, RefreshCw, RotateCcw, ShieldCheck, Check,
-  AlertTriangle, ClipboardList, X
+  AlertTriangle, ClipboardList, X, ChevronLeft, ChevronRight
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
 import { useIdCardsStore } from '../api/viewModel'
 import {
   cardKeys, useApproveOrder, useBookOrder, useGenerateCard, useIssueCard, useReissueCard,
+  useCardQrToken, usePublishedTemplates, useSelectPublishedTemplate, useTemplateAssignments,
 } from '../api/hooks'
+import { defaultTemplateIdForRole } from '../utils/bookingDefaults'
+import {
+  kpiFilterFor, matchesKpiFilter, nextActiveKpi,
+  type ActiveKpi, type KpiTarget,
+} from '../utils/orderFilters'
+import { buildOrdersCsv, downloadCsv } from '../utils/ordersCsv'
+import { buildCardsCsv } from '../utils/cardsCsv'
 import { errorCode, errorMessage } from '../api/types'
 import { duplicateMessage, findExistingCardRecordInStore } from '../service'
 import CardArtwork from '../components/CardArtwork'
 import StatusChip from '../components/StatusChip'
 import { exportCardPdf, printCardElement } from '../utils/exportCard'
-import type { CardTemplateMock, LogicalCardMock, PersonType } from '../types'
+import type { CardTemplateMock, LogicalCardMock, PersonMock, PersonType } from '../types'
 
 const ROLES: PersonType[] = ['student', 'faculty', 'staff']
 const ROLE_LABELS: Record<PersonType, string> = { student: 'Student', faculty: 'Faculty', staff: 'Others' }
@@ -64,6 +72,9 @@ export default function IdCards() {
   const generateMutation = useGenerateCard()
   const issueMutation = useIssueCard()
   const reissueMutation = useReissueCard()
+  const publishedTemplates = usePublishedTemplates()
+  const templateAssignments = useTemplateAssignments()
+  const selectTemplateMutation = useSelectPublishedTemplate()
   const [tab, setTab] = useState(0)
 
   // Booking Form State
@@ -92,9 +103,43 @@ export default function IdCards() {
   const [preview, setPreview] = useState<LogicalCardMock | null>(null)
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front')
   const [templatePreview, setTemplatePreview] = useState<CardTemplateMock | null>(null)
+  const [activeKpi, setActiveKpi] = useState<ActiveKpi>(null)
+  const [csvDownloading, setCsvDownloading] = useState(false)
+  const [cardsCsvDownloading, setCardsCsvDownloading] = useState(false)
   const printRef = useRef<HTMLDivElement | null>(null)
+  const frontExportRef = useRef<HTMLDivElement | null>(null)
+  const backExportRef = useRef<HTMLDivElement | null>(null)
 
   const show = (text: string, error = false) => setFeedback({ text, error })
+
+  // Arrow keys flip the preview card while the dialog is open.
+  useEffect(() => {
+    if (!preview) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setPreviewSide('front')
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setPreviewSide('back')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [preview])
+
+  // Tab navigation never selects a KPI on its own — only an explicit KPI click does.
+  const navigateTab = (value: number) => {
+    setTab(value)
+    setActiveKpi(null)
+    if (value !== 2) {
+      setOrderStatusFilter('ALL')
+      setOrdersPage(0)
+    }
+  }
+
+  // Derived from the single highlight so the order filter can never go stale.
+  const kpiFilter = kpiFilterFor(activeKpi)
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
@@ -127,6 +172,7 @@ export default function IdCards() {
   const selectedTemplate = store.templates.find((template) => template.id === templateId)
   const previewPerson = preview ? directoryPeople.find((person) => person.id === preview.personId) : undefined
   const previewTemplate = preview ? store.templates.find((item) => item.id === preview.templateId) : undefined
+  const previewQr = useCardQrToken(preview?.id)
 
   // KPI Metrics
   const metrics = useMemo(() => {
@@ -137,11 +183,17 @@ export default function IdCards() {
     return { total, active, pendingOrders, templateCount }
   }, [store.cards, store.orders, store.templates])
 
-  const METRIC_CARDS = [
-    { label: 'Total Issued Cards', value: metrics.total, icon: <CreditCard size={18} />, color: '#0d9488' },
-    { label: 'Active Badges', value: metrics.active, icon: <CheckCircle2 size={18} />, color: '#10b981' },
-    { label: 'Pending Orders', value: metrics.pendingOrders, icon: <Clock size={18} />, color: '#f59e0b' },
-    { label: 'Card Templates', value: metrics.templateCount, icon: <LayoutGrid size={18} />, color: '#0284c7' },
+  const METRIC_CARDS: Array<{
+    key: KpiTarget | 'templates'
+    label: string
+    value: number
+    icon: ReactNode
+    color: string
+  }> = [
+    { key: 'issued', label: 'Total Issued Cards', value: metrics.total, icon: <CreditCard size={18} />, color: '#0d9488' },
+    { key: 'active', label: 'Active Badges', value: metrics.active, icon: <CheckCircle2 size={18} />, color: '#10b981' },
+    { key: 'pending', label: 'Pending Orders', value: metrics.pendingOrders, icon: <Clock size={18} />, color: '#f59e0b' },
+    { key: 'templates', label: 'Card Templates', value: metrics.templateCount, icon: <LayoutGrid size={18} />, color: '#0284c7' },
   ]
 
   // Filtered Templates
@@ -157,6 +209,7 @@ export default function IdCards() {
   const filteredOrders = useMemo(() => {
     return store.orders.filter((order) => {
       if (orderStatusFilter !== 'ALL' && order.status !== orderStatusFilter) return false
+      if (!matchesKpiFilter(order, store.cards, kpiFilter)) return false
       if (orderSearch.trim()) {
         const q = orderSearch.toLowerCase()
         const person = directoryPeople.find((p) => p.id === order.personId)
@@ -167,7 +220,7 @@ export default function IdCards() {
       }
       return true
     })
-  }, [store.orders, directoryPeople, orderStatusFilter, orderSearch])
+  }, [store.orders, store.cards, directoryPeople, orderStatusFilter, orderSearch, kpiFilter])
 
   // Filtered Cards
   const filteredCards = useMemo(() => {
@@ -208,7 +261,7 @@ export default function IdCards() {
       setPersonId('')
       setPersonSearch('')
       setTemplateId('')
-      setTab(2)
+      navigateTab(2)
     } catch (error) {
       const code = errorCode(error)
       const live = findExistingCardRecordInStore(store, selectedPerson.id)
@@ -264,10 +317,68 @@ export default function IdCards() {
     }
   }
 
-  const sampleCard = (template: CardTemplateMock): LogicalCardMock => {
-    const person = directoryPeople.find((item) =>
+  const onKpiClick = (key: KpiTarget | 'templates') => {
+    setActiveKpi((current) => nextActiveKpi(current, key))
+    setOrderStatusFilter('ALL')
+    setOrdersPage(0)
+    setTab(key === 'templates' ? 0 : 2) // each KPI opens its own section
+  }
+
+  const onDownloadCsv = async () => {
+    setCsvDownloading(true)
+    try {
+      const csv = buildOrdersCsv(filteredOrders, directoryPeople, store.templates)
+      downloadCsv(csv, `id-card-orders-${new Date().toISOString().slice(0, 10)}.csv`)
+      show(`Downloaded ${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'} as CSV.`)
+    } catch (error) {
+      show(`Could not download CSV: ${errorMessage(error)}`, true)
+    } finally {
+      setCsvDownloading(false)
+    }
+  }
+
+  const onDownloadCardsCsv = async () => {
+    setCardsCsvDownloading(true)
+    try {
+      const csv = buildCardsCsv(filteredCards, directoryPeople, store.templates)
+      downloadCsv(csv, `id-cards-directory-${new Date().toISOString().slice(0, 10)}.csv`)
+      show(`Downloaded ${filteredCards.length} card${filteredCards.length === 1 ? '' : 's'} as CSV.`)
+    } catch (error) {
+      show(`Could not download CSV: ${errorMessage(error)}`, true)
+    } finally {
+      setCardsCsvDownloading(false)
+    }
+  }
+
+  const onSelectPublished = async (versionId: string, label: string) => {
+    try {
+      await selectTemplateMutation.mutateAsync(versionId)
+      show(`Selected platform template ${label}. Your existing cards are unchanged.`)
+    } catch (error) {
+      show(errorMessage(error), true)
+    }
+  }
+
+  // Directory APIs can be empty (loading, 403, or a transient backend restart).
+  // Previews must still render — never read `.id` off an undefined person.
+  const FALLBACK_PERSON: PersonMock = {
+    id: 'PREVIEW-PERSON',
+    name: 'SAMPLE CARDHOLDER',
+    type: 'student',
+    rollNumber: '00000000',
+    className: '—',
+    section: '—',
+    branch: '—',
+    academicYear: '—',
+  }
+
+  const samplePerson = (template: CardTemplateMock): PersonMock =>
+    directoryPeople.find((item) =>
       template.audience === 'professional' ? item.type !== 'student' : item.type === 'student',
-    ) || directoryPeople[0]
+    ) || directoryPeople.find((item) => item.type === 'student') || FALLBACK_PERSON
+
+  const sampleCard = (template: CardTemplateMock): LogicalCardMock => {
+    const person = samplePerson(template)
     return {
       id: 'PREVIEW-CARD',
       orderId: 'PREVIEW-ORDER',
@@ -280,11 +391,6 @@ export default function IdCards() {
       artworkVersion: 1,
     }
   }
-
-  const samplePerson = (template: CardTemplateMock) =>
-    directoryPeople.find((item) =>
-      template.audience === 'professional' ? item.type !== 'student' : item.type === 'student',
-    ) || directoryPeople[0]
 
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -342,7 +448,7 @@ export default function IdCards() {
               variant="contained"
               size="small"
               startIcon={<Sparkles size={15} />}
-              onClick={() => setTab(1)}
+              onClick={() => navigateTab(1)}
               sx={{
                 borderRadius: 2,
                 fontSize: '0.78rem',
@@ -387,16 +493,30 @@ export default function IdCards() {
           {METRIC_CARDS.map((m) => (
             <Card
               key={m.label}
+              role="button"
+              tabIndex={0}
+              aria-pressed={activeKpi === m.key}
+              onClick={() => onKpiClick(m.key)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onKpiClick(m.key)
+                }
+              }}
               sx={{
                 p: 2,
                 borderRadius: 2.5,
                 boxShadow: 'none',
                 border: '1px solid',
-                borderColor: border,
-                bgcolor: cardBg,
+                borderColor: activeKpi === m.key ? m.color : border,
+                bgcolor: activeKpi === m.key ? alpha(m.color, 0.07) : cardBg,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1.75,
+                cursor: 'pointer',
+                transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                '&:hover': { borderColor: m.color },
+                '&:focus-visible': { outline: `2px solid ${m.color}`, outlineOffset: 2 },
               }}
             >
               <Box
@@ -432,7 +552,7 @@ export default function IdCards() {
         <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
           <Tabs
             value={tab}
-            onChange={(_event, value: number) => setTab(value)}
+            onChange={(_event, value: number) => navigateTab(value)}
             variant="scrollable"
             scrollButtons="auto"
             sx={{
@@ -484,6 +604,7 @@ export default function IdCards() {
       <Reveal as="div" delay={0.2} y={9}>
         {/* TAB 0: TEMPLATES CATALOG */}
         {tab === 0 && (
+          <>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
             {/* Filter Pills */}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
@@ -615,7 +736,7 @@ export default function IdCards() {
                         onClick={() => {
                           setTemplateId(template.id)
                           setPersonType(template.audience === 'professional' ? 'faculty' : 'student')
-                          setTab(1)
+                          navigateTab(1)
                         }}
                         sx={{
                           borderRadius: 1.75,
@@ -633,6 +754,56 @@ export default function IdCards() {
               ))}
             </Box>
           </Box>
+
+          {/* Platform published versions — institutions select explicitly */}
+          <Box sx={{ mt: 3 }}>
+            <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Platform template versions</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Published Super Admin presets. Selecting one creates a local template; previously selected versions stay pinned.
+            </Typography>
+            <Card sx={{ mt: 1.5, p: 2, borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none' }}>
+              {publishedTemplates.isLoading ? (
+                <CircularProgress size={18} />
+              ) : publishedTemplates.error ? (
+                <Alert severity="error">{errorMessage(publishedTemplates.error)}</Alert>
+              ) : (publishedTemplates.data ?? []).length === 0 ? (
+                <Typography variant="body2" color="text.secondary">No published platform templates available yet.</Typography>
+              ) : (
+                <Stack spacing={1.25}>
+                  {(publishedTemplates.data ?? []).map((item) => {
+                    const pinned = (templateAssignments.data ?? []).some(
+                      (assignment) => assignment.blueprint_version_id === item.version_id,
+                    )
+                    return (
+                      <Box key={item.version_id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                        <Box>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {item.name} · v{item.version}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {item.template_code} · {item.audience} · {item.orientation.toLowerCase()}
+                          </Typography>
+                        </Box>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          {pinned && <Chip size="small" label="Pinned" color="success" />}
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            disabled={pinned || selectTemplateMutation.isPending}
+                            onClick={() => void onSelectPublished(item.version_id, `${item.template_code} v${item.version}`)}
+                            sx={{ textTransform: 'none', borderRadius: 1.5 }}
+                          >
+                            {pinned ? 'Selected' : 'Select'}
+                          </Button>
+                        </Stack>
+                      </Box>
+                    )
+                  })}
+                </Stack>
+              )}
+            </Card>
+          </Box>
+          </>
         )}
 
         {/* TAB 1: BOOK A CARD STUDIO */}
@@ -664,7 +835,8 @@ export default function IdCards() {
                             setPersonType(role)
                             setPersonId('')
                             setPersonSearch('')
-                            setTemplateId('')
+                            // Faculty/staff get the professional template; students choose one.
+                            setTemplateId(defaultTemplateIdForRole(store.templates, role))
                           }}
                           sx={{
                             borderRadius: 2,
@@ -760,6 +932,8 @@ export default function IdCards() {
                           onClick={() => {
                             setPersonId(person.id)
                             setPersonSearch('')
+                            setPersonType(person.type)
+                            setTemplateId(defaultTemplateIdForRole(store.templates, person.type))
                           }}
                           sx={{
                             justifyContent: 'flex-start', textTransform: 'none', gap: 1.25,
@@ -981,11 +1155,35 @@ export default function IdCards() {
                 <MenuItem value="PENDING">Pending</MenuItem>
                 <MenuItem value="APPROVED">Approved</MenuItem>
                 <MenuItem value="GENERATED">Generated</MenuItem>
+                <MenuItem value="ISSUED">Issued</MenuItem>
               </Select>
+
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={csvDownloading
+                  ? <CircularProgress size={13} color="inherit" />
+                  : <Download size={13} />}
+                disabled={csvDownloading}
+                onClick={() => void onDownloadCsv()}
+                sx={{
+                  minWidth: 120,
+                  height: 38,
+                  borderRadius: 2,
+                  fontSize: '0.8rem',
+                  textTransform: 'none',
+                  borderColor: brandTeal,
+                  color: brandTeal,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {csvDownloading ? 'Preparing…' : 'Download CSV'}
+              </Button>
             </Box>
 
             {/* Orders Table */}
-            <Table size="small">
+            <Box sx={{ width: '100%', overflowX: 'auto' }}>
+              <Table size="small">
               <TableHead sx={{ bgcolor: headerBg }}>
                 <TableRow>
                   <TableCell sx={{ fontWeight: 600, fontSize: '0.78rem' }}>Order Ref</TableCell>
@@ -1063,7 +1261,7 @@ export default function IdCards() {
                             <StatusChip status={order.status} />
                           </TableCell>
                           <TableCell align="right">
-                            <Stack direction="row" spacing={1} justifyContent="flex-end">
+                            <Stack direction="row" spacing={1} justifyContent="flex-end" useFlexGap flexWrap="wrap">
                               {order.status === 'PENDING' && (
                                 <Button
                                   size="small"
@@ -1147,7 +1345,8 @@ export default function IdCards() {
                     })
                 )}
               </TableBody>
-            </Table>
+              </Table>
+            </Box>
 
             <TablePagination
               component="div"
@@ -1204,6 +1403,28 @@ export default function IdCards() {
                 <MenuItem value="ACTIVE">Active</MenuItem>
                 <MenuItem value="BLOCKED">Blocked</MenuItem>
               </Select>
+
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={cardsCsvDownloading
+                  ? <CircularProgress size={13} color="inherit" />
+                  : <Download size={13} />}
+                disabled={cardsCsvDownloading}
+                onClick={() => void onDownloadCardsCsv()}
+                sx={{
+                  minWidth: 120,
+                  height: 38,
+                  borderRadius: 2,
+                  fontSize: '0.8rem',
+                  textTransform: 'none',
+                  borderColor: brandTeal,
+                  color: brandTeal,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {cardsCsvDownloading ? 'Preparing…' : 'Download CSV'}
+              </Button>
             </Box>
 
             {/* Cards Table */}
@@ -1380,36 +1601,57 @@ export default function IdCards() {
         <DialogContent sx={{ p: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2.5 }}>
           {preview && previewPerson && previewTemplate && (
             <>
-              {/* Front/Back Flip Toggle */}
-              <Stack direction="row" spacing={1}>
-                <Button
+              {/* Front/Back switcher — arrows with a side label and position dots */}
+              <Stack direction="row" alignItems="center" spacing={1.5}>
+                <IconButton
                   size="small"
-                  variant={previewSide === 'front' ? 'contained' : 'outlined'}
+                  aria-label="Show front of card"
                   onClick={() => setPreviewSide('front')}
-                  sx={{
-                    borderRadius: 2,
-                    fontSize: '0.78rem',
-                    textTransform: 'none',
-                    bgcolor: previewSide === 'front' ? brandTeal : 'transparent',
-                    borderColor: brandTeal,
-                  }}
+                  sx={{ border: '1px solid', borderColor: brandTeal, color: brandTeal }}
                 >
-                  Front Side
-                </Button>
-                <Button
+                  <ChevronLeft size={18} />
+                </IconButton>
+
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 118, justifyContent: 'center' }}>
+                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'text.primary' }}>
+                    {previewSide === 'front' ? 'Front side' : 'Back side'}
+                  </Typography>
+                  <Stack direction="row" spacing={0.5}>
+                    <Box
+                      component="button"
+                      type="button"
+                      aria-label="Show front of card"
+                      onClick={() => setPreviewSide('front')}
+                      sx={{
+                        width: 8, height: 8, p: 0, borderRadius: '50%', cursor: 'pointer',
+                        border: '1px solid', borderColor: brandTeal,
+                        bgcolor: previewSide === 'front' ? brandTeal : 'transparent',
+                        '&:hover': { bgcolor: alpha(brandTeal, 0.35) },
+                      }}
+                    />
+                    <Box
+                      component="button"
+                      type="button"
+                      aria-label="Show back of card"
+                      onClick={() => setPreviewSide('back')}
+                      sx={{
+                        width: 8, height: 8, p: 0, borderRadius: '50%', cursor: 'pointer',
+                        border: '1px solid', borderColor: brandTeal,
+                        bgcolor: previewSide === 'back' ? brandTeal : 'transparent',
+                        '&:hover': { bgcolor: alpha(brandTeal, 0.35) },
+                      }}
+                    />
+                  </Stack>
+                </Stack>
+
+                <IconButton
                   size="small"
-                  variant={previewSide === 'back' ? 'contained' : 'outlined'}
+                  aria-label="Show back of card"
                   onClick={() => setPreviewSide('back')}
-                  sx={{
-                    borderRadius: 2,
-                    fontSize: '0.78rem',
-                    textTransform: 'none',
-                    bgcolor: previewSide === 'back' ? brandTeal : 'transparent',
-                    borderColor: brandTeal,
-                  }}
+                  sx={{ border: '1px solid', borderColor: brandTeal, color: brandTeal }}
                 >
-                  Back Side
-                </Button>
+                  <ChevronRight size={18} />
+                </IconButton>
               </Stack>
 
               {/* Printable Canvas */}
@@ -1431,11 +1673,12 @@ export default function IdCards() {
                   person={previewPerson}
                   template={previewTemplate}
                   institution={store.institution}
+                  qrValue={previewQr.data?.qr_value ?? previewQr.data?.token}
                 />
               </Box>
 
               <Typography variant="caption" color="text.secondary" align="center">
-                Security QR code encodes official verification reference {preview.verificationRef}
+                Scan the QR to verify this card online · Reference {preview.verificationRef}
               </Typography>
             </>
           )}
@@ -1454,9 +1697,11 @@ export default function IdCards() {
             size="small"
             startIcon={<Download size={14} />}
             onClick={() => {
-              if (printRef.current) {
-                void exportCardPdf(printRef.current, `${preview?.verificationRef ?? 'card'}-${previewSide}.pdf`)
-              }
+              const sides = [frontExportRef.current, backExportRef.current].filter(
+                (element): element is HTMLDivElement => Boolean(element),
+              )
+              const qrValue = previewQr.data?.qr_value ?? previewQr.data?.token ?? preview?.verificationRef
+              void exportCardPdf(sides, `${preview?.verificationRef ?? 'card'}-front-back.pdf`, { qrValue })
             }}
             sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.8rem' }}
           >
@@ -1471,6 +1716,33 @@ export default function IdCards() {
             Done
           </Button>
         </DialogActions>
+
+        {/* Off-screen artwork for the one-page, true-size PDF export.
+            Both sides are mounted so the QR images are ready when exporting. */}
+        {preview && previewPerson && previewTemplate && (
+          <Box
+            aria-hidden="true"
+            sx={{ position: 'fixed', left: -10000, top: 0, width: 425, pointerEvents: 'none' }}
+          >
+            {(['front', 'back'] as const).map((side, index) => (
+              <Box
+                key={side}
+                ref={side === 'front' ? frontExportRef : backExportRef}
+                className="ia-card-export"
+                sx={{ width: 425, mb: index === 0 ? 2 : 0 }}
+              >
+                <CardArtwork
+                  side={side}
+                  card={preview}
+                  person={previewPerson}
+                  template={previewTemplate}
+                  institution={store.institution}
+                  qrValue={previewQr.data?.qr_value ?? previewQr.data?.token}
+                />
+              </Box>
+            ))}
+          </Box>
+        )}
       </Dialog>
 
       {/* ── Template Front & Back Modal ──────────────────────────────── */}

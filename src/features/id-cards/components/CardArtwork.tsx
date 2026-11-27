@@ -9,9 +9,11 @@ interface Props {
   template: CardTemplateMock
   institution: InstitutionMock
   className?: string
+  /** Signed QR payload when QR governance is enabled; falls back to card ref. */
+  qrValue?: string
 }
 
-export default function CardArtwork({ side, card, person, template, institution, className }: Props) {
+export default function CardArtwork({ side, card, person, template, institution, className, qrValue }: Props) {
   const code = (template?.code || '').toUpperCase()
   const style = template?.frontStyle || ''
   const audience = template?.audience || ''
@@ -27,6 +29,7 @@ export default function CardArtwork({ side, card, person, template, institution,
         template={template}
         institution={institution}
         className={className}
+        qrValue={qrValue}
       />
     )
   }
@@ -41,6 +44,7 @@ export default function CardArtwork({ side, card, person, template, institution,
         template={template}
         institution={institution}
         className={className}
+        qrValue={qrValue}
       />
     )
   }
@@ -55,6 +59,7 @@ export default function CardArtwork({ side, card, person, template, institution,
         template={template}
         institution={institution}
         className={className}
+        qrValue={qrValue}
       />
     )
   }
@@ -68,6 +73,7 @@ export default function CardArtwork({ side, card, person, template, institution,
       template={template}
       institution={institution}
       className={className}
+      qrValue={qrValue}
     />
   )
 }

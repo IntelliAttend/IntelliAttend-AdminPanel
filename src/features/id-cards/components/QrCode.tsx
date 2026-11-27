@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Box, CircularProgress } from '@mui/material'
+import { Box, CircularProgress, Typography } from '@mui/material'
 
 interface Props {
   value: string
@@ -10,9 +10,11 @@ interface Props {
 /** Renders a real, scannable QR containing only the non-sensitive verification ref. */
 export default function QrCode({ value, size = '18cqw' }: Props) {
   const [src, setSrc] = useState('')
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
+    setFailed(false)
     QRCode.toDataURL(value, {
       margin: 1,
       width: 220,
@@ -23,7 +25,10 @@ export default function QrCode({ value, size = '18cqw' }: Props) {
         if (alive) setSrc(url)
       })
       .catch(() => {
-        if (alive) setSrc('')
+        if (alive) {
+          setSrc('')
+          setFailed(true)
+        }
       })
     return () => {
       alive = false
@@ -34,6 +39,7 @@ export default function QrCode({ value, size = '18cqw' }: Props) {
 
   return (
     <Box
+      data-card-qr=""
       sx={{
         width: dimension,
         height: dimension,
@@ -51,6 +57,10 @@ export default function QrCode({ value, size = '18cqw' }: Props) {
           alt="Card verification QR"
           style={{ width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center' }}
         />
+      ) : failed ? (
+        <Typography variant="caption" color="error" sx={{ fontSize: '1.6cqw', px: 0.5 }}>
+          QR unavailable
+        </Typography>
       ) : (
         <CircularProgress size={16} />
       )}

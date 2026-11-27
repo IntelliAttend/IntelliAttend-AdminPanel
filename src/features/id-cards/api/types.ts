@@ -34,6 +34,58 @@ export interface IdCardConfigOut {
   branding_name: string | null
 }
 
+export interface InstitutionSettingsOut {
+  id_code_prefix: string
+  enabled_audiences: string[]
+  qr_settings: Record<string, unknown>
+  inherited: boolean
+}
+
+export interface WorkflowOut {
+  approval_required: boolean
+  approver_roles: string[]
+  generator_roles: string[]
+  issuer_roles: string[]
+  replacement_requires_approval: boolean
+  customized: boolean
+  adopted_preset_id: string | null
+  inherited: boolean
+}
+
+export interface RfidSettingsOut {
+  rfid_enabled: boolean
+  zone_settings: Record<string, boolean>
+  inherited: boolean
+}
+
+export interface TenantFeatureOut {
+  code: string
+  name: string
+  category: string
+  enabled: boolean
+  platform_enabled: boolean
+  configurable: boolean
+}
+
+export interface InstitutionAuditEntry {
+  id: number
+  actor_id: string
+  actor_email: string | null
+  action: string
+  reason: string
+  detail: Record<string, unknown>
+  created_at: string
+}
+
+export interface WorkflowPresetSummary {
+  id: string
+  code: string
+  name: string
+  version: number
+  config: Record<string, unknown>
+  status: string
+}
+
 export interface OrderOut {
   id: number
   id_code: string
@@ -139,6 +191,13 @@ export interface ReaderOut {
   last_seen_at: string | null
 }
 
+/** Pairing secret returned once when a reader is created or rotated. */
+export interface ReaderSecretOut {
+  reader_id: number
+  device_uid: string
+  pairing_secret: string
+}
+
 export interface PolicyOut {
   id: number
   zone_id: number
@@ -220,6 +279,41 @@ export interface CreateReaderInput {
   zone_id?: number | null
 }
 
+export interface ImportCredentialsInput {
+  uids: string[]
+  technology?: string
+  batch?: string | null
+  vendor?: string | null
+}
+
+export interface ImportCredentialsResult {
+  created: string[]
+  conflicts: string[]
+  invalid: string[]
+}
+
+/** Latest scan handed off by a physical reader (30-second bridge TTL). */
+export interface ReaderScan {
+  uid: string
+  device_uid: string
+  scanned_at: string
+}
+
+/** Institution-scoped persona × capability delegation matrix. */
+export interface AccessMatrixOut {
+  institution_id: string
+  template: string
+  personas: string[]
+  matrix: Record<string, Record<string, boolean>>
+}
+
+export interface CapabilityToggleInput {
+  persona: string
+  capability: string
+  allowed: boolean
+  reason?: string
+}
+
 export interface CreatePolicyInput {
   zone_id: number
   allowed_roles?: string[] | null
@@ -255,17 +349,36 @@ export interface ApiErrorDetail {
   message?: string
 }
 
+type ApiErrorPayload = ApiErrorDetail | string | unknown[]
+
+/** Some API errors arrive as {detail:{...}}, others are flattened by the
+ *  global handler as {error_code, message, success:false}. Handle both. */
+function apiErrorPayload(error: unknown): ApiErrorPayload | undefined {
+  const data = (error as {
+    response?: { data?: ({ detail?: ApiErrorPayload } & Partial<ApiErrorDetail>) }
+  })?.response?.data
+  if (!data) return undefined
+  return (data.detail ?? data) as ApiErrorPayload
+}
+
 export function errorMessage(error: unknown): string {
-  const detail = (error as { response?: { data?: { detail?: ApiErrorDetail | string } } })
-    ?.response?.data?.detail
-  if (typeof detail === 'string') return detail
-  if (detail?.message) return detail.message
-  if (detail?.error_code) return detail.error_code
+  const payload = apiErrorPayload(error)
+  if (typeof payload === 'string') return payload
+  if (payload && !Array.isArray(payload)) {
+    if (payload.message) return payload.message
+    if (payload.error_code) return payload.error_code
+  }
+  // FastAPI validation errors return an array of { msg, ... } objects.
+  if (Array.isArray(payload)) {
+    const first = payload[0] as { msg?: string } | undefined
+    if (first?.msg) return first.msg
+  }
   return 'Request failed. Please try again.'
 }
 
 export function errorCode(error: unknown): string | undefined {
-  const detail = (error as { response?: { data?: { detail?: ApiErrorDetail } } })
-    ?.response?.data?.detail
-  return typeof detail === 'object' && detail ? detail.error_code : undefined
+  const payload = apiErrorPayload(error)
+  return payload && !Array.isArray(payload) && typeof payload !== 'string'
+    ? payload.error_code
+    : undefined
 }

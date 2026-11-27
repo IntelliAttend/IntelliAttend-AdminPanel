@@ -8,12 +8,17 @@ import type {
   CreateZoneInput,
   CredentialLifecycleInput,
   DecisionOut,
+  ImportCredentialsInput,
+  ImportCredentialsResult,
   LookupOut,
   PhysicalCardOut,
   PolicyOut,
   ReaderOut,
+  ReaderScan,
+  ReaderSecretOut,
   RegisterUidInput,
   RfidEventOut,
+  RfidSettingsOut,
   SimulateScanInput,
   TapEventOut,
   ZoneOut,
@@ -22,12 +27,47 @@ import type {
 const BASE = '/api/v1/rfid'
 const id = (value: string | number): number => Number(value)
 
+export async function fetchRfidSettings(): Promise<RfidSettingsOut> {
+  return (await apiClient.get(`${BASE}/settings`)).data
+}
+
+export async function updateRfidSettings(payload: {
+  rfid_enabled?: boolean
+  zone_settings?: Record<string, boolean>
+  reason: string
+}): Promise<RfidSettingsOut> {
+  return (await apiClient.put(`${BASE}/settings`, payload)).data
+}
+
+export async function updateZoneEnabled(
+  zoneId: string | number, enabled: boolean, reason: string,
+): Promise<ZoneOut> {
+  return (await apiClient.put(`${BASE}/zones/${id(zoneId)}`, { enabled, reason })).data
+}
+
+export async function updatePolicy(
+  policyId: string | number,
+  payload: CreatePolicyInput & { reason: string },
+): Promise<PolicyOut> {
+  return (await apiClient.put(`${BASE}/policies/${id(policyId)}`, payload)).data
+}
+
+export async function disablePolicy(policyId: string | number, reason: string): Promise<PolicyOut> {
+  return (await apiClient.post(`${BASE}/policies/${id(policyId)}/disable`, { enabled: false, reason })).data
+}
+
 export async function fetchCredentials(state?: string): Promise<PhysicalCardOut[]> {
   return (await apiClient.get(`${BASE}/cards`, { params: state ? { state } : {} })).data
 }
 
 export async function registerUid(payload: RegisterUidInput): Promise<PhysicalCardOut> {
   return (await apiClient.post(`${BASE}/cards`, payload)).data
+}
+
+export async function importCredentials(
+  payload: ImportCredentialsInput,
+): Promise<ImportCredentialsResult> {
+  return (await apiClient.post(`${BASE}/import`, payload)).data
 }
 
 export async function fetchAssignments(personId?: string): Promise<AssignmentOut[]> {
@@ -81,6 +121,22 @@ export async function setReaderStatus(
 ): Promise<ReaderOut> {
   return (await apiClient.post(`${BASE}/readers/${id(readerId)}/status`, null, {
     params: { status_value: status },
+  })).data
+}
+
+/** Rotate a reader's pairing secret; the plaintext is returned exactly once. */
+export async function rotateReaderSecret(
+  readerId: string | number,
+): Promise<ReaderSecretOut> {
+  return (await apiClient.post(`${BASE}/readers/${id(readerId)}/rotate-secret`)).data
+}
+
+/** Latest scan from a physical reader, polled by the assignment station. */
+export async function fetchLatestReaderScan(
+  deviceUid: string,
+): Promise<{ scan: ReaderScan | null }> {
+  return (await apiClient.get(`${BASE}/reader-events/latest`, {
+    params: { device_uid: deviceUid },
   })).data
 }
 

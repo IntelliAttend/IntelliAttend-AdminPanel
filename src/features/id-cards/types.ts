@@ -7,6 +7,7 @@ export type TemplateAudience =
   | 'student_floral'
   | 'student_hero'
   | 'professional'
+  | 'visitor'
 
 export type OrderStatus = 'PENDING' | 'APPROVED' | 'GENERATED' | 'ISSUED' | 'CANCELLED'
 
@@ -128,6 +129,7 @@ export interface AccessZoneMock {
   id: string
   name: string
   type: string
+  enabled?: boolean
   policy: ZonePolicyMock}
 
 export interface RfidReaderMock {

@@ -59,6 +59,8 @@ import {
   HelpCircle,
   CreditCard,
   Radio,
+  Settings2,
+  GitBranch,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -105,6 +107,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
   { text: 'ID Cards',           icon: <CreditCard size={20} />,         path: '/dashboard/academic/id-cards',                    allowedAxes: ['academic'] },
+  { text: 'ID Card Settings',   icon: <Settings2 size={20} />,          path: '/dashboard/academic/id-cards/settings',           allowedAxes: ['academic'] },
+  { text: 'Workflow Config',    icon: <GitBranch size={20} />,          path: '/dashboard/academic/id-cards/workflow',           allowedAxes: ['academic'] },
   { text: 'RFID Credentials',   icon: <Radio size={20} />,              path: '/dashboard/academic/rfid',                        allowedAxes: ['academic'] },
 
   // --- Faculty Self-Service ---

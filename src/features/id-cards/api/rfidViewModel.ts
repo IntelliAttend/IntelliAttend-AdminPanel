@@ -50,13 +50,14 @@ function latestPolicy(policies: PolicyOut[], zoneId: number): PolicyOut | undefi
 }
 
 function zoneView(
-  zone: { id: number; name: string; zone_type: string; location: string | null },
+  zone: { id: number; name: string; zone_type: string; location: string | null; enabled: boolean },
   policy: PolicyOut | undefined,
 ): AccessZoneMock {
   return {
     id: String(zone.id),
     name: zone.name,
     type: zone.zone_type,
+    enabled: zone.enabled,
     policy: {
       allowedPersonTypes: (policy?.allowed_roles ?? []).filter((role) => BACKEND_RFID_ROLES.has(role)),
       requireActiveCard: policy?.require_active_card ?? true,

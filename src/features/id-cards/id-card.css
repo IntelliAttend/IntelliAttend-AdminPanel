@@ -52,6 +52,24 @@
   box-sizing: border-box;
 }
 
+/* Off-screen print export: render at exact physical size, ignore preview cap. */
+.ia-card-export .id-card,
+.ia-card-export .id-card-front,
+.ia-card-export .id-card-back {
+  max-width: none;
+  width: 100%;
+}
+
+/* The QR is the only element sized entirely by cqw. html2canvas can mis-resolve
+   container-query units, so give it explicit pixels in the export copy. */
+.ia-card-export [data-card-qr] {
+  width: 92px !important;
+  height: 92px !important;
+  min-width: 92px !important;
+  padding: 4px !important;
+  border-radius: 6px !important;
+}
+
 /* Responsive preview. */
 @media (max-width: 600px) {
   .id-card,

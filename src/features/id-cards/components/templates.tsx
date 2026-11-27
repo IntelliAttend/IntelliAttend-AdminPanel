@@ -9,6 +9,7 @@ export interface TemplateCardProps {
   template: CardTemplateMock
   institution: InstitutionMock
   className?: string
+  qrValue?: string
 }
 
 type Palette = { header: string; body: string; ink: string; accent: string }
@@ -79,7 +80,7 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 function BaseCard({
-  side, card, person, template, institution, className, palette, variant, headline, icon,
+  side, card, person, template, institution, className, palette, variant, headline, icon, qrValue,
 }: TemplateCardProps & { palette: Palette; variant: string; headline: string; icon: string }) {
   const hasField = (field: string) => template.fields.includes(field)
   const detailFields = template.fields.filter((field) =>
@@ -146,17 +147,23 @@ function BaseCard({
                 </Box>
               ))}
             </Box>
-            <Box sx={{ mt: 'auto', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '2cqw' }}>
-              <Box>
-                <Typography sx={{ fontSize: '1.5cqw', color: '#64748b', mt: '1cqw' }}>{card.verificationRef}</Typography>
-              </Box>
-              {hasField('qr') && <QrCode value={card.verificationRef} size="22cqw" />}
+            <Box sx={{ mt: 'auto', minHeight: '4cqw' }}>
+              <Typography sx={{ fontSize: '1.5cqw', color: '#64748b', mt: '1cqw' }}>{card.verificationRef}</Typography>
             </Box>
-            <Box sx={{ mt: '2.5cqw', bgcolor: palette.accent, borderRadius: '2cqw', py: '1.5cqw', textAlign: 'center' }}>
+            <Box sx={{ mt: '2.5cqw', mr: hasField('qr') ? '24cqw' : 0, bgcolor: palette.accent, borderRadius: '2cqw', py: '1.5cqw', textAlign: 'center' }}>
               <Typography sx={{ fontSize: '1.7cqw', color: '#fff', fontWeight: 700, letterSpacing: '0.12em' }}>
                 DISCIPLINE&nbsp; | &nbsp;KNOWLEDGE&nbsp; | &nbsp;OPPORTUNITY
               </Typography>
             </Box>
+            {hasField('qr') && (
+              <Box sx={{
+                position: 'absolute', right: '4cqw', bottom: '3cqw', zIndex: 3,
+                bgcolor: '#fff', p: '1cqw', borderRadius: '1.5cqw',
+                boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+              }}>
+                <QrCode value={qrValue ?? card.verificationRef} size="20cqw" />
+              </Box>
+            )}
           </>
         ) : (
           <>
@@ -182,18 +189,26 @@ function BaseCard({
                 </Box>
               ))}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '2cqw' }}>
-              {hasField('qr') && <QrCode value={card.verificationRef} size="20cqw" />}
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Box sx={{ textAlign: 'right' }}>
                 <Typography sx={{ fontSize: '1.6cqw', color: '#64748b' }}>Scan for verification</Typography>
                 <Typography sx={{ fontSize: '2cqw', fontWeight: 800 }}>{card.verificationRef}</Typography>
                 <Typography sx={{ fontSize: '1.5cqw', color: '#64748b' }}>{institution.website}</Typography>
               </Box>
             </Box>
-            <Box sx={{ mt: '2.5cqw', bgcolor: palette.accent, borderRadius: '2cqw', py: '1.5cqw', textAlign: 'center' }}>
+            <Box sx={{ mt: '2.5cqw', ml: hasField('qr') ? '24cqw' : 0, bgcolor: palette.accent, borderRadius: '2cqw', py: '1.5cqw', textAlign: 'center' }}>
               <Typography sx={{ fontSize: '1.8cqw', color: '#fff', fontWeight: 800 }}>{institution.name}</Typography>
               <Typography sx={{ fontSize: '1.4cqw', color: 'rgba(255,255,255,0.85)' }}>{institution.tagline}</Typography>
             </Box>
+            {hasField('qr') && (
+              <Box sx={{
+                position: 'absolute', left: '4cqw', bottom: '3cqw', zIndex: 3,
+                bgcolor: '#fff', p: '1cqw', borderRadius: '1.5cqw',
+                boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+              }}>
+                <QrCode value={qrValue ?? card.verificationRef} size="20cqw" />
+              </Box>
+            )}
           </>
         )}
       </Box>
