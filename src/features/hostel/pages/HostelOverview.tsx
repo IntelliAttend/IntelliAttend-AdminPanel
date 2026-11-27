@@ -16,9 +16,10 @@ import {
   TableRow,
   Typography,
 } from '@mui/material'
-import { ArrowRight, BedDouble } from 'lucide-react'
+import { ArrowRight, BedDouble, ClipboardCheck } from 'lucide-react'
 import { useAuthStore } from '@store/authStore'
 import { useAvailability, useDashboard } from '../hooks/useHostel'
+import { useHostelAttendanceSummary } from '../hooks/useHostelOperations'
 
 const STAT_CARDS = [
   { key: 'blocks', label: 'Blocks', color: '#00695c' },
@@ -42,6 +43,19 @@ const HostelOverview: React.FC = () => {
   const persona = useAuthStore((state) => state.persona)
   const dashboard = useDashboard()
   const availability = useAvailability({})
+  const attendance = useHostelAttendanceSummary(
+    new Date().toISOString().slice(0, 10),
+    hostelId || undefined,
+  )
+
+  const attendanceCards = [
+    { label: 'Total students', value: attendance.data?.total_students, color: '#1976d2' },
+    { label: 'Present', value: attendance.data?.present, color: '#2e7d32' },
+    { label: 'Absent', value: attendance.data?.absent, color: '#d32f2f' },
+    { label: 'On leave', value: attendance.data?.on_leave, color: '#0288d1' },
+    { label: 'Not marked', value: attendance.data?.not_marked, color: '#757575' },
+    { label: "Today's %", value: `${attendance.data?.attendance_percentage ?? 0}%`, color: '#7b1fa2' },
+  ]
 
   return (
     <Box sx={{ p: 3 }}>
@@ -81,6 +95,30 @@ const HostelOverview: React.FC = () => {
           value={Math.min(100, dashboard.data?.occupancy_pct ?? 0)}
           sx={{ height: 10, borderRadius: 5 }}
         />
+      </Paper>
+
+      <Paper sx={{ p: 2.5, mb: 3 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <ClipboardCheck color="primary" />
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Student Attendance</Typography>
+          </Box>
+          <Button
+            variant="contained"
+            startIcon={<ClipboardCheck size={16} />}
+            onClick={() => navigate('/dashboard/hostel/attendance')}
+          >
+            Mark Today&apos;s Attendance
+          </Button>
+        </Box>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(6, 1fr)' } }}>
+          {attendanceCards.map((card) => (
+            <Box key={card.label} sx={{ border: '1px solid #e0e0e0', borderRadius: 1, p: 1.5 }}>
+              <Typography variant="caption" color="text.secondary">{card.label}</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: card.color }}>{card.value ?? 0}</Typography>
+            </Box>
+          ))}
+        </Box>
       </Paper>
 
       <Paper sx={{ p: 2.5, mb: 3 }}>
@@ -137,7 +175,7 @@ const HostelOverview: React.FC = () => {
           Configure joining plans
         </Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/hostel/attendance')}>
-          Daily attendance
+          Student Attendance
         </Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/hostel/guests')}>
           Guest beds

@@ -210,7 +210,7 @@ export interface HostelPlanInventoryReport {
 
 // ── Canonical attendance integration & guest beds ──────────────────────────
 
-export type AttendanceStatus = 'present' | 'absent' | 'not_marked'
+export type AttendanceStatus = 'present' | 'absent' | 'on_leave' | 'not_marked'
 
 export interface HostelAttendanceStudent {
   student_id: string
@@ -224,6 +224,8 @@ export interface HostelAttendanceStudent {
   attendance_date: string
   status: AttendanceStatus
   marked_at: string | null
+  marked_by: string | null
+  remarks: string | null
   session_id: string | null
 }
 
@@ -232,6 +234,7 @@ export interface HostelAttendanceSummary {
   total_students: number
   present: number
   absent: number
+  on_leave: number
   not_marked: number
   attendance_percentage: number
   hostel_summary: Array<{
@@ -240,6 +243,18 @@ export interface HostelAttendanceSummary {
     total_students: number
     present: number
     absent: number
+    on_leave: number
+    not_marked: number
+    percentage: number
+  }>
+  room_summary: Array<{
+    room_id: string | null
+    room_number: string
+    total_students: number
+    present: number
+    absent: number
+    on_leave: number
+    not_marked: number
     percentage: number
   }>
 }
@@ -249,8 +264,12 @@ export interface HostelAttendanceHistoryRow {
   student_name: string | null
   date: string | null
   room_id: string | null
+  room_number: string | null
   status: string
   marked_at: string | null
+  marked_by: string | null
+  remarks: string | null
+  audit_event: string | null
 }
 
 export interface TemporaryBed {

@@ -38,20 +38,22 @@ const qs = (values: Record<string, string | undefined>) => {
 
 // ── Canonical Attendance Engine (hostel category) ──────────────────────────
 
-export const useHostelAttendanceRoster = (day: string, roomId?: string) =>
+export const useHostelAttendanceRoster = (day: string, roomId?: string, hostelId?: string) =>
   useQuery<HostelAttendanceStudent[]>({
     ...QUERY_OPTIONS,
-    queryKey: [...ATT_KEY, 'roster', day, roomId],
+    queryKey: [...ATT_KEY, 'roster', day, roomId, hostelId],
     queryFn: list<HostelAttendanceStudent[]>(
-      `/api/v1/hostel/attendance/roster${qs({ day, room_id: roomId })}`
+      `/api/v1/hostel/attendance/roster${qs({ day, room_id: roomId, hostel_id: hostelId })}`
     ),
   })
 
-export const useHostelAttendanceSummary = (day: string) =>
+export const useHostelAttendanceSummary = (day: string, hostelId?: string) =>
   useQuery<HostelAttendanceSummary>({
     ...QUERY_OPTIONS,
-    queryKey: [...ATT_KEY, 'summary', day],
-    queryFn: list<HostelAttendanceSummary>(`/api/v1/hostel/attendance/summary${qs({ day })}`),
+    queryKey: [...ATT_KEY, 'summary', day, hostelId],
+    queryFn: list<HostelAttendanceSummary>(
+      `/api/v1/hostel/attendance/summary${qs({ day, hostel_id: hostelId })}`
+    ),
   })
 
 export const useHostelAttendanceHistory = (
@@ -59,12 +61,13 @@ export const useHostelAttendanceHistory = (
   end: string,
   studentId?: string,
   roomId?: string,
+  hostelId?: string,
 ) =>
   useQuery<HostelAttendanceHistoryRow[]>({
     ...QUERY_OPTIONS,
-    queryKey: [...ATT_KEY, 'history', start, end, studentId, roomId],
+    queryKey: [...ATT_KEY, 'history', start, end, studentId, roomId, hostelId],
     queryFn: list<HostelAttendanceHistoryRow[]>(
-      `/api/v1/hostel/attendance/history${qs({ start, end, student_id: studentId, room_id: roomId })}`
+      `/api/v1/hostel/attendance/history${qs({ start, end, student_id: studentId, room_id: roomId, hostel_id: hostelId })}`
     ),
   })
 
