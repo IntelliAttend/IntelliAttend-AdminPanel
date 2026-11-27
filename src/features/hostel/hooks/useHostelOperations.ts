@@ -1,17 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import type {
-  AttendanceDashboard,
-  AttendanceRecord,
   GuestAllocation,
   GuestRecord,
+  HostelAttendanceHistoryRow,
+  HostelAttendanceStudent,
+  HostelAttendanceSummary,
   HostelOperationsDashboard,
   HostelOperationsReport,
-  LeaveRecord,
   TemporaryBed,
 } from '../types'
 
+const HOSTEL_KEY = ['hostel'] as const
 const OP_KEY = ['hostel', 'operations'] as const
+const ATT_KEY = ['hostel', 'attendance'] as const
 
 const QUERY_OPTIONS = {
   staleTime: 0,
@@ -19,9 +21,11 @@ const QUERY_OPTIONS = {
 }
 
 const list = <T>(path: string) => async () => {
-  const { data } = await apiClient.get<T>(`/api/v1/hostel/operations${path}`)
+  const { data } = await apiClient.get<T>(path)
   return data
 }
+
+const opList = <T>(path: string) => list<T>(`/api/v1/hostel/operations${path}`)
 
 const qs = (values: Record<string, string | undefined>) => {
   const params = new URLSearchParams()
@@ -32,33 +36,46 @@ const qs = (values: Record<string, string | undefined>) => {
   return query ? `?${query}` : ''
 }
 
-export const useAttendanceDashboard = (day: string) =>
-  useQuery<AttendanceDashboard>({
+// ── Canonical Attendance Engine (hostel category) ──────────────────────────
+
+export const useHostelAttendanceRoster = (day: string, roomId?: string) =>
+  useQuery<HostelAttendanceStudent[]>({
     ...QUERY_OPTIONS,
-    queryKey: [...OP_KEY, 'attendance-dashboard', day],
-    queryFn: list<AttendanceDashboard>(`/attendance/dashboard${qs({ day })}`),
+    queryKey: [...ATT_KEY, 'roster', day, roomId],
+    queryFn: list<HostelAttendanceStudent[]>(
+      `/api/v1/hostel/attendance/roster${qs({ day, room_id: roomId })}`
+    ),
   })
 
-export const useAttendance = (day: string, studentId?: string) =>
-  useQuery<AttendanceRecord[]>({
+export const useHostelAttendanceSummary = (day: string) =>
+  useQuery<HostelAttendanceSummary>({
     ...QUERY_OPTIONS,
-    queryKey: [...OP_KEY, 'attendance', day, studentId],
-    queryFn: list<AttendanceRecord[]>(`/attendance${qs({ day, student_id: studentId })}`),
+    queryKey: [...ATT_KEY, 'summary', day],
+    queryFn: list<HostelAttendanceSummary>(`/api/v1/hostel/attendance/summary${qs({ day })}`),
   })
 
-export const useLeaves = (leaveStatus?: string) =>
-  useQuery<LeaveRecord[]>({
+export const useHostelAttendanceHistory = (
+  start: string,
+  end: string,
+  studentId?: string,
+  roomId?: string,
+) =>
+  useQuery<HostelAttendanceHistoryRow[]>({
     ...QUERY_OPTIONS,
-    queryKey: [...OP_KEY, 'leaves', leaveStatus],
-    queryFn: list<LeaveRecord[]>(`/leaves${qs({ leave_status: leaveStatus })}`),
+    queryKey: [...ATT_KEY, 'history', start, end, studentId, roomId],
+    queryFn: list<HostelAttendanceHistoryRow[]>(
+      `/api/v1/hostel/attendance/history${qs({ start, end, student_id: studentId, room_id: roomId })}`
+    ),
   })
+
+// ── Guest beds ─────────────────────────────────────────────────────────────
 
 export const useEligibleBeds = (validFrom: string, validUntil: string, enabled = true) =>
   useQuery<Array<TemporaryBed & { source: 'VACANT' | 'APPROVED_LEAVE' }>>({
     ...QUERY_OPTIONS,
     enabled,
     queryKey: [...OP_KEY, 'eligible-beds', validFrom, validUntil],
-    queryFn: list<Array<TemporaryBed & { source: 'VACANT' | 'APPROVED_LEAVE' }>>(
+    queryFn: opList<Array<TemporaryBed & { source: 'VACANT' | 'APPROVED_LEAVE' }>>(
       `/temporary-beds/eligible${qs({ valid_from: validFrom, valid_until: validUntil })}`
     ),
   })
@@ -67,54 +84,60 @@ export const useTemporaryBeds = () =>
   useQuery<TemporaryBed[]>({
     ...QUERY_OPTIONS,
     queryKey: [...OP_KEY, 'temporary-beds'],
-    queryFn: list<TemporaryBed[]>('/temporary-beds'),
+    queryFn: opList<TemporaryBed[]>('/temporary-beds'),
   })
 
 export const useGuests = () =>
   useQuery<GuestRecord[]>({
     ...QUERY_OPTIONS,
     queryKey: [...OP_KEY, 'guests'],
-    queryFn: list<GuestRecord[]>('/guests'),
+    queryFn: opList<GuestRecord[]>('/guests'),
   })
 
 export const useGuestAllocations = (allocationStatus?: string) =>
   useQuery<GuestAllocation[]>({
     ...QUERY_OPTIONS,
     queryKey: [...OP_KEY, 'guest-allocations', allocationStatus],
-    queryFn: list<GuestAllocation[]>(`/guest-allocations${qs({ allocation_status: allocationStatus })}`),
+    queryFn: opList<GuestAllocation[]>(`/guest-allocations${qs({ allocation_status: allocationStatus })}`),
   })
 
 export const useOperationsDashboard = (day: string) =>
   useQuery<HostelOperationsDashboard>({
     ...QUERY_OPTIONS,
     queryKey: [...OP_KEY, 'dashboard', day],
-    queryFn: list<HostelOperationsDashboard>(`/dashboard${qs({ day })}`),
+    queryFn: opList<HostelOperationsDashboard>(`/dashboard${qs({ day })}`),
   })
 
 export const useOperationsReport = (report: string, params: Record<string, string> = {}) =>
   useQuery<HostelOperationsReport>({
     ...QUERY_OPTIONS,
     queryKey: [...OP_KEY, 'report', report, params],
-    queryFn: list<HostelOperationsReport>(`/reports/${report}${qs(params)}`),
+    queryFn: opList<HostelOperationsReport>(`/reports/${report}${qs(params)}`),
   })
 
 export type OperationsWriteMethod = 'post' | 'put'
 
-/** Refresh attendance, beds, guests and reports after any operation. */
-export const useHostelOperationsWrite = () => {
+const useHostelWrite = (prefix: string) => {
   const queryClient = useQueryClient()
   return async (method: OperationsWriteMethod, path: string, body?: unknown) => {
     const { data } = await apiClient.request({
       method,
-      url: `/api/v1/hostel/operations${path}`,
+      url: `${prefix}${path}`,
       data: body,
     })
-    await queryClient.invalidateQueries({ queryKey: OP_KEY, refetchType: 'none' })
+    await queryClient.invalidateQueries({ queryKey: HOSTEL_KEY, refetchType: 'none' })
     try {
-      await queryClient.refetchQueries({ queryKey: OP_KEY, type: 'all' })
+      await queryClient.refetchQueries({ queryKey: HOSTEL_KEY, type: 'all' })
     } catch {
-      // Write succeeded; operations queries also refetch on mount.
+      // Write succeeded; hostel queries also refetch on mount.
     }
     return data
   }
 }
+
+export const useHostelOperationsWrite = () =>
+  useHostelWrite('/api/v1/hostel/operations')
+
+/** Writes go through the canonical Attendance Engine adapter. */
+export const useHostelAttendanceWrite = () =>
+  useHostelWrite('/api/v1/hostel/attendance')

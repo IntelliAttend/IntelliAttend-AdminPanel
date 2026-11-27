@@ -208,49 +208,49 @@ export interface HostelPlanInventoryReport {
   items: Array<HostelInventoryRow & { consumed: number }>
 }
 
-// ── Daily attendance & guest beds ──────────────────────────────────────────
+// ── Canonical attendance integration & guest beds ──────────────────────────
 
-export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'ON_LEAVE' | 'OUTSIDE_HOSTEL' | 'NOT_MARKED'
+export type AttendanceStatus = 'present' | 'absent' | 'not_marked'
 
-export interface AttendanceRecord {
-  id: string
-  hostel_id: string
+export interface HostelAttendanceStudent {
   student_id: string
-  student_name: string | null
+  student_name: string
+  hostel_id: string
   hostel_name: string | null
+  room_id: string | null
   room_number: string | null
+  seat_id: string | null
   seat_code: string | null
   attendance_date: string
   status: AttendanceStatus
-  check_in_at: string | null
-  check_out_at: string | null
-  expected_return_at: string | null
-  remarks: string | null
+  marked_at: string | null
+  session_id: string | null
 }
 
-export interface AttendanceDashboard {
+export interface HostelAttendanceSummary {
   attendance_date: string
   total_students: number
   present: number
   absent: number
-  on_leave: number
-  outside_hostel: number
-  expected_to_return: number
   not_marked: number
+  attendance_percentage: number
+  hostel_summary: Array<{
+    hostel_id: string
+    hostel_name: string
+    total_students: number
+    present: number
+    absent: number
+    percentage: number
+  }>
 }
 
-export interface LeaveRecord {
-  id: string
-  hostel_id: string
+export interface HostelAttendanceHistoryRow {
   student_id: string
   student_name: string | null
-  leave_type: string
-  reason: string | null
-  valid_from: string
-  valid_until: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
-  approved_by: string | null
-  approved_at: string | null
+  date: string | null
+  room_id: string | null
+  status: string
+  marked_at: string | null
 }
 
 export interface TemporaryBed {
@@ -307,7 +307,9 @@ export interface HostelOperationsDashboard {
   total_students: number
   present: number
   absent: number
+  not_marked: number
   on_leave: number
+  attendance_percentage: number
   available_beds: number
   temporary_beds: number
   current_guests: number
