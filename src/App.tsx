@@ -207,6 +207,22 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             }
           }
 
+          // Platform operators live in platform_admins, not the school users
+          // table, so /auth/status has no role for them. Ask the platform API.
+          if (!role) {
+            try {
+              const res = await fetch(`/api/v1/platform/me`, {
+                headers: { Authorization: `Bearer ${tokenResult.token}` },
+              })
+              if (res.ok) {
+                const data = await res.json()
+                role = data.role || ''
+              }
+            } catch {
+              // Not a platform operator — role stays empty.
+            }
+          }
+
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
