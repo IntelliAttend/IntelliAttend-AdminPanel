@@ -11,7 +11,7 @@ concurrency:
 jobs:
   guard:
     name: Guard — PR discipline check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     if: github.ref_name == 'school-main' && github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
   build-and-deploy:
     needs: [guard]
     if: always() && !failure() && !cancelled()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: read
       deployments: write
