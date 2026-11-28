@@ -746,6 +746,89 @@ export const useDeleteExamSession = () => {
   });
 };
 
+export interface CalendarExamSeries {
+  id: number;
+  institution_id: string;
+  term_id: string;
+  regulation_id: string | null;
+  program_id: string | null;
+  code: string;
+  name: string;
+  exam_kind: string;
+  eligible_batches: number[];
+  session_windows: string[];
+  starts_on: string;
+  ends_on: string;
+  fee_start_on: string | null;
+  fee_end_on: string | null;
+  fee_late_slabs: Array<Record<string, unknown>>;
+  hall_ticket_rule: Record<string, unknown>;
+  result_release_at: string | null;
+  result_release_note: string | null;
+  status: string;
+  version_no: number;
+  source_notice_ref: string | null;
+}
+
+export interface CalendarExamSeriesPayload {
+  code: string;
+  name: string;
+  term_id: string;
+  starts_on: string;
+  ends_on: string;
+  exam_kind: string;
+  regulation_id?: string | null;
+  program_id?: string | null;
+  eligible_batches?: number[];
+  session_windows?: string[];
+  fee_start_on?: string | null;
+  fee_end_on?: string | null;
+  fee_late_slabs?: Array<Record<string, unknown>>;
+  hall_ticket_rule?: Record<string, unknown>;
+  result_release_at?: string | null;
+  result_release_note?: string | null;
+  status?: string;
+  source_notice_ref?: string | null;
+}
+
+export const useExamSeries = (termId?: string | null) =>
+  useQuery<CalendarExamSeries[]>({
+    queryKey: ['admin', 'calendar', 'exam-series', termId],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/exam-series', {
+        params: termId ? { term_id: termId } : {},
+      })
+      return data as CalendarExamSeries[]
+    },
+    staleTime: 10_000,
+  })
+
+const invalidateExamSeries = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'exam-series'] })
+}
+
+export const useCreateExamSeries = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CalendarExamSeriesPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/exam-series', payload)
+      return data
+    },
+    onSuccess: () => invalidateExamSeries(queryClient),
+  })
+}
+
+export const useUpdateExamSeries = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarExamSeriesPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/exam-series/${id}`, payload)
+      return data
+    },
+    onSuccess: () => invalidateExamSeries(queryClient),
+  })
+}
+
 export interface CalendarAction {
   id: number;
   name: string;

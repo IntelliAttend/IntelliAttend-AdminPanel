@@ -23,6 +23,7 @@ import Classes from '@features/classes/pages/Classes'
 import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
 import AcademicCalendar from '@features/calendar/pages/Calendar'
+import ExamSeries from '@features/calendar/pages/ExamSeries'
 import ExamSessions from '@features/calendar/pages/ExamSessions'
 import ScheduledActions from '@features/calendar/pages/ScheduledActions'
 import PlanningGrids from '@features/calendar/pages/PlanningGrids'
@@ -425,6 +426,7 @@ function App() {
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
+                <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
@@ -566,6 +568,7 @@ function App() {
                 <Route path="timetable"             element={<Timetable />} />
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
+                <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
