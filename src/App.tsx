@@ -1,4 +1,5 @@
-import { useAuthStore, mapRoleToAxis } from '@features/auth/store/authStore'
+import { useAuthStore } from '@features/auth/store/authStore'
+import { useEffectiveAxis } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -14,6 +15,20 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
+import Access from '@features/access/pages/Access'
+import PlatformConsole from '@features/platform/pages/PlatformConsole'
+import SetupWizard from '@features/platform/pages/SetupWizard'
+import Admissions from '@features/admissions/pages/Admissions'
+import Fees from '@features/fees/pages/Fees'
+import Exams from '@features/exams/pages/Exams'
+import ExitRequests from '@features/exit/pages/ExitRequests'
+import Progression from '@features/progression/pages/Progression'
+import Academics from '@features/academics/pages/Academics'
+import Discipline from '@features/discipline/pages/Discipline'
+import Messaging from '@features/messaging/pages/Messaging'
+import Transport from '@features/transport/pages/Transport'
+import Integrations from '@features/integrations/pages/Integrations'
+import ReportCatalog from '@features/reports/pages/ReportCatalog'
 import Students from '@features/students/pages/Students'
 import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
@@ -119,6 +134,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const axis = useEffectiveAxis()
   const locationRef = useRef(location.pathname)
 
   useEffect(() => {
@@ -155,6 +171,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
             'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
             'leave:approve', 'leave:view',
+            'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+            'fee:view', 'fee:manage', 'fee:collect',
+            'refund:submit', 'refund:approve', 'refund:pay',
+            'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+            'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+            'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+            'exam:conduct', 'exam:evaluate', 'exam:publish',
+            'academic:view', 'academic:manage',
+            'discipline:view', 'discipline:manage',
+            'integration:view', 'integration:manage',
+            'report:manage', 'report:export',
+            'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
         if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
@@ -226,6 +254,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
                 'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
                 'leave:approve', 'leave:view',
+                'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+                'fee:view', 'fee:manage', 'fee:collect',
+                'refund:submit', 'refund:approve', 'refund:pay',
+                'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+                'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+                'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+                'exam:conduct', 'exam:evaluate', 'exam:publish',
+                'academic:view', 'academic:manage',
+                'discipline:view', 'discipline:manage',
+                'integration:view', 'integration:manage',
+                'report:manage', 'report:export',
+                'workflow:view', 'workflow:act', 'workflow:admin',
               ])
             }
           } catch {
@@ -234,7 +274,6 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
@@ -332,7 +371,8 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 }
 
 const RootRedirector = () => {
-  const { claims, role, user, authReady } = useAuthStore()
+  const { role, user, authReady } = useAuthStore()
+  const axis = useEffectiveAxis()
 
   if (!authReady) {
     return <GlobalLoader />
@@ -342,7 +382,6 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
   if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
@@ -398,6 +437,18 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
+                <Route path="access"                element={<Access />} />
+                <Route path="admissions"            element={<Admissions />} />
+                <Route path="fees"                  element={<Fees />} />
+                <Route path="exams"                 element={<Exams />} />
+                <Route path="transfers"             element={<ExitRequests />} />
+                <Route path="progression"           element={<Progression />} />
+                <Route path="academics"             element={<Academics />} />
+                <Route path="discipline"            element={<Discipline />} />
+                <Route path="messaging"             element={<Messaging />} />
+                <Route path="transport"             element={<Transport />} />
+                <Route path="integrations"          element={<Integrations />} />
+                <Route path="report-catalog"        element={<ReportCatalog />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
@@ -434,6 +485,7 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
@@ -463,6 +515,7 @@ function App() {
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
@@ -476,6 +529,7 @@ function App() {
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
               <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
                 <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
@@ -499,6 +553,7 @@ function App() {
               {/* ── Principal / Oversight ─────────────────────────────────── */}
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="departments"             element={<AllDepartments />} />
                 <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />
@@ -527,6 +582,9 @@ function App() {
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfrastructureDashboard />} />
+                <Route path="access"                element={<Access />} />
+                <Route path="platform"              element={<PlatformConsole />} />
+                <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
