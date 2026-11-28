@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Alert, Box, Card, CircularProgress, Chip, Stack, Table, TableBody,
+  Alert, alpha, Box, Card, CircularProgress, Chip, Stack, Table, TableBody,
   TableCell, TableHead, TableRow, Typography,
 } from '@mui/material'
 import { Building2, ShieldCheck, ShieldOff, History } from 'lucide-react'
@@ -38,7 +38,13 @@ export default function IdCardPlatformDashboard() {
         {metrics.map((metric) => (
           <Card key={metric.label} sx={{ p: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
-              {metric.icon}
+              <Box sx={{
+                width: 36, height: 36, borderRadius: 2, flexShrink: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                bgcolor: alpha('#0d9488', 0.12), color: '#0d9488',
+              }}>
+                {metric.icon}
+              </Box>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 700 }}>{metric.value}</Typography>
                 <Typography variant="caption" color="text.secondary">{metric.label}</Typography>

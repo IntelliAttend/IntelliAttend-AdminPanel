@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Alert, Avatar, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
+import { useFeedback } from '@shared/hooks/useFeedback'
 import { useIdCardsStore } from '../api/viewModel'
 import {
   cardKeys, useApproveOrder, useBookOrder, useGenerateCard, useIssueCard, useReissueCard,
@@ -29,8 +31,10 @@ import { duplicateMessage, findExistingCardRecordInStore } from '../service'
 import CardArtwork from '../components/CardArtwork'
 import StatusChip from '../components/StatusChip'
 import { exportCardPdf, printCardElement } from '../utils/exportCard'
+import { cardPdfFileName } from '../utils/cardFileName'
 import type { CardTemplateMock, LogicalCardMock, PersonMock, PersonType } from '../types'
 
+import { compactBareSelectSx, compactMenuItemSx, compactSelectSx } from '../utils/selectStyles'
 const ROLES: PersonType[] = ['student', 'faculty', 'staff']
 const ROLE_LABELS: Record<PersonType, string> = { student: 'Student', faculty: 'Faculty', staff: 'Others' }
 const PREVIEW_GENERATED_AT = '2026-11-24T00:00:00.000Z'
@@ -98,7 +102,7 @@ export default function IdCards() {
   const [cardsRowsPerPage, setCardsRowsPerPage] = useState(10)
 
   // UI Feedback & Modals
-  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+  const { feedback, show, clear: clearFeedback } = useFeedback()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [preview, setPreview] = useState<LogicalCardMock | null>(null)
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front')
@@ -109,8 +113,6 @@ export default function IdCards() {
   const printRef = useRef<HTMLDivElement | null>(null)
   const frontExportRef = useRef<HTMLDivElement | null>(null)
   const backExportRef = useRef<HTMLDivElement | null>(null)
-
-  const show = (text: string, error = false) => setFeedback({ text, error })
 
   // Arrow keys flip the preview card while the dialog is open.
   useEffect(() => {
@@ -128,7 +130,7 @@ export default function IdCards() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [preview])
 
-  // Tab navigation never selects a KPI on its own — only an explicit KPI click does.
+  // Tab navigation never selects a KPI on its own  -  only an explicit KPI click does.
   const navigateTab = (value: number) => {
     setTab(value)
     setActiveKpi(null)
@@ -360,16 +362,16 @@ export default function IdCards() {
   }
 
   // Directory APIs can be empty (loading, 403, or a transient backend restart).
-  // Previews must still render — never read `.id` off an undefined person.
+  // Previews must still render  -  never read `.id` off an undefined person.
   const FALLBACK_PERSON: PersonMock = {
     id: 'PREVIEW-PERSON',
     name: 'SAMPLE CARDHOLDER',
     type: 'student',
     rollNumber: '00000000',
-    className: '—',
-    section: '—',
-    branch: '—',
-    academicYear: '—',
+    className: ' - ',
+    section: ' - ',
+    branch: ' - ',
+    academicYear: ' - ',
   }
 
   const samplePerson = (template: CardTemplateMock): PersonMock =>
@@ -394,7 +396,7 @@ export default function IdCards() {
 
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* ── Page Header ──────────────────────────────────────────────── */}
+      {/* â”€â”€ Page Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Reveal as="div" delay={0.05} y={9}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
           <Box>
@@ -407,6 +409,16 @@ export default function IdCards() {
           </Box>
 
           <Stack direction="row" spacing={1.5} alignItems="center">
+            <Button
+              component={Link}
+              to="/dashboard/academic/id-cards/access"
+              variant="outlined"
+              size="small"
+              startIcon={<ShieldCheck size={14} />}
+              sx={{ borderRadius: 2, fontSize: '0.78rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal }}
+            >
+              Manage access
+            </Button>
             <Button
               variant="outlined"
               size="small"
@@ -463,12 +475,12 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* ── Feedback Notification ──────────────────────────────────────── */}
+      {/* â”€â”€ Feedback Notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {feedback && (
         <Reveal as="div" delay={0.08} y={6}>
           <Alert
             severity={feedback.error ? 'error' : 'success'}
-            onClose={() => setFeedback(null)}
+            onClose={clearFeedback}
             sx={{ borderRadius: 2, fontSize: '0.84rem' }}
           >
             {feedback.text}
@@ -478,7 +490,7 @@ export default function IdCards() {
 
       {storeLoading && (
         <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.84rem' }}>
-          Loading cards and directory from the server…
+          Loading cards and directory from the serverâ€¦
         </Alert>
       )}
       {storeError && (
@@ -487,7 +499,7 @@ export default function IdCards() {
         </Alert>
       )}
 
-      {/* ── KPI Metric Cards Strip ────────────────────────────────────── */}
+      {/* â”€â”€ KPI Metric Cards Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Reveal as="div" delay={0.12} y={9}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
           {METRIC_CARDS.map((m) => (
@@ -547,7 +559,7 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* ── Navigation Tabs ──────────────────────────────────────────── */}
+      {/* â”€â”€ Navigation Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Reveal as="div" delay={0.16} y={9}>
         <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
           <Tabs
@@ -600,7 +612,7 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* ── Tab Content ──────────────────────────────────────────────── */}
+      {/* â”€â”€ Tab Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Reveal as="div" delay={0.2} y={9}>
         {/* TAB 0: TEMPLATES CATALOG */}
         {tab === 0 && (
@@ -755,7 +767,7 @@ export default function IdCards() {
             </Box>
           </Box>
 
-          {/* Platform published versions — institutions select explicitly */}
+          {/* Platform published versions  -  institutions select explicitly */}
           <Box sx={{ mt: 3 }}>
             <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Platform template versions</Typography>
             <Typography variant="caption" color="text.secondary">
@@ -778,10 +790,10 @@ export default function IdCards() {
                       <Box key={item.version_id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'space-between' }}>
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {item.name} · v{item.version}
+                            {item.name} Â· v{item.version}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {item.template_code} · {item.audience} · {item.orientation.toLowerCase()}
+                            {item.template_code} Â· {item.audience} Â· {item.orientation.toLowerCase()}
                           </Typography>
                         </Box>
                         <Stack direction="row" spacing={1} alignItems="center">
@@ -862,7 +874,7 @@ export default function IdCards() {
                   {/* Person Search */}
                   <Box>
                     <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', display: 'block', mb: 0.75 }}>
-                      2. SEARCH PERSON ({directoryLoading ? 'loading…' : `${people.length} available`})
+                      2. SEARCH PERSON ({directoryLoading ? 'loadingâ€¦' : `${people.length} available`})
                     </Typography>
                     <TextField
                       fullWidth
@@ -972,19 +984,14 @@ export default function IdCards() {
                       size="small"
                       value={templateId}
                       onChange={(e) => setTemplateId(e.target.value)}
-                      SelectProps={{ native: true }}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          bgcolor: isDark ? '#121212' : '#ffffff',
-                        },
-                      }}
+                      SelectProps={{ displayEmpty: true }}
+                      sx={compactSelectSx}
                     >
-                      <option value="">— Select template —</option>
+                      <MenuItem value="" sx={compactMenuItemSx}>Select template</MenuItem>
                       {availableTemplates.map((template) => (
-                        <option key={template.id} value={template.id}>
-                          {template.code} — {template.name}
-                        </option>
+                        <MenuItem key={template.id} value={template.id} sx={compactMenuItemSx}>
+                          {template.code} - {template.name}
+                        </MenuItem>
                       ))}
                     </TextField>
                   </Box>
@@ -1098,11 +1105,11 @@ export default function IdCards() {
                     <Grid container spacing={1.5}>
                       <Grid size={{ xs: 6 }}>
                         <Typography variant="caption" color="text.secondary">Recipient</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.name ?? '—'}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.name ?? ' - '}</Typography>
                       </Grid>
                       <Grid size={{ xs: 6 }}>
                         <Typography variant="caption" color="text.secondary">ID / Roll</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.rollNumber ?? selectedPerson?.id ?? '—'}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPerson?.rollNumber ?? selectedPerson?.id ?? ' - '}</Typography>
                       </Grid>
                       <Grid size={{ xs: 6 }}>
                         <Typography variant="caption" color="text.secondary">Institution</Typography>
@@ -1143,19 +1150,13 @@ export default function IdCards() {
                 size="small"
                 value={orderStatusFilter}
                 onChange={(e) => setOrderStatusFilter(e.target.value)}
-                sx={{
-                  minWidth: 150,
-                  height: 38,
-                  borderRadius: 2,
-                  fontSize: '0.8rem',
-                  bgcolor: isDark ? '#121212' : '#ffffff',
-                }}
+                sx={compactBareSelectSx}
               >
-                <MenuItem value="ALL">All Statuses</MenuItem>
-                <MenuItem value="PENDING">Pending</MenuItem>
-                <MenuItem value="APPROVED">Approved</MenuItem>
-                <MenuItem value="GENERATED">Generated</MenuItem>
-                <MenuItem value="ISSUED">Issued</MenuItem>
+                <MenuItem value="ALL" sx={compactMenuItemSx}>All Statuses</MenuItem>
+                <MenuItem value="PENDING" sx={compactMenuItemSx}>Pending</MenuItem>
+                <MenuItem value="APPROVED" sx={compactMenuItemSx}>Approved</MenuItem>
+                <MenuItem value="GENERATED" sx={compactMenuItemSx}>Generated</MenuItem>
+                <MenuItem value="ISSUED" sx={compactMenuItemSx}>Issued</MenuItem>
               </Select>
 
               <Button
@@ -1177,7 +1178,7 @@ export default function IdCards() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {csvDownloading ? 'Preparing…' : 'Download CSV'}
+                {csvDownloading ? 'Preparingâ€¦' : 'Download CSV'}
               </Button>
             </Box>
 
@@ -1247,7 +1248,7 @@ export default function IdCards() {
                           <TableCell>
                             <Chip
                               size="small"
-                              label={template?.code ?? '—'}
+                              label={template?.code ?? ' - '}
                               sx={{
                                 height: 20,
                                 fontSize: '0.7rem',
@@ -1390,18 +1391,12 @@ export default function IdCards() {
                 size="small"
                 value={cardStatusFilter}
                 onChange={(e) => setCardStatusFilter(e.target.value)}
-                sx={{
-                  minWidth: 150,
-                  height: 38,
-                  borderRadius: 2,
-                  fontSize: '0.8rem',
-                  bgcolor: isDark ? '#121212' : '#ffffff',
-                }}
+                sx={compactBareSelectSx}
               >
-                <MenuItem value="ALL">All Statuses</MenuItem>
-                <MenuItem value="ISSUED">Issued</MenuItem>
-                <MenuItem value="ACTIVE">Active</MenuItem>
-                <MenuItem value="BLOCKED">Blocked</MenuItem>
+                <MenuItem value="ALL" sx={compactMenuItemSx}>All Statuses</MenuItem>
+                <MenuItem value="ISSUED" sx={compactMenuItemSx}>Issued</MenuItem>
+                <MenuItem value="ACTIVE" sx={compactMenuItemSx}>Active</MenuItem>
+                <MenuItem value="BLOCKED" sx={compactMenuItemSx}>Blocked</MenuItem>
               </Select>
 
               <Button
@@ -1423,7 +1418,7 @@ export default function IdCards() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {cardsCsvDownloading ? 'Preparing…' : 'Download CSV'}
+                {cardsCsvDownloading ? 'Preparingâ€¦' : 'Download CSV'}
               </Button>
             </Box>
 
@@ -1492,7 +1487,7 @@ export default function IdCards() {
                           <TableCell>
                             <Chip
                               size="small"
-                              label={template?.code ?? '—'}
+                              label={template?.code ?? ' - '}
                               sx={{
                                 height: 20,
                                 fontSize: '0.7rem',
@@ -1569,7 +1564,7 @@ export default function IdCards() {
         )}
       </Reveal>
 
-      {/* ── Card Preview & Print Modal ────────────────────────────────── */}
+      {/* â”€â”€ Card Preview & Print Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Dialog
         open={Boolean(preview && previewPerson && previewTemplate)}
         onClose={() => setPreview(null)}
@@ -1601,7 +1596,7 @@ export default function IdCards() {
         <DialogContent sx={{ p: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2.5 }}>
           {preview && previewPerson && previewTemplate && (
             <>
-              {/* Front/Back switcher — arrows with a side label and position dots */}
+              {/* Front/Back switcher  -  arrows with a side label and position dots */}
               <Stack direction="row" alignItems="center" spacing={1.5}>
                 <IconButton
                   size="small"
@@ -1678,7 +1673,7 @@ export default function IdCards() {
               </Box>
 
               <Typography variant="caption" color="text.secondary" align="center">
-                Scan the QR to verify this card online · Reference {preview.verificationRef}
+                Scan the QR to verify this card online Â· Reference {preview.verificationRef}
               </Typography>
             </>
           )}
@@ -1701,7 +1696,11 @@ export default function IdCards() {
                 (element): element is HTMLDivElement => Boolean(element),
               )
               const qrValue = previewQr.data?.qr_value ?? previewQr.data?.token ?? preview?.verificationRef
-              void exportCardPdf(sides, `${preview?.verificationRef ?? 'card'}-front-back.pdf`, { qrValue })
+              void exportCardPdf(
+                sides,
+                cardPdfFileName(previewPerson?.name, preview?.verificationRef),
+                { qrValue },
+              )
             }}
             sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.8rem' }}
           >
@@ -1745,7 +1744,7 @@ export default function IdCards() {
         )}
       </Dialog>
 
-      {/* ── Template Front & Back Modal ──────────────────────────────── */}
+      {/* â”€â”€ Template Front & Back Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Dialog
         open={Boolean(templatePreview)}
         onClose={() => setTemplatePreview(null)}
@@ -1766,7 +1765,7 @@ export default function IdCards() {
               {templatePreview?.name} ({templatePreview?.code})
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Theme: {templatePreview?.frontStyle} · Audience: {templatePreview?.audience}
+              Theme: {templatePreview?.frontStyle} Â· Audience: {templatePreview?.audience}
             </Typography>
           </Box>
           <IconButton size="small" onClick={() => setTemplatePreview(null)}>

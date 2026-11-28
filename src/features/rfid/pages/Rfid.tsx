@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Autocomplete, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, FormHelperText, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow,
-  Tabs, TextField, Typography, alpha, useTheme,
+  MenuItem, Tabs, TextField, Typography, alpha, useTheme,
 } from '@mui/material'
 import {
   Radio, Link2, Package, ShieldCheck, History, RefreshCw, RotateCcw,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
+import { useFeedback } from '@shared/hooks/useFeedback'
 import { useRfidStore, useUnsupportedPolicyRoles } from '../../id-cards/api/rfidViewModel'
 import {
   cardKeys, useAssignUid, useCreateReader, useDisablePolicy, useImportCredentials, usePolicies,
@@ -27,6 +28,7 @@ import { buildAssignScanRequest, scanErrorView, scanResultView, toAccessDecision
 import StatusChip from '../../id-cards/components/StatusChip'
 import type { AccessDecision, LifecycleEventMock, RfidCredentialMock } from '../../id-cards/types'
 
+import { compactSelectSx, compactMenuItemSx } from '../../id-cards/utils/selectStyles'
 const normaliseUid = (raw: string) => raw.replace(/[^0-9a-fA-F]/g, '').toUpperCase()
 
 /** Searchable label for the person picker: name, roll/employee id and email. */
@@ -82,11 +84,12 @@ export default function Rfid() {
   const [policyFrom, setPolicyFrom] = useState('')
   const [policyUntil, setPolicyUntil] = useState('')
   const [configReason, setConfigReason] = useState('')
+  const configReasonValid = configReason.trim().length >= 3
   const [tab, setTab] = useState(0)
   const [personId, setPersonId] = useState('')
   const [cardId, setCardId] = useState('')
   const [uidInput, setUidInput] = useState('')
-  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+  const { feedback, show, clear: clearFeedback } = useFeedback()
   const [newUid, setNewUid] = useState('')
   const [registerError, setRegisterError] = useState('')
   const [cardType, setCardType] = useState('MIFARE 1K')
@@ -124,8 +127,6 @@ export default function Rfid() {
   useEffect(() => {
     if (!zoneId && store.zones.length > 0) setZoneId(store.zones[0].id)
   }, [store.zones, zoneId])
-
-  const show = (text: string, error = false) => setFeedback({ text, error })
 
   // A physical reader scan fills the UID field once, then polling stops.
   useEffect(() => {
@@ -496,14 +497,6 @@ export default function Rfid() {
   }
 
   const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: 2, fontSize: '0.84rem' } }
-  // Native selects render their own text inside the outlined input. Keep the
-  // floating label permanently raised and pad the select text below it so the
-  // label and the placeholder option never overlap.
-  const nativeSelectFieldSx = {
-    ...fieldSx,
-    '& .MuiInputLabel-root': { transform: 'translate(14px, -9px) scale(0.75)' },
-    '& .MuiNativeSelect-select': { pt: '18px', pb: '6px', minHeight: 40 },
-  }
   const primaryBtn = {
     borderRadius: 2, fontSize: '0.78rem', fontWeight: 600, bgcolor: brandTeal,
     '&:hover': { bgcolor: '#0f766e' },
@@ -566,7 +559,7 @@ export default function Rfid() {
         <Reveal as="div" delay={0.08} y={6}>
           <Alert
             severity={feedback.error ? 'error' : 'success'}
-            onClose={() => setFeedback(null)}
+            onClose={clearFeedback}
             sx={{ borderRadius: 2, fontSize: '0.84rem' }}
           >
             {feedback.text}
@@ -676,13 +669,13 @@ export default function Rfid() {
                 <TextField
                   select label="Issued ID card" value={cardId} onChange={(event) => setCardId(event.target.value)}
                   InputLabelProps={{ shrink: true }}
-                  SelectProps={{ native: true }} sx={nativeSelectFieldSx} fullWidth
+                  sx={compactSelectSx} fullWidth
                 >
-                  <option value="">— select issued card —</option>
+                  <MenuItem value="" sx={compactMenuItemSx}>— select issued card —</MenuItem>
                   {eligibleCards.map((card) => (
-                    <option key={card.id} value={card.id}>
+                    <MenuItem key={card.id} value={card.id} sx={compactMenuItemSx}>
                       {card.id} · {directory.find((p) => p.id === card.personId)?.name ?? card.personId} · {card.status}
-                    </option>
+                    </MenuItem>
                   ))}
                 </TextField>
                 <TextField
@@ -733,12 +726,12 @@ export default function Rfid() {
                       select label="Reader" value={assignReaderId}
                       onChange={(event) => setAssignReaderId(event.target.value)}
                       InputLabelProps={{ shrink: true }}
-                      SelectProps={{ native: true }} sx={fieldSx} fullWidth
+                      sx={compactSelectSx} fullWidth
                     >
                       {store.readers.map((reader) => (
-                        <option key={reader.id} value={reader.id}>
+                        <MenuItem key={reader.id} value={reader.id} sx={compactMenuItemSx}>
                           {reader.name} · {reader.status}
-                        </option>
+                        </MenuItem>
                       ))}
                     </TextField>
                     <Alert severity="info" sx={{ borderRadius: 2, fontSize: '0.8rem' }}>
@@ -782,11 +775,11 @@ export default function Rfid() {
                 <TextField
                   select label="Card type" value={cardType} onChange={(event) => setCardType(event.target.value)}
                   InputLabelProps={{ shrink: true }}
-                  SelectProps={{ native: true }} sx={fieldSx} fullWidth
+                  sx={compactSelectSx} fullWidth
                 >
-                  <option value="MIFARE 1K">MIFARE 1K</option>
-                  <option value="DESFire">DESFire</option>
-                  <option value="NTAG 213">NTAG 213</option>
+                  <MenuItem value="MIFARE 1K" sx={compactMenuItemSx}>MIFARE 1K</MenuItem>
+                  <MenuItem value="DESFire" sx={compactMenuItemSx}>DESFire</MenuItem>
+                  <MenuItem value="NTAG 213" sx={compactMenuItemSx}>NTAG 213</MenuItem>
                 </TextField>
                 <Button variant="outlined" startIcon={<Plus size={14} />} onClick={onRegister} disabled={!newUid} sx={outlineBtn}>
                   Register UID
@@ -852,9 +845,9 @@ export default function Rfid() {
                 select label="Status" value={inventoryFilter}
                 onChange={(event) => setInventoryFilter(event.target.value)}
                 InputLabelProps={{ shrink: true }}
-                SelectProps={{ native: true }} sx={{ ...fieldSx, minWidth: 180 }}
+                sx={compactSelectSx}
               >
-                {credentialFilterOptions.map((status) => <option key={status} value={status}>{status}</option>)}
+                {credentialFilterOptions.map((status) => <MenuItem key={status} value={status} sx={compactMenuItemSx}>{status}</MenuItem>)}
               </TextField>
               <Button
                 size="small"
@@ -944,11 +937,11 @@ export default function Rfid() {
                     setDecision(null)
                   }}
                   InputLabelProps={{ shrink: true }}
-                  SelectProps={{ native: true }} sx={fieldSx} fullWidth
+                  sx={compactSelectSx} fullWidth
                 >
-                  <option value="">— select zone —</option>
+                  <MenuItem value="" sx={compactMenuItemSx}>— select zone —</MenuItem>
                   {store.zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>{zone.name} ({zone.type})</option>
+                    <MenuItem key={zone.id} value={zone.id} sx={compactMenuItemSx}>{zone.name} ({zone.type})</MenuItem>
                   ))}
                 </TextField>
                 <TextField
@@ -958,13 +951,13 @@ export default function Rfid() {
                     setDecision(null)
                   }}
                   InputLabelProps={{ shrink: true }}
-                  SelectProps={{ native: true }} sx={fieldSx} fullWidth
+                  sx={compactSelectSx} fullWidth
                 >
-                  <option value="">— auto-select an active reader —</option>
+                  <MenuItem value="" sx={compactMenuItemSx}>— auto-select an active reader —</MenuItem>
                   {zoneReaders.map((reader) => (
-                    <option key={reader.id} value={reader.id}>
+                    <MenuItem key={reader.id} value={reader.id} sx={compactMenuItemSx}>
                       {reader.name} · {reader.status}
-                    </option>
+                    </MenuItem>
                   ))}
                 </TextField>
                 <TextField
@@ -1073,12 +1066,13 @@ export default function Rfid() {
                 <Chip size="small" label={rfidSettings.data?.inherited ? 'Inherited defaults' : 'Local settings'} color={rfidSettings.data?.inherited ? 'default' : 'success'} />
                 <Chip size="small" color={rfidSettings.data?.rfid_enabled ? 'success' : 'default'} label={`RFID ${rfidSettings.data?.rfid_enabled ? 'enabled' : 'disabled'}`} />
               </Stack>
-              <TextField size="small" label="Reason for change" value={configReason} onChange={(e) => setConfigReason(e.target.value)} />
+              <TextField size="small" label="Reason for change" value={configReason} onChange={(e) => setConfigReason(e.target.value)}
+                helperText="Required for zone, policy and RFID settings changes." />
               <Button
                 size="small"
                 variant="outlined"
                 onClick={() => void onToggleRfid(!rfidSettings.data?.rfid_enabled)}
-                disabled={updateRfidSettings.isPending}
+                disabled={updateRfidSettings.isPending || !configReasonValid}
                 sx={{ textTransform: 'none', alignSelf: 'flex-start' }}
               >
                 {rfidSettings.data?.rfid_enabled ? 'Disable RFID locally' : 'Enable RFID locally'}
@@ -1099,7 +1093,7 @@ export default function Rfid() {
                         <TableCell>{zone.type}</TableCell>
                         <TableCell>{zone.enabled ? 'Enabled' : 'Disabled'}</TableCell>
                         <TableCell align="right">
-                          <Button size="small" onClick={() => void onToggleZone(zone.id, !zone.enabled)} disabled={updateZone.isPending} sx={{ textTransform: 'none' }}>
+                          <Button size="small" onClick={() => void onToggleZone(zone.id, !zone.enabled)} disabled={updateZone.isPending || !configReasonValid} sx={{ textTransform: 'none' }}>
                             {zone.enabled ? 'Disable' : 'Enable'}
                           </Button>
                         </TableCell>
@@ -1131,7 +1125,7 @@ export default function Rfid() {
                         <TableCell>{policy.enabled ? 'Enabled' : 'Disabled'}</TableCell>
                         <TableCell align="right">
                           <Stack direction="row" spacing={1} justifyContent="flex-end">
-                            <Button size="small" disabled={updatePolicy.isPending} onClick={() => void onSavePolicy(String(policy.id), policy.zone_id, true)} sx={{ textTransform: 'none' }}>Save version</Button>
+                            <Button size="small" disabled={updatePolicy.isPending || !configReasonValid} onClick={() => void onSavePolicy(String(policy.id), policy.zone_id, true)} sx={{ textTransform: 'none' }}>Save version</Button>
                             <Button size="small" color="error" disabled={!policy.enabled || disablePolicy.isPending} onClick={() => void disablePolicy.mutateAsync({ policyId: String(policy.id), reason: configReason || 'Policy disabled locally' })} sx={{ textTransform: 'none' }}>Disable</Button>
                           </Stack>
                         </TableCell>
@@ -1156,9 +1150,9 @@ export default function Rfid() {
                 select label="Event type" value={logFilter}
                 onChange={(event) => setLogFilter(event.target.value)}
                 InputLabelProps={{ shrink: true }}
-                SelectProps={{ native: true }} sx={{ ...fieldSx, minWidth: 220, maxWidth: 280 }}
+                sx={compactSelectSx}
               >
-                {eventTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+                {eventTypeOptions.map((type) => <MenuItem key={type} value={type} sx={compactMenuItemSx}>{type}</MenuItem>)}
               </TextField>
               <Button
                 size="small"
@@ -1269,10 +1263,10 @@ export default function Rfid() {
                 select label="Technology" value={bulkTechnology}
                 onChange={(event) => setBulkTechnology(event.target.value)}
                 InputLabelProps={{ shrink: true }}
-                SelectProps={{ native: true }} sx={{ ...fieldSx, flex: 1 }}
+                sx={compactSelectSx}
               >
                 {['MIFARE', 'MIFARE 1K', 'DESFire', 'NTAG 213'].map((type) => (
-                  <option key={type} value={type}>{type}</option>
+                  <MenuItem key={type} value={type} sx={compactMenuItemSx}>{type}</MenuItem>
                 ))}
               </TextField>
               <TextField label="Batch" value={bulkBatch} onChange={(event) => setBulkBatch(event.target.value)} sx={{ ...fieldSx, flex: 1 }} />
@@ -1323,11 +1317,11 @@ export default function Rfid() {
               select label="Zone" value={newReaderZoneId}
               onChange={(event) => setNewReaderZoneId(event.target.value)}
               InputLabelProps={{ shrink: true }}
-              SelectProps={{ native: true }} sx={fieldSx} fullWidth
+              sx={compactSelectSx} fullWidth
             >
-              <option value="">— no zone —</option>
+              <MenuItem value="" sx={compactMenuItemSx}>— no zone —</MenuItem>
               {store.zones.map((zone) => (
-                <option key={zone.id} value={zone.id}>{zone.name} ({zone.type})</option>
+                <MenuItem key={zone.id} value={zone.id} sx={compactMenuItemSx}>{zone.name} ({zone.type})</MenuItem>
               ))}
             </TextField>
             <TextField

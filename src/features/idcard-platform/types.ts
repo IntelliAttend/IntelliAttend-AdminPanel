@@ -5,6 +5,7 @@ export interface ConfigurationAudit {
   action: string
   target_type: string
   target_id?: string | null
+  reason?: string | null
   detail: Record<string, unknown>
   created_at: string
 }

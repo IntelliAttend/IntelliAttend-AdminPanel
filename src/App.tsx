@@ -79,6 +79,9 @@ import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatf
 import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
 import IdCardPlatformQr from '@features/idcard-platform/pages/IdCardPlatformQr'
 import IdCardPlatformWorkflows from '@features/idcard-platform/pages/IdCardPlatformWorkflows'
+import PlatformOperations from '@features/platform/pages/PlatformOperations'
+import IdCardPlatformUserAccess from '@features/idcard-platform/pages/IdCardPlatformUserAccess'
+import AccessManagement from '@features/id-cards/pages/AccessManagement'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -264,6 +267,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
+            if (role === 'super_admin') navigate('/platform/id-cards')
+            else {
             const axis = (claims.clearance_axis as string) || mapRoleToAxis(role)
             if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate('/dashboard/infrastructure')
@@ -272,6 +277,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (axis === 'hod') navigate('/dashboard/hod')
             else if (axis === 'oversight') navigate('/dashboard/oversight')
             else if (role) navigate('/dashboard/academic')
+            }
           }
         } catch (error) {
           console.error('Token resolution failed', error)
@@ -374,6 +380,8 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+
   const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
   if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
@@ -392,13 +400,19 @@ const RootRedirector = () => {
  * is the ONLY thing that changes when the user navigates.
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
-const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
-  <ErrorBoundary>
-    <ProtectedRoute requiredAxis={requiredAxis}>
-      <DashboardLayout />
-    </ProtectedRoute>
-  </ErrorBoundary>
-)
+const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
+  // Platform operators have no tenant context — tenant dashboards must be
+  // unreachable, even by typing the URL directly.
+  const role = useAuthStore((state) => state.role)
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  return (
+    <ErrorBoundary>
+      <ProtectedRoute requiredAxis={requiredAxis}>
+        <DashboardLayout />
+      </ProtectedRoute>
+    </ErrorBoundary>
+  )
+}
 
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
@@ -424,6 +438,7 @@ function App() {
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
               {/* ── Platform ID Card governance (no tenant data) ─────────── */}
+              <Route path="/platform/operations" element={<PlatformGuard><PlatformOperations /></PlatformGuard>} />
               <Route path="/platform/id-cards" element={<PlatformGuard><PlatformShell /></PlatformGuard>}>
                 <Route index element={<IdCardPlatformDashboard />} />
                 <Route path="admins" element={<IdCardPlatformAdmins />} />
@@ -431,6 +446,7 @@ function App() {
                 <Route path="features" element={<IdCardPlatformFeatures />} />
                 <Route path="qr" element={<IdCardPlatformQr />} />
                 <Route path="workflows" element={<IdCardPlatformWorkflows />} />
+                <Route path="user-access" element={<IdCardPlatformUserAccess />} />
               </Route>
 
               {/*
@@ -473,6 +489,7 @@ function App() {
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
                 <Route path="id-cards"              element={<IdCards />} />
+                <Route path="id-cards/access"       element={<AccessManagement />} />
                 <Route path="id-cards/settings"     element={<InstitutionSettings />} />
                 <Route path="id-cards/workflow"     element={<WorkflowConfiguration />} />
                 <Route path="rfid"                  element={<Rfid />} />
