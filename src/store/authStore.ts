@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { type User } from 'firebase/auth'
+import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
 export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board'
