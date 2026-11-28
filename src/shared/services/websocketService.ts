@@ -225,7 +225,7 @@ class WebSocketService {
     try {
       const { auth } = await import('../../config/firebase')
       if (auth.currentUser) {
-        const { getIdToken } = await import('firebase/auth')
+        const { getIdToken } = await import('@firebase/auth')
         const refreshed = await getIdToken(auth.currentUser, true)
         this.token = refreshed
         localStorage.setItem('ia_admin_token', refreshed)

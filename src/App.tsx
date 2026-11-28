@@ -8,7 +8,7 @@ import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
-import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
+import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 
