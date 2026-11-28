@@ -829,6 +829,82 @@ export const useUpdateExamSeries = () => {
   })
 }
 
+export interface AuthorityDocument {
+  id: number;
+  institution_id: string;
+  document_type: string;
+  title: string;
+  source_channel: string;
+  source_ref: string | null;
+  file_hash: string | null;
+  file_path: string | null;
+  declared_on: string;
+  published_on: string | null;
+  effective_from: string | null;
+  effective_to: string | null;
+  status: string;
+  version_no: number;
+  supersedes_id: number | null;
+  payload: Record<string, unknown>;
+  notes: string | null;
+}
+
+export interface AuthorityDocumentPayload {
+  document_type: string;
+  title: string;
+  declared_on: string;
+  source_channel: string;
+  source_ref?: string | null;
+  file_hash?: string | null;
+  file_path?: string | null;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  payload?: Record<string, unknown>;
+  notes?: string | null;
+  supersedes_id?: number | null;
+}
+
+export const useAuthorityDocuments = (documentType?: string | null) =>
+  useQuery<AuthorityDocument[]>({
+    queryKey: ['admin', 'calendar', 'authority-documents', documentType],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/authority-documents', {
+        params: documentType ? { document_type: documentType } : {},
+      })
+      return data as AuthorityDocument[]
+    },
+    staleTime: 10_000,
+  })
+
+const invalidateAuthorityDocuments = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'authority-documents'] })
+}
+
+export const useCreateAuthorityDocument = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: AuthorityDocumentPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/authority-documents', payload)
+      return data
+    },
+    onSuccess: () => invalidateAuthorityDocuments(queryClient),
+  })
+}
+
+export const useAuthorityDocumentAction = (action: 'validate' | 'publish' | 'reject') => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason?: string }) => {
+      const { data } = await apiClient.post(
+        `/api/v2/admin/calendar/authority-documents/${id}/${action}`,
+        action === 'reject' ? { reason } : {},
+      )
+      return data
+    },
+    onSuccess: () => invalidateAuthorityDocuments(queryClient),
+  })
+}
+
 export interface CalendarAction {
   id: number;
   name: string;
