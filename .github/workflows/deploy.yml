@@ -1,21 +1,42 @@
 name: Deploy to Cloudflare Pages
 
+# Two deployment paths, with ONE gate between school-dev and production:
+#
+#   push to school-dev    -> dev/preview deploy (dev API)
+#   CI green on school-main -> production deploy, chained with `workflow_run`
+#
+# A plain push trigger on school-main would start the deploy in parallel with
+# CI — a gate that cannot block is not a gate. `workflow_run` is the only way
+# to chain two workflows without a duplicate preflight job.
+# Production checkout uses the exact commit CI validated (head_sha).
 on:
   push:
-    branches: [school-main, school-dev]
+    branches: [school-dev]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [school-main]
 
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-${{ github.event_name == 'workflow_run' && 'school-main' || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   guard:
     name: Guard — PR discipline check
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'school-main'
     runs-on: [self-hosted, Linux, adminpanel-runner]
-    if: github.ref_name == 'school-main' && github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
         with:
+          # Check the exact commit CI just validated, not the default branch.
+          ref: ${{ github.event.workflow_run.head_sha }}
           # Ancestry checks against school-dev need full history.
           fetch-depth: 0
 
@@ -30,7 +51,7 @@ jobs:
             exit 1
           fi
 
-          SHA="${{ github.sha }}"
+          SHA="${{ github.event.workflow_run.head_sha }}"
           SUBJECT="$(git log -1 --pretty=%s "$SHA")"
 
           PARENT_COUNT=$(git rev-list --parents -n 1 "$SHA" | wc -w | tr -d ' ')
@@ -39,9 +60,8 @@ jobs:
           git fetch --quiet origin school-dev || true
           BASE="origin/school-dev"
 
-          # The previous check accepted any commit whose message contained "(#",
-          # so a direct push with the message "fix stuff (#1)" reached
-          # production. Verify ancestry instead of trusting the message.
+          # Verify ancestry, not just the message: a direct push once reached
+          # production with "fix stuff (#1)" because any "(#" was accepted.
           if [ "$PARENT_COUNT" -ge 2 ] && git rev-parse --verify --quiet "$BASE" >/dev/null; then
             if git merge-base --is-ancestor "$BASE" "$SHA"; then
               echo "Push discipline OK: merge containing school-dev ($BASE)."
@@ -59,20 +79,31 @@ jobs:
           echo "::error::Commit: $SUBJECT"
           echo "::error::Parents: $PARENT_COUNT"
           echo "::error::Open a PR: feature/* -> school-dev -> school-main."
+          echo "::error::Genuine emergency: put (#hotfix) in the subject, then port back to school-dev."
           exit 1
 
   build-and-deploy:
     needs: [guard]
-    if: always() && !failure() && !cancelled()
+    # Dev: runs on a school-dev push (guard is skipped there).
+    # Prod: only after CI succeeded on school-main AND the guard passed.
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'school-dev') ||
+      (needs.guard.result == 'success' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'school-main')
     runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: read
       deployments: write
     environment:
-      name: ${{ github.ref_name == 'school-main' && 'production' || 'development' }}
+      name: ${{ github.event_name == 'workflow_run' && 'production' || 'development' }}
+    env:
+      BRANCH: ${{ github.event_name == 'workflow_run' && 'school-main' || github.ref_name }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -84,7 +115,7 @@ jobs:
       - name: Create .env.production (branch-aware)
         shell: bash
         run: |
-          if [ "${{ github.ref_name }}" = "school-main" ]; then
+          if [ "${{ env.BRANCH }}" = "school-main" ]; then
             printf '%s\n' \
               "VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}" \
               "VITE_WS_URL=${{ secrets.VITE_WS_URL }}" \
@@ -118,9 +149,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        # PINNED. `wrangler@latest` resolved the newest wrangler at run
-        # time, so the deploy toolchain could change without a commit — and
-        # a new wrangler major has broken this command before. The version
-        # is now fixed and `--yes` keeps npx non-interactive.
-        run: npx --yes wrangler@4.86.0 pages deploy dist/ --project-name=intelliattend-admin --branch=${{ github.ref_name }}
-# trigger
+        # PINNED. `wrangler@latest` resolved the newest wrangler at run time, so
+        # the deploy toolchain could change without a commit. The version is
+        # fixed and `--yes` keeps npx non-interactive.
+        run: npx --yes wrangler@4.86.0 pages deploy dist/ --project-name=intelliattend-admin --branch=${{ env.BRANCH }}
