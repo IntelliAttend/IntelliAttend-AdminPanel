@@ -37,7 +37,7 @@ permissions:
 jobs:
   lint-and-typecheck:
     name: Lint & Type Check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
 
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +58,7 @@ jobs:
   build:
     name: Build (production config)
     needs: lint-and-typecheck
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
 
     steps:
       - uses: actions/checkout@v4
@@ -112,7 +112,7 @@ jobs:
   integration-guard:
     name: Guard — school-dev is PR-only
     if: github.event_name == 'push' && github.ref_name == 'school-dev'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: read
       pull-requests: read
@@ -146,7 +146,7 @@ jobs:
     name: Backport — reconcile school-main into school-dev
     if: github.event_name == 'push' && github.ref_name == 'school-main'
     needs: [build]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: write
       pull-requests: write
