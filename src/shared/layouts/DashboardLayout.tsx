@@ -24,6 +24,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
+import { capabilityAllowed, useCapabilities } from '@hooks/useCapabilities'
 import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useEffectiveAxis, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
@@ -41,6 +42,7 @@ import {
   Settings,
   LogOut,
   Calendar,
+  CalendarDays,
   Clock,
   Fingerprint,
   Sun,
@@ -89,6 +91,8 @@ interface SidebarRoute {
   allowedAxes: string[]
   /** If set, user must have ALL of these permissions to see this route */
   requiredPermissions?: string[]
+  /** Module that must be bought (platform toggle) — hides when not bought */
+  module?: string
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
@@ -97,6 +101,11 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/infrastructure/access',                allowedAxes: ['infra'] },
   { text: 'Platform Console',   icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform',              allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
   { text: 'Setup & Customize', icon: <Sparkles size={20} />,            path: '/dashboard/infrastructure/platform/setup',        allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
+  { text: 'Platform (legacy)',  icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform/legacy',        allowedAxes: ['infra'] },
+  { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/institutions', allowedAxes: ['infra'] },
+  { text: 'Onboard',            icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/onboard',  allowedAxes: ['infra'] },
+  { text: 'Catalog',            icon: <Layers size={20} />,             path: '/dashboard/infrastructure/platform/legacy/catalog',  allowedAxes: ['infra'] },
+  { text: 'Audit ledger',       icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/platform/legacy/audit',    allowedAxes: ['infra'] },
   { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'] },
   { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'] },
   { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'] },
@@ -104,6 +113,12 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Updates',            icon: <Upload size={20} />,             path: '/dashboard/infrastructure/updates',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:manage'] },
   { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/infrastructure/notifications',          allowedAxes: ['infra'], requiredPermissions: ['notification:send'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/infrastructure/timetable',              allowedAxes: ['infra'] },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/infrastructure/calendar',               allowedAxes: ['infra'] },
+  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-sessions',          allowedAxes: ['infra'] },
+  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-series',            allowedAxes: ['infra'] },
+  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/authority-documents',    allowedAxes: ['infra'] },
+  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/infrastructure/scheduled-actions',      allowedAxes: ['infra'] },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/infrastructure/planning-grids',         allowedAxes: ['infra'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'] },
   { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/infrastructure/resources',              allowedAxes: ['infra'] },
   { text: 'Storage',            icon: <Database size={20} />,           path: '/dashboard/infrastructure/storage',                 allowedAxes: ['infra'] },
@@ -111,8 +126,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   // --- Academic (Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'] },
-  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'] },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard' },
+  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core' },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'] },
     { text: 'Admissions', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'] },
     { text: 'Fees', icon: <Wallet size={20} />, path: '/dashboard/academic/fees', allowedAxes: ['academic'], requiredPermissions: ['fee:view'] },
@@ -126,12 +141,18 @@ const masterSidebarConfig: SidebarRoute[] = [
     { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'] },
     { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'] },
   { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'] },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus' },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'] },
+  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'] },
+  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-series',                  allowedAxes: ['academic'] },
+  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/academic/authority-documents',          allowedAxes: ['academic'] },
+  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'] },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'] },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], module: 'leaves' },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
 
   // --- Faculty Self-Service ---
@@ -170,6 +191,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/hod/reports',                           allowedAxes: ['hod'], requiredPermissions: ['report:view'] },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'], requiredPermissions: ['curriculum:view'] },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/hod/timetable',                         allowedAxes: ['hod'] },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/hod/calendar',                          allowedAxes: ['hod'] },
   { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/hod/notifications',                     allowedAxes: ['hod'], requiredPermissions: ['notification:send'] },
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/hod/smartboards',                       allowedAxes: ['hod'], requiredPermissions: ['smartboard:view'] },
 
@@ -183,6 +205,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/oversight/sessions',                    allowedAxes: ['oversight'], requiredPermissions: ['session:view'] },
   { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/oversight/reports',                     allowedAxes: ['oversight'], requiredPermissions: ['report:view'] },
   { text: 'Classes',            icon: <Layers size={20} />,            path: '/dashboard/oversight/classes',                     allowedAxes: ['oversight'] },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/oversight/calendar',                    allowedAxes: ['oversight'] },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,          path: '/dashboard/oversight/curriculum',                  allowedAxes: ['oversight'], requiredPermissions: ['curriculum:view'] },
   { text: 'Allocation',         icon: <ClipboardList size={20} />,     path: '/dashboard/oversight/allocation',                  allowedAxes: ['oversight'] },
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/oversight/smartboards',                 allowedAxes: ['oversight'], requiredPermissions: ['smartboard:view'] },
@@ -224,6 +247,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation()
   const { user, role, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
+  const { data: myCaps } = useCapabilities(role !== 'super_admin')
 
   const currentAxis = useEffectiveAxis()
   const permissions = useAuthStore((s) => s.permissions)
@@ -249,6 +273,16 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const activeModules = new Set(meContext?.modules ?? [])
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
     if (!r.allowedAxes.includes(currentAxis)) return false
+    // Module projection (platform toggles): a bought-off module hides its page.
+    if (r.module && myCaps) {
+      if (!(myCaps.modules ?? []).includes(r.module)) return false
+    }
+    // Capability projection (platform toggles): hide items whose mapped
+    // capability was switched off for this persona. Unmapped items stay.
+    if (r.requiredPermissions && myCaps) {
+      const caps = new Set(myCaps.capabilities ?? [])
+      if (!r.requiredPermissions.every((p) => capabilityAllowed(p, caps))) return false
+    }
     // A module the tenant did not buy must not appear in the navigation.
     // When the context endpoint is unavailable, keep the previous behaviour
     // rather than hiding the whole product.

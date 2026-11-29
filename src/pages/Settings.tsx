@@ -2,20 +2,18 @@ import React, { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
   Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar,
-  Table, TableBody, TableCell, TableHead, TableRow, TextField, IconButton,
-  Dialog, DialogTitle, DialogContent, DialogActions, Tooltip, CircularProgress,
+  Table, TableBody, TableCell, TableHead, TableRow,
 } from '@mui/material'
 import {
   Save, Mail, Smartphone, RefreshCw,
   HardDriveUpload, Cloud, Check, Camera, Trash2,
-  CalendarDays, Plus, X,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore } from '@store/authStore'
 import { useEffectiveAxis } from '@hooks/useMeContext'
-import { useSettings, useUpdateSettings, useHolidays, useCreateHoliday, useDeleteHoliday } from '@hooks/useApi'
+import { useSettings, useUpdateSettings } from '@hooks/useApi'
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 
@@ -52,17 +50,6 @@ const Settings: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [, setAvatarNotice] = useState<string | null>(null)
-
-  // Holidays state
-  const currentYear = new Date().getFullYear()
-  const [holidayYear, setHolidayYear] = useState(currentYear)
-  const { data: holidays = [], isLoading: holidaysLoading } = useHolidays(holidayYear)
-  const createHolidayMutation = useCreateHoliday()
-  const deleteHolidayMutation = useDeleteHoliday()
-  const [showAddHoliday, setShowAddHoliday] = useState(false)
-  const [newHolidayDate, setNewHolidayDate] = useState('')
-  const [newHolidayName, setNewHolidayName] = useState('')
-  const [holidayError, setHolidayError] = useState('')
 
   useEffect(() => {
     if (serverSettings) {
@@ -452,125 +439,6 @@ const Settings: React.FC = () => {
     ] : []),
 
     // Holidays (admin only)
-    ...(!isStudent ? [
-      <motion.div key="holidays" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
-        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5, fontSize: '0.92rem' }}>Institution Holidays</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.74rem' }}>
-                Holidays are excluded from attendance calculations. Classes on these days show as "Not Recorded".
-              </Typography>
-            </Box>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<Plus size={13} />}
-              onClick={() => setShowAddHoliday(true)}
-              sx={{ borderRadius: 1.5, fontSize: '0.72rem', fontWeight: 500, bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
-            >
-              Add Holiday
-            </Button>
-          </Box>
-
-          <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-            {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-              <Button
-                key={y}
-                size="small"
-                variant={holidayYear === y ? 'contained' : 'outlined'}
-                onClick={() => setHolidayYear(y)}
-                sx={{
-                  minWidth: 60, fontSize: '0.72rem', fontWeight: 500, borderRadius: 1.5,
-                  bgcolor: holidayYear === y ? brandTeal : 'transparent',
-                  color: holidayYear === y ? '#fff' : 'text.secondary',
-                  borderColor: border,
-                  '&:hover': { bgcolor: holidayYear === y ? '#0f766e' : alpha(brandTeal, 0.08) },
-                }}
-              >
-                {y}
-              </Button>
-            ))}
-          </Box>
-
-          {holidaysLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-              <CircularProgress size={24} sx={{ color: brandTeal }} />
-            </Box>
-          ) : holidays.length === 0 ? (
-            <Box sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>
-              <Box sx={{ mb: 1, opacity: 0.4 }}><CalendarDays size={32} /></Box>
-              <Typography variant="body2" sx={{ fontSize: '0.82rem' }}>No holidays defined for {holidayYear}</Typography>
-            </Box>
-          ) : (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', color: 'text.secondary', borderBottom: `1px solid ${border}` }}>Date</TableCell>
-                  <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', color: 'text.secondary', borderBottom: `1px solid ${border}` }}>Day</TableCell>
-                  <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', color: 'text.secondary', borderBottom: `1px solid ${border}` }}>Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600, fontSize: '0.74rem', color: 'text.secondary', borderBottom: `1px solid ${border}`, width: 50 }} />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {holidays.map((h) => {
-                  const d = new Date(h.date + 'T00:00:00')
-                  const dayName = d.toLocaleDateString('en-US', { weekday: 'long' })
-                  return (
-                    <TableRow key={h.id}>
-                      <TableCell sx={{ fontSize: '0.8rem', borderBottom: `1px solid ${border}` }}>{h.date}</TableCell>
-                      <TableCell sx={{ fontSize: '0.8rem', color: 'text.secondary', borderBottom: `1px solid ${border}` }}>{dayName}</TableCell>
-                      <TableCell sx={{ fontSize: '0.8rem', borderBottom: `1px solid ${border}` }}>{h.name}</TableCell>
-                      <TableCell sx={{ borderBottom: `1px solid ${border}` }}>
-                        <Tooltip title="Remove holiday">
-                          <IconButton
-                            size="small"
-                            onClick={() => deleteHolidayMutation.mutate(h.id)}
-                            disabled={deleteHolidayMutation.isPending}
-                            sx={{ color: '#ef4444', '&:hover': { bgcolor: alpha('#ef4444', 0.08) } }}
-                          >
-                            <X size={14} />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
-
-        <Dialog open={showAddHoliday} onClose={() => { setShowAddHoliday(false); setHolidayError('') }} maxWidth="xs" fullWidth>
-          <DialogTitle sx={{ fontSize: '0.92rem', fontWeight: 600 }}>Add Institution Holiday</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} sx={{ mt: 1 }}>
-              <TextField label="Date" type="date" value={newHolidayDate} onChange={(e) => setNewHolidayDate(e.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
-              <TextField label="Holiday Name" value={newHolidayName} onChange={(e) => setNewHolidayName(e.target.value)} fullWidth size="small" placeholder="e.g. Independence Day" />
-              {holidayError && <Alert severity="error" sx={{ fontSize: '0.78rem' }}>{holidayError}</Alert>}
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => { setShowAddHoliday(false); setHolidayError('') }} sx={{ fontSize: '0.78rem' }}>Cancel</Button>
-            <Button
-              variant="contained"
-              onClick={async () => {
-                if (!newHolidayDate || !newHolidayName) { setHolidayError('Both date and name are required'); return }
-                try {
-                  await createHolidayMutation.mutateAsync({ date: newHolidayDate, name: newHolidayName })
-                  setShowAddHoliday(false); setNewHolidayDate(''); setNewHolidayName(''); setHolidayError('')
-                } catch (err: any) { setHolidayError(err?.response?.data?.detail || 'Failed to add holiday') }
-              }}
-              disabled={createHolidayMutation.isPending}
-              sx={{ fontSize: '0.78rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
-            >
-              {createHolidayMutation.isPending ? 'Adding...' : 'Add'}
-            </Button>
-          </DialogActions>
-        </Dialog>
-      </motion.div>,
-    ] : []),
-
     // Appearance (shared, index adjusts based on role)
     <motion.div key="appearance" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
       <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
@@ -682,8 +550,7 @@ const Settings: React.FC = () => {
             <Tab label="Profile & Account" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 0 ? `${brandTeal} !important` : 'text.secondary' }} />
             {!isStudent && <Tab label="Alert Thresholds" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 1 ? `${brandTeal} !important` : 'text.secondary' }} />}
             {!isStudent && <Tab label="Integrations" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 2 ? `${brandTeal} !important` : 'text.secondary' }} />}
-            {!isStudent && <Tab label="Holidays" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, mr: 1.5, color: activeTab === 3 ? `${brandTeal} !important` : 'text.secondary' }} />}
-            <Tab label="Appearance" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, color: activeTab === (isStudent ? 1 : 4) ? `${brandTeal} !important` : 'text.secondary' }} />
+            <Tab label="Appearance" sx={{ minHeight: 38, fontSize: '0.78rem', fontWeight: 500, textTransform: 'none', px: 1, color: activeTab === (isStudent ? 1 : 3) ? `${brandTeal} !important` : 'text.secondary' }} />
           </Tabs>
         </Box>
 

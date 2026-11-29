@@ -141,7 +141,7 @@ const Login: React.FC = () => {
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`/api/v1/auth/permissions`, {
+        const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });
