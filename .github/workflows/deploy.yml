@@ -87,10 +87,12 @@ jobs:
     # Dev: runs on a school-dev push (guard is skipped there).
     # Prod: only after CI succeeded on school-main AND the guard passed.
     if: >-
-      (github.event_name == 'push' && github.ref_name == 'school-dev') ||
-      (needs.guard.result == 'success' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'school-main')
+      always() && (
+        (github.event_name == 'push' && github.ref_name == 'school-dev') ||
+        (needs.guard.result == 'success' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_branch == 'school-main')
+      )
     runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: read
