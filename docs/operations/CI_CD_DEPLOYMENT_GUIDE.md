@@ -33,7 +33,7 @@ GitHub repo → **Settings** → **Secrets and variables** → **Actions**
 
 | Secret name                       | Value                                                        |
 |-----------------------------------|--------------------------------------------------------------|
-| `VITE_API_BASE_URL`               | `https://api-dev.balaseetharamanjaneyulu.com`                |
+| `VITE_API_BASE_URL`               | `https://api-stage.intelliattend.app`                |
 | `VITE_FIREBASE_API_KEY`           | `AIzaSyBazEmYqABDjU9627m5AaVH47piSsB78G8`                  |
 | `VITE_FIREBASE_AUTH_DOMAIN`       | `intelliattend-a2564.firebaseapp.com`                        |
 | `VITE_FIREBASE_PROJECT_ID`        | `intelliattend-a2564`                                        |
@@ -112,7 +112,7 @@ npm run build     # Production build (simulates what CI does)
 | Mode    | API Base URL                                         |
 |---------|------------------------------------------------------|
 | Local   | `http://localhost:8000` (from `.env`)                |
-| CI/CD   | `https://api-dev.balaseetharamanjaneyulu.com` (secret) |
+| CI/CD   | `https://api-stage.intelliattend.app` (secret) |
 
 The production API runs on your Mac behind a Cloudflare tunnel:
 
@@ -120,7 +120,7 @@ The production API runs on your Mac behind a Cloudflare tunnel:
 dashboard.intelliattend.app (browser)
         │
         ▼  (API calls)
-api-dev.balaseetharamanjaneyulu.com
+api-stage.intelliattend.app
         │
         ▼  (Cloudflare Tunnel — intelliattend-dev)
 localhost:8000 (uvicorn — your Mac)
