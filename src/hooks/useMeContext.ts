@@ -208,6 +208,13 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
  */
 const PATH_CAPABILITIES: Array<[string, string]> = [
   // More specific paths first — matching is prefix-based.
+  ['/dashboard/academic/attendance/mark', 'attendance.mark'],
+  ['/dashboard/academic/timetable/publish', 'timetable.publish'],
+  ['/dashboard/academic/exams/schedule', 'exams.schedule'],
+  ['/dashboard/academic/fees/reconcile', 'fees.reconcile'],
+  ['/dashboard/academic/workflow', 'office.workflow'],
+  ['/dashboard/academic/reports/export', 'report.export'],
+  ['/dashboard/infrastructure/users', 'user.manage'],
   ['/dashboard/academic/smartboards/media-push', 'board.update'],
   ['/dashboard/academic/smartboards/notify', 'notify.send'],
   ['/dashboard/academic/smartboards', 'board.display'],
