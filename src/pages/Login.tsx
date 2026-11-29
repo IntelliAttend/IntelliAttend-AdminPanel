@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -141,7 +141,7 @@ const Login: React.FC = () => {
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`/api/v1/auth/permissions`, {
+        const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });
@@ -175,7 +175,8 @@ const Login: React.FC = () => {
       }
 
       // Step 6: Redirect based on role
-      if (backendRole === 'faculty') navigate('/dashboard/faculty');
+      if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
+      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
