@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { type User } from 'firebase/auth'
+import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
-export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'infrastructure_admin' | 'board'
+export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board'
 
 export interface AuthState {
   user: User | null
@@ -108,20 +108,5 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 }))
 
-export function mapRoleToAxis(role: string | null): string {
-  if (!role) return 'unknown'
-  switch (role) {
-    case 'student':             return 'student'
-    case 'faculty':             return 'faculty'
-    case 'admin':               return 'academic'
-    case 'super_admin':         return 'infra'
-    case 'hod':                 return 'hod'
-    case 'principal':           return 'oversight'
-    case 'higher_auth':         return 'higher_auth'
-    case 'watchman':            return 'operational'
-    case 'infrastructure_admin': return 'infra'
-    case 'board':               return 'board'
-    default:                    return 'unknown'
-  }
-}
+export { mapRoleToAxis, resolveAxis } from '@shared/lib/axis'
 

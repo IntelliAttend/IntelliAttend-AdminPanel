@@ -35,10 +35,9 @@ import {
 import { formatTimestamp } from './helpers'
 
 // ─── DECORATIVE BANK-STATEMENT BORDER ────────────────────────────────────────
-export function drawPageBorder(doc: jsPDF) {
+export function drawPageBorder(doc: jsPDF, inset = 7.5) {
   const pw = doc.internal.pageSize.getWidth() || PAGE_W
   const ph = doc.internal.pageSize.getHeight() || PAGE_H
-  const inset = 7.5 // 7.5mm border inset
 
   // Outer primary frame
   doc.setDrawColor(215, 222, 232)

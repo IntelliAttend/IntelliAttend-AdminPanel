@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
   Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, FormControlLabel, IconButton, MenuItem, Stack, Table, TableBody, TableCell,
@@ -41,13 +41,15 @@ const ScheduledActions: React.FC = () => {
   const updateMutation = useUpdateCalendarAction()
   const deleteMutation = useDeleteCalendarAction()
 
-  useEffect(() => {
-    const spec = registry.find((item) => item.code === form.action_type)
-    if (spec) setForm((prev) => ({ ...prev, module_code: spec.module }))
-  }, [form.action_type, registry])
-
   const setField = (field: keyof CalendarActionPayload, value: string | boolean) =>
-    setForm((prev) => ({ ...prev, [field]: value }))
+    setForm((prev) => {
+      const next = { ...prev, [field]: value }
+      if (field === 'action_type') {
+        const spec = registry.find((item) => item.code === value)
+        if (spec) next.module_code = spec.module
+      }
+      return next
+    })
 
   const openForm = (action?: CalendarAction) => {
     setError('')

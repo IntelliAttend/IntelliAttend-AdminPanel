@@ -4,7 +4,7 @@ import {
 } from '@mui/material'
 import { FileText, Maximize, Minimize, RotateCcw, X } from 'lucide-react'
 import * as pdfjsLib from 'pdfjs-dist'
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.js?url'
+import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { PageFlip } from 'page-flip'
 import { getOrFetchResourceUrl, type GetPresignedUrl, type PreviewResource } from './ResourcePreview'
 
@@ -319,7 +319,7 @@ export default function PdfFlipBook({ resource, getPresignedUrl, onClose }: PdfF
 
         for (let i = 1; i <= totalPages; i++) {
           if (!alive) {
-            try { pdf.destroy() } catch { /* ignore */ }
+            void pdf.cleanup().catch(() => { /* ignore */ })
             return
           }
           setProgress({ current: i - 1, total: totalPages })
@@ -335,12 +335,12 @@ export default function PdfFlipBook({ resource, getPresignedUrl, onClose }: PdfF
           canvas.height = Math.floor(viewport.height)
           const ctx = canvas.getContext('2d')
           if (ctx) {
-            await page.render({ canvasContext: ctx, viewport }).promise
+            await page.render({ canvas, canvasContext: ctx, viewport }).promise
             if (alive) images.push(canvas.toDataURL('image/jpeg', 0.9))
           }
         }
 
-        try { await pdf.destroy() } catch { /* ignore */ }
+        try { await pdf.cleanup() } catch { /* ignore */ }
         if (!alive || images.length === 0) return
 
         lastImagesRef.current = images

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
   Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
@@ -40,11 +40,7 @@ const PlanningGrids: React.FC = () => {
   const updatePeriod = useUpdatePlanningPeriod()
   const deletePeriod = useDeletePlanningPeriod()
 
-  useEffect(() => {
-    if (!selectedId && grids.length) setSelectedId(grids[0].id)
-  }, [grids, selectedId])
-
-  const selected = grids.find((grid) => grid.id === selectedId)
+  const selected = grids.find((grid) => grid.id === selectedId) ?? grids[0]
 
   const openGridForm = (grid?: PlanningGrid) => {
     setError('')

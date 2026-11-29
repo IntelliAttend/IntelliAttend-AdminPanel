@@ -387,7 +387,7 @@ export const useSecurityEvents = (limit = 50) =>
   useQuery<SecurityEvent[]>({
     queryKey: ['admin', 'security-events', limit],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/security/events', {
+      const { data } = await apiClient.get('/api/v1/principal/security/events', {
         params: { limit },
       });
       return assertArray<SecurityEvent>(data, 'src/hooks/useApi.ts');

@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { API_BASE_URL } from '../config/apiClient';
+import { signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -9,6 +8,8 @@ import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
 // error text (e.g. "Firebase: Error (auth/invalid-credential)") is never shown.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 const toFriendlyLoginError = (err: unknown): string => {
   const code = (err as { code?: string })?.code || '';
   switch (code) {
@@ -174,11 +175,11 @@ const Login: React.FC = () => {
       }
 
       // Step 6: Redirect based on role
-      if (backendRole === 'faculty') navigate('/dashboard/faculty');
+      if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
+      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
-      else if (backendRole === 'super_admin') navigate('/dashboard/infrastructure');
       else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);
