@@ -381,7 +381,7 @@ These run on every PR and push to `school-dev` / `school-main`:
 
 - Auto-deploys on every merge to `school-dev`
 - **Server:** Runs on local MacBook (not deployed — test locally)
-- **AdminPanel:** Cloudflare Pages preview → dev API (`api-dev.balaseetharamanjaneyulu.com`)
+- **AdminPanel:** Cloudflare Pages preview → dev API (`api-stage.intelliattend.app`)
 - **SmartBoard:** No auto-deploy (manual build for testing)
 
 ### school-main (Production)
