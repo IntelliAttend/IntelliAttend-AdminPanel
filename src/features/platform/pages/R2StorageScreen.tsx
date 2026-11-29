@@ -7,10 +7,10 @@
 import { useState } from 'react'
 import {
   Alert, Box, Button, Chip, Stack, Table, TableBody, TableCell,
-  TableHead, TableRow, TextField, Tooltip, Typography,
+  TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { RefreshCw } from 'lucide-react'
-import { useR2Objects, useR2Presigned, useR2Status } from '../api/usePlatform'
+import { useR2Objects, useR2Status } from '../api/usePlatform'
 import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '../ui'
 
 const humanBytes = (bytes: number): string => {
@@ -39,22 +39,10 @@ export default function R2StorageScreen() {
   const [draftPrefix, setDraftPrefix] = useState('')
   const [prefix, setPrefix] = useState('')
   const [tokens, setTokens] = useState<Array<string | null>>([null])
-  const [notice, setNotice] = useState<string | null>(null)
   const token = tokens[tokens.length - 1]
 
   const status = useR2Status()
   const objects = useR2Objects(prefix, token)
-  const presigned = useR2Presigned()
-
-  const openObject = (key: string) => {
-    setNotice(null)
-    presigned.mutate(key, {
-      onSuccess: (result) => {
-        window.open(result.url, '_blank', 'noopener,noreferrer')
-      },
-      onError: () => setNotice('Could not create a download link for this object.'),
-    })
-  }
 
   const applyPrefix = () => {
     setPrefix(draftPrefix.trim())
@@ -78,8 +66,6 @@ export default function R2StorageScreen() {
           </Button>
         }
       />
-
-      {notice && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice}</Alert>}
 
       <Panel title="Connection" subtitle={status.data ? `Bucket: ${status.data.bucket}` : undefined} sx={{ mb: 2 }}>
         {status.isPending && <InlineLoader label="Checking object storage…" />}
@@ -109,7 +95,7 @@ export default function R2StorageScreen() {
 
       <Panel
         title="Objects"
-        subtitle="Read-only inventory. Use a link to inspect an object."
+        subtitle="Read-only inventory. Downloads are issued by the artifact service by ID."
         actions={
           <Stack direction="row" spacing={1}>
             <TextField
@@ -142,7 +128,6 @@ export default function R2StorageScreen() {
                   <TableCell>Key</TableCell>
                   <TableCell align="right">Size</TableCell>
                   <TableCell>Modified</TableCell>
-                  <TableCell align="right">Action</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -151,19 +136,6 @@ export default function R2StorageScreen() {
                     <TableCell sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{object.key}</TableCell>
                     <TableCell align="right">{humanBytes(object.size)}</TableCell>
                     <TableCell>{when(object.last_modified)}</TableCell>
-                    <TableCell align="right">
-                      <Tooltip title="Open with a short-lived signed link">
-                        <span>
-                          <Button
-                            size="small"
-                            onClick={() => openObject(object.key)}
-                            disabled={presigned.isPending}
-                          >
-                            Open
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

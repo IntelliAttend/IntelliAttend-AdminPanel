@@ -397,11 +397,6 @@ export interface R2ObjectList {
   error_code: string | null
 }
 
-export interface R2Presigned {
-  url: string
-  expires_in: number
-}
-
 export const useR2Status = () =>
   useQuery<R2Status>({
     queryKey: ['platform', 'r2', 'status'],
@@ -420,8 +415,3 @@ export const useR2Objects = (prefix: string, token: string | null) =>
       ).data,
   })
 
-export const useR2Presigned = () =>
-  useMutation({
-    mutationFn: async (key: string): Promise<R2Presigned> =>
-      (await apiClient.get(`${BASE}/storage/r2/presigned`, { params: { key } })).data,
-  })
