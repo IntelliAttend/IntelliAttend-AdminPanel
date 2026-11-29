@@ -369,3 +369,59 @@ export const usePlatformFunctions = (id: string | null, clientCode: string) =>
 // Note: function codes live under /functions; see router for the exact path.
 export const useSetFunction = (id: string) =>
   usePlatformMutation<Record<string, unknown>>(`${BASE}/institutions/${id}/functions`)
+
+// ── Cloudflare R2 (platform operator) ─────────────────────────────────────
+// Credentials never reach the browser. The backend returns status, object
+// metadata and short-lived presigned URLs only.
+
+export interface R2Status {
+  configured: boolean
+  bucket: string
+  status: 'ok' | 'error' | 'unconfigured'
+  error_code: string | null
+  checked_at: string
+}
+
+export interface R2Object {
+  key: string
+  size: number
+  last_modified: string | null
+  etag: string | null
+}
+
+export interface R2ObjectList {
+  items: R2Object[]
+  truncated: boolean
+  next_token: string | null
+  available: boolean
+  error_code: string | null
+}
+
+export interface R2Presigned {
+  url: string
+  expires_in: number
+}
+
+export const useR2Status = () =>
+  useQuery<R2Status>({
+    queryKey: ['platform', 'r2', 'status'],
+    queryFn: async () => (await apiClient.get(`${BASE}/storage/r2/status`)).data,
+    refetchInterval: 60_000,
+  })
+
+export const useR2Objects = (prefix: string, token: string | null) =>
+  useQuery<R2ObjectList>({
+    queryKey: ['platform', 'r2', 'objects', prefix, token],
+    queryFn: async () =>
+      (
+        await apiClient.get(`${BASE}/storage/r2/objects`, {
+          params: { prefix, max_keys: 100, continuation_token: token ?? undefined },
+        })
+      ).data,
+  })
+
+export const useR2Presigned = () =>
+  useMutation({
+    mutationFn: async (key: string): Promise<R2Presigned> =>
+      (await apiClient.get(`${BASE}/storage/r2/presigned`, { params: { key } })).data,
+  })
