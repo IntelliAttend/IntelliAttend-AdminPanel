@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test src/features/rfid/cardEligibility.test.ts src/features/rfid/scanFeedback.test.ts src/features/rfid/utils/rfidCsv.test.ts src/features/rfid/utils/uidImport.test.ts src/features/idcard-platform/utils/blueprintForm.test.ts src/features/idcard-platform/utils/governanceForm.test.ts src/features/id-cards/utils/orderFilters.test.ts src/features/id-cards/utils/ordersCsv.test.ts src/features/id-cards/utils/cardsCsv.test.ts src/features/id-cards/utils/bookingDefaults.test.ts src/features/id-cards/api/types.test.ts src/features/id-cards/utils/cardFileName.test.ts src/features/id-cards/utils/accessUi.test.ts",
+    "test": "node --test src/features/rfid/cardEligibility.test.ts src/features/rfid/scanFeedback.test.ts src/features/rfid/utils/rfidCsv.test.ts src/features/rfid/utils/uidImport.test.ts src/features/idcard-platform/utils/blueprintForm.test.ts src/features/idcard-platform/utils/governanceForm.test.ts src/features/id-cards/utils/orderFilters.test.ts src/features/id-cards/utils/ordersCsv.test.ts src/features/id-cards/utils/cardsCsv.test.ts src/features/id-cards/utils/bookingDefaults.test.ts src/features/id-cards/api/types.test.ts src/features/id-cards/utils/cardFileName.test.ts src/features/id-cards/utils/accessUi.test.ts src/features/id-cards/components/FlowerNewOneCard.test.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

@@ -102,7 +102,7 @@ export async function fetchTemplateAssignments(): Promise<InstitutionTemplateAss
 
 export async function fetchCardQrToken(
   cardId: string | number,
-): Promise<{ token: string; qr_value?: string; version: number; status: string }> {
+): Promise<{ token: string; qr_value?: string; short_url?: string; version: number; status: string }> {
   return (await apiClient.get(`${BASE}/cards/${id(cardId)}/qr-token`)).data
 }
 

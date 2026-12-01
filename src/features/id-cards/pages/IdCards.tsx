@@ -176,6 +176,13 @@ export default function IdCards() {
   const previewTemplate = preview ? store.templates.find((item) => item.id === preview.templateId) : undefined
   const previewQr = useCardQrToken(preview?.id)
 
+  // flower_new_one uses a short /v/<token> URL so the QR has fewer modules and
+  // scans easily. Other themes and previously issued cards keep the long URL.
+  const isFlowerNewOne = (previewTemplate?.code || '').toLowerCase() === 'flower_new_one'
+  const previewQrValue =
+    (isFlowerNewOne ? previewQr.data?.short_url : undefined) ??
+    previewQr.data?.qr_value ?? previewQr.data?.token
+
   // KPI Metrics
   const metrics = useMemo(() => {
     const total = store.cards.length
@@ -1668,13 +1675,16 @@ export default function IdCards() {
                   person={previewPerson}
                   template={previewTemplate}
                   institution={store.institution}
-                  qrValue={previewQr.data?.qr_value ?? previewQr.data?.token}
+                  qrValue={previewQrValue}
                 />
               </Box>
 
-              <Typography variant="caption" color="text.secondary" align="center">
-                Scan the QR to verify this card online Â· Reference {preview.verificationRef}
-              </Typography>
+              {/* flower_new_one already prints "Scan for Details" on the card. */}
+              {!isFlowerNewOne && (
+                <Typography variant="caption" color="text.secondary" align="center">
+                  Scan the QR to verify this card online · Reference {preview.verificationRef}
+                </Typography>
+              )}
             </>
           )}
         </DialogContent>
@@ -1695,7 +1705,7 @@ export default function IdCards() {
               const sides = [frontExportRef.current, backExportRef.current].filter(
                 (element): element is HTMLDivElement => Boolean(element),
               )
-              const qrValue = previewQr.data?.qr_value ?? previewQr.data?.token ?? preview?.verificationRef
+              const qrValue = previewQrValue ?? preview?.verificationRef
               void exportCardPdf(
                 sides,
                 cardPdfFileName(previewPerson?.name, preview?.verificationRef),
@@ -1736,7 +1746,7 @@ export default function IdCards() {
                   person={previewPerson}
                   template={previewTemplate}
                   institution={store.institution}
-                  qrValue={previewQr.data?.qr_value ?? previewQr.data?.token}
+                  qrValue={previewQrValue}
                 />
               </Box>
             ))}

@@ -1,6 +1,8 @@
 import '../id-card.css'
 import type { CardTemplateMock, InstitutionMock, LogicalCardMock, PersonMock } from '../types'
 import { CarsCard, FlowerCard, HeroCard, ProfessionalCard } from './templates'
+import FlowerNewOneCard from './FlowerNewOneCard'
+import { isFlowerNewOneTemplate } from '../utils/flowerNewOne'
 
 interface Props {
   side: 'front' | 'back'
@@ -18,6 +20,23 @@ export default function CardArtwork({ side, card, person, template, institution,
   const style = template?.frontStyle || ''
   const audience = template?.audience || ''
   const id = template?.id || ''
+
+  // 0. flower_new_one — isolated pink floral school ID. This must be checked
+  // BEFORE the broad FLOWER-01 branch below (code.includes('FLOWER') would
+  // otherwise catch it). Existing themes are untouched.
+  if (isFlowerNewOneTemplate(template)) {
+    return (
+      <FlowerNewOneCard
+        side={side}
+        card={card}
+        person={person}
+        template={template}
+        institution={institution}
+        className={className}
+        qrValue={qrValue}
+      />
+    )
+  }
 
   // 1. CARS-01 — Cars & Bikes Student ID (Automotive racing theme)
   if (code.includes('CARS') || style === 'speed' || audience === 'student_vehicles' || id.includes('cars')) {

@@ -25,7 +25,9 @@ function toUiType(role: string): PersonType {
 }
 
 function styleFor(code: string, audience: string): CardTemplateMock {
-  const style = STYLE_TEMPLATES.find((template) => template.code === code)
+  const style = STYLE_TEMPLATES.find(
+    (template) => template.code.toLowerCase() === code.toLowerCase(),
+  )
   if (style) return style
   const professional = audience === 'professional'
   return {

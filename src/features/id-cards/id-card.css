@@ -70,6 +70,14 @@
   border-radius: 4px !important;
 }
 
+/* flower_new_one footer icons use cqw sizes; html2canvas resolves cqw poorly,
+   so pin them to pixels only in the off-screen export copy. Scoped to the new
+   theme so the four existing themes are unaffected. */
+.ia-card-export .ia-card-flower-new-one svg[viewBox="0 0 24 24"] {
+  width: 15px !important;
+  height: 15px !important;
+}
+
 /* Responsive preview. */
 @media (max-width: 600px) {
   .id-card,

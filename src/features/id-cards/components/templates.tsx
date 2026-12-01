@@ -70,6 +70,13 @@ function fieldValue(field: string, person: PersonMock): string {
     case 'academicYear': return person.academicYear ?? ''
     case 'department': return person.department ?? ''
     case 'designation': return person.designation ?? ''
+    // New registry fields. Existing templates never list these keys, so their
+    // rendering is unchanged; flower_new_one uses its own component anyway.
+    case 'admissionNo': return person.admissionNo ?? person.rollNumber ?? ''
+    case 'fatherName': return person.fatherName ?? ''
+    case 'village': return person.village ?? ''
+    case 'phone': return person.phone ?? ''
+    case 'category': return person.category ?? ''
     default: return ''
   }
 }
@@ -77,6 +84,8 @@ function fieldValue(field: string, person: PersonMock): string {
 const FIELD_LABELS: Record<string, string> = {
   rollNumber: 'Roll No.', className: 'Class', section: 'Section', branch: 'Branch',
   academicYear: 'Year', department: 'Department', designation: 'Designation',
+  admissionNo: 'Admission No', fatherName: 'Father Name', village: 'Village',
+  phone: 'Phone No', category: 'Category',
 }
 
 function BaseCard({

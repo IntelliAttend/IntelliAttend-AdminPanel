@@ -36,6 +36,10 @@ export interface InstitutionMock {
   tagline: string
   brandColor: string
   accentColor: string
+  /** Optional phone shown in the flower_new_one header. */
+  phone?: string
+  /** [headerLeft, headerRight, qrMotto] — only the flower_new_one theme reads these. */
+  mottos?: string[]
 }
 
 export interface PersonMock {
@@ -54,6 +58,13 @@ export interface PersonMock {
   dob?: string
   department?: string
   designation?: string
+  /** Optional fields used only by the flower_new_one theme. */
+  photoUrl?: string
+  admissionNo?: string
+  fatherName?: string
+  village?: string
+  phone?: string
+  category?: string
 }
 
 export interface CardTemplateMock {

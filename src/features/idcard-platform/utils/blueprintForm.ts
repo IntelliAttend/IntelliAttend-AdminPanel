@@ -9,7 +9,20 @@ export const BLUEPRINT_AUDIENCES = [
   { value: 'visitor', label: 'Visitor' },
 ] as const
 
-export const BLUEPRINT_FIELDS = ['name', 'rollNumber', 'className', 'section', 'photo', 'qr', 'department'] as const
+export const BLUEPRINT_FIELDS = [
+  'name', 'rollNumber', 'className', 'section', 'photo', 'qr', 'department',
+  // flower_new_one registry additions (available to any template).
+  'admissionNo', 'fatherName', 'village', 'phone', 'category',
+] as const
+
+/** Theme keys selectable in the template editor. */
+export const BLUEPRINT_THEMES = [
+  { value: 'CARS-01', label: 'Cars & Bikes' },
+  { value: 'FLOWER-01', label: 'Modern Flower' },
+  { value: 'flower_new_one', label: 'Flower New One' },
+  { value: 'HERO-01', label: 'Superhero' },
+  { value: 'PRO-01', label: 'Professional' },
+] as const
 
 export function emptyBlueprintForm(): BlueprintFormValues {
   return {
@@ -49,14 +62,18 @@ export function validateBlueprintForm(form: BlueprintFormValues): string | null 
 }
 
 export function formToPreviewTemplate(form: BlueprintFormValues): CardTemplateMock {
-  const code = form.template_code.trim().toUpperCase() || 'DRAFT'
-  const style = code.includes('HERO')
-    ? 'hero'
-    : code.includes('FLOWER')
-      ? 'floral'
-      : code.includes('CARS')
-        ? 'speed'
-        : 'executive'
+  const rawCode = form.template_code.trim()
+  const code = rawCode.toUpperCase() || 'DRAFT'
+  // Check the isolated theme first; 'FLOWER_NEW_ONE' also contains 'FLOWER'.
+  const style = rawCode.toLowerCase() === 'flower_new_one'
+    ? 'flower_new_one'
+    : code.includes('HERO')
+      ? 'hero'
+      : code.includes('FLOWER')
+        ? 'floral'
+        : code.includes('CARS')
+          ? 'speed'
+          : 'executive'
   return {
     id: 'BLUEPRINT-PREVIEW',
     code,

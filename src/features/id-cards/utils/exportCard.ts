@@ -8,10 +8,13 @@ export const CARD_HEIGHT_IN = 3.375
 
 type ExportOptions = { qrValue?: string }
 
+/**
+ * Wait for every image in the card (QR data URLs, remote photos and the
+ * institution logo) before rasterising. Remote images are rendered with
+ * crossOrigin="anonymous" by the card components, so useCORS can read them.
+ */
 async function waitForQrImages(element: HTMLElement, timeoutMs = 2500): Promise<void> {
-  const images = Array.from(
-    element.querySelectorAll<HTMLImageElement>('img[alt="Card verification QR"]'),
-  )
+  const images = Array.from(element.querySelectorAll<HTMLImageElement>('img'))
   if (images.length === 0) return
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {

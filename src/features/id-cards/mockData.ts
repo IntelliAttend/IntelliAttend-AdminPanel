@@ -18,10 +18,17 @@ const institution: InstitutionMock = {
   logo: crest,
   address: 'Department of Artificial Intelligence & Machine Learning, Hyderabad',
   contact: '+91 40 0000 0000 | office@mrcet.edu.in',
+  phone: '+91 40 0000 0000',
   website: 'www.mrcet.edu.in',
   tagline: 'Learning Today, Leading Tomorrow',
   brandColor: '#0f766e',
   accentColor: '#115e59',
+  // flower_new_one only — the other themes ignore these.
+  mottos: [
+    'Good Students Brighter Tomorrows',
+    'Learn Explore Grow Belong',
+    'Same School Bigger Possibilities',
+  ],
 }
 
 const templates: CardTemplateMock[] = [
@@ -65,6 +72,19 @@ const templates: CardTemplateMock[] = [
     version: 1,
   },
   {
+    id: 'tpl-flower-new-one',
+    code: 'flower_new_one',
+    name: 'Flower New One',
+    audience: 'student_floral',
+    description: 'Pink floral school ID with a real photo, slot punch and a four-value wave footer.',
+    fields: ['name', 'admissionNo', 'className', 'fatherName', 'village', 'phone', 'category', 'photo', 'qr'],
+    frontStyle: 'flower_new_one',
+    backStyle: 'flower_new_one',
+    accent: '#EC5F93',
+    enabled: true,
+    version: 1,
+  },
+  {
     id: 'tpl-pro',
     code: 'PRO-01',
     name: 'Professional Staff ID',
@@ -80,7 +100,7 @@ const templates: CardTemplateMock[] = [
 ]
 
 const people: PersonMock[] = [
-  { id: 'STU-001', name: 'K AJAY KUMAR', type: 'student', rollNumber: '22N31A6683', className: 'B.Tech', section: 'CSE_AIML_3A', branch: 'Artificial Intelligence & Machine Learning', academicYear: '2026-27', dob: '2004-08-12' },
+  { id: 'STU-001', name: 'K AJAY KUMAR', type: 'student', rollNumber: '22N31A6683', admissionNo: '22N31A6683', className: 'B.Tech', section: 'CSE_AIML_3A', branch: 'Artificial Intelligence & Machine Learning', academicYear: '2026-27', dob: '2004-08-12', fatherName: 'K. Ramesh Kumar', village: 'Guntur', phone: '+91 98765 43210', category: 'OBC' },
   { id: 'STU-002', name: 'A SNEHITHA', type: 'student', rollNumber: '23N31A6601', className: 'B.Tech', section: 'CSE_AIML_4A', branch: 'Artificial Intelligence & Machine Learning', academicYear: '2026-27', dob: '2005-01-24' },
   { id: 'STU-003', name: 'ADARI SAMUEL PRASAD', type: 'student', rollNumber: '23N31A6602', className: 'B.Tech', section: 'CSE_AIML_4A', branch: 'Artificial Intelligence & Machine Learning', academicYear: '2026-27', dob: '2005-03-09' },
   { id: 'STU-004', name: 'ADDAGADA DINESH', type: 'student', rollNumber: '23N31A6603', className: 'B.Tech', section: 'CSE_AIML_4A', branch: 'Artificial Intelligence & Machine Learning', academicYear: '2026-27', dob: '2004-11-18' },

@@ -23,6 +23,14 @@ export function useDirectoryPeople() {
       branch: s.department,
       academicYear: s.enrollment_year ? String(s.enrollment_year) : undefined,
       dob: s.dob,
+      // Optional fields for the isolated flower_new_one theme. Other themes
+      // ignore these, so existing cards render exactly as before.
+      photoUrl: s.photo_url,
+      admissionNo: s.roll_number,
+      fatherName: s.father_name,
+      village: s.village,
+      phone: s.phone,
+      category: s.category,
     })),
     ...dbFaculty.map((f) => ({
       id: f.id,
