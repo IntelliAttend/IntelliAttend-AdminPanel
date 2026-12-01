@@ -220,6 +220,23 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     return true
   })
 
+  // Only the most specific matching nav item is highlighted. Without this,
+  // a parent like ID Cards stays highlighted alongside its child pages.
+  const rootDashboardPaths = [
+    '/dashboard/academic', '/dashboard/infrastructure', '/dashboard/faculty',
+    '/dashboard/student', '/dashboard/hod', '/dashboard/oversight',
+  ]
+  const matchingNavPaths = accessibleRoutes
+    .filter((item) => {
+      if (rootDashboardPaths.includes(item.path)) {
+        return location.pathname === item.path || location.pathname === `${item.path}/`
+      }
+      return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+    })
+    .map((item) => item.path)
+    .sort((a, b) => b.length - a.length)
+  const activeNavPath = matchingNavPaths[0] ?? ''
+
   const [drawerNotifications, setDrawerNotifications] = useState<any[]>([])
 
   const loadDrawerNotifs = () => {
@@ -396,18 +413,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
         {accessibleRoutes.map((item, index) => {
-          const isRootDashboard = [
-            '/dashboard/academic',
-            '/dashboard/infrastructure',
-            '/dashboard/faculty',
-            '/dashboard/student',
-            '/dashboard/hod',
-            '/dashboard/oversight'
-          ].includes(item.path)
-
-          const isActive = isRootDashboard
-            ? location.pathname === item.path || location.pathname === `${item.path}/`
-            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+          const isActive = activeNavPath === item.path
 
           const isEmergency = item.text === 'Emergency Alert'
           const brandTeal = '#0d9488'

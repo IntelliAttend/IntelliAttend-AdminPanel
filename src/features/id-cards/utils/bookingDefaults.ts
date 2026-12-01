@@ -15,3 +15,25 @@ export function defaultTemplateIdForRole(
   )
   return match?.id ?? ''
 }
+
+/**
+ * Keep an already-chosen template when it still fits the person type. Only fall
+ * back to the automatic professional template when nothing valid is selected.
+ * Students are never auto-assigned a template.
+ */
+export function resolveTemplateForRole(
+  templates: CardTemplateMock[],
+  role: PersonType,
+  currentId: string,
+): string {
+  if (!currentId) return defaultTemplateIdForRole(templates, role)
+  const current = templates.find(
+    (template) => template.id === currentId && template.enabled,
+  )
+  if (!current) return defaultTemplateIdForRole(templates, role)
+  const fits =
+    role === 'student'
+      ? current.audience.startsWith('student_')
+      : current.audience === 'professional'
+  return fits ? currentId : defaultTemplateIdForRole(templates, role)
+}

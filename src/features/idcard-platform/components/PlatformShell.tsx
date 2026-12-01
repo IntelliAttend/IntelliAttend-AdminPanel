@@ -10,7 +10,7 @@ const PLATFORM_TABS = [
   { value: 'workflows', label: 'Workflows', path: '/platform/id-cards/workflows' },
   { value: 'admins', label: 'Platform Admins', path: '/platform/id-cards/admins' },
   { value: 'user-access', label: 'User Access', path: '/platform/id-cards/user-access' },
-  { value: 'operations', label: 'Operations', path: '/platform/operations' },
+  { value: 'operations', label: 'Operations', path: '/platform/id-cards/operations' },
 ] as const
 
 export default function PlatformShell() {
@@ -33,7 +33,7 @@ export default function PlatformShell() {
           : path.endsWith('/workflows')
             ? 'workflows'
             : 'dashboard'
-  const value = path.startsWith('/platform/operations') ? 'operations' : section
+  const value = path.endsWith('/operations') ? 'operations' : section
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaultTemplateIdForRole } from './bookingDefaults.ts'
+import { defaultTemplateIdForRole, resolveTemplateForRole } from './bookingDefaults.ts'
 import type { CardTemplateMock } from '../types.ts'
 
 const template = (id: string, audience: string, enabled = true): CardTemplateMock => ({
@@ -30,4 +30,15 @@ test('disabled templates are skipped and missing matches return empty', () => {
   const templates = [template('PRO-01', 'professional', false)]
   assert.equal(defaultTemplateIdForRole(templates, 'faculty'), '')
   assert.equal(defaultTemplateIdForRole(templates, 'student'), '')
+})
+
+test('a chosen student template survives selecting a person', () => {
+  const templates = [template('HERO-01', 'student_hero'), template('PRO-01', 'professional')]
+  assert.equal(resolveTemplateForRole(templates, 'student', 'HERO-01'), 'HERO-01')
+})
+
+test('a template that does not fit the person falls back to the role default', () => {
+  const templates = [template('HERO-01', 'student_hero'), template('PRO-01', 'professional')]
+  assert.equal(resolveTemplateForRole(templates, 'student', 'PRO-01'), '')
+  assert.equal(resolveTemplateForRole(templates, 'faculty', 'HERO-01'), 'PRO-01')
 })

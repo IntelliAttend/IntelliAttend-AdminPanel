@@ -19,7 +19,7 @@ import {
   cardKeys, useApproveOrder, useBookOrder, useGenerateCard, useIssueCard, useReissueCard,
   useCardQrToken, usePublishedTemplates, useSelectPublishedTemplate, useTemplateAssignments,
 } from '../api/hooks'
-import { defaultTemplateIdForRole } from '../utils/bookingDefaults'
+import { resolveTemplateForRole } from '../utils/bookingDefaults'
 import {
   kpiFilterFor, matchesKpiFilter, nextActiveKpi,
   type ActiveKpi, type KpiTarget,
@@ -848,7 +848,7 @@ export default function IdCards() {
                             setPersonId('')
                             setPersonSearch('')
                             // Faculty/staff get the professional template; students choose one.
-                            setTemplateId(defaultTemplateIdForRole(store.templates, role))
+                            setTemplateId((current) => resolveTemplateForRole(store.templates, role, current))
                           }}
                           sx={{
                             borderRadius: 2,
@@ -945,7 +945,7 @@ export default function IdCards() {
                             setPersonId(person.id)
                             setPersonSearch('')
                             setPersonType(person.type)
-                            setTemplateId(defaultTemplateIdForRole(store.templates, person.type))
+                            setTemplateId((current) => resolveTemplateForRole(store.templates, person.type, current))
                           }}
                           sx={{
                             justifyContent: 'flex-start', textTransform: 'none', gap: 1.25,

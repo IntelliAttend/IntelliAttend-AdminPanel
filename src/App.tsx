@@ -438,9 +438,9 @@ function App() {
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
               {/* ── Platform ID Card governance (no tenant data) ─────────── */}
-              <Route path="/platform/operations" element={<PlatformGuard><PlatformOperations /></PlatformGuard>} />
               <Route path="/platform/id-cards" element={<PlatformGuard><PlatformShell /></PlatformGuard>}>
                 <Route index element={<IdCardPlatformDashboard />} />
+                <Route path="operations" element={<PlatformOperations />} />
                 <Route path="admins" element={<IdCardPlatformAdmins />} />
                 <Route path="templates" element={<IdCardPlatformTemplates />} />
                 <Route path="features" element={<IdCardPlatformFeatures />} />
