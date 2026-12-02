@@ -37,6 +37,7 @@ import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
 import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
+import SlotGridBuilder from '@features/classes/pages/SlotGridBuilder'
 import TimetableVersionManager from '@features/classes/pages/TimetableVersionManager'
 import AcademicCalendar from '@features/calendar/pages/Calendar'
 import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
@@ -485,6 +486,7 @@ function App() {
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
+                <Route path="slot-grid-builder"     element={<SlotGridBuilder />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="attendance"            element={<AdminAttendance />} />
@@ -635,6 +637,7 @@ function App() {
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
+                <Route path="slot-grid-builder"     element={<SlotGridBuilder />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="security"              element={<Security />} />
