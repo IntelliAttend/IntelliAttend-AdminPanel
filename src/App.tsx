@@ -20,6 +20,7 @@ import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import Admissions from '@features/admissions/pages/Admissions'
+import Structure from '@features/structure/pages/Structure'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
@@ -461,6 +462,7 @@ function App() {
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Access />} />
+                <Route path="structure"             element={<Structure />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="workflow"              element={<WorkflowInbox />} />
                 <Route path="documents"             element={<DocumentSeries />} />
