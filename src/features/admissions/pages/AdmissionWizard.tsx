@@ -419,20 +419,6 @@ export default function AdmissionWizard() {
     }
   }
 
-  const completion = useMemo(() => {
-    const checks = [
-      form.student_name.trim(),
-      form.dob,
-      form.gender,
-      form.guardian_name.trim(),
-      form.guardian_phone.trim(),
-      form.address.trim(),
-      form.campus_id.trim() || form.programme_id.trim() || form.section_id.trim(),
-      form.previous_school.trim() || form.previous_class.trim(),
-    ]
-    const done = checks.filter(Boolean).length
-    return Math.round((done / checks.length) * 100)
-  }, [form])
 
   const stepHasIssue = (key: StepKey) => {
     if (key === 'student') return Boolean(errors.student_name)

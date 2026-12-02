@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
-  Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  TextField, Typography, Paper, Accordion, AccordionSummary, AccordionDetails,
-  Divider, Alert,
+  Stack, Switch, TextField, Typography, Accordion, AccordionSummary, AccordionDetails,
+  Alert,
 } from '@mui/material';
 import { ChevronDown as ExpandMore, ArrowLeft } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';

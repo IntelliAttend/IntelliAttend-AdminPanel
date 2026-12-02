@@ -497,7 +497,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <Divider sx={{ mb: 1 }} />
 
       <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item, index) => {
+        {accessibleRoutes.map((item) => {
           const isRootDashboard = [
             '/dashboard/academic',
             '/dashboard/infrastructure',
