@@ -53,6 +53,7 @@ const money = (n: number | null | undefined) =>
 export default function Fees() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
+  const [academicYear, setAcademicYear] = useState('')
   const [collectOpen, setCollectOpen] = useState(false)
   const [refundOpen, setRefundOpen] = useState(false)
   const [amount, setAmount] = useState('')
@@ -62,7 +63,7 @@ export default function Fees() {
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
   const { data: dues = [], isLoading } = useDues()
-  const { data: ledger, isLoading: ledgerLoading } = useFeeLedger(selected ?? undefined)
+  const { data: ledger, isLoading: ledgerLoading } = useFeeLedger(selected ?? undefined, academicYear || undefined)
   const { data: structures = [] } = useFeeStructures()
   const collect = useCollectFee()
   const requestRefund = useRequestFeeRefund()
@@ -99,6 +100,7 @@ export default function Fees() {
         amount: value,
         mode,
         periodLabel: period.trim() || undefined,
+        academicYear: academicYear.trim() || undefined,
       })
       setCollectOpen(false)
       setAmount('')
@@ -148,8 +150,22 @@ export default function Fees() {
           Fees
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dues are recomputed by the server on every read.
+          Dues are recomputed by the server on every read, for one academic year at a time.
         </Typography>
+      </Reveal>
+
+      <Reveal delay={40}>
+        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
+          <TextField
+            label="Academic year"
+            placeholder="2026-27"
+            value={academicYear}
+            onChange={(e) => setAcademicYear(e.target.value)}
+            size="small"
+            sx={{ minWidth: 180 }}
+            helperText="Blank = current year"
+          />
+        </Stack>
       </Reveal>
 
       <Reveal delay={60}>
