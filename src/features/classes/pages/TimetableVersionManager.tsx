@@ -7,7 +7,7 @@ const TimetableVersionManager: React.FC = () => {
   const qc = useQueryClient()
   const [sectionId, setSectionId] = useState('')
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null)
-  const [newEntry, setNewEntry] = useState({ day_of_week: 1, period_number: 1, course_code: '', faculty_id: '', room_id: '', slot_type: 'regular' })
+  const [newEntry, setNewEntry] = useState({ day_of_week: 1, period_number: 1, entry_kind: 'class', course_code: '', exam_series_id: '', faculty_id: '', room_id: '', slot_type: 'regular' })
 
   const { data: versions = [] } = useQuery({
     queryKey: ['tt-versions', sectionId],
@@ -27,7 +27,7 @@ const TimetableVersionManager: React.FC = () => {
   })
 
   const upsertEntry = useMutation({
-    mutationFn: async () => (await apiClient.put(`/api/v2/admin/timetable-versions/${selectedVersion}/entries`, newEntry)).data,
+    mutationFn: async () => (await apiClient.put(`/api/v2/admin/timetable-versions/${selectedVersion}/entries`, { ...newEntry, exam_series_id: newEntry.exam_series_id ? Number(newEntry.exam_series_id) : null })).data,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tt-version', selectedVersion] }) },
   })
 
@@ -87,7 +87,14 @@ const TimetableVersionManager: React.FC = () => {
           <Stack direction="row" spacing={2} sx={{ mt: 2, flexWrap: 'wrap' }}>
             <TextField label="Day" type="number" size="small" value={newEntry.day_of_week} onChange={(e) => setNewEntry({ ...newEntry, day_of_week: Number(e.target.value) })} />
             <TextField label="Period" type="number" size="small" value={newEntry.period_number} onChange={(e) => setNewEntry({ ...newEntry, period_number: Number(e.target.value) })} />
+            <Select size="small" value={newEntry.entry_kind} onChange={(e) => setNewEntry({ ...newEntry, entry_kind: e.target.value })}>
+              <MenuItem value="class">class</MenuItem>
+              <MenuItem value="exam">exam</MenuItem>
+              <MenuItem value="event">event</MenuItem>
+              <MenuItem value="duty">duty</MenuItem>
+            </Select>
             <TextField label="Course Code" size="small" value={newEntry.course_code} onChange={(e) => setNewEntry({ ...newEntry, course_code: e.target.value })} />
+            <TextField label="Exam Series ID" size="small" value={newEntry.exam_series_id} onChange={(e) => setNewEntry({ ...newEntry, exam_series_id: e.target.value })} />
             <TextField label="Faculty ID" size="small" value={newEntry.faculty_id} onChange={(e) => setNewEntry({ ...newEntry, faculty_id: e.target.value })} />
             <TextField label="Room ID" size="small" value={newEntry.room_id} onChange={(e) => setNewEntry({ ...newEntry, room_id: e.target.value })} />
             <Select size="small" value={newEntry.slot_type} onChange={(e) => setNewEntry({ ...newEntry, slot_type: e.target.value })}>
