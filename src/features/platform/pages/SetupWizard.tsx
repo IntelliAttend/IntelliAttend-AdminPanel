@@ -288,10 +288,20 @@ export default function SetupWizard() {
                     onChange={(e) => setConfigValue('identity', { ...config.identity, contact_phone: e.target.value })} />
                   <TextField label="Address line 1" value={config.identity?.address_line1 ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, address_line1: e.target.value })} />
+                  <TextField select label="Country" value={config.identity?.country ?? 'India'}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, country: e.target.value })}>
+                    {['India','United States','United Kingdom','Australia','Canada','Singapore','UAE','Other'].map((c) => (
+                      <MenuItem key={c} value={c}>{c}</MenuItem>
+                    ))}
+                  </TextField>
                   <TextField label="City" value={config.identity?.city ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, city: e.target.value })} />
-                  <TextField label="State" value={config.identity?.state ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, state: e.target.value })} />
+                  <TextField select label="State" value={config.identity?.state ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, state: e.target.value })}>
+                    {['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Puducherry','Chandigarh','Andaman and Nicobar Islands','Dadra and Nagar Haveli and Daman and Diu','Lakshadweep'].map((s) => (
+                      <MenuItem key={s} value={s}>{s}</MenuItem>
+                    ))}
+                  </TextField>
                   <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
                   <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
