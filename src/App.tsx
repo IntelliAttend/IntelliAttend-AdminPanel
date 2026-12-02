@@ -25,6 +25,7 @@ import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
 import ExitRequests from '@features/exit/pages/ExitRequests'
+import Withdrawal from '@features/withdrawal/pages/Withdrawal'
 import Progression from '@features/progression/pages/Progression'
 import Academics from '@features/academics/pages/Academics'
 import Discipline from '@features/discipline/pages/Discipline'
@@ -466,6 +467,7 @@ function App() {
                 <Route path="fees"                  element={<Fees />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
+                <Route path="withdrawal"            element={<Withdrawal />} />
                 <Route path="progression"           element={<Progression />} />
                 <Route path="academics"             element={<Academics />} />
                 <Route path="discipline"            element={<Discipline />} />
