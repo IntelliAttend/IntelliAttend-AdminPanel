@@ -14,9 +14,24 @@ const SlotGridBuilder: React.FC = () => {
     queryFn: async () => (await apiClient.get('/api/v2/admin/period-grids')).data,
   })
 
+  const [validationErrors, setValidationErrors] = useState<string[]>([])
+
   const createGrid = useMutation({
-    mutationFn: async () => (await apiClient.post('/api/v2/admin/period-grids', { code, name, periods })).data,
+    mutationFn: async () => {
+      const errs: string[] = []
+      const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start))
+      for (const p of sorted) {
+        if (p.start >= p.end) errs.push(`${p.label}: start must be before end`)
+      }
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i].start < sorted[i - 1].end) errs.push(`Overlap: ${sorted[i - 1].label} and ${sorted[i].label}`)
+      }
+      if (errs.length) { setValidationErrors(errs); throw new Error(errs.join('; ')) }
+      setValidationErrors([])
+      return (await apiClient.post('/api/v2/admin/period-grids', { code, name, periods })).data
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['period-grids'] }); setCode(''); setName('') },
+    onError: (e: any) => setValidationErrors([e.message || 'Failed to create grid']),
   })
 
   const updatePeriods = useMutation({
@@ -65,6 +80,12 @@ const SlotGridBuilder: React.FC = () => {
         </TableBody>
       </Table>
       <Button size="small" onClick={addPeriod} sx={{ mb: 3 }}>Add Period</Button>
+
+      {validationErrors.length > 0 && (
+        <Box sx={{ mb: 2, p: 1.5, bgcolor: 'error.light', borderRadius: 1 }}>
+          {validationErrors.map((e, i) => <Typography key={i} color="error" variant="body2">{e}</Typography>)}
+        </Box>
+      )}
 
       <Typography variant="h6" sx={{ mb: 1 }}>Existing Grids</Typography>
       {grids.map((g: any) => (
