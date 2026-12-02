@@ -260,6 +260,13 @@ export default function SetupWizard() {
                       ...config.identity, name: e.target.value,
                       slug: config.identity?.slug || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32),
                     })} />
+                  <TextField select label="Institution type" value={config.identity?.institution_type ?? 'k12'}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, institution_type: e.target.value })}>
+                    <MenuItem value="k12">K-12 School</MenuItem>
+                    <MenuItem value="college">College</MenuItem>
+                    <MenuItem value="university">University</MenuItem>
+                    <MenuItem value="coaching">Coaching</MenuItem>
+                  </TextField>
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
