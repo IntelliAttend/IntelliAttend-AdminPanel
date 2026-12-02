@@ -179,7 +179,23 @@ export default function SetupWizard() {
     }
   }
 
+  const validateIdentity = (): string | null => {
+    const id = config.identity || {}
+    if (!String(id.name || '').trim()) return 'Institution name is required.'
+    if (!String(id.slug || '').trim()) return 'Slug is required.'
+    if (!String(id.timezone || '').trim()) return 'Timezone is required.'
+    if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
+    if (!String(id.address_line1 || '').trim()) return 'Address line 1 is required.'
+    if (!String(id.city || '').trim()) return 'City is required.'
+    if (!String(id.state || '').trim()) return 'State is required.'
+    if (!String(id.postal_code || '').trim()) return 'Postal code is required.'
+    return null
+  }
+
   const runPublish = async () => {
+    const err = validateIdentity()
+    if (err) { setNotice({ text: err, tone: 'error' }); return }
     try {
       const id = await persistDraft()
       const out: any = await publish.mutateAsync({ draft_id: id, reason: 'Published from setup wizard' })
