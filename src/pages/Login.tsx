@@ -82,6 +82,8 @@ const Login: React.FC = () => {
           'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
           'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
           'leave:approve', 'leave:view',
+          'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+          'fee:view', 'fee:manage', 'fee:collect',
         ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');

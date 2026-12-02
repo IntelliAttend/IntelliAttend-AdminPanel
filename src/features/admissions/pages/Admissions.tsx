@@ -49,11 +49,11 @@ import { Reveal } from '@shared/components/Reveal'
 import {
   useAdmissionAction,
   useAdmissions,
-  useCreateAdmission,
   useEnrolAdmission,
   type AdmissionAction,
   type AdmissionRow,
 } from '../hooks/useAdmissions'
+import { useFeeStructures } from '../../fees/hooks/useFees'
 
 const STATE_LABELS: Record<string, string> = {
   draft: 'Draft',
@@ -111,22 +111,10 @@ export default function Admissions() {
   const [feeStructureId, setFeeStructureId] = useState('')
   const [rollNumber, setRollNumber] = useState('')
   const [academicYear, setAcademicYear] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
-  const [form, setForm] = useState({
-    student_name: '',
-    guardian_name: '',
-    guardian_relation: '',
-    guardian_phone: '',
-    guardian_email: '',
-    previous_school: '',
-    previous_class: '',
-    source: '',
-    remarks: '',
-  })
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
-  const { data: admissions = [], isLoading } = useAdmissions()
-  const createAdmission = useCreateAdmission()
+  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions()
+  const { data: feeStructures = [] } = useFeeStructures()
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
 
@@ -194,46 +182,6 @@ export default function Admissions() {
     }
   }
 
-  const submitCreate = async () => {
-    if (!form.student_name.trim()) {
-      setSnack({ message: 'The student needs a name.', severity: 'error' })
-      return
-    }
-    try {
-      await createAdmission.mutateAsync({
-        student_name: form.student_name.trim(),
-        guardian_name: form.guardian_name.trim() || null,
-        guardian_relation: form.guardian_relation.trim() || null,
-        guardian_phone: form.guardian_phone.trim() || null,
-        guardian_email: form.guardian_email.trim() || null,
-        previous_school: form.previous_school.trim() || null,
-        previous_class: form.previous_class.trim() || null,
-        source: form.source.trim() || null,
-        remarks: form.remarks.trim() || null,
-      })
-      setCreateOpen(false)
-      setForm({
-        student_name: '',
-        guardian_name: '',
-        guardian_relation: '',
-        guardian_phone: '',
-        guardian_email: '',
-        previous_school: '',
-        previous_class: '',
-        source: '',
-        remarks: '',
-      })
-      setSnack({ message: 'Enquiry recorded.', severity: 'success' })
-    } catch (e: unknown) {
-      setSnack({
-        message:
-          (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Could not record the enquiry.',
-        severity: 'error',
-      })
-    }
-  }
-
   return (
     <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
       <Reveal>
@@ -250,12 +198,13 @@ export default function Admissions() {
             <Button
               variant="outlined"
               startIcon={<RefreshCw size={16} />}
-              onClick={() => navigate('/dashboard/academic/admissions')}
+              onClick={() => void refetch()}
+              disabled={isFetching}
             >
               Refresh
             </Button>
-            <Button variant="contained" startIcon={<FilePlus2 size={16} />} onClick={() => setCreateOpen(true)}>
-              New enquiry
+            <Button variant="contained" startIcon={<FilePlus2 size={16} />} onClick={() => navigate('/dashboard/academic/admissions/new')}>
+              New admission
             </Button>
           </Stack>
         </Stack>
@@ -353,7 +302,12 @@ export default function Admissions() {
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" fontWeight={600}>
+                      <Typography
+                        variant="body2"
+                        fontWeight={600}
+                        sx={{ cursor: 'pointer', '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}
+                        onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/edit`)}
+                      >
                         {row.student_name}
                       </Typography>
                     </TableCell>
@@ -421,13 +375,26 @@ export default function Admissions() {
           </Typography>
           <Stack spacing={2}>
             {dialog.action === 'agree_fee' && (
-              <TextField
-                label="Fee structure"
-                value={feeStructureId}
-                onChange={(e) => setFeeStructureId(e.target.value)}
-                helperText="The fee structure to agree for this student."
-                size="small"
-              />
+              <FormControl size="small" fullWidth>
+                <InputLabel>Fee structure</InputLabel>
+                <Select
+                  label="Fee structure"
+                  value={feeStructureId}
+                  onChange={(e) => setFeeStructureId(e.target.value)}
+                >
+                  <MenuItem value="">Select a fee structure</MenuItem>
+                  {feeStructures.map((s) => (
+                    <MenuItem key={s.id} value={s.id}>
+                      {s.name} ({s.code}) · ₹{s.total.toLocaleString()}
+                    </MenuItem>
+                  ))}
+                </Select>
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, ml: 1.5 }}>
+                  {feeStructures.length === 0
+                    ? 'No fee structures configured yet.'
+                    : 'This structure is agreed for the student before approval.'}
+                </Typography>
+              </FormControl>
             )}
             {dialog.action === 'enrol' && (
               <>
@@ -471,82 +438,6 @@ export default function Admissions() {
         </DialogActions>
       </Dialog>
 
-      {/* new enquiry */}
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>New enquiry</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField
-              label="Student name"
-              value={form.student_name}
-              onChange={(e) => setForm({ ...form, student_name: e.target.value })}
-              size="small"
-              required
-            />
-            <TextField
-              label="Guardian name"
-              value={form.guardian_name}
-              onChange={(e) => setForm({ ...form, guardian_name: e.target.value })}
-              size="small"
-            />
-            <Stack direction="row" spacing={2}>
-              <TextField
-                label="Relation"
-                value={form.guardian_relation}
-                onChange={(e) => setForm({ ...form, guardian_relation: e.target.value })}
-                size="small"
-              />
-              <TextField
-                label="Guardian phone"
-                value={form.guardian_phone}
-                onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })}
-                size="small"
-              />
-            </Stack>
-            <TextField
-              label="Guardian email"
-              value={form.guardian_email}
-              onChange={(e) => setForm({ ...form, guardian_email: e.target.value })}
-              size="small"
-            />
-            <Stack direction="row" spacing={2}>
-              <TextField
-                label="Previous school"
-                value={form.previous_school}
-                onChange={(e) => setForm({ ...form, previous_school: e.target.value })}
-                size="small"
-              />
-              <TextField
-                label="Class sought"
-                value={form.previous_class}
-                onChange={(e) => setForm({ ...form, previous_class: e.target.value })}
-                size="small"
-              />
-            </Stack>
-            <TextField
-              label="Source"
-              value={form.source}
-              onChange={(e) => setForm({ ...form, source: e.target.value })}
-              size="small"
-              helperText="How did they hear about us?"
-            />
-            <TextField
-              label="Remarks"
-              value={form.remarks}
-              onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-              size="small"
-              multiline
-              minRows={2}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={submitCreate} disabled={createAdmission.isPending}>
-            Record enquiry
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <Snackbar
         open={Boolean(snack)}

@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { motion } from "framer-motion";
-import { Reveal } from '@shared/components/Reveal'
+// animations removed
 import logoSquare from '@assets/logo_square.png'
 import {
   ChevronsUpDown,
@@ -98,26 +97,22 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   }
   
   return (
-    <motion.div
+    <div
       className={cn(
         "sidebar fixed left-0 z-[1300] h-full shrink-0 border-r",
         isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
       )}
-      initial={isCollapsed ? "closed" : "open"}
-      animate={isCollapsed ? "closed" : "open"}
-      variants={sidebarVariants}
-      transition={transitionProps as any}
+      style={{ width: isCollapsed ? '3.05rem' : '15rem' }}
       onMouseEnter={persistent ? undefined : () => setIsCollapsed(false)}
       onMouseLeave={persistent ? undefined : () => setIsCollapsed(true)}
     >
-      <motion.div
+      <div
         className={cn(
-          "relative z-40 flex h-full shrink-0 flex-col transition-all",
+          "relative z-40 flex h-full shrink-0 flex-col",
           isDark ? "bg-[#121212] text-gray-300" : "bg-white text-gray-700"
         )}
-        variants={contentVariants}
       >
-        <motion.ul variants={staggerVariants} className="flex h-full flex-col">
+        <ul className="flex h-full flex-col">
           <div className="flex grow flex-col items-center">
             <div className={cn(
               "flex h-[64px] w-full shrink-0 items-center justify-center border-b p-2",
@@ -125,16 +120,13 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
             )}>
               <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
                 <img src={logoSquare} alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
-                <motion.li
-                  variants={variants}
-                  className="flex w-fit items-center"
-                >
+                <li className="flex w-fit items-center">
                   {!isCollapsed && (
                     <span className="whitespace-nowrap text-[1.25rem] font-[900] tracking-[-0.04em] text-[#14B8A6]">
                       IntelliAttend
                     </span>
                   )}
-                </motion.li>
+                </li>
               </div>
             </div>
 
@@ -146,11 +138,11 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       // Only highlight if the pathname matches exactly, or starts with it (basic logic)
                       const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
                       return (
-                        <Reveal key={index} as="div" delay={0.08 + index * 0.09} y={8}>
+                        <div key={index}>
                         <Link
                           to={route.path}
                           className={cn(
-                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
+                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
                             isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
                             isActive 
                               ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
@@ -160,13 +152,13 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                           <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                             {route.icon}
                           </div>
-                          <motion.li variants={variants}>
+                          <li>
                             {!isCollapsed && (
                               <p className="ml-3 text-sm font-medium">{route.text}</p>
                             )}
-                          </motion.li>
+                          </li>
                         </Link>
-                        </Reveal>
+                        </div>
                       );
                     })}
                   </div>
@@ -195,13 +187,13 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       ) : (
                         <Settings className="h-4 w-4 shrink-0" />
                       )}
-                      <motion.li variants={variants}>
+                      <li>
                         {!isCollapsed && (
                           <p className="ml-3 text-sm font-medium">
                             {isProfileAxis ? "Profile" : "Settings"}
                           </p>
                         )}
-                      </motion.li>
+                      </li>
                     </Link>
                   );
                 })()}
@@ -221,10 +213,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             {userName ? userName.charAt(0).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
-                        <motion.li
-                          variants={variants}
-                          className="flex w-full items-center gap-2 overflow-hidden"
-                        >
+                        <li className="flex w-full items-center gap-2 overflow-hidden">
                           {!isCollapsed && (
                             <>
                               <div className="flex flex-col text-left overflow-hidden">
@@ -234,7 +223,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                               <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
                             </>
                           )}
-                        </motion.li>
+                        </li>
                       </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent 
@@ -278,8 +267,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               </div>
             </div>
           </div>
-        </motion.ul>
-      </motion.div>
-    </motion.div>
+        </ul>
+      </div>
+    </div>
   );
 }

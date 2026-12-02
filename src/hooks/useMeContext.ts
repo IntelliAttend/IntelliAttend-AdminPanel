@@ -133,8 +133,9 @@ export function useMeContext() {
       return data
     },
     enabled: !!token,
-    staleTime: 60_000,
+    staleTime: 0,
     retry: 1,
+    refetchOnWindowFocus: true,
   })
 }
 

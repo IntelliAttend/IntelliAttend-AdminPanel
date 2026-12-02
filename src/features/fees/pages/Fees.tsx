@@ -59,6 +59,8 @@ export default function Fees() {
   const [amount, setAmount] = useState('')
   const [mode, setMode] = useState('cash')
   const [period, setPeriod] = useState('')
+  const [headId, setHeadId] = useState('')
+  const [receivedFrom, setReceivedFrom] = useState('')
   const [reason, setReason] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
@@ -99,12 +101,16 @@ export default function Fees() {
         studentId: selected,
         amount: value,
         mode,
+        headId: headId || undefined,
         periodLabel: period.trim() || undefined,
+        receivedFrom: receivedFrom.trim() || undefined,
         academicYear: academicYear.trim() || undefined,
       })
       setCollectOpen(false)
       setAmount('')
       setPeriod('')
+      setHeadId('')
+      setReceivedFrom('')
       setSnack({ message: 'Receipt issued.', severity: 'success' })
     } catch (e: unknown) {
       setSnack({
@@ -284,6 +290,11 @@ export default function Fees() {
                             startIcon={<Receipt size={14} />}
                             onClick={() => {
                               setSelected(row.student_id)
+                              setAmount('')
+                              setMode('cash')
+                              setPeriod('')
+                              setHeadId('')
+                              setReceivedFrom('')
                               setCollectOpen(true)
                             }}
                           >
@@ -409,12 +420,12 @@ export default function Fees() {
       )}
 
       {/* collect */}
-      <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Collect fee</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              {selected}
+              Student: <Box component="span" sx={{ fontFamily: 'monospace' }}>{selected}</Box>
             </Typography>
             <TextField
               label="Amount"
@@ -423,23 +434,45 @@ export default function Fees() {
               onChange={(e) => setAmount(e.target.value)}
               size="small"
               required
+              inputProps={{ min: 0, step: '0.01' }}
             />
-            <FormControl size="small">
-              <InputLabel>Mode</InputLabel>
-              <Select label="Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                {['cash', 'cheque', 'online', 'transfer'].map((m) => (
-                  <MenuItem key={m} value={m}>
-                    {m}
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Mode</InputLabel>
+                <Select label="Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+                  {['cash', 'cheque', 'online', 'transfer', 'upi'].map((m) => (
+                    <MenuItem key={m} value={m}>
+                      {m}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <TextField
+                label="Period"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value)}
+                size="small"
+                placeholder="e.g. 2026-27 Term 1"
+                fullWidth
+              />
+            </Stack>
+            <FormControl size="small" fullWidth>
+              <InputLabel>Fee head (optional)</InputLabel>
+              <Select label="Fee head (optional)" value={headId} onChange={(e) => setHeadId(e.target.value)}>
+                <MenuItem value="">Unallocated / auto</MenuItem>
+                {(ledger?.student_id === selected ? ledger.lines : []).map((line) => (
+                  <MenuItem key={line.head_id} value={line.head_id}>
+                    {line.head_name ?? line.head_code ?? line.head_id} · Due {money(line.due)}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
             <TextField
-              label="Period"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
+              label="Received from (optional)"
+              value={receivedFrom}
+              onChange={(e) => setReceivedFrom(e.target.value)}
               size="small"
-              placeholder="e.g. 2026-27 Term 1"
+              placeholder="Parent / guardian / student"
             />
           </Stack>
         </DialogContent>
