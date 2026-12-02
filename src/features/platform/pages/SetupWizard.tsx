@@ -267,17 +267,7 @@ export default function SetupWizard() {
                     <MenuItem value="university">University</MenuItem>
                     <MenuItem value="coaching">Coaching</MenuItem>
                   </TextField>
-                  <Typography variant="subtitle2" sx={{ mt: 1 }}>Features to enable</Typography>
-                  {['attendance', 'timetable', 'exams', 'fees', 'transport', 'notifications', 'smartboard', 'student_app', 'faculty_app'].map((f) => (
-                    <FormControlLabel key={f} control={
-                      <Switch checked={(config.modules || []).includes(f)}
-                        onChange={(e) => {
-                          const mods = new Set(config.modules || [])
-                          if (e.target.checked) mods.add(f); else mods.delete(f)
-                          setConfigValue('modules', Array.from(mods))
-                        }} />
-                    } label={f.replaceAll('_', ' ')} />
-                  ))}
+
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
