@@ -267,10 +267,35 @@ export default function SetupWizard() {
                     <MenuItem value="university">University</MenuItem>
                     <MenuItem value="coaching">Coaching</MenuItem>
                   </TextField>
+                  <Typography variant="subtitle2" sx={{ mt: 1 }}>Features to enable</Typography>
+                  {['attendance', 'timetable', 'exams', 'fees', 'transport', 'notifications', 'smartboard', 'student_app', 'faculty_app'].map((f) => (
+                    <FormControlLabel key={f} control={
+                      <Switch checked={(config.modules || []).includes(f)}
+                        onChange={(e) => {
+                          const mods = new Set(config.modules || [])
+                          if (e.target.checked) mods.add(f); else mods.delete(f)
+                          setConfigValue('modules', Array.from(mods))
+                        }} />
+                    } label={f.replaceAll('_', ' ')} />
+                  ))}
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, timezone: e.target.value })} />
+                  <TextField label="Contact email" value={config.identity?.contact_email ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, contact_email: e.target.value })} />
+                  <TextField label="Contact phone" value={config.identity?.contact_phone ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, contact_phone: e.target.value })} />
+                  <TextField label="Address line 1" value={config.identity?.address_line1 ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, address_line1: e.target.value })} />
+                  <TextField label="City" value={config.identity?.city ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, city: e.target.value })} />
+                  <TextField label="State" value={config.identity?.state ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, state: e.target.value })} />
+                  <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
+                  <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, capacity: e.target.value })} />
                   <TextField select label="Starting plan" value={config.identity?.plan ?? 'campus_core'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, plan: e.target.value })}>
                     {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => (
