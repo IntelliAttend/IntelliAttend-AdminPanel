@@ -20,6 +20,8 @@ import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import Admissions from '@features/admissions/pages/Admissions'
+import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
+import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
 import ExitRequests from '@features/exit/pages/ExitRequests'
@@ -459,6 +461,8 @@ function App() {
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Access />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="workflow"              element={<WorkflowInbox />} />
+                <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
