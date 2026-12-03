@@ -22,7 +22,8 @@ import {
   readFacultyFollowups,
   todayFollowupDateKey,
 } from '@shared/utils/facultyFollowups';
-import StudentAttendanceCalendar from '../../faculty-self/components/StudentAttendanceCalendar';
+import StudentAttendanceCalendar from '../../faculty-self/components/StudentAttendanceCalendar'
+import StudentLifecycle from '../components/StudentLifecycle';
 
 const formatYear = (val: string | number | undefined | null) => {
   if (!val) return '-'
@@ -415,6 +416,12 @@ const StudentDetail: React.FC = () => {
             </Grid>
 
           </Grid>
+
+          {/* The whole spine for one student: admission, fees, results,
+              conduct and where their exit stands. */}
+          <Box sx={{ mt: 3 }}>
+            <StudentLifecycle studentId={student.student_id || studentId || ''} />
+          </Box>
 
           {isFacultyRoute && (
             <Box sx={{ mt: 3 }}>

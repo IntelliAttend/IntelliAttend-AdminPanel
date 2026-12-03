@@ -15,6 +15,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
 import { auth } from './firebase';
+import { getActiveScope } from './scope';
 
 // ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
 // In CI/CD, secrets are written to .env.production before `npm run build`.
@@ -24,7 +25,8 @@ import { auth } from './firebase';
 const RAW_URL = import.meta.env.VITE_API_BASE_URL;
 // In dev mode with Vite proxy, BASE_URL can be empty — requests go through
 // the proxy defined in vite.config.ts which forwards /api to the real backend.
-export const API_BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL.trim().replace(/\/$/, '') : '';
+const BASE_URL = RAW_URL && RAW_URL.trim() !== '' ? RAW_URL.trim().replace(/\/$/, '') : '';
+export const API_BASE_URL = BASE_URL;
 export const API_BASE_CONFIGURED = API_BASE_URL.length > 0;
 
 const apiClient = axios.create({
@@ -38,6 +40,12 @@ apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  // Active organizational node. The backend verifies the binding and
+  // capabilities; this header only selects which scope the request targets.
+  const scope = getActiveScope();
+  if (scope) {
+    config.headers['X-Org-Unit'] = scope;
   }
   return config;
 });

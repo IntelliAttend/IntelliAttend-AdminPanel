@@ -2,21 +2,24 @@
 # IntelliAttend-AdminPanel — local, self-contained CI (traditional setup).
 #
 # Every job lives in this file. No org-level reusable workflows: the previous
-# `uses: IntelliAttend/.github/...@ci-v1|cd-v1` calls left the whole pipeline
-# dead the moment that shared repo disappeared (0s "workflow file" failures
-# across every repo in the org). A pipeline that can vanish without a commit
-# here is not a pipeline.
+# `uses: IntelliAttend/.github/...@ci-v1|cd-v1` calls left the pipeline dead the
+# moment that shared repo disappeared (0s "workflow file" failures). A pipeline
+# that can vanish without a commit here is not a pipeline.
+# Same structure as IntelliAttend-Server/.github/workflows/ci.yml.
 #
-# Jobs:
-#   1. lint-and-typecheck — npm run lint + `npx tsc -b` (authoritative
-#      typecheck; plain `tsc --noEmit` can no-op on the solution config).
-#   2. build              — real production config build (canary for the
-#      deploy pipeline, which rebuilds from source in deploy.yml).
-#   3. integration-guard  — school-dev is PR-only: rejects direct pushes so
-#      nothing reaches the promotion gate unreviewed.
-#   4. backport           — after any school-main push, opens the
-#      school-main → school-dev reconciliation PR so hotfixes are ported
-#      back (normal promotions are already contained; this is a no-op).
+# Two tiers, to keep the monthly Actions budget for what actually ships:
+#
+#   LIGHT (every PR, plus pushes to school-dev):
+#     lint (eslint .) + type check (npx tsc -b)
+#   HEAVY (only on a push to school-main, i.e. the promotion):
+#     build (.env.production from secrets) + secret scan
+#
+#   ALWAYS (cheap guards):
+#     integration-guard on school-dev pushes (PR ancestry, fails closed);
+#     backport on school-main pushes (reconciliation PR, independent of build).
+#
+# `deploy.yml` listens for a SUCCESSFUL CI run on school-main via
+# `workflow_run`, so a red run can never trigger production deploy.
 # ─────────────────────────────────────────────────────────────────────────────
 
 name: CI
@@ -35,10 +38,12 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-typecheck:
-    name: Lint & Type Check
-    runs-on: ubuntu-latest
-
+  lint:
+    name: Lint (eslint .)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref_name == 'school-dev')
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     steps:
       - uses: actions/checkout@v4
 
@@ -52,13 +57,31 @@ jobs:
       - name: Lint
         run: npm run lint
 
+  type-check:
+    name: Type Check (tsc -b)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref_name == 'school-dev')
+    runs-on: [self-hosted, Linux, adminpanel-runner]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The solution config (tsconfig.json) references app + node configs;
+      # plain `tsc --noEmit` can no-op here. `tsc -b` is authoritative.
       - name: Type Check
         run: npx tsc -b
 
   build:
     name: Build (production config)
-    needs: lint-and-typecheck
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref_name == 'school-main'
+    runs-on: [self-hosted, Linux, adminpanel-runner]
 
     steps:
       - uses: actions/checkout@v4
@@ -87,32 +110,49 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Nothing downloads this artifact: deploy.yml rebuilds from source with
-      # its own npm ci + npm run build. It is kept only for manual inspection,
-      # so it must not be able to fail CI (it once died on "Artifact storage
-      # quota has been hit" and turned a healthy build red).
+      # Kept only for manual inspection; deploy.yml rebuilds from source.
+      # It must not be able to fail CI (artifact quota once turned a healthy
+      # build red), so it is advisory.
       - name: Upload build artifact
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          # Distinguishes the push and pull_request runs of the same commit.
-          name: dist-${{ github.event_name }}-${{ github.ref_name }}
+          name: dist-push-school-main
           path: dist/
           retention-days: 1
           if-no-files-found: error
 
+  security:
+    name: Secret scan (gitleaks)
+    if: github.event_name == 'push' && github.ref_name == 'school-main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so a secret planted in an old commit is still found.
+          fetch-depth: 0
+
+      - name: Install gitleaks (pinned)
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz \
+            | tar -xz -C "$HOME/bin" gitleaks
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          "$HOME/bin/gitleaks" version
+
+      - name: Scan for secrets
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --no-banner
+
   # L1 enforcement — the integration branch is PR-only.
   #
-  # The deploy guard (deploy.yml) protects production; this protects the gate
-  # TO production. It runs on push so a violating push turns CI red on
-  # school-dev itself, where the author sees it. A commit is legitimate when a
-  # MERGED pull request contains it — that covers merge, squash and rebase
-  # merges alike, and a direct push has no associated merged PR. The check
-  # fails CLOSED if the API is unreachable.
+  # The deploy guard protects production; this protects the gate TO production.
+  # It runs on push so a violating push turns CI red on school-dev itself.
+  # A commit is legitimate when a MERGED pull request contains it (merge,
+  # squash and rebase merges alike). Fails CLOSED if the API is down.
   integration-guard:
     name: Guard — school-dev is PR-only
     if: github.event_name == 'push' && github.ref_name == 'school-dev'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: read
       pull-requests: read
@@ -138,15 +178,15 @@ jobs:
   # Port-back discipline — production hotfixes must return to school-dev.
   #
   # Content, not ancestry, decides: a normal promotion adds a merge commit to
-  # school-main whose tree is identical to school-dev's, so the job exits as a
-  # no-op. Only a genuine hotfix push to school-main (single-parent,
-  # (#hotfix)) changes production content without school-dev — then this job
-  # opens the reconciliation PR so the fix is never stranded in production.
+  # school-main whose tree is identical to school-dev's, so this is a no-op.
+  # A genuine single-parent (#hotfix) changes production content without
+  # school-dev — then this opens the reconciliation PR so the fix is never
+  # stranded. Independent of the heavy gate: a failed promotion must not
+  # strand a hotfix in production only.
   backport:
     name: Backport — reconcile school-main into school-dev
     if: github.event_name == 'push' && github.ref_name == 'school-main'
-    needs: [build]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, adminpanel-runner]
     permissions:
       contents: write
       pull-requests: write
@@ -164,11 +204,6 @@ jobs:
           set -euo pipefail
           git fetch --quiet origin school-dev
 
-          # Compare TREES, not ancestry. A normal promotion adds a merge commit
-          # to school-main that school-dev does not contain, so an ancestry
-          # check would fire on every promotion. What actually needs porting is
-          # CONTENT: if both tips have identical trees, school-dev already
-          # matches production and there is nothing to reconcile.
           if git diff --quiet origin/school-dev origin/school-main; then
             echo "school-main and school-dev trees are identical; nothing to backport."
             exit 0
@@ -189,9 +224,6 @@ jobs:
             exit 0
           fi
 
-          # The repo may disable "Allow GitHub Actions to create pull requests";
-          # in that case the branch is still pushed and the run surfaces a
-          # one-click link instead of failing, so the hotfix is never stranded.
           PR_URL="https://github.com/${{ github.repository }}/compare/school-dev...$BRANCH?expand=1"
           if gh pr create --repo "${{ github.repository }}" \
             --base school-dev --head "$BRANCH" \

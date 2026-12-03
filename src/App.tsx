@@ -1,20 +1,36 @@
 import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '@features/auth/store/authStore'
+import { API_BASE_URL } from '@config/apiClient'
+import { useEffectiveAxis } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
-import { API_BASE_URL } from '@config/apiClient'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
-import { onIdTokenChanged, getIdTokenResult } from 'firebase/auth'
+import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
+import Access from '@features/access/pages/Access'
+import PlatformConsole from '@features/platform/pages/PlatformConsole'
+import SetupWizard from '@features/platform/pages/SetupWizard'
+import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
+import Admissions from '@features/admissions/pages/Admissions'
+import Fees from '@features/fees/pages/Fees'
+import Exams from '@features/exams/pages/Exams'
+import ExitRequests from '@features/exit/pages/ExitRequests'
+import Progression from '@features/progression/pages/Progression'
+import Academics from '@features/academics/pages/Academics'
+import Discipline from '@features/discipline/pages/Discipline'
+import Messaging from '@features/messaging/pages/Messaging'
+import Transport from '@features/transport/pages/Transport'
+import Integrations from '@features/integrations/pages/Integrations'
+import ReportCatalog from '@features/reports/pages/ReportCatalog'
 import Students from '@features/students/pages/Students'
 import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
@@ -22,6 +38,12 @@ import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
 import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
+import AcademicCalendar from '@features/calendar/pages/Calendar'
+import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
+import ExamSeries from '@features/calendar/pages/ExamSeries'
+import ExamSessions from '@features/calendar/pages/ExamSessions'
+import ScheduledActions from '@features/calendar/pages/ScheduledActions'
+import PlanningGrids from '@features/calendar/pages/PlanningGrids'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
@@ -44,6 +66,12 @@ import Storage from '@features/resources/pages/Storage'
 import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
+import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
+import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
+import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
+import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
+import CatalogPage from '@features/platform/pages/CatalogPage'
+import AuditPage from '@features/platform/pages/AuditPage'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -140,6 +168,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setPermissions, setContextualAccess, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const axis = useEffectiveAxis()
   const locationRef = useRef(location.pathname)
 
   useEffect(() => {
@@ -176,6 +205,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
             'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
             'leave:approve', 'leave:view',
+            'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+            'fee:view', 'fee:manage', 'fee:collect',
+            'refund:submit', 'refund:approve', 'refund:pay',
+            'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+            'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+            'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+            'exam:conduct', 'exam:evaluate', 'exam:publish',
+            'academic:view', 'academic:manage',
+            'discipline:view', 'discipline:manage',
+            'integration:view', 'integration:manage',
+            'report:manage', 'report:export',
+            'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
         if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
@@ -275,6 +316,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
                 'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
                 'leave:approve', 'leave:view',
+                'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+                'fee:view', 'fee:manage', 'fee:collect',
+                'refund:submit', 'refund:approve', 'refund:pay',
+                'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
+                'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
+                'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
+                'exam:conduct', 'exam:evaluate', 'exam:publish',
+                'academic:view', 'academic:manage',
+                'discipline:view', 'discipline:manage',
+                'integration:view', 'integration:manage',
+                'report:manage', 'report:export',
+                'workflow:view', 'workflow:act', 'workflow:admin',
               ])
             }
           } catch (error) {
@@ -284,15 +337,15 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (effectiveAxis === 'academic' || effectiveAxis === 'admin') navigate('/dashboard/academic')
-            else if (effectiveAxis === 'infra') navigate('/dashboard/infrastructure')
-            else if (effectiveAxis === 'faculty') navigate('/dashboard/faculty')
-            else if (effectiveAxis === 'student') navigate('/dashboard/student')
-            else if (effectiveAxis === 'hod') navigate('/dashboard/hod')
-            else if (effectiveAxis === 'oversight') navigate('/dashboard/oversight')
-            else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel')
-            else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen')
-            else if (effectiveRole) navigate('/dashboard/academic')
+            if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
+            else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
+            else if (axis === 'faculty') navigate('/dashboard/faculty')
+            else if (axis === 'student') navigate('/dashboard/student')
+            else if (axis === 'hod') navigate('/dashboard/hod')
+            else if (axis === 'oversight') navigate('/dashboard/oversight')
+            else if (axis === 'hostel') navigate('/dashboard/hostel')
+            else if (axis === 'kitchen') navigate('/dashboard/kitchen')
+            else if (effectiveRole || role) navigate('/dashboard/academic')
           }
         } catch (error) {
           console.error('Token resolution failed', error)
@@ -383,7 +436,8 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 }
 
 const RootRedirector = () => {
-  const { claims, role, user, authReady } = useAuthStore()
+  const { role, user, authReady } = useAuthStore()
+  const axis = useEffectiveAxis()
 
   if (!authReady) {
     return <GlobalLoader />
@@ -393,9 +447,8 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  const axis = (claims?.clearance_axis as string) || mapRoleToAxis(role as string)
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
-  if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
+  if (axis === 'infra') return <Navigate to={role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure'} replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
   if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />
@@ -427,6 +480,13 @@ const FeatureLayout = ({
   </ErrorBoundary>
 )
 
+// super_admin's home is the god view; other infra roles keep the legacy dashboard.
+const InfraIndex = () => {
+  const { role } = useAuthStore();
+  if (role === 'super_admin') return <Navigate to="platform" replace />;
+  return <InfrastructureDashboard />;
+};
+
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 
@@ -457,6 +517,18 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
+                <Route path="access"                element={<Access />} />
+                <Route path="admissions"            element={<Admissions />} />
+                <Route path="fees"                  element={<Fees />} />
+                <Route path="exams"                 element={<Exams />} />
+                <Route path="transfers"             element={<ExitRequests />} />
+                <Route path="progression"           element={<Progression />} />
+                <Route path="academics"             element={<Academics />} />
+                <Route path="discipline"            element={<Discipline />} />
+                <Route path="messaging"             element={<Messaging />} />
+                <Route path="transport"             element={<Transport />} />
+                <Route path="integrations"          element={<Integrations />} />
+                <Route path="report-catalog"        element={<ReportCatalog />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
@@ -464,6 +536,12 @@ function App() {
                 <Route path="classes"               element={<Classes />} />
                 <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
+                <Route path="calendar"              element={<AcademicCalendar />} />
+                <Route path="exam-sessions"         element={<ExamSessions />} />
+                <Route path="exam-series"           element={<ExamSeries />} />
+                <Route path="authority-documents"   element={<AuthorityDocuments />} />
+                <Route path="scheduled-actions"     element={<ScheduledActions />} />
+                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
@@ -529,6 +607,7 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
@@ -558,6 +637,7 @@ function App() {
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
+                <Route path="access"             element={<Access />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
@@ -571,6 +651,7 @@ function App() {
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
               <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
                 <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
@@ -579,6 +660,7 @@ function App() {
                 <Route path="sessions/:sessionId"     element={<DepartmentSessionDetail />} />
                 <Route path="students/:studentId"     element={<StudentDetail />} />
                 <Route path="timetable"               element={<DepartmentTimetable />} />
+                <Route path="calendar"                element={<AcademicCalendar />} />
                 <Route path="curriculum"              element={<Curriculum />} />
                 <Route path="leave"                   element={<LeaveApprovals />} />
                 <Route path="notifications"           element={<NotificationsList />} />
@@ -594,6 +676,7 @@ function App() {
               {/* ── Principal / Oversight ─────────────────────────────────── */}
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
+                <Route path="access"                  element={<Access />} />
                 <Route path="departments"             element={<AllDepartments />} />
                 <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />
@@ -612,6 +695,7 @@ function App() {
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
                 <Route path="classes"                 element={<Classes />} />
                 <Route path="classes/:sectionId"      element={<SectionDetail />} />
+                <Route path="calendar"                element={<AcademicCalendar />} />
                 <Route path="curriculum"              element={<Curriculum />} />
                 <Route path="allocation"              element={<Allocation />} />
                 <Route path="security"                element={<PrincipalSecurity />} />
@@ -621,7 +705,17 @@ function App() {
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
-                <Route index                        element={<InfrastructureDashboard />} />
+                <Route index                        element={<InfraIndex />} />
+                <Route path="access"                element={<Access />} />
+                <Route path="platform"              element={<PlatformConsole />} />
+                <Route path="platform/setup"        element={<SetupWizard />} />
+                <Route path="platform/storage"      element={<R2StorageScreen />} />
+                <Route path="platform/legacy"       element={<PlatformDashboard />} />
+                <Route path="platform/legacy/institutions" element={<InstitutionsPage />} />
+                <Route path="platform/legacy/institutions/:id" element={<InstitutionDetailPage />} />
+                <Route path="platform/legacy/onboard" element={<OnboardingWizard />} />
+                <Route path="platform/legacy/catalog" element={<CatalogPage />} />
+                <Route path="platform/legacy/audit" element={<AuditPage />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
@@ -629,6 +723,12 @@ function App() {
                 <Route path="classes"               element={<Classes />} />
                 <Route path="classes/:sectionId"    element={<SectionDetail />} />
                 <Route path="timetable"             element={<Timetable />} />
+                <Route path="calendar"              element={<AcademicCalendar />} />
+                <Route path="exam-sessions"         element={<ExamSessions />} />
+                <Route path="exam-series"           element={<ExamSeries />} />
+                <Route path="authority-documents"   element={<AuthorityDocuments />} />
+                <Route path="scheduled-actions"     element={<ScheduledActions />} />
+                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />

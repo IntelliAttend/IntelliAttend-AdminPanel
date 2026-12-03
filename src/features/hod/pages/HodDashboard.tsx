@@ -209,7 +209,7 @@ const HodDashboard = () => {
           loading={dayViewLoading}
           sections={sections}
           facultyMap={facultyMap}
-          basePath="/dashboard/academic"
+          basePath="/dashboard/hod"
         />
       </Reveal>
     </Box>

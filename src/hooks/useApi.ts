@@ -387,7 +387,7 @@ export const useSecurityEvents = (limit = 50) =>
   useQuery<SecurityEvent[]>({
     queryKey: ['admin', 'security-events', limit],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v1/admin/security/events', {
+      const { data } = await apiClient.get('/api/v1/principal/security/events', {
         params: { limit },
       });
       return assertArray<SecurityEvent>(data, 'src/hooks/useApi.ts');
@@ -433,8 +433,687 @@ export const useUpdateSettings = () => {
 export interface HolidayRecord {
   id: number;
   date: string;
+  end_date?: string | null;
   name: string;
+  category_code: 'holiday' | 'working' | 'exam' | 'academic_plan' | 'event';
+  kind?: string; // legacy alias
+  reason_code?: string | null;
+  notes?: string | null;
+  follows_day?: number | null;
+  scope_type?: string;
+  scope_id?: string | null;
+  is_half_day?: boolean;
+  half_day_part?: string | null;
+  half_day_boundary_time?: string | null;
+  payload?: Record<string, unknown>;
+  status?: string;
+  version_no?: number;
+  source_module?: string;
+  declared_by?: string | null;
+  declared_at?: string | null;
 }
+
+export interface HolidayPayload {
+  date: string;
+  end_date?: string | null;
+  name: string;
+  category_code: string;
+  kind?: string;
+  payload?: Record<string, unknown>;
+  reason_code?: string | null;
+  notes?: string | null;
+  follows_day?: number | null;
+  scope_type: string;
+  scope_id?: string | null;
+  is_half_day: boolean;
+  half_day_part?: string | null;
+  half_day_boundary_time?: string | null;
+}
+
+export interface CalendarSource {
+  id: string;
+  code: string;
+  label: string;
+  color: string;
+  module: string;
+  authority_roles: string[];
+  visible_by_default: boolean;
+  is_active: boolean;
+}
+
+export const useCalendarSources = () =>
+  useQuery<CalendarSource[]>({
+    queryKey: ['admin', 'calendar', 'sources'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/sources');
+      return data as CalendarSource[];
+    },
+    staleTime: 60_000,
+  });
+
+export const useUpdateCalendarSource = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, payload }: { code: string; payload: Partial<CalendarSource> }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/sources/${code}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+};
+
+export interface AgendaItem {
+  id: number;
+  origin: 'declaration' | 'day_task' | 'exam_session';
+  source_code: string;
+  source_label: string;
+  color: string;
+  title: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  status: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface DayProfile {
+  date: string;
+  teaching_state: string;
+  is_teaching_day: boolean;
+  weekday: number;
+  timetable_date: string;
+  teaching_window_start?: number | null;
+  teaching_window_end?: number | null;
+  working_days: number[];
+  grid_id?: string | null;
+  follows_weekday?: number | null;
+  sources?: CalendarSource[];
+  agenda?: AgendaItem[];
+  declarations: Array<{
+    id: number;
+    category_code: string;
+    name: string;
+    impact: string;
+    reason_code?: string | null;
+    scope_type: string;
+    scope_id?: string | null;
+    payload?: Record<string, unknown>;
+    version_no?: number;
+  }>;
+}
+
+export const useDayProfile = (day?: string | null) =>
+  useQuery<DayProfile>({
+    queryKey: ['admin', 'calendar', 'day', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/holidays/day', { params: { day } });
+      return data as DayProfile;
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
+
+export interface PlanningPeriod {
+  id: number;
+  grid_id: string;
+  period_number: number;
+  label: string;
+  start_time: string;
+  end_time: string;
+  kind: 'class' | 'break' | 'lab';
+  sort_order: number;
+}
+
+export interface PlanningGrid {
+  id: string;
+  code: string;
+  name: string;
+  scope_type: string;
+  scope_id?: string | null;
+  is_default: boolean;
+  source: string;
+  periods: PlanningPeriod[];
+}
+
+export interface PlanningGridPayload {
+  code: string;
+  name: string;
+  scope_type?: string;
+  scope_id?: string | null;
+  is_default?: boolean;
+}
+
+export interface PlanningPeriodPayload {
+  period_number: number;
+  label: string;
+  start_time: string;
+  end_time: string;
+  kind?: string;
+  sort_order?: number;
+}
+
+export const usePlanningGrids = () =>
+  useQuery<PlanningGrid[]>({
+    queryKey: ['admin', 'planning', 'grids'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/planning/grids');
+      return data as PlanningGrid[];
+    },
+    staleTime: 30_000,
+  });
+
+const invalidatePlanningGrids = (queryClient: ReturnType<typeof useQueryClient>) =>
+  queryClient.invalidateQueries({ queryKey: ['admin', 'planning', 'grids'] });
+
+export const useCreatePlanningGrid = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: PlanningGridPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/planning/grids', payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useUpdatePlanningGrid = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: PlanningGridPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useCreatePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, payload }: { gridId: string; payload: PlanningPeriodPayload }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/planning/grids/${gridId}/periods`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useUpdatePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, periodId, payload }: { gridId: string; periodId: number; payload: PlanningPeriodPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export const useDeletePlanningPeriod = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gridId, periodId }: { gridId: string; periodId: number }) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`);
+      return data;
+    },
+    onSuccess: () => invalidatePlanningGrids(queryClient),
+  });
+};
+
+export interface CalendarExamSession {
+  id: number;
+  exam_name: string;
+  series?: string | null;
+  session_label?: string | null;
+  syllabus?: string | null;
+  course_code?: string | null;
+  section_id?: string | null;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  seating_start_time?: string | null;
+  seating_end_time?: string | null;
+  room_id?: string | null;
+  declaration_id?: number | null;
+  status: string;
+  version_no: number;
+}
+
+export interface CalendarExamSessionPayload {
+  exam_name: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  series?: string | null;
+  session_label?: string | null;
+  syllabus?: string | null;
+  course_code?: string | null;
+  section_id?: string | null;
+  seating_start_time?: string | null;
+  seating_end_time?: string | null;
+  room_id?: string | null;
+  declaration_id?: number | null;
+  status?: string;
+}
+
+export const useExamSessions = (day?: string | null) =>
+  useQuery<CalendarExamSession[]>({
+    queryKey: ['admin', 'calendar', 'exam-sessions', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/exam-sessions', { params: { day } });
+      return data as CalendarExamSession[];
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
+
+const invalidateExamSessions = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'exam-sessions'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day'] });
+};
+
+export const useCreateExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarExamSessionPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/exam-sessions', payload);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export const useUpdateExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarExamSessionPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/exam-sessions/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export const useDeleteExamSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/exam-sessions/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateExamSessions(queryClient),
+  });
+};
+
+export interface CalendarExamSeries {
+  id: number;
+  institution_id: string;
+  term_id: string;
+  regulation_id: string | null;
+  program_id: string | null;
+  code: string;
+  name: string;
+  exam_kind: string;
+  eligible_batches: number[];
+  session_windows: string[];
+  starts_on: string;
+  ends_on: string;
+  fee_start_on: string | null;
+  fee_end_on: string | null;
+  fee_late_slabs: Array<Record<string, unknown>>;
+  hall_ticket_rule: Record<string, unknown>;
+  result_release_at: string | null;
+  result_release_note: string | null;
+  status: string;
+  version_no: number;
+  source_notice_ref: string | null;
+}
+
+export interface CalendarExamSeriesPayload {
+  code: string;
+  name: string;
+  term_id: string;
+  starts_on: string;
+  ends_on: string;
+  exam_kind: string;
+  regulation_id?: string | null;
+  program_id?: string | null;
+  eligible_batches?: number[];
+  session_windows?: string[];
+  fee_start_on?: string | null;
+  fee_end_on?: string | null;
+  fee_late_slabs?: Array<Record<string, unknown>>;
+  hall_ticket_rule?: Record<string, unknown>;
+  result_release_at?: string | null;
+  result_release_note?: string | null;
+  status?: string;
+  source_notice_ref?: string | null;
+}
+
+export const useExamSeries = (termId?: string | null) =>
+  useQuery<CalendarExamSeries[]>({
+    queryKey: ['admin', 'calendar', 'exam-series', termId],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/exam-series', {
+        params: termId ? { term_id: termId } : {},
+      })
+      return data as CalendarExamSeries[]
+    },
+    staleTime: 10_000,
+  })
+
+const invalidateExamSeries = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'exam-series'] })
+}
+
+export const useCreateExamSeries = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CalendarExamSeriesPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/exam-series', payload)
+      return data
+    },
+    onSuccess: () => invalidateExamSeries(queryClient),
+  })
+}
+
+export const useUpdateExamSeries = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarExamSeriesPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/exam-series/${id}`, payload)
+      return data
+    },
+    onSuccess: () => invalidateExamSeries(queryClient),
+  })
+}
+
+export interface AuthorityDocument {
+  id: number;
+  institution_id: string;
+  document_type: string;
+  title: string;
+  source_channel: string;
+  source_ref: string | null;
+  file_hash: string | null;
+  file_path: string | null;
+  declared_on: string;
+  published_on: string | null;
+  effective_from: string | null;
+  effective_to: string | null;
+  status: string;
+  version_no: number;
+  supersedes_id: number | null;
+  payload: Record<string, unknown>;
+  notes: string | null;
+}
+
+export interface AuthorityDocumentPayload {
+  document_type: string;
+  title: string;
+  declared_on: string;
+  source_channel: string;
+  source_ref?: string | null;
+  file_hash?: string | null;
+  file_path?: string | null;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  payload?: Record<string, unknown>;
+  notes?: string | null;
+  supersedes_id?: number | null;
+}
+
+export const useAuthorityDocuments = (documentType?: string | null) =>
+  useQuery<AuthorityDocument[]>({
+    queryKey: ['admin', 'calendar', 'authority-documents', documentType],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/authority-documents', {
+        params: documentType ? { document_type: documentType } : {},
+      })
+      return data as AuthorityDocument[]
+    },
+    staleTime: 10_000,
+  })
+
+const invalidateAuthorityDocuments = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'authority-documents'] })
+}
+
+export const useCreateAuthorityDocument = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: AuthorityDocumentPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/authority-documents', payload)
+      return data
+    },
+    onSuccess: () => invalidateAuthorityDocuments(queryClient),
+  })
+}
+
+export const useAuthorityDocumentAction = (action: 'validate' | 'publish' | 'reject') => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason?: string }) => {
+      const { data } = await apiClient.post(
+        `/api/v2/admin/calendar/authority-documents/${id}/${action}`,
+        action === 'reject' ? { reason } : {},
+      )
+      return data
+    },
+    onSuccess: () => invalidateAuthorityDocuments(queryClient),
+  })
+}
+
+export interface CalendarAction {
+  id: number;
+  name: string;
+  action_type: string;
+  module_code: string;
+  trigger_type: 'time' | 'calendar_event' | 'threshold';
+  trigger_date?: string | null;
+  trigger_time?: string | null;
+  source_code?: string | null;
+  scope_type: string;
+  scope_id?: string | null;
+  conditions: Record<string, unknown>;
+  payload: Record<string, unknown>;
+  enabled: boolean;
+  status: string;
+  version_no: number;
+  last_dispatched_on?: string | null;
+  dispatch_count: number;
+}
+
+export interface ActionRegistryItem {
+  code: string;
+  label: string;
+  module: string;
+  description: string;
+  authority_roles: string[];
+}
+
+export interface CalendarActionPayload {
+  name: string;
+  action_type: string;
+  module_code: string;
+  trigger_type: string;
+  trigger_date?: string | null;
+  trigger_time?: string | null;
+  source_code?: string | null;
+  scope_type?: string;
+  scope_id?: string | null;
+  conditions?: Record<string, unknown>;
+  payload?: Record<string, unknown>;
+  enabled?: boolean;
+  status?: string;
+}
+
+export const useCalendarActions = () =>
+  useQuery<CalendarAction[]>({
+    queryKey: ['admin', 'calendar', 'actions'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions');
+      return data as CalendarAction[];
+    },
+    staleTime: 30_000,
+  });
+
+export const useActionRegistry = () =>
+  useQuery<ActionRegistryItem[]>({
+    queryKey: ['admin', 'calendar', 'actions', 'registry'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions/registry');
+      return data as ActionRegistryItem[];
+    },
+    staleTime: 300_000,
+  });
+
+export const useDueCalendarActions = (day?: string | null, atTime?: string | null) =>
+  useQuery<CalendarAction[]>({
+    queryKey: ['admin', 'calendar', 'actions', 'due', day, atTime],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/actions/due', {
+        params: { day, at_time: atTime },
+      });
+      return data as CalendarAction[];
+    },
+    enabled: Boolean(day && atTime),
+    staleTime: 5_000,
+  });
+
+const invalidateCalendarActions = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'actions'] });
+};
+
+export const useCreateCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarActionPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/actions', payload);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
+
+export const useUpdateCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarActionPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/actions/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
+
+export const useDeleteCalendarAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/actions/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateCalendarActions(queryClient),
+  });
+};
+
+export interface CalendarTask {
+  id: number;
+  target_date: string;
+  title: string;
+  notes?: string | null;
+  task_type: 'task' | 'event' | 'reminder' | 'follow_up';
+  status: 'planned' | 'in_progress' | 'done' | 'cancelled';
+  start_time?: string | null;
+  end_time?: string | null;
+  assignee_id?: string | null;
+  created_by?: string | null;
+}
+
+export interface CalendarTaskPayload {
+  target_date: string;
+  title: string;
+  task_type: string;
+  status: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  notes?: string | null;
+  assignee_id?: string | null;
+}
+
+export const useCalendarTasks = (day?: string | null) =>
+  useQuery<CalendarTask[]>({
+    queryKey: ['admin', 'calendar', 'day-tasks', day],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/day-tasks', { params: { day } });
+      return data as CalendarTask[];
+    },
+    enabled: Boolean(day),
+    staleTime: 10_000,
+  });
+
+const invalidateDayTasks = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day-tasks'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', 'day'] });
+};
+
+export const useCalendarTaskMarkers = (year: number, month: number) =>
+  useQuery<Record<string, number>>({
+    queryKey: ['admin', 'calendar', 'day-tasks', 'markers', year, month],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/calendar/day-tasks/markers', {
+        params: { year, month },
+      });
+      return data as Record<string, number>;
+    },
+    staleTime: 10_000,
+  });
+
+export const useCreateCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CalendarTaskPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/calendar/day-tasks', payload);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useUpdateCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: CalendarTaskPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/calendar/day-tasks/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useSetCalendarTaskStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const { data } = await apiClient.patch(`/api/v2/admin/calendar/day-tasks/${id}/status`, { status });
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
+
+export const useDeleteCalendarTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.delete(`/api/v2/admin/calendar/day-tasks/${id}`);
+      return data;
+    },
+    onSuccess: () => invalidateDayTasks(queryClient),
+  });
+};
 
 export const useHolidays = (year?: number) =>
   useQuery<HolidayRecord[]>({
@@ -450,8 +1129,21 @@ export const useHolidays = (year?: number) =>
 export const useCreateHoliday = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { date: string; name: string }) => {
+    mutationFn: async (payload: HolidayPayload) => {
       const { data } = await apiClient.post('/api/v2/admin/holidays', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+    },
+  });
+};
+
+export const useUpdateHoliday = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: HolidayPayload }) => {
+      const { data } = await apiClient.put(`/api/v2/admin/holidays/${id}`, payload);
       return data;
     },
     onSuccess: () => {

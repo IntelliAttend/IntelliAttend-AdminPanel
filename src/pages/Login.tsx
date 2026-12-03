@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { sendPasswordResetEmail, signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '../store/authStore';
 import type { UserRoleValue } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
-import { API_BASE_URL } from '../config/apiClient';
 import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
 // error text (e.g. "Firebase: Error (auth/invalid-credential)") is never shown.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 const toFriendlyLoginError = (err: unknown): string => {
   const code = (err as { code?: string })?.code || '';
   switch (code) {
@@ -216,7 +217,7 @@ const Login: React.FC = () => {
       }
 
       // Step 5c: Contextual persona overrides the legacy users.role for the
-      // Hostel/Store axes. Do this before redirecting so ProtectedRoute never
+      // Hostel/Kitchen axes. Do this before redirecting so ProtectedRoute never
       // sees a stale faculty axis and bounces the user to /403.
       let effectiveRole = backendRole;
       let effectiveAxis = mapRoleToAxis(backendRole);
@@ -245,8 +246,6 @@ const Login: React.FC = () => {
         if (import.meta.env.DEV) console.warn('[auth] contextual access lookup failed', error)
       }
 
-      // Authorize on the effective persona (DB-backed) with the legacy role as
-      // fallback. Kitchen/hostel personas are first-class users, not "unknown".
       if (!KNOWN_ROLES.has(effectiveRole) && !KNOWN_ROLES.has(backendRole)) {
         await auth.signOut();
         logout();
@@ -254,9 +253,8 @@ const Login: React.FC = () => {
         return;
       }
 
-      // Redirect based on the effective role/axis. Kitchen personas land on
-      // the Kitchen Dashboard; other personas keep their existing dashboards.
-      if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
+      if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
+      else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
       else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen');
       else if (effectiveRole === 'faculty') navigate('/dashboard/faculty');
       else if (effectiveRole === 'student') navigate('/dashboard/student');

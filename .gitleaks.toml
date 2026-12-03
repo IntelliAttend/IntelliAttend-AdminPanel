@@ -9,7 +9,12 @@
 # This allowlist matches ONLY the `AIza…` value pattern. A Firebase SERVICE
 # ACCOUNT key (a JSON blob with a `private_key` PEM block) is a real secret
 # and is still reported.
-[[allowlists]]
+#
+# NOTE: singular [allowlist] — pinned gitleaks v8.18.4 silently ignores
+# plural [[allowlists]] blocks (found the hard way in IntelliAttend-Server).
+
+[allowlist]
 description = "Firebase web API keys (AIza...) — public by design; service-account keys are still reported"
 regexes = ['''AIza[0-9A-Za-z_\-]{35}''']
 regexTarget = "secret"
+paths = ['''(^|/)\.gitleaks\.toml$''']

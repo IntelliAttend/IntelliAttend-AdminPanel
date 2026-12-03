@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { type User } from 'firebase/auth'
+import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
 export type UserRoleValue =
@@ -11,6 +11,7 @@ export type UserRoleValue =
   | 'principal'
   | 'watchman'
   | 'infrastructure_admin'
+  | 'institution_admin'
   | 'board'
   | 'warden'
   | 'hostel_admin'
@@ -153,31 +154,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 }))
 
-export function mapRoleToAxis(role: string | null): string {
-  if (!role) return 'unknown'
-  switch (role) {
-    case 'student':             return 'student'
-    case 'faculty':             return 'faculty'
-    case 'admin':               return 'academic'
-    case 'super_admin':         return 'infra'
-    case 'hod':                 return 'hod'
-    case 'principal':           return 'oversight'
-    case 'higher_auth':         return 'higher_auth'
-    case 'watchman':            return 'operational'
-    case 'infrastructure_admin': return 'infra'
-    case 'board':               return 'board'
-    case 'warden':              return 'hostel'
-    case 'hostel_admin':        return 'hostel'
-    case 'kitchen_manager':     return 'kitchen'
-    case 'store_keeper':        return 'kitchen'
-    case 'accountant':          return 'kitchen'
-    case 'viewer':              return 'kitchen'
-    case 'registrar':
-    case 'accounts':
-    case 'exam_cell':           return 'academic'
-    default:                    return 'unknown'
-  }
-}
+export { mapRoleToAxis, resolveAxis } from '@shared/lib/axis'
 
 /**
  * Contextual personas from /access/me override the legacy `users.role` axis.

@@ -9,6 +9,8 @@ import {
   Calendar, Plus, X, Trash2
 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import AttachmentField from '@shared/components/AttachmentField'
+import { useUploadArtifacts } from '@shared/hooks/useArtifacts'
 import { DayPicker } from 'react-day-picker'
 import type { DateRange } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
@@ -38,6 +40,7 @@ const FacultyLeave = () => {
   const { data: leaveData, isLoading } = useMyLeaves()
   const applyLeave = useApplyLeave()
   const cancelLeave = useCancelLeave()
+  const uploadArtifacts = useUploadArtifacts()
   const { faculty: facultyList = [] } = useFaculty()
 
   const requests: LeaveRequestItem[] = leaveData?.requests || []
@@ -60,6 +63,7 @@ const FacultyLeave = () => {
   })
   const [reason, setReason] = useState('')
   const [substituteId, setSubstituteId] = useState('')
+  const [attachments, setAttachments] = useState<File[]>([])
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
     from: new Date(),
     to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -81,7 +85,7 @@ const FacultyLeave = () => {
     return isValid(parsed) ? format(parsed, 'MMM d, yyyy') : d
   }
 
-  const handleApply = () => {
+  const handleApply = async () => {
     if (!leaveType) {
       setSnack({ msg: 'Please select a leave type.', severity: 'error' })
       return
@@ -90,26 +94,39 @@ const FacultyLeave = () => {
       setSnack({ msg: 'Please select leave dates.', severity: 'error' })
       return
     }
-    applyLeave.mutate(
-      {
-        leave_type: leaveType,
-        from_date: toISODate(dateRange.from),
-        to_date: toISODate(dateRange.to ?? dateRange.from),
-        reason: reason.trim() || 'Personal reasons',
-        substitute_faculty_id: substituteId || undefined,
-      },
-      {
-        onSuccess: () => {
-          setApplyOpen(false)
-          setReason('')
-          setSubstituteId('')
-          setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+    try {
+      const attachment_ids = attachments.length
+        ? await uploadArtifacts.mutateAsync({
+            files: attachments,
+            kind: 'leave_request',
+            entity_type: 'leave_request',
+          })
+        : []
+      applyLeave.mutate(
+        {
+          leave_type: leaveType,
+          from_date: toISODate(dateRange.from),
+          to_date: toISODate(dateRange.to ?? dateRange.from),
+          reason: reason.trim() || 'Personal reasons',
+          substitute_faculty_id: substituteId || undefined,
+          attachment_ids,
         },
-        onError: (err: any) => {
-          setSnack({ msg: err?.response?.data?.detail || 'Failed to submit application', severity: 'error' })
-        },
-      }
-    )
+        {
+          onSuccess: () => {
+            setApplyOpen(false)
+            setReason('')
+            setSubstituteId('')
+            setAttachments([])
+            setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+          },
+          onError: (err: any) => {
+            setSnack({ msg: err?.response?.data?.detail || 'Failed to submit application', severity: 'error' })
+          },
+        }
+      )
+    } catch (err: any) {
+      setSnack({ msg: err?.message || 'Failed to upload attachments', severity: 'error' })
+    }
   }
 
   const handleCancelLeave = (id: string) => {
@@ -492,6 +509,13 @@ const FacultyLeave = () => {
               slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
             />
           </Box>
+
+          <AttachmentField
+            files={attachments}
+            onFilesChange={setAttachments}
+            label="Supporting documents (optional)"
+            disabled={applyLeave.isPending || uploadArtifacts.isPending}
+          />
         </DialogContent>
 
         <DialogActions sx={{ p: 2, pt: 0 }}>
@@ -500,7 +524,7 @@ const FacultyLeave = () => {
           </Button>
           <Button
             variant="contained"
-            disabled={applyLeave.isPending}
+            disabled={applyLeave.isPending || uploadArtifacts.isPending}
             startIcon={applyLeave.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
             onClick={handleApply}
             sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}

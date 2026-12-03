@@ -77,6 +77,7 @@ export const useApplyStudentLeave = () => {
       from_date: string
       to_date: string
       reason: string
+      attachment_ids?: string[]
     }) => {
       const { data } = await apiClient.post('/api/v1/student/leaves', payload)
       return data
