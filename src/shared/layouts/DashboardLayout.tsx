@@ -25,7 +25,7 @@ import {
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
 import { capabilityAllowed, useCapabilities } from '@hooks/useCapabilities'
-import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useEffectiveAxis, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
+import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useEffectiveAxis, useMeContext, useMyOrgUnits, type NavigationItem } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
 import { auth } from '@shared/lib/firebase'
@@ -94,6 +94,46 @@ interface SidebarRoute {
   requiredPermissions?: string[]
   /** Module that must be bought (platform toggle) — hides when not bought */
   module?: string
+}
+
+// Icon map: maps backend icon names to lucide-react components.
+const ICON_MAP: Record<string, React.ReactNode> = {
+  'layout-dashboard': <LayoutDashboard size={20} />,
+  'key-round': <KeyRound size={20} />,
+  'database': <Database size={20} />,
+  'sparkles': <Sparkles size={20} />,
+  'building-2': <Building2 size={20} />,
+  'layers': <Layers size={20} />,
+  'fingerprint': <Fingerprint size={20} />,
+  'monitor': <Monitor size={20} />,
+  'upload': <Upload size={20} />,
+  'bell': <Bell size={20} />,
+  'calendar': <Calendar size={20} />,
+  'calendar-days': <CalendarDays size={20} />,
+  'calendar-clock': <CalendarClock size={20} />,
+  'clock': <Clock size={20} />,
+  'file-up': <FileUp size={20} />,
+  'book-open': <BookOpen size={20} />,
+  'users': <Users size={20} />,
+  'user-square-2': <UserSquare2 size={20} />,
+  'wallet': <Wallet size={20} />,
+  'table-2': <Table2 size={20} />,
+  'clipboard-check': <ClipboardCheck size={20} />,
+  'file-badge': <FileBadge size={20} />,
+  'user-x': <UserX size={20} />,
+  'graduation-cap': <GraduationCap size={20} />,
+  'award': <Award size={20} />,
+  'shield-alert': <ShieldAlert size={20} />,
+  'message-square': <MessageSquare size={20} />,
+  'bus': <Bus size={20} />,
+  'git-branch': <GitBranch size={20} />,
+  'file-text': <FileText size={20} />,
+  'file-plus-2': <FilePlus2 size={20} />,
+  'history': <History size={20} />,
+  'bar-chart-3': <BarChart3 size={20} />,
+  'file-spreadsheet': <FileSpreadsheet size={20} />,
+  'clipboard-list': <ClipboardList size={20} />,
+  'help-circle': <HelpCircle size={20} />,
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
@@ -276,7 +316,22 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     return () => window.removeEventListener('ia_scope_changed', sync)
   }, [])
   const activeModules = new Set(meContext?.modules ?? [])
-  const accessibleRoutes = masterSidebarConfig.filter((r) => {
+
+  // Build sidebar items from backend navigation (data-driven).
+  // Falls back to masterSidebarConfig if backend doesn't provide navigation.
+  const backendNav = meContext?.navigation
+  const navSource: SidebarRoute[] = backendNav && backendNav.length > 0
+    ? backendNav.map((n) => ({
+        text: n.label,
+        icon: ICON_MAP[n.icon] ?? <LayoutDashboard size={20} />,
+        path: n.route.startsWith('/dashboard') ? n.route : `/dashboard/${n.route.replace(/^\//, '')}`,
+        allowedAxes: n.axes,
+        module: n.module ?? undefined,
+        requiredPermissions: n.perms.length > 0 ? n.perms : undefined,
+      }))
+    : masterSidebarConfig
+
+  const accessibleRoutes = navSource.filter((r) => {
     // Super admin has full control over every module, but only within their current axis.
     if (!r.allowedAxes.includes(currentAxis)) return false
     // Super admin bypasses module/feature/capability/permission checks.
@@ -294,7 +349,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     // A module the tenant did not buy must not appear in the navigation.
     // When the context endpoint is unavailable, keep the previous behaviour
     // rather than hiding the whole product.
-    const requiredModule = moduleForPath(r.path)
+    // Use the module from the navigation data (backend-driven), not hardcoded MODULE_PATHS.
+    const requiredModule = r.module ?? moduleForPath(r.path)
     if (requiredModule && activeModules.size > 0 && !activeModules.has(requiredModule)) return false
     if (!pathFeatureAllowed(r.path, meContext?.surfaces)) return false
     if (!pathFeatureFlagAllowed(r.path, meContext?.feature_flags)) return false
@@ -310,7 +366,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // The sidebar hides a link without permissions; the outlet must refuse the
   // same page when someone navigates by URL.
   const routePermissions = useMemo(() => {
-    const matches = masterSidebarConfig.filter(
+    const matches = navSource.filter(
       (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
     )
     matches.sort((a, b) => b.path.length - a.path.length)
@@ -793,7 +849,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
             <Box>
-                {children ?? (role === 'super_admin' ? <Outlet /> : (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed ? <Outlet /> : (
+                {children ?? (role === 'super_admin' ? <Outlet /> : (pathModuleAllowed(location.pathname, meContext?.modules, meContext?.navigation) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">

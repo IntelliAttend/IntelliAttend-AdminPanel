@@ -20,7 +20,19 @@ import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import Admissions from '@features/admissions/pages/Admissions'
+import AdmissionsHome from '@features/admissions/pages/AdmissionsHome'
+import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
+import EnquiryListPage from '@features/admissions/pages/EnquiryListPage'
+import ApplicationSalePage from '@features/admissions/pages/ApplicationSalePage'
+import EnquiryReminderPage from '@features/admissions/pages/EnquiryReminderPage'
+import EnquiryCommunicationPage from '@features/admissions/pages/EnquiryCommunicationPage'
+import EnquiryReportPage from '@features/admissions/pages/EnquiryReportPage'
+import SectionAllotmentPage from '@features/admissions/pages/SectionAllotmentPage'
+import RollNumberAllotmentPage from '@features/admissions/pages/RollNumberAllotmentPage'
+import StudentSearchPage from '@features/admissions/pages/StudentSearchPage'
+import PromotionPage from '@features/admissions/pages/PromotionPage'
+import WithdrawalPage from '@features/admissions/pages/WithdrawalPage'
 import Structure from '@features/structure/pages/Structure'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
@@ -465,9 +477,21 @@ function App() {
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Access />} />
                 <Route path="structure"             element={<Structure />} />
-                <Route path="admissions"            element={<Admissions />} />
+                <Route path="admissions"            element={<AdmissionsHome />} />
+                <Route path="admissions/list"       element={<Admissions />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
                 <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />
+                <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
+                <Route path="admissions/enquiry"    element={<EnquiryListPage />} />
+                <Route path="admissions/application-sale" element={<ApplicationSalePage />} />
+                <Route path="admissions/reminders"  element={<EnquiryReminderPage />} />
+                <Route path="admissions/communication" element={<EnquiryCommunicationPage />} />
+                <Route path="admissions/reports"    element={<EnquiryReportPage />} />
+                <Route path="admissions/allotment"  element={<SectionAllotmentPage />} />
+                <Route path="admissions/roll-numbers" element={<RollNumberAllotmentPage />} />
+                <Route path="admissions/search"     element={<StudentSearchPage />} />
+                <Route path="admissions/promotion" element={<PromotionPage />} />
+                <Route path="admissions/withdrawal" element={<WithdrawalPage />} />
                 <Route path="workflow"              element={<WorkflowInbox />} />
                 <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />

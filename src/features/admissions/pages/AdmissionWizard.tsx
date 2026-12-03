@@ -31,6 +31,8 @@ import {
   Typography,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
+import { DatePicker } from '@mui/x-date-pickers/DatePicker'
+import dayjs from 'dayjs'
 import {
   ArrowLeft,
   ArrowRight,
@@ -40,6 +42,8 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useSections } from '@hooks/useApi'
+import { useCampuses } from '../../structure/api/useStructure'
 import { Reveal } from '@shared/components/Reveal'
 import {
   useAdmission,
@@ -54,14 +58,15 @@ interface WizardForm {
   student_name: string
   surname: string
   full_name: string
-  house_name: string
   dob: string
   gender: string
   blood_group: string
   guardian_name: string
   guardian_relation: string
+  phone_country_code: string
   guardian_phone: string
   guardian_email: string
+  country: string
   guardian_occupation: string
   address: string
   city: string
@@ -92,14 +97,15 @@ const EMPTY_FORM: WizardForm = {
   student_name: '',
   surname: '',
   full_name: '',
-  house_name: '',
   dob: '',
   gender: '',
   blood_group: '',
   guardian_name: '',
   guardian_relation: '',
+  phone_country_code: '+91',
   guardian_phone: '',
   guardian_email: '',
+  country: 'India',
   guardian_occupation: '',
   address: '',
   city: '',
@@ -125,6 +131,65 @@ const EMPTY_FORM: WizardForm = {
   enquiry_fee: '',
   remarks: '',
 }
+
+const COUNTRIES = ['India', 'USA', 'UK', 'Canada', 'Australia', 'Other']
+
+const INDIAN_STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+  'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+  'Uttarakhand', 'West Bengal', 'Delhi', 'Chandigarh', 'Puducherry', 'Jammu & Kashmir',
+  'Ladakh',
+]
+
+const STATE_CITIES: Record<string, string[]> = {
+  'Telangana': ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar', 'Khammam', 'Ramagundam', 'Mahbubnagar', 'Nalgonda', 'Adilabad', 'Suryapet'],
+  'Andhra Pradesh': ['Visakhapatnam', 'Vijayawada', 'Guntur', 'Nellore', 'Kurnool', 'Rajahmundry', 'Tirupati', 'Kakinada', 'Kadapa', 'Anantapur'],
+  'Karnataka': ['Bengaluru', 'Mysuru', 'Hubli', 'Mangaluru', 'Belagavi', 'Davanagere', 'Ballari', 'Vijayapura', 'Shivamogga', 'Tumakuru'],
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tirunelveli', 'Tiruppur', 'Vellore', 'Erode', 'Thoothukudi'],
+  'Maharashtra': ['Mumbai', 'Pune', 'Nagpur', 'Thane', 'Nashik', 'Aurangabad', 'Solapur', 'Amravati', 'Kolhapur', 'Navi Mumbai'],
+  'Delhi': ['New Delhi', 'Delhi'],
+  'West Bengal': ['Kolkata', 'Howrah', 'Durgapur', 'Asansol', 'Siliguri', 'Bardhaman', 'Malda', 'Baharampur', 'Habra', 'Kharagpur'],
+  'Uttar Pradesh': ['Lucknow', 'Kanpur', 'Ghaziabad', 'Agra', 'Varanasi', 'Meerut', 'Prayagraj', 'Bareilly', 'Aligarh', 'Moradabad'],
+  'Gujarat': ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar', 'Jamnagar', 'Junagadh', 'Gandhinagar', 'Anand', 'Navsari'],
+  'Rajasthan': ['Jaipur', 'Jodhpur', 'Kota', 'Bikaner', 'Ajmer', 'Udaipur', 'Bhilwara', 'Alwar', 'Bharatpur', 'Sikar'],
+  'Punjab': ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Bathinda', 'Mohali', 'Pathankot', 'Hoshiarpur', 'Batala', 'Moga'],
+  'Haryana': ['Faridabad', 'Gurugram', 'Panipat', 'Ambala', 'Yamunanagar', 'Rohtak', 'Hisar', 'Karnal', 'Sonipat', 'Panchkula'],
+  'Madhya Pradesh': ['Indore', 'Bhopal', 'Jabalpur', 'Gwalior', 'Ujjain', 'Sagar', 'Dewas', 'Satna', 'Ratlam', 'Rewa'],
+  'Bihar': ['Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Purnia', 'Darbhanga', 'Bihar Sharif', 'Arrah', 'Begusarai', 'Katihar'],
+  'Odisha': ['Bhubaneswar', 'Cuttack', 'Rourkela', 'Berhampur', 'Sambalpur', 'Puri', 'Balasore', 'Bhadrak', 'Baripada', 'Jharsuguda'],
+  'Kerala': ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Kollam', 'Thrissur', 'Palakkad', 'Alappuzha', 'Malappuram', 'Kannur', 'Kottayam'],
+  'Assam': ['Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat', 'Nagaon', 'Tinsukia', 'Tezpur', 'Bongaigaon', 'Dhubri', 'Diphu'],
+  'Jharkhand': ['Ranchi', 'Jamshedpur', 'Dhanbad', 'Bokaro', 'Deoghar', 'Phusro', 'Hazaribagh', 'Giridih', 'Ramgarh', 'Medininagar'],
+  'Chhattisgarh': ['Raipur', 'Bhilai', 'Bilaspur', 'Korba', 'Durg', 'Rajnandgaon', 'Jagdalpur', 'Raigarh', 'Ambikapur', 'Mahasamund'],
+  'Uttarakhand': ['Dehradun', 'Haridwar', 'Roorkee', 'Haldwani', 'Rudrapur', 'Kashipur', 'Rishikesh', 'Kotdwar', 'Ramnagar', 'Pithoragarh'],
+  'Himachal Pradesh': ['Shimla', 'Mandi', 'Solan', 'Dharamshala', 'Baddi', 'Nahan', 'Paonta Sahib', 'Sundarnagar', 'Chamba', 'Una'],
+  'Goa': ['Panaji', 'Margao', 'Vasco da Gama', 'Mapusa', 'Ponda', 'Bicholim', 'Curchorem', 'Sanquelim', 'Cuncolim', 'Quepem'],
+  'Chandigarh': ['Chandigarh'],
+  'Puducherry': ['Puducherry', 'Karaikal', 'Mahe', 'Yanam'],
+  'Jammu & Kashmir': ['Srinagar', 'Jammu', 'Anantnag', 'Baramulla', 'Udhampur', 'Kathua', 'Sopore', 'Pulwama', 'Kupwara', 'Rajouri'],
+  'Ladakh': ['Leh', 'Kargil'],
+  'Sikkim': ['Gangtok', 'Namchi', 'Gyalshing', 'Mangan'],
+  'Manipur': ['Imphal', 'Thoubal', 'Kakching', 'Ukhrul', 'Churachandpur', 'Bishnupur', 'Senapati', 'Tamenglong', 'Chandel', 'Jiribam'],
+  'Meghalaya': ['Shillong', 'Tura', 'Nongstoin', 'Jowai', 'Baghmara', 'Williamnagar', 'Nongpoh', 'Mairang', 'Resubelpara', 'Khliehriat'],
+  'Mizoram': ['Aizawl', 'Lunglei', 'Saiha', 'Champhai', 'Kolasib', 'Serchhip', 'Mamit', 'Lawngtlai', 'Saitual', 'Khawzawl'],
+  'Nagaland': ['Kohima', 'Dimapur', 'Mokokchung', 'Tuensang', 'Wokha', 'Zunheboto', 'Mon', 'Phek', 'Kiphire', 'Longleng'],
+  'Tripura': ['Agartala', 'Udaipur', 'Dharmanagar', 'Pratapgarh', 'Kailasahar', 'Belonia', 'Khowai', 'Ambassa', 'Teliamura', 'Sabroom'],
+  'Arunachal Pradesh': ['Itanagar', 'Naharlagun', 'Pasighat', 'Tawang', 'Ziro', 'Bomdila', 'Tezu', 'Roing', 'Changlang', 'Namsai'],
+}
+
+const RELATIONS = ['Father', 'Mother', 'Guardian', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Grandfather', 'Grandmother', 'Other']
+
+const PHONE_CODES = [
+  { code: '+91', country: 'India' },
+  { code: '+1', country: 'USA/Canada' },
+  { code: '+44', country: 'UK' },
+  { code: '+61', country: 'Australia' },
+  { code: '+971', country: 'UAE' },
+  { code: '+65', country: 'Singapore' },
+  { code: '+60', country: 'Malaysia' },
+]
 
 const STEPS: { key: StepKey; label: string; description: string; optional?: boolean }[] = [
   { key: 'student', label: 'Student', description: 'Identity and basic details' },
@@ -187,12 +252,11 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     student_name: form.student_name.trim(),
     surname: trim(form.surname),
     full_name: trim(form.full_name),
-    house_name: trim(form.house_name),
     dob: trim(form.dob),
     gender: trim(form.gender),
     guardian_name: trim(form.guardian_name),
     guardian_relation: trim(form.guardian_relation),
-    guardian_phone: trim(form.guardian_phone),
+    guardian_phone: trim(form.phone_country_code + ' ' + form.guardian_phone) === trim(form.phone_country_code) ? null : trim(form.phone_country_code + ' ' + form.guardian_phone),
     guardian_email: trim(form.guardian_email),
     guardian_occupation: trim(form.guardian_occupation),
     address: trim(form.address),
@@ -202,7 +266,7 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     programme_id: trim(form.programme_id),
     campus_id: trim(form.campus_id),
     section_id: trim(form.section_id),
-    batch_year: int(form.batch_year),
+    batch_year: new Date().getFullYear(),
     admission_type: trim(form.admission_type),
     previous_school: trim(form.previous_school),
     previous_class: trim(form.previous_class),
@@ -230,7 +294,6 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     student_name: str('student_name'),
     surname: str('surname'),
     full_name: str('full_name'),
-    house_name: str('house_name'),
     dob: str('dob'),
     gender: str('gender'),
     blood_group: str('blood_group'),
@@ -238,6 +301,8 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     guardian_relation: str('guardian_relation'),
     guardian_phone: str('guardian_phone'),
     guardian_email: str('guardian_email'),
+    phone_country_code: '+91',
+    country: 'India',
     guardian_occupation: str('guardian_occupation'),
     address: str('address'),
     city: str('city'),
@@ -297,8 +362,30 @@ export default function AdmissionWizard() {
   const { data: existing, isLoading: existingLoading } = useAdmission(admissionId)
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
+  const { data: sections = [] } = useSections()
+  const { data: campuses = [] } = useCampuses()
 
   const [form, setForm] = useState<WizardForm>(EMPTY_FORM)
+
+  // Derive unique programs from sections
+  const programs = useMemo(() => {
+    const seen = new Set<string>()
+    const result: { id: string; name: string }[] = []
+    for (const sec of sections) {
+      const pid = (sec as any).program_id
+      if (pid && !seen.has(pid)) {
+        seen.add(pid)
+        result.push({ id: pid, name: pid })
+      }
+    }
+    return result
+  }, [sections])
+
+  // Filter sections by selected program
+  const filteredSections = useMemo(() => {
+    if (!form.programme_id) return sections
+    return sections.filter((sec: any) => sec.program_id === form.programme_id)
+  }, [sections, form.programme_id])
   const [activeStep, setActiveStep] = useState(0)
   const [serverId, setServerId] = useState<string | undefined>(admissionId)
   const [savedAt, setSavedAt] = useState<string | null>(null)
@@ -477,11 +564,15 @@ export default function AdmissionWizard() {
             </Typography>
           </Box>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            <Chip
+            <Button
+              variant="contained"
               size="small"
-              variant="outlined"
-              label={savedAt ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}` : 'Not saved yet'}
-            />
+              onClick={handleSaveDraft}
+              disabled={createAdmission.isPending || updateAdmission.isPending}
+              sx={{ minWidth: 0, px: 1.5 }}
+            >
+              <Save size={16} />
+            </Button>
           </Stack>
         </Stack>
       </Reveal>
@@ -524,8 +615,14 @@ export default function AdmissionWizard() {
               <F sm={6}><TextField label="Student name" value={form.student_name} onChange={(e) => setField('student_name', e.target.value)} fullWidth required error={Boolean(errors.student_name)} helperText={errors.student_name || 'Legal/full name as per records'} /></F>
               <F sm={3}><TextField label="Surname" value={form.surname} onChange={(e) => setField('surname', e.target.value)} fullWidth helperText="Family/surname" /></F>
               <F sm={3}><TextField label="Full name (as per records)" value={form.full_name} onChange={(e) => setField('full_name', e.target.value)} fullWidth helperText="Complete name" /></F>
-              <F sm={3}><TextField label="House name" value={form.house_name} onChange={(e) => setField('house_name', e.target.value)} fullWidth helperText="Residential house" /></F>
-              <F sm={3}><TextField label="Date of birth" type="date" value={form.dob} onChange={(e) => setField('dob', e.target.value)} fullWidth InputLabelProps={{ shrink: true }} /></F>
+              <F sm={3}>
+                <DatePicker
+                  label="Date of birth"
+                  value={form.dob ? dayjs(form.dob) : null}
+                  onChange={(v) => setField('dob', v ? v.format('YYYY-MM-DD') : '')}
+                  slotProps={{ textField: { fullWidth: true, size: 'small' } }}
+                />
+              </F>
               <F sm={3}>
                 <FormControl fullWidth>
                   <InputLabel>Gender</InputLabel>
@@ -543,14 +640,62 @@ export default function AdmissionWizard() {
 
           {STEPS[activeStep].key === 'guardian' && (
             <FieldRow>
-              <F><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth /></F>
-              <F sm={3}><TextField label="Relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth placeholder="Father / Mother / ..." /></F>
+              <F sm={6}><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth /></F>
+              <F sm={3}>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Relation</InputLabel>
+                  <Select label="Relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)}>
+                    <MenuItem value="">Select relation</MenuItem>
+                    {RELATIONS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
               <F sm={3}><TextField label="Occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth /></F>
-              <F sm={3}><TextField label="Phone" value={form.guardian_phone} onChange={(e) => setField('guardian_phone', e.target.value)} fullWidth error={Boolean(errors.guardian_phone)} helperText={errors.guardian_phone} /></F>
+              <F sm={2}>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Code</InputLabel>
+                  <Select label="Code" value={form.phone_country_code} onChange={(e) => setField('phone_country_code', e.target.value)}>
+                    {PHONE_CODES.map((pc) => <MenuItem key={pc.code} value={pc.code}>{pc.code} {pc.country}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={4}><TextField label="Phone" value={form.guardian_phone} onChange={(e) => setField('guardian_phone', e.target.value)} fullWidth error={Boolean(errors.guardian_phone)} helperText={errors.guardian_phone} /></F>
               <F sm={3}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} /></F>
+              <F sm={3}>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Country</InputLabel>
+                  <Select label="Country" value={form.country} onChange={(e) => setField('country', e.target.value)}>
+                    {COUNTRIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
               <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={2} /></F>
-              <F sm={4}><TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)} fullWidth /></F>
+              <F sm={4}>
+                {form.country === 'India' ? (
+                  <FormControl fullWidth size="small">
+                    <InputLabel>State</InputLabel>
+                    <Select label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)}>
+                      <MenuItem value="">Select state</MenuItem>
+                      {INDIAN_STATES.map((st) => <MenuItem key={st} value={st}>{st}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                ) : (
+                  <TextField label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)} fullWidth />
+                )}
+              </F>
+              <F sm={4}>
+                {form.country === 'India' && form.state_name && STATE_CITIES[form.state_name] ? (
+                  <FormControl fullWidth size="small">
+                    <InputLabel>City</InputLabel>
+                    <Select label="City" value={form.city} onChange={(e) => setField('city', e.target.value)}>
+                      <MenuItem value="">Select city</MenuItem>
+                      {STATE_CITIES[form.state_name].map((ct) => <MenuItem key={ct} value={ct}>{ct}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                ) : (
+                  <TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth />
+                )}
+              </F>
               <F sm={4}><TextField label="Pincode" value={form.pincode} onChange={(e) => setField('pincode', e.target.value)} fullWidth error={Boolean(errors.pincode)} helperText={errors.pincode} /></F>
             </FieldRow>
           )}
@@ -560,11 +705,46 @@ export default function AdmissionWizard() {
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Admission placement</Typography>
                 <FieldRow>
-                  <F sm={3}><TextField label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)} fullWidth placeholder="Regular / Lateral / ..." /></F>
-                  <F sm={3}><TextField label="Campus ID" value={form.campus_id} onChange={(e) => setField('campus_id', e.target.value)} fullWidth helperText="Use campus identifier if known" /></F>
-                  <F sm={3}><TextField label="Programme ID" value={form.programme_id} onChange={(e) => setField('programme_id', e.target.value)} fullWidth /></F>
-                  <F sm={3}><TextField label="Section ID" value={form.section_id} onChange={(e) => setField('section_id', e.target.value)} fullWidth /></F>
-                  <F sm={3}><TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setField('batch_year', e.target.value)} fullWidth /></F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Admission type</InputLabel>
+                      <Select label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)}>
+                        <MenuItem value="">Select type</MenuItem>
+                        <MenuItem value="Regular">Regular</MenuItem>
+                        <MenuItem value="Lateral">Lateral</MenuItem>
+                        <MenuItem value="Transfer">Transfer</MenuItem>
+                        <MenuItem value="Management">Management</MenuItem>
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Campus</InputLabel>
+                      <Select label="Campus" value={form.campus_id} onChange={(e) => setField('campus_id', e.target.value)}>
+                        <MenuItem value="">Select campus</MenuItem>
+                        {campuses.map((c: any) => <MenuItem key={c.id} value={c.id}>{c.name ?? c.code ?? c.id}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Programme</InputLabel>
+                      <Select label="Programme" value={form.programme_id} onChange={(e) => setField('programme_id', e.target.value)}>
+                        <MenuItem value="">Select programme</MenuItem>
+                        {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Section</InputLabel>
+                      <Select label="Section" value={form.section_id} onChange={(e) => setField('section_id', e.target.value)}>
+                        <MenuItem value="">Select section</MenuItem>
+                        {filteredSections.map((sec: any) => <MenuItem key={sec.id} value={sec.id}>{sec.name ?? sec.id}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}><TextField label="Batch year" value={new Date().getFullYear().toString()} fullWidth disabled helperText="Current academic year (auto)" /></F>
                 </FieldRow>
               </Box>
               <Divider />
@@ -586,9 +766,18 @@ export default function AdmissionWizard() {
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Medical</Typography>
                 <FieldRow>
-                  <F sm={4}><TextField label="Allergies" value={form.allergies} onChange={(e) => setField('allergies', e.target.value)} fullWidth /></F>
-                  <F sm={4}><TextField label="Chronic conditions" value={form.chronic_conditions} onChange={(e) => setField('chronic_conditions', e.target.value)} fullWidth /></F>
-                  <F sm={4}><TextField label="Medication" value={form.medication} onChange={(e) => setField('medication', e.target.value)} fullWidth /></F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Blood group</InputLabel>
+                      <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
+                        <MenuItem value="">Unknown</MenuItem>
+                        {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => <MenuItem key={bg} value={bg}>{bg}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}><TextField label="Allergies" value={form.allergies} onChange={(e) => setField('allergies', e.target.value)} fullWidth /></F>
+                  <F sm={3}><TextField label="Chronic conditions" value={form.chronic_conditions} onChange={(e) => setField('chronic_conditions', e.target.value)} fullWidth /></F>
+                  <F sm={3}><TextField label="Medication" value={form.medication} onChange={(e) => setField('medication', e.target.value)} fullWidth /></F>
                   <F sm={12}><TextField label="Medical notes" value={form.medical_notes} onChange={(e) => setField('medical_notes', e.target.value)} fullWidth multiline minRows={2} /></F>
                 </FieldRow>
               </Box>
@@ -653,8 +842,8 @@ export default function AdmissionWizard() {
             }}
           >
             <Stack direction="row" spacing={1} flexWrap="wrap">
-              <Button variant="outlined" startIcon={<Save size={16} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending}>
-                Save draft
+              <Button variant="outlined" onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending} sx={{ minWidth: 0, px: 1.5 }}>
+                <Save size={16} />
               </Button>
               {STEPS[activeStep].optional && activeStep < STEPS.length - 1 && (
                 <Button variant="text" startIcon={<SkipForward size={16} />} onClick={handleNext}>
@@ -667,7 +856,7 @@ export default function AdmissionWizard() {
                 Back
               </Button>
               {activeStep < STEPS.length - 1 ? (
-                <Button variant="contained" onClick={handleNext} endIcon={<ArrowRight size={16} />}>
+                <Button variant="contained" onClick={handleNext} endIcon={<ArrowRight size={16} />} disabled={activeStep === 0 && !form.student_name.trim()}>
                   Next
                 </Button>
               ) : (

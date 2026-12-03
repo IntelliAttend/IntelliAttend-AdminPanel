@@ -55,7 +55,7 @@ import {
 } from '../hooks/useAdmissions'
 import { useFeeStructures } from '../../fees/hooks/useFees'
 
-const STATE_LABELS: Record<string, string> = {
+export const STATE_LABELS: Record<string, string> = {
   draft: 'Draft',
   registered: 'Registered',
   fee_selected: 'Fee agreed',
@@ -65,7 +65,7 @@ const STATE_LABELS: Record<string, string> = {
   cancelled: 'Cancelled',
 }
 
-const STATE_COLORS: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
+export const STATE_COLORS: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
   draft: 'default',
   registered: 'info',
   fee_selected: 'warning',

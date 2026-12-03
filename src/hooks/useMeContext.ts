@@ -62,6 +62,16 @@ export interface Surface {
   functions: SurfaceFunction[]
 }
 
+export interface NavigationItem {
+  group: string;
+  label: string;
+  route: string;
+  icon: string;
+  module: string | null;
+  axes: string[];
+  perms: string[];
+}
+
 export interface MeContext {
   tenant_id: string | null
   institution: InstitutionIdentity | null
@@ -78,6 +88,7 @@ export interface MeContext {
   permissions: string[]
   template: string
   dashboards: DashboardDeclaration[]
+  navigation?: NavigationItem[]
   /** Role the super admin defined for this person (key, label, axis, scope). */
   role_definition: {
     role_key: string
@@ -261,8 +272,16 @@ export function pathCapabilityAllowed(path: string, denied: string[] | undefined
  * list means the context endpoint has not loaded yet — fail open so the app
  * stays usable, matching the sidebar's behaviour.
  */
-export function pathModuleAllowed(path: string, modules: string[] | undefined): boolean {
+export function pathModuleAllowed(path: string, modules: string[] | undefined, navigation?: NavigationItem[] | undefined): boolean {
   if (!modules || modules.length === 0) return true
+  // Use navigation data from backend if available (data-driven).
+  if (navigation && navigation.length > 0) {
+    const navItem = navigation.find((n) => n.route === path || path.startsWith(n.route + '/'))
+    if (navItem) {
+      return navItem.module === null || modules.includes(navItem.module)
+    }
+  }
+  // Fall back to hardcoded MODULE_PATHS
   const required = moduleForPath(path)
   return !required || modules.includes(required)
 }

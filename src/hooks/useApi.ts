@@ -1779,6 +1779,32 @@ export const useUpdateStudent = () => {
   });
 };
 
+export const useAllotSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { student_ids: string[]; section_id: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-section', body);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useAllotRollNumbers = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { assignments: { student_id: string; roll_number: string }[] }) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-roll-numbers', body);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
 export const useDeleteStudent = () => {
   const queryClient = useQueryClient();
   return useMutation({
