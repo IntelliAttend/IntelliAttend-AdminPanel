@@ -84,9 +84,11 @@ export interface SessionNavBarProps {
   persistent?: boolean;
   /** Hide the sidebar completely */
   hidden?: boolean;
+  /** Hide the Profile/Settings bottom shortcut (e.g. Super Admin has no tenant profile route) */
+  hideBottomNav?: boolean;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false }: SessionNavBarProps) {
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false }: SessionNavBarProps) {
   const [isCollapsed, setIsCollapsed] = useState(!persistent);
   const location = useLocation();
   const pathname = location.pathname;
@@ -173,7 +175,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                 </ScrollArea>
               </div>
               <div className="flex flex-col p-2">
-                {(() => {
+                {!hideBottomNav && (() => {
                   const isProfileAxis = settingsPath?.includes('/faculty') || settingsPath?.includes('/academic')
                     || profilePath?.includes('/faculty') || profilePath?.includes('/academic')
                     || pathname.startsWith('/dashboard/faculty') || pathname.startsWith('/dashboard/academic');

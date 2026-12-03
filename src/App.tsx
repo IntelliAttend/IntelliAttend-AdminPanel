@@ -72,7 +72,6 @@ import InstitutionSettings from '@features/id-cards/pages/InstitutionSettings'
 import WorkflowConfiguration from '@features/id-cards/pages/WorkflowConfiguration'
 import Rfid from '@features/rfid/pages/Rfid'
 import PlatformGuard from '@features/idcard-platform/components/PlatformGuard'
-import PlatformShell from '@features/idcard-platform/components/PlatformShell'
 import IdCardPlatformDashboard from '@features/idcard-platform/pages/IdCardPlatformDashboard'
 import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatformAdmins'
 import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
@@ -438,7 +437,7 @@ function App() {
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
               {/* ── Platform ID Card governance (no tenant data) ─────────── */}
-              <Route path="/platform/id-cards" element={<PlatformGuard><PlatformShell /></PlatformGuard>}>
+              <Route path="/platform/id-cards" element={<PlatformGuard><DashboardLayout /></PlatformGuard>}>
                 <Route index element={<IdCardPlatformDashboard />} />
                 <Route path="operations" element={<PlatformOperations />} />
                 <Route path="admins" element={<IdCardPlatformAdmins />} />

@@ -61,6 +61,7 @@ import {
   Radio,
   Settings2,
   GitBranch,
+  ShieldCheck,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -80,6 +81,18 @@ interface SidebarRoute {
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
+  // --- Platform governance (Super Admin) ---
+  // Rendered with the same sidebar shell as the institution admin, instead of
+  // the old top-tab PlatformShell.
+  { text: 'Dashboard',        icon: <LayoutDashboard size={20} />, path: '/platform/id-cards',                  allowedAxes: ['platform'] },
+  { text: 'Templates',        icon: <Layers size={20} />,          path: '/platform/id-cards/templates',        allowedAxes: ['platform'] },
+  { text: 'Features',         icon: <Settings2 size={20} />,       path: '/platform/id-cards/features',         allowedAxes: ['platform'] },
+  { text: 'QR Standards',     icon: <Fingerprint size={20} />,     path: '/platform/id-cards/qr',               allowedAxes: ['platform'] },
+  { text: 'Workflows',        icon: <GitBranch size={20} />,       path: '/platform/id-cards/workflows',        allowedAxes: ['platform'] },
+  { text: 'Platform Admins',  icon: <ShieldCheck size={20} />,     path: '/platform/id-cards/admins',           allowedAxes: ['platform'] },
+  { text: 'User Access',      icon: <Users size={20} />,           path: '/platform/id-cards/user-access',      allowedAxes: ['platform'] },
+  { text: 'Operations',       icon: <Database size={20} />,        path: '/platform/id-cards/operations',       allowedAxes: ['platform'] },
+
   // --- Infrastructure (Super Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'] },
   { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'] },
@@ -198,13 +211,18 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const { user, role, claims, avatarUrl } = useAuthStore()
   const isConnected = useApiHeartbeat()
 
-  const currentAxis = ((claims?.clearance_axis as string) || mapRoleToAxis(role)) as string
+  // Super Admin uses the same layout shell as the institution admin. Platform
+  // routes get their own axis so the sidebar shows platform navigation instead
+  // of the infra tenant items.
+  const isPlatformAxis = location.pathname.startsWith('/platform/id-cards')
+  const currentAxis = (isPlatformAxis
+    ? 'platform'
+    : ((claims?.clearance_axis as string) || mapRoleToAxis(role))) as string
   const permissions = useAuthStore((s) => s.permissions)
-  // Faculty and Admin (academic) keep their sidebars persistently expanded
-  // (15rem, the SessionNavBar open width) — other axes keep the collapsible
-  // icon rail (3.05rem).
+  // Faculty, Admin (academic) and Platform keep their sidebars persistently
+  // expanded (15rem) — other axes keep the collapsible icon rail (3.05rem).
   const isFacultyAxis = currentAxis === 'faculty'
-  const isPersistentAxis = isFacultyAxis || currentAxis === 'academic'
+  const isPersistentAxis = isFacultyAxis || currentAxis === 'academic' || currentAxis === 'platform'
   const baseSidebarWidth = isPersistentAxis ? '15rem' : '3.05rem'
   const sidebarWidth = sidebarCollapsed ? '0px' : baseSidebarWidth
   // If the server doesn't have a /permissions endpoint, admins see everything
@@ -378,7 +396,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Signed in as</Typography>
               <Typography variant="body2" color="text.secondary" noWrap>{user.email}</Typography>
             </Box>
-            {currentAxis !== 'faculty' && (
+            {!['faculty', 'platform'].includes(currentAxis) && (
               <MenuItem
                 component={Link}
                 to={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
@@ -642,6 +660,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             avatarUrl={avatarUrl}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
+            hideBottomNav={currentAxis === 'platform'}
           />
         </Box>
       </Box>
