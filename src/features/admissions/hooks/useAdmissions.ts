@@ -14,7 +14,7 @@ import { assertArray, assertShape } from '@shared/lib/responseGuards'
 export type AdmissionState =
   | 'draft'
   | 'registered'
-  | 'fee_agreed'
+  | 'fee_selected'
   | 'approved'
   | 'student'
   | 'rejected'
@@ -159,7 +159,7 @@ export const useUpdateAdmission = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionUpdatePayload }) => {
-      const { data } = await apiClient.patch(`${ENDPOINT}/${admissionId}`, payload)
+      const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}`, payload)
       return data as AdmissionDetail
     },
     onSuccess: (_data, variables) => {

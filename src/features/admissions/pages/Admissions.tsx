@@ -58,7 +58,7 @@ import { useFeeStructures } from '../../fees/hooks/useFees'
 const STATE_LABELS: Record<string, string> = {
   draft: 'Draft',
   registered: 'Registered',
-  fee_agreed: 'Fee agreed',
+  fee_selected: 'Fee agreed',
   approved: 'Approved',
   student: 'Enrolled',
   rejected: 'Rejected',
@@ -68,7 +68,7 @@ const STATE_LABELS: Record<string, string> = {
 const STATE_COLORS: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
   draft: 'default',
   registered: 'info',
-  fee_agreed: 'warning',
+  fee_selected: 'warning',
   approved: 'success',
   student: 'success',
   rejected: 'error',
@@ -85,7 +85,7 @@ const NEXT_ACTIONS: Record<string, { action: AdmissionAction; label: string }[]>
     { action: 'agree_fee', label: 'Agree fee structure' },
     { action: 'cancel', label: 'Cancel' },
   ],
-  fee_agreed: [
+  fee_selected: [
     { action: 'approve', label: 'Approve admission' },
     { action: 'reject', label: 'Reject' },
   ],
