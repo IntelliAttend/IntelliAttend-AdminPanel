@@ -100,6 +100,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'] },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/infrastructure/access',                allowedAxes: ['infra'] },
   { text: 'Platform Console',   icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform',              allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
+  { text: 'R2 Storage',         icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform/storage',      allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
   { text: 'Setup & Customize', icon: <Sparkles size={20} />,            path: '/dashboard/infrastructure/platform/setup',        allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
   { text: 'Platform (legacy)',  icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform/legacy',        allowedAxes: ['infra'] },
   { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/institutions', allowedAxes: ['infra'] },

@@ -607,6 +607,7 @@ export const useApplyLeave = () => {
       to_date: string
       reason: string
       substitute_faculty_id?: string
+      attachment_ids?: string[]
     }) => {
       const { data } = await apiClient.post('/api/v1/faculty/leaves', payload)
       return data

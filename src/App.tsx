@@ -19,6 +19,7 @@ import Dashboard from '@features/dashboard/pages/Dashboard'
 import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
+import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
@@ -613,6 +614,7 @@ function App() {
                 <Route path="access"                element={<Access />} />
                 <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="platform/setup"        element={<SetupWizard />} />
+                <Route path="platform/storage"      element={<R2StorageScreen />} />
                 <Route path="platform/legacy"       element={<PlatformDashboard />} />
                 <Route path="platform/legacy/institutions" element={<InstitutionsPage />} />
                 <Route path="platform/legacy/institutions/:id" element={<InstitutionDetailPage />} />
