@@ -52,6 +52,9 @@ type StepKey = 'student' | 'guardian' | 'academic' | 'background' | 'review'
 
 interface WizardForm {
   student_name: string
+  surname: string
+  full_name: string
+  house_name: string
   dob: string
   gender: string
   blood_group: string
@@ -87,6 +90,9 @@ interface WizardForm {
 
 const EMPTY_FORM: WizardForm = {
   student_name: '',
+  surname: '',
+  full_name: '',
+  house_name: '',
   dob: '',
   gender: '',
   blood_group: '',
@@ -179,6 +185,9 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
   }
   return {
     student_name: form.student_name.trim(),
+    surname: trim(form.surname),
+    full_name: trim(form.full_name),
+    house_name: trim(form.house_name),
     dob: trim(form.dob),
     gender: trim(form.gender),
     guardian_name: trim(form.guardian_name),
@@ -219,6 +228,9 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
   }
   return {
     student_name: str('student_name'),
+    surname: str('surname'),
+    full_name: str('full_name'),
+    house_name: str('house_name'),
     dob: str('dob'),
     gender: str('gender'),
     blood_group: str('blood_group'),
@@ -510,6 +522,9 @@ export default function AdmissionWizard() {
           {STEPS[activeStep].key === 'student' && (
             <FieldRow>
               <F sm={6}><TextField label="Student name" value={form.student_name} onChange={(e) => setField('student_name', e.target.value)} fullWidth required error={Boolean(errors.student_name)} helperText={errors.student_name || 'Legal/full name as per records'} /></F>
+              <F sm={3}><TextField label="Surname" value={form.surname} onChange={(e) => setField('surname', e.target.value)} fullWidth helperText="Family/surname" /></F>
+              <F sm={3}><TextField label="Full name (as per records)" value={form.full_name} onChange={(e) => setField('full_name', e.target.value)} fullWidth helperText="Complete name" /></F>
+              <F sm={3}><TextField label="House name" value={form.house_name} onChange={(e) => setField('house_name', e.target.value)} fullWidth helperText="Residential house" /></F>
               <F sm={3}><TextField label="Date of birth" type="date" value={form.dob} onChange={(e) => setField('dob', e.target.value)} fullWidth InputLabelProps={{ shrink: true }} /></F>
               <F sm={3}>
                 <FormControl fullWidth>

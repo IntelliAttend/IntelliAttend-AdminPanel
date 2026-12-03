@@ -34,6 +34,9 @@ export interface AdmissionRow {
   admission_no: string | null
   state: AdmissionState
   student_name: string
+  surname: string | null
+  full_name: string | null
+  house_name: string | null
   guardian_name: string | null
   guardian_phone: string | null
   guardian_email: string | null
@@ -77,6 +80,9 @@ export interface AdmissionDetail extends AdmissionRow {
 
 export interface AdmissionCreatePayload {
   student_name: string
+  surname?: string | null
+  full_name?: string | null
+  house_name?: string | null
   dob?: string | null
   gender?: string | null
   guardian_name?: string | null
