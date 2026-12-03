@@ -700,3 +700,63 @@ export const useTerminateSession = () => {
     },
   })
 }
+
+// ─── SmartBoard PIN ───────────────────────────────────────────────────
+
+export interface FacultyPinStatus {
+  has_pin: boolean
+  pin: string | null
+  expires_at: string | null
+  ttl_hours: number | null
+  ttl_seconds: number | null
+  is_expired: boolean
+  created_at: string | null
+  updated_at: string | null
+  whatsapp_delivery?: string
+  message?: string
+}
+
+export const useFacultyPinStatus = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultyPinStatus>({
+    queryKey: ['faculty-pin-status', facultyKey],
+    queryFn: async () => {
+      const { data } = await apiClient.get<FacultyPinStatus>('/api/v1/faculty/pin')
+      return data
+    },
+    enabled: !!facultyKey,
+  })
+}
+
+export const useSetFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { pin: string; confirm_pin: string }) => {
+      const { data } = await apiClient.put<FacultyPinStatus>('/api/v1/faculty/pin', payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}
+
+export const useDeleteFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.delete<{ has_pin: boolean; deleted: boolean; message: string }>('/api/v1/faculty/pin')
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}
+
+export const useRegenerateFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<FacultyPinStatus>('/api/v1/faculty/pin/regenerate')
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}

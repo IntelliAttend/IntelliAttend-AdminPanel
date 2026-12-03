@@ -85,6 +85,7 @@ import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
 import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
 import FacultyCurriculum from '@features/faculty-self/pages/FacultyCurriculum'
 import FacultySupport from '@features/faculty-self/pages/FacultySupport'
+import FacultyPin from '@features/faculty-self/pages/FacultyPin'
 import StudentDashboard from '@features/student-self/pages/StudentDashboard'
 import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
 import StudentTimetable from '@features/student-self/pages/StudentTimetable'
@@ -526,6 +527,7 @@ function App() {
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
                 <Route path="notifications"     element={<FacultyNotifications />} />
                 <Route path="leave"             element={<FacultyLeave />} />
+                <Route path="pin"               element={<FacultyPin />} />
                 <Route path="support"           element={<FacultySupport />} />
                 <Route path="settings"          element={<Settings />} />
                 <Route path="profile"           element={<Profile />} />

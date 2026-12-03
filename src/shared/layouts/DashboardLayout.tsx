@@ -168,6 +168,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'] },
   { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'] },
   { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'] },
+  { text: 'SmartBoard PIN',     icon: <KeyRound size={20} />,           path: '/dashboard/faculty/pin',                           allowedAxes: ['faculty'] },
   { text: 'Support',             icon: <HelpCircle size={20} />,          path: '/dashboard/faculty/support',                       allowedAxes: ['faculty'] },
 
   // --- Student Self-Service ---
