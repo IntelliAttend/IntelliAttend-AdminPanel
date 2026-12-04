@@ -142,6 +142,8 @@ export const useAdmission = (admissionId: string | undefined) =>
     enabled: Boolean(admissionId),
   })
 
+export type AdmissionUpdatePayload = Partial<AdmissionCreatePayload>
+
 export const useCreateAdmission = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -150,6 +152,20 @@ export const useCreateAdmission = () => {
       return data as AdmissionDetail
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'admissions'] }),
+  })
+}
+
+export const useUpdateAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionUpdatePayload }) => {
+      const { data } = await apiClient.patch(`${ENDPOINT}/${admissionId}`, payload)
+      return data as AdmissionDetail
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+    },
   })
 }
 

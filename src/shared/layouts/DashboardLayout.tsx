@@ -64,6 +64,8 @@ import {
   UserX,
   HelpCircle,
   FilePlus2,
+  FileText,
+  GitBranch,
   Table2,
   Wallet,
   ClipboardCheck,
@@ -77,8 +79,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Reveal } from '@shared/components/Reveal'
+// animations removed
 import logoSquare from '@assets/logo_square.png'
 import { SessionNavBar } from '@/components/ui/sidebar'
 
@@ -127,22 +128,23 @@ const masterSidebarConfig: SidebarRoute[] = [
   // --- Academic (Admins) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard' },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core' },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'] },
+    { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'] },
     { text: 'Admissions', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'] },
+    { text: 'Workflow', icon: <GitBranch size={20} />, path: '/dashboard/academic/workflow', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'] },
+    { text: 'Documents', icon: <FileText size={20} />, path: '/dashboard/academic/documents', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'] },
     { text: 'Fees', icon: <Wallet size={20} />, path: '/dashboard/academic/fees', allowedAxes: ['academic'], requiredPermissions: ['fee:view'] },
     { text: 'Report Catalog', icon: <Table2 size={20} />, path: '/dashboard/academic/report-catalog', allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
     { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'] },
-    { text: 'Transfers', icon: <FileBadge size={20} />, path: '/dashboard/academic/transfers', allowedAxes: ['academic'], requiredPermissions: ['tc:submit'] },
+    { text: 'Exit / TC', icon: <FileBadge size={20} />, path: '/dashboard/academic/transfers', allowedAxes: ['academic'], requiredPermissions: ['tc:submit'] },
+    { text: 'Withdrawal', icon: <UserX size={20} />, path: '/dashboard/academic/withdrawal', allowedAxes: ['academic'], requiredPermissions: ['withdrawal:view'] },
     { text: 'Progression', icon: <GraduationCap size={20} />, path: '/dashboard/academic/progression', allowedAxes: ['academic'], requiredPermissions: ['promotion:approve'] },
     { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'] },
     { text: 'Discipline', icon: <ShieldAlert size={20} />, path: '/dashboard/academic/discipline', allowedAxes: ['academic'], requiredPermissions: ['discipline:view'] },
     { text: 'Messaging', icon: <MessageSquare size={20} />, path: '/dashboard/academic/messaging', allowedAxes: ['academic'], requiredPermissions: ['notification:view'] },
     { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'] },
     { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'] },
-  { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus' },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'] },
   { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'] },
   { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'] },
@@ -151,9 +153,6 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'] },
   { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'] },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
-  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], module: 'leaves' },
   { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
 
   // --- Faculty Self-Service ---
@@ -273,7 +272,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   }, [])
   const activeModules = new Set(meContext?.modules ?? [])
   const accessibleRoutes = masterSidebarConfig.filter((r) => {
+    // Super admin has full control over every module, but only within their current axis.
     if (!r.allowedAxes.includes(currentAxis)) return false
+    // Super admin bypasses module/feature/capability/permission checks.
+    if (role === 'super_admin') return true
     // Module projection (platform toggles): a bought-off module hides its page.
     if (r.module && myCaps) {
       if (!(myCaps.modules ?? []).includes(r.module)) return false
@@ -420,7 +422,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               borderRadius: 3,
               bgcolor: alpha(theme.palette.divider, 0.04),
               border: `1px solid ${theme.palette.divider}`,
-              transition: 'background-color 0.2s',
+              // no transition
               '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.08) },
             }}
           >
@@ -490,7 +492,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <Divider sx={{ mb: 1 }} />
 
       <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item, index) => {
+        {accessibleRoutes.map((item) => {
           const isRootDashboard = [
             '/dashboard/academic',
             '/dashboard/infrastructure',
@@ -516,8 +518,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
 
           return (
-            <Reveal key={`${item.text}-${item.path}`} as="div" delay={0.05 + index * 0.09} y={9}>
-              <ListItem disablePadding sx={{ mb: 0.4 }}>
+              <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4 }}>
               <ListItemButton
                 component={Link}
                 to={item.path}
@@ -527,7 +528,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   justifyContent: 'flex-start',
                   px: 1.8,
                   py: 0.9,
-                  transition: 'all 0.18s ease',
                   bgcolor: isActive ? activeBg : 'transparent',
                   color: isActive ? activeColor : defaultColor,
                   '&:hover': {
@@ -563,7 +563,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 />
               </ListItemButton>
             </ListItem>
-            </Reveal>
           )
         })}
       </List>
@@ -661,10 +660,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           backdropFilter: 'blur(8px)',
           borderBottom: `1px solid ${theme.palette.divider}`,
           zIndex: (t) => t.zIndex.drawer + 1,
-          transition: 'width 0.3s ease, margin-left 0.3s ease',
+          // no transition
         }}
       >
-        <Reveal as="div" delay={0.05} duration={0.45} y={-8} blur={2}>
         <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 1.5, sm: 3 } }}>
           <IconButton aria-label="Open navigation menu" color="inherit" edge="start" onClick={handleDrawerToggle}
             sx={{ mr: 1, display: { sm: 'none' }, color: 'text.primary' }}>
@@ -720,7 +718,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   width: 8, height: 8, borderRadius: '50%',
                   bgcolor: isConnected ? '#00A36C' : '#EA5455',
                   boxShadow: isConnected ? '0 0 8px #00A36C' : 'none',
-                  transition: 'all 0.3s ease',
+                  // no transition
                   flexShrink: 0
                 }}
               />
@@ -731,7 +729,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             </Box>
           </Box>
         </Toolbar>
-        </Reveal>
       </AppBar>
 
       {(supportSessions.data?.length ?? 0) > 0 && (
@@ -750,7 +747,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       )}
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}
-      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 }, transition: 'width 0.3s ease', overflow: 'hidden' }}>
+      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 }, overflow: 'hidden' }}>
         <Drawer
           variant="temporary" open={mobileOpen} onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
@@ -784,30 +781,22 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           height: '100vh',
           overflowY: 'auto',
           overflowX: 'hidden',
-          transition: 'width 0.3s ease',
+          // no transition
         }}
       >
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
-              >
-                {children ?? (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed ? <Outlet /> : (
+            <Box>
+                {children ?? (role === 'super_admin' ? <Outlet /> : (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Feature switched off</Typography>
                     <Typography variant="body2" color="text.secondary">
                       This page is disabled for your institution by the platform operator.
                     </Typography>
                   </Box>
-                ))}
-              </motion.div>
-            </AnimatePresence>
+                )))}
+            </Box>
           </Box>
         </Suspense>
       </Box>
@@ -852,7 +841,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   alignItems: 'flex-start',
                   p: 2.5,
                   bgcolor: idx === 0 ? alpha('#0d9488', 0.04) : 'transparent',
-                  transition: 'background-color 0.15s ease',
+                  // no transition
                   '&:hover': { bgcolor: alpha('#0d9488', 0.08) },
                   cursor: 'pointer'
                 }}

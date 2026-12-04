@@ -110,11 +110,13 @@ export const useFeeStructures = () =>
     },
   })
 
-export const useFeeLedger = (studentId: string | undefined) =>
+export const useFeeLedger = (studentId: string | undefined, academicYear?: string) =>
   useQuery<FeeLedger>({
-    queryKey: ['admin', 'fees', 'ledger', studentId],
+    queryKey: ['admin', 'fees', 'ledger', studentId, academicYear ?? 'current'],
     queryFn: async () => {
-      const { data } = await apiClient.get(`${FEES}/ledger/${studentId}`)
+      const { data } = await apiClient.get(`${FEES}/ledger/${studentId}`, {
+        params: academicYear ? { academic_year: academicYear } : undefined,
+      })
       return assertShape<FeeLedger>(data, ['student_id', 'totals', 'lines'], `${FEES}/ledger/${studentId}`)
     },
     enabled: Boolean(studentId),
@@ -141,6 +143,8 @@ export const useCollectFee = () => {
       agreementId,
       periodLabel,
       receivedFrom,
+      academicYear,
+      campusId,
     }: {
       studentId: string
       amount: number
@@ -149,6 +153,8 @@ export const useCollectFee = () => {
       agreementId?: string
       periodLabel?: string
       receivedFrom?: string
+      academicYear?: string
+      campusId?: string
     }) => {
       const { data } = await apiClient.post(`${FEES}/receipts`, {
         student_id: studentId,
@@ -158,6 +164,8 @@ export const useCollectFee = () => {
         agreement_id: agreementId ?? null,
         period_label: periodLabel ?? null,
         received_from: receivedFrom ?? null,
+        academic_year: academicYear ?? null,
+        campus_id: campusId ?? null,
       })
       return data as FeeReceipt
     },
@@ -191,6 +199,46 @@ export const useApplyFeeStructure = () => {
       return data as FeeAgreement
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+  })
+}
+
+export const useReviseFeeStructure = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ structureId, lines, name }: {
+      structureId: string
+      lines: Array<{ head_code: string; amount: number }>
+      name?: string
+    }) => {
+      const { data } = await apiClient.post(`${FEES}/structures/${structureId}/revise`, {
+        lines, name: name ?? null,
+      })
+      return data as { id: string; version: number }
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+  })
+}
+
+export const useRolloverFees = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      from_year: string
+      to_year: string
+      structure_code: string
+      student_ids?: string[] | null
+    }) => {
+      const { data } = await apiClient.post(`${FEES}/rollover`, body)
+      return data as {
+        from_year: string
+        to_year: string
+        scanned: number
+        applied: number
+        skipped: number
+        failed: Array<{ student_id: string; error: string }>
+      }
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
   })
 }
 

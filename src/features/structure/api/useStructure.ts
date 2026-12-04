@@ -1,0 +1,106 @@
+/**
+ * Structure hooks — campuses, academic terms, admission batches.
+ *
+ * Institution is the tenant; a campus is a physical site inside it.
+ * Terms own the academic year; batches own the intake cohort.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import apiClient from '@config/apiClient'
+import { assertArray } from '@shared/lib/responseGuards'
+import type { BatchItem, CampusItem, TermItem } from '../types'
+
+const CAMPUSES = '/api/v1/campuses'
+const ACADEMICS = '/api/v1/academics'
+
+export const useCampuses = () =>
+  useQuery<CampusItem[]>({
+    queryKey: ['admin', 'structure', 'campuses'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(CAMPUSES)
+      return assertArray<CampusItem>((data as { items?: CampusItem[] })?.items, CAMPUSES)
+    },
+  })
+
+export const useCreateCampus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { code: string; name: string; id?: string }) => {
+      const { data } = await apiClient.post(CAMPUSES, body)
+      return data as CampusItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+export const useTerms = (academicYear?: string) =>
+  useQuery<TermItem[]>({
+    queryKey: ['admin', 'structure', 'terms', academicYear ?? 'all'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ACADEMICS}/terms`, {
+        params: academicYear ? { academic_year: academicYear } : undefined,
+      })
+      return assertArray<TermItem>((data as { items?: TermItem[] })?.items, `${ACADEMICS}/terms`)
+    },
+  })
+
+export const useCreateTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      code: string
+      name: string
+      academic_year: string
+      semester: string
+      term_scheme: string
+      term_no?: number | null
+      starts_on?: string | null
+      ends_on?: string | null
+      source?: string
+    }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/terms`, body)
+      return data as TermItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+export const useConfirmTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, starts_on, ends_on }: { id: string; starts_on: string; ends_on: string }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/confirm`, { starts_on, ends_on })
+      return data as TermItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+export const useBatches = (admissionYear?: number) =>
+  useQuery<BatchItem[]>({
+    queryKey: ['admin', 'structure', 'batches', admissionYear ?? 'all'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ACADEMICS}/batches`, {
+        params: admissionYear ? { admission_year: admissionYear } : undefined,
+      })
+      return assertArray<BatchItem>((data as { items?: BatchItem[] })?.items, `${ACADEMICS}/batches`)
+    },
+  })
+
+export const useCreateBatch = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      code: string
+      name: string
+      admission_year: number
+      program_id?: string | null
+      regulation_id?: string | null
+      starts_on?: string | null
+      ends_on?: string | null
+    }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/batches`, body)
+      return data as BatchItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}

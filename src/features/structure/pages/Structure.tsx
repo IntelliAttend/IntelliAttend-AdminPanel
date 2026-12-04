@@ -1,0 +1,225 @@
+/**
+ * Institution Structure — campuses, academic terms and intake batches.
+ *
+ * Institution is the tenant (never renamed). A campus is a physical site.
+ * A term owns the academic year. A batch owns the intake cohort.
+ * This screen only creates and lists; nothing is deleted silently.
+ */
+import { useState } from 'react'
+import {
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
+  DialogTitle, Stack, Tab, Table, TableBody, TableCell,
+  TableHead, TableRow, Tabs, TextField, Typography,
+} from '@mui/material'
+import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '@features/platform/ui'
+import {
+  useBatches, useCampuses, useConfirmTerm, useCreateBatch,
+  useCreateCampus, useCreateTerm, useTerms,
+} from '../api/useStructure'
+
+const when = (v: string | null) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString()
+}
+
+export default function Structure() {
+  const [tab, setTab] = useState(0)
+  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | null>(null)
+  const [error, setError] = useState('')
+
+  const [campusCode, setCampusCode] = useState('')
+  const [campusName, setCampusName] = useState('')
+  const [termYear, setTermYear] = useState('2026-27')
+  const [termSemester, setTermSemester] = useState('I-Sem')
+  const [termCode, setTermCode] = useState('2026-27-I')
+  const [termName, setTermName] = useState('2026-27 I-Sem')
+  const [termStart, setTermStart] = useState('')
+  const [termEnd, setTermEnd] = useState('')
+  const [batchCode, setBatchCode] = useState('')
+  const [batchName, setBatchName] = useState('')
+  const [batchYear, setBatchYear] = useState('2026')
+
+  const campuses = useCampuses()
+  const terms = useTerms()
+  const batches = useBatches()
+  const createCampus = useCreateCampus()
+  const createTerm = useCreateTerm()
+  const confirmTerm = useConfirmTerm()
+  const createBatch = useCreateBatch()
+
+  const submit = async () => {
+    setError('')
+    try {
+      if (dialog === 'campus') {
+        await createCampus.mutateAsync({ code: campusCode, name: campusName })
+        setCampusCode(''); setCampusName('')
+      } else if (dialog === 'term') {
+        await createTerm.mutateAsync({
+          code: termCode, name: termName, academic_year: termYear,
+          semester: termSemester, term_scheme: 'semester',
+          starts_on: termStart || null, ends_on: termEnd || null,
+        })
+      } else if (dialog === 'batch') {
+        await createBatch.mutateAsync({
+          code: batchCode, name: batchName, admission_year: Number(batchYear),
+        })
+        setBatchCode(''); setBatchName('')
+      }
+      setDialog(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The server refused the change.')
+    }
+  }
+
+  const busy = createCampus.isPending || createTerm.isPending || createBatch.isPending || confirmTerm.isPending
+
+  return (
+    <Box>
+      <PageHeader
+        title="Institution Structure"
+        subtitle="Campuses, academic terms and intake cohorts. Institution is the tenant; these are the parts inside it."
+        breadcrumb="Academic / Structure"
+        actions={
+          <Button variant="contained" onClick={() => { setError(''); setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : 'batch') }}>
+            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : 'batch'}
+          </Button>
+        }
+      />
+
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
+        <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
+        <Tab label={`Academic terms (${terms.data?.length ?? 0})`} />
+        <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
+      </Tabs>
+
+      {tab === 0 && (
+        <Panel title="Campuses" subtitle="Physical sites of this institution">
+          {campuses.isPending && <InlineLoader label="Loading campuses…" />}
+          {campuses.isError && <ErrorState message="Could not load campuses." onRetry={() => void campuses.refetch()} />}
+          {campuses.isSuccess && (campuses.data?.length ?? 0) === 0 && (
+            <EmptyState title="No campuses yet" message="Add the first physical site. An institution may have one or many." />
+          )}
+          {(campuses.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+              <TableBody>
+                {campuses.data?.map((c) => (
+                  <TableRow key={c.id} hover>
+                    <TableCell>{c.code}</TableCell>
+                    <TableCell>{c.name}</TableCell>
+                    <TableCell><Chip size="small" label={c.is_active ? 'Active' : 'Disabled'} color={c.is_active ? 'success' : 'default'} variant="outlined" /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 1 && (
+        <Panel title="Academic terms" subtitle="Dates are authoritative; there is no stale is_current flag">
+          {terms.isPending && <InlineLoader label="Loading terms…" />}
+          {terms.isError && <ErrorState message="Could not load terms." onRetry={() => void terms.refetch()} />}
+          {terms.isSuccess && (terms.data?.length ?? 0) === 0 && (
+            <EmptyState title="No terms yet" message="Create the first term and confirm its real dates." />
+          )}
+          {(terms.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead>
+                <TableRow><TableCell>Year</TableCell><TableCell>Term</TableCell><TableCell>Dates</TableCell><TableCell>Source</TableCell><TableCell align="right">Action</TableCell></TableRow>
+              </TableHead>
+              <TableBody>
+                {terms.data?.map((t) => (
+                  <TableRow key={t.id} hover>
+                    <TableCell>{t.academic_year}</TableCell>
+                    <TableCell>{t.semester}</TableCell>
+                    <TableCell>{when(t.starts_on)} → {when(t.ends_on)}</TableCell>
+                    <TableCell>
+                      <Chip size="small" label={t.source} color={t.source === 'confirmed' ? 'success' : 'warning'} variant="outlined" />
+                    </TableCell>
+                    <TableCell align="right">
+                      {t.source !== 'confirmed' && (
+                        <Button size="small" variant="outlined" disabled={busy}
+                          onClick={() => void confirmTerm.mutateAsync({ id: t.id, starts_on: '2026-07-01', ends_on: '2026-12-31' }).catch(() => undefined)}>
+                          Confirm dates
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 2 && (
+        <Panel title="Intake batches" subtitle="Stable cohorts, not a year in a roll number">
+          {batches.isPending && <InlineLoader label="Loading batches…" />}
+          {batches.isError && <ErrorState message="Could not load batches." onRetry={() => void batches.refetch()} />}
+          {batches.isSuccess && (batches.data?.length ?? 0) === 0 && (
+            <EmptyState title="No batches yet" message="Create an intake cohort for a programme." />
+          )}
+          {(batches.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Admission year</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+              <TableBody>
+                {batches.data?.map((b) => (
+                  <TableRow key={b.id} hover>
+                    <TableCell>{b.code}</TableCell>
+                    <TableCell>{b.name}</TableCell>
+                    <TableCell>{b.admission_year}</TableCell>
+                    <TableCell><Chip size="small" label={b.is_active ? 'Active' : 'Inactive'} variant="outlined" /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      <Dialog open={Boolean(dialog)} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Add {dialog}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialog === 'campus' && (
+              <>
+                <TextField fullWidth label="Code" value={campusCode} onChange={(e) => setCampusCode(e.target.value)} />
+                <TextField fullWidth label="Name" value={campusName} onChange={(e) => setCampusName(e.target.value)} />
+              </>
+            )}
+            {dialog === 'term' && (
+              <>
+                <TextField fullWidth label="Academic year (YYYY-YY)" value={termYear} onChange={(e) => setTermYear(e.target.value)} />
+                <TextField fullWidth label="Semester" value={termSemester} onChange={(e) => setTermSemester(e.target.value)} />
+                <TextField fullWidth label="Code" value={termCode} onChange={(e) => setTermCode(e.target.value)} />
+                <TextField fullWidth label="Name" value={termName} onChange={(e) => setTermName(e.target.value)} />
+                <Stack direction="row" spacing={2}>
+                  <TextField fullWidth type="date" label="Starts on" value={termStart} onChange={(e) => setTermStart(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+                  <TextField fullWidth type="date" label="Ends on" value={termEnd} onChange={(e) => setTermEnd(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+                </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  Supplying real dates marks the term confirmed. A blank date leaves it conventional.
+                </Typography>
+              </>
+            )}
+            {dialog === 'batch' && (
+              <>
+                <TextField fullWidth label="Code" value={batchCode} onChange={(e) => setBatchCode(e.target.value)} />
+                <TextField fullWidth label="Name" value={batchName} onChange={(e) => setBatchName(e.target.value)} />
+                <TextField fullWidth label="Admission year" type="number" value={batchYear} onChange={(e) => setBatchYear(e.target.value)} />
+              </>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialog(null)}>Cancel</Button>
+          <Button variant="contained" onClick={() => void submit()} disabled={busy}>Save</Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  )
+}

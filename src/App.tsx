@@ -21,9 +21,14 @@ import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
+import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
+import Structure from '@features/structure/pages/Structure'
+import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
+import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
 import ExitRequests from '@features/exit/pages/ExitRequests'
+import Withdrawal from '@features/withdrawal/pages/Withdrawal'
 import Progression from '@features/progression/pages/Progression'
 import Academics from '@features/academics/pages/Academics'
 import Discipline from '@features/discipline/pages/Discipline'
@@ -67,6 +72,7 @@ import InfrastructureDashboard from '@features/infrastructure/pages/Infrastructu
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
 import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
+import AccessModulesPage from '@features/platform/pages/AccessModulesPage'
 import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
 import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
 import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
@@ -459,10 +465,16 @@ function App() {
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Access />} />
+                <Route path="structure"             element={<Structure />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="admissions/new"        element={<AdmissionWizard />} />
+                <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />
+                <Route path="workflow"              element={<WorkflowInbox />} />
+                <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
+                <Route path="withdrawal"            element={<Withdrawal />} />
                 <Route path="progression"           element={<Progression />} />
                 <Route path="academics"             element={<Academics />} />
                 <Route path="discipline"            element={<Discipline />} />
@@ -611,7 +623,7 @@ function App() {
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfraIndex />} />
-                <Route path="access"                element={<Access />} />
+                <Route path="access"                element={<AccessModulesPage />} />
                 <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="platform/storage"      element={<R2StorageScreen />} />

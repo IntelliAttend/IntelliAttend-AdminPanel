@@ -9,9 +9,9 @@
 
 import { useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Chip,
+  Alert, Box, Button, Checkbox, Chip,
   Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel,
-  MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
+  FormGroup, MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
@@ -179,7 +179,23 @@ export default function SetupWizard() {
     }
   }
 
+  const validateIdentity = (): string | null => {
+    const id = config.identity || {}
+    if (!String(id.name || '').trim()) return 'Institution name is required.'
+    if (!String(id.slug || '').trim()) return 'Slug is required.'
+    if (!String(id.timezone || '').trim()) return 'Timezone is required.'
+    if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
+    if (!String(id.address_line1 || '').trim()) return 'Address line 1 is required.'
+    if (!String(id.city || '').trim()) return 'City is required.'
+    if (!String(id.state || '').trim()) return 'State is required.'
+    if (!String(id.postal_code || '').trim()) return 'Postal code is required.'
+    return null
+  }
+
   const runPublish = async () => {
+    const err = validateIdentity()
+    if (err) { setNotice({ text: err, tone: 'error' }); return }
     try {
       const id = await persistDraft()
       const out: any = await publish.mutateAsync({ draft_id: id, reason: 'Published from setup wizard' })
@@ -260,10 +276,42 @@ export default function SetupWizard() {
                       ...config.identity, name: e.target.value,
                       slug: config.identity?.slug || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32),
                     })} />
+                  <TextField select label="Institution type" value={config.identity?.institution_type ?? 'k12'}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, institution_type: e.target.value })}>
+                    <MenuItem value="k12">K-12 School</MenuItem>
+                    <MenuItem value="college">College</MenuItem>
+                    <MenuItem value="university">University</MenuItem>
+                    <MenuItem value="coaching">Coaching</MenuItem>
+                  </TextField>
+
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, timezone: e.target.value })} />
+                  <TextField label="Contact email" value={config.identity?.contact_email ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, contact_email: e.target.value })} />
+                  <TextField label="Contact phone" value={config.identity?.contact_phone ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, contact_phone: e.target.value })} />
+                  <TextField label="Address line 1" value={config.identity?.address_line1 ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, address_line1: e.target.value })} />
+                  <TextField select label="Country" value={config.identity?.country ?? 'India'}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, country: e.target.value })}>
+                    {['India','United States','United Kingdom','Australia','Canada','Singapore','UAE','Other'].map((c) => (
+                      <MenuItem key={c} value={c}>{c}</MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField label="City" value={config.identity?.city ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, city: e.target.value })} />
+                  <TextField select label="State" value={config.identity?.state ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, state: e.target.value })}>
+                    {['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Puducherry','Chandigarh','Andaman and Nicobar Islands','Dadra and Nagar Haveli and Daman and Diu','Lakshadweep'].map((s) => (
+                      <MenuItem key={s} value={s}>{s}</MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
+                  <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, capacity: e.target.value })} />
                   <TextField select label="Starting plan" value={config.identity?.plan ?? 'campus_core'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, plan: e.target.value })}>
                     {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => (
@@ -409,6 +457,19 @@ export default function SetupWizard() {
                     <MenuItem key={a} value={a}>{a}</MenuItem>
                   ))}
                 </TextField>
+                <Typography variant="subtitle2" sx={{ mt: 1 }}>Working days</Typography>
+                <FormGroup row>
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
+                    <FormControlLabel key={d} control={
+                      <Checkbox checked={(config.identity?.working_days || [1,2,3,4,5,6]).includes(i + 1)}
+                        onChange={(e) => {
+                          const days = new Set(config.identity?.working_days || [1,2,3,4,5,6])
+                          if (e.target.checked) days.add(i + 1); else days.delete(i + 1)
+                          setConfigValue('identity', { ...config.identity, working_days: Array.from(days).sort() })
+                        }} />
+                    } label={d} />
+                  ))}
+                </FormGroup>
                 <TextField select label="Organization preset" value={config.org_preset}
                   onChange={(e) => setConfigValue('org_preset', e.target.value)}>
                   <MenuItem value="">None</MenuItem>
