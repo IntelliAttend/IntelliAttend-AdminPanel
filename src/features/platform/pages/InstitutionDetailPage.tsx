@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
   Stack, Switch, TextField, Typography, Accordion, AccordionSummary, AccordionDetails,
@@ -54,12 +54,9 @@ export default function InstitutionDetailPage() {
   const { data: filteredUsers } = useTenantUsers(id, userRole);
   const { data: drilledFunctions } = useSurfaceFunctions(id, drilled);
 
-  useEffect(() => {
-    if (inst) {
-      setProfileName((prev) => (prev === '' ? inst.name : prev));
-      setProfileTz((prev) => (prev === '' ? inst.timezone : prev));
-    }
-  }, [inst]);
+  // Derived initial values (no synchronous setState in effect).
+  const effectiveProfileName = profileName || (inst?.name ?? '');
+  const effectiveProfileTz = profileTz || (inst?.timezone ?? '');
 
   const personaCaps = useMemo(() => matrix?.matrix?.[persona] ?? {}, [matrix, persona]);
   const enabledCaps = useMemo(() => Object.entries(personaCaps).filter(([, v]) => v).map(([k]) => k), [personaCaps]);
@@ -94,8 +91,8 @@ export default function InstitutionDetailPage() {
         </AccordionSummary>
         <AccordionDetails>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
-            <TextField size="small" label="Name" value={profileName} onChange={(e) => setProfileName(e.target.value)} sx={{ minWidth: 260 }} />
-            <TextField size="small" label="Timezone" value={profileTz} onChange={(e) => setProfileTz(e.target.value)} sx={{ minWidth: 160 }} />
+            <TextField size="small" label="Name" value={effectiveProfileName} onChange={(e) => setProfileName(e.target.value)} sx={{ minWidth: 260 }} />
+            <TextField size="small" label="Timezone" value={effectiveProfileTz} onChange={(e) => setProfileTz(e.target.value)} sx={{ minWidth: 160 }} />
             <Button variant="outlined" size="small" disabled={updateProfile.isPending}
               onClick={() => updateProfile.mutate({ id, name: profileName || inst.name, timezone: profileTz || inst.timezone })}>
               Save
