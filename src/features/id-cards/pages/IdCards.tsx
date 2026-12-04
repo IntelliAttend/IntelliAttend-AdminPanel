@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Alert, Avatar, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
@@ -417,16 +416,6 @@ export default function IdCards() {
 
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Button
-              component={Link}
-              to="/dashboard/academic/id-cards/access"
-              variant="outlined"
-              size="small"
-              startIcon={<ShieldCheck size={14} />}
-              sx={{ borderRadius: 2, fontSize: '0.78rem', textTransform: 'none', borderColor: brandTeal, color: brandTeal }}
-            >
-              Manage access
-            </Button>
-            <Button
               variant="outlined"
               size="small"
               startIcon={<RefreshCw size={14} className={isRefreshing ? 'spin' : ''} />}
@@ -442,25 +431,6 @@ export default function IdCards() {
               }}
             >
               {isRefreshing ? 'Refreshing...' : 'Refresh'}
-            </Button>
-
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<RotateCcw size={14} />}
-              onClick={() => {
-                void handleRefresh()
-              }}
-              sx={{
-                borderRadius: 2,
-                fontSize: '0.78rem',
-                fontWeight: 500,
-                borderColor: border,
-                color: 'text.secondary',
-                '&:hover': { borderColor: '#ef4444', color: '#ef4444' },
-              }}
-            >
-              Reload Data
             </Button>
 
             <Button
@@ -502,7 +472,7 @@ export default function IdCards() {
       )}
       {storeError && (
         <Alert severity="error" sx={{ borderRadius: 2, fontSize: '0.84rem' }}>
-          Unable to load card data. Use Reload Data to try again.
+          Unable to load card data. Use Refresh to try again.
         </Alert>
       )}
 
