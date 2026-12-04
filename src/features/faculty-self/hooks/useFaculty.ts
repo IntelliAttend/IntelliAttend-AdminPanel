@@ -700,3 +700,121 @@ export const useTerminateSession = () => {
     },
   })
 }
+
+// ─── SmartBoard PIN ───────────────────────────────────────────────────
+
+export interface FacultyPinStatus {
+  has_pin: boolean
+  pin: string | null
+  expires_at: string | null
+  ttl_hours: number | null
+  ttl_seconds: number | null
+  is_expired: boolean
+  created_at: string | null
+  updated_at: string | null
+  whatsapp_delivery?: string
+  message?: string
+}
+
+export const useFacultyPinStatus = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultyPinStatus>({
+    queryKey: ['faculty-pin-status', facultyKey],
+    queryFn: async () => {
+      const { data } = await apiClient.get<FacultyPinStatus>('/api/v1/faculty/pin')
+      return data
+    },
+    enabled: !!facultyKey,
+  })
+}
+
+export const useSetFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { pin: string; confirm_pin: string }) => {
+      const { data } = await apiClient.put<FacultyPinStatus>('/api/v1/faculty/pin', payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}
+
+export const useDeleteFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.delete<{ has_pin: boolean; deleted: boolean; message: string }>('/api/v1/faculty/pin')
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}
+
+export const useRegenerateFacultyPin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<FacultyPinStatus>('/api/v1/faculty/pin/regenerate')
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
+  })
+}
+
+
+// ─── Faculty SmartBoard notifications ────────────────────────────────
+
+export interface FacultySmartBoard {
+  board_id: string
+  device_name: string | null
+  room_id: string | null
+  room_number: string | null
+  building: string | null
+  floor: number | null
+  status: string
+  section_ids: string[]
+  course_codes: string[]
+}
+
+export interface FacultySmartBoardsResponse {
+  boards: FacultySmartBoard[]
+  count: number
+}
+
+export interface FacultyNotifyRequest {
+  title: string
+  body: string
+  priority: 'P1' | 'P2' | 'P3'
+  target_board_ids: string[]
+  duration_seconds?: number | null
+}
+
+export interface FacultyNotifyResponse {
+  success: boolean
+  targeted_count: number
+  sent_count: number
+  ws_delivered_count: number
+  rest_fallback_count: number
+  results: Array<{ notification_id: string; ws_delivered: boolean }>
+}
+
+export const useFacultySmartBoards = () => {
+  const facultyKey = useCurrentFacultyKey()
+  return useQuery<FacultySmartBoardsResponse>({
+    queryKey: ['faculty-smartboards', facultyKey],
+    queryFn: async () => {
+      const { data } = await apiClient.get<FacultySmartBoardsResponse>('/api/v1/faculty/smartboards')
+      return data
+    },
+    enabled: !!facultyKey,
+  })
+}
+
+export const useSendFacultySmartBoardNotification = () => {
+  return useMutation({
+    mutationFn: async (payload: FacultyNotifyRequest) => {
+      const { data } = await apiClient.post<FacultyNotifyResponse>('/api/v1/faculty/smartboards/notify', payload)
+      return data
+    },
+  })
+}
