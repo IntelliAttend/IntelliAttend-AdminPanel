@@ -27,6 +27,7 @@ import {
   useDeleteFacultyPin,
   useFacultyPinStatus,
   useFacultySmartBoards,
+  useRegenerateFacultyPin,
   useSendFacultySmartBoardNotification,
   useSetFacultyPin,
 } from '../hooks/useFaculty'
@@ -142,6 +143,7 @@ export default function FacultyPin() {
 
   const { data: status, isLoading, isError } = useFacultyPinStatus()
   const setPin = useSetFacultyPin()
+  const regenerate = useRegenerateFacultyPin()
   const deletePin = useDeleteFacultyPin()
   const { data: boardsData, isLoading: boardsLoading } = useFacultySmartBoards()
   const sendNotification = useSendFacultySmartBoardNotification()
@@ -163,12 +165,12 @@ export default function FacultyPin() {
   const [notifSuccess, setNotifSuccess] = useState<string | null>(null)
   const [userTouchedBoards, setUserTouchedBoards] = useState(false)
 
-  const busy = setPin.isPending || deletePin.isPending
+  const busy = regenerate.isPending || setPin.isPending || deletePin.isPending
   const hasPin = !!status?.has_pin
   const pinValid = PIN_RE.test(pin)
   const confirmValid = PIN_RE.test(confirmPin)
   const mismatch = confirmPin.length > 0 && pin !== confirmPin
-  const canSave = !busy && pinValid && confirmValid && pin === confirmPin
+  const canSave = !busy
   const showForm = !hasPin || editing
 
   const resetMessages = () => { setLocalError(null); setLocalSuccess(null) }
@@ -179,10 +181,14 @@ export default function FacultyPin() {
     if (!pinValid) return setLocalError('Enter a 6-digit PIN.')
     if (pin !== confirmPin) return setLocalError('PIN confirmation does not match.')
     try {
-      await setPin.mutateAsync({ pin, confirm_pin: confirmPin })
+      const result = await regenerate.mutateAsync()
       resetForm()
       setEditing(false)
-      setLocalSuccess(hasPin ? 'PIN changed successfully.' : 'PIN created successfully.')
+      setLocalSuccess(
+        result?.pin
+          ? `PIN generated: ${result.pin} — save it now, it cannot be shown again.`
+          : 'PIN generated successfully.',
+      )
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: { message?: string }; message?: string } }; message?: string }
       setLocalError(e.response?.data?.detail?.message || e.response?.data?.message || e.message || 'Failed to save PIN.')
@@ -491,8 +497,8 @@ export default function FacultyPin() {
 
                           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} justifyContent="space-between" alignItems={{ sm: 'center' }}>
                             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' } }}>
-                              <Button variant="contained" onClick={handleSetPin} disabled={!canSave} startIcon={setPin.isPending ? <CircularProgress size={16} color="inherit" /> : <ShieldCheck size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, px: 2.5, fontWeight: 650, bgcolor: brandTeal, boxShadow: 'none', '&:hover': { bgcolor: '#0f766e', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: isDark ? alpha('#fff', 0.08) : alpha('#0f172a', 0.08) } }}>
-                                {hasPin ? 'Save new PIN' : 'Create PIN'}
+                              <Button variant="contained" onClick={handleSetPin} disabled={!canSave} startIcon={regenerate.isPending ? <CircularProgress size={16} color="inherit" /> : <ShieldCheck size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, px: 2.5, fontWeight: 650, bgcolor: brandTeal, boxShadow: 'none', '&:hover': { bgcolor: '#0f766e', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: isDark ? alpha('#fff', 0.08) : alpha('#0f172a', 0.08) } }}>
+                                'Generate PIN'
                               </Button>
                               <Button variant="text" onClick={() => setMasked((m) => !m)} startIcon={masked ? <Eye size={16} /> : <EyeOff size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, color: 'text.secondary', px: 1.5 }}>
                                 {masked ? 'Show digits' : 'Hide digits'}
