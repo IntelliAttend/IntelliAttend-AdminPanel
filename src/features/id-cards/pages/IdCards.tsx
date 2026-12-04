@@ -729,28 +729,38 @@ export default function IdCards() {
 
                     <Divider sx={{ my: 0.5 }} />
 
-                    {/* Actions */}
-                    <Stack direction="row" spacing={1} sx={{ mt: 'auto' }}>
+                    {/* Actions — plain text, no button chrome */}
+                    <Box
+                      sx={{
+                        mt: 'auto',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
                       <Button
                         size="small"
-                        variant="outlined"
-                        fullWidth
+                        variant="text"
+                        disableRipple
                         startIcon={<Eye size={13} />}
                         onClick={() => setTemplatePreview(template)}
                         sx={{
-                          borderRadius: 1.75,
-                          fontSize: '0.74rem',
+                          minWidth: 0,
+                          p: 0,
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
                           textTransform: 'none',
-                          borderColor: border,
-                          color: 'text.primary',
+                          color: 'text.secondary',
+                          '&:hover': { bgcolor: 'transparent', color: brandTeal },
                         }}
                       >
-                        Front & Back
+                        View
                       </Button>
                       <Button
                         size="small"
-                        variant="contained"
-                        fullWidth
+                        variant="text"
+                        disableRipple
                         startIcon={<Sparkles size={13} />}
                         onClick={() => {
                           setTemplateId(template.id)
@@ -758,16 +768,18 @@ export default function IdCards() {
                           navigateTab(1)
                         }}
                         sx={{
-                          borderRadius: 1.75,
-                          fontSize: '0.74rem',
+                          minWidth: 0,
+                          p: 0,
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
                           textTransform: 'none',
-                          bgcolor: brandTeal,
-                          '&:hover': { bgcolor: '#0f766e' },
+                          color: brandTeal,
+                          '&:hover': { bgcolor: 'transparent', color: '#0f766e', textDecoration: 'underline' },
                         }}
                       >
                         Use
                       </Button>
-                    </Stack>
+                    </Box>
                   </Box>
                 </Card>
               ))}
@@ -1253,17 +1265,16 @@ export default function IdCards() {
                             </Box>
                           </TableCell>
                           <TableCell>
-                            <Chip
-                              size="small"
-                              label={template?.code ?? ' - '}
+                            <Typography
                               sx={{
-                                height: 20,
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                bgcolor: alpha(template?.accent || '#94a3b8', 0.1),
-                                color: template?.accent || 'text.primary',
+                                fontFamily: 'monospace',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                color: template?.accent || 'text.secondary',
                               }}
-                            />
+                            >
+                              {template?.code ?? '-'}
+                            </Typography>
                           </TableCell>
                           <TableCell>
                             <StatusChip status={order.status} />
@@ -1492,17 +1503,16 @@ export default function IdCards() {
                             </Box>
                           </TableCell>
                           <TableCell>
-                            <Chip
-                              size="small"
-                              label={template?.code ?? ' - '}
+                            <Typography
                               sx={{
-                                height: 20,
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                bgcolor: alpha(template?.accent || '#94a3b8', 0.1),
-                                color: template?.accent || 'text.primary',
+                                fontFamily: 'monospace',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                color: template?.accent || 'text.secondary',
                               }}
-                            />
+                            >
+                              {template?.code ?? '-'}
+                            </Typography>
                           </TableCell>
                           <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>
                             {card.verificationRef}
