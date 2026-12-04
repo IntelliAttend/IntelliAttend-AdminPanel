@@ -190,6 +190,18 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Kitchen Operations', icon: <FileUp size={20} />,             path: '/dashboard/kitchen/operations',                     allowedAxes: ['kitchen', 'academic'], requiredCapabilitiesAny: ['kitchen.issue.post', 'kitchen.consumption.post', 'kitchen.wastage.post', 'kitchen.view'] },
   { text: 'Reports & Audit',    icon: <FileSpreadsheet size={20} />,    path: '/dashboard/kitchen/reports',                        allowedAxes: ['kitchen', 'academic'], requiredCapabilitiesAny: ['kitchen.report.view'] },
 
+  // --- Accounts management ---
+  { text: 'Accounts Overview',  icon: <LayoutDashboard size={20} />,   path: '/dashboard/accounts',                               allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.view', 'accounts.dashboard.view'] },
+  { text: 'Chart of Accounts',  icon: <ClipboardList size={20} />,      path: '/dashboard/accounts/chart',                         allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.ledger.manage'] },
+  { text: 'Vouchers',           icon: <FileUp size={20} />,             path: '/dashboard/accounts/vouchers',                      allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.voucher.create', 'accounts.voucher.approve'] },
+  { text: 'General Ledger',     icon: <Database size={20} />,           path: '/dashboard/accounts/ledger',                        allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.ledger.manage', 'accounts.view'] },
+  { text: 'Vehicles & Expenses', icon: <Bus size={20} />,               path: '/dashboard/accounts/vehicles',                      allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.vehicle-expense.manage', 'accounts.vehicle-expense.approve'] },
+  { text: 'Fuel Register',      icon: <TrendingUp size={20} />,         path: '/dashboard/accounts/fuel',                          allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.fuel.manage', 'accounts.fuel.approve'] },
+  { text: 'Cheques',            icon: <Wallet size={20} />,             path: '/dashboard/accounts/cheques',                       allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.cheque.reconcile'] },
+  { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/accounts/reports',                       allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.report.view', 'accounts.report.export'] },
+  { text: 'Settings',           icon: <Settings size={20} />,           path: '/dashboard/accounts/settings',                      allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.settings.manage', 'accounts.view'] },
+  { text: 'Audit Trail',        icon: <ShieldCheck size={20} />,        path: '/dashboard/accounts/audit',                         allowedAxes: ['accounts', 'academic'], requiredCapabilitiesAny: ['accounts.audit.view'] },
+
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/faculty/access',                        allowedAxes: ['faculty'] },

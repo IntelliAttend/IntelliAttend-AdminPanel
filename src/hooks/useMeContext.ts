@@ -174,6 +174,7 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/student', 'attendance_core'],
   ['/dashboard/hostel', 'hostel_seats'],
   ['/dashboard/kitchen', 'kitchen_inventory'],
+  ['/dashboard/accounts', 'accounts'],
 ]
 
 export function moduleForPath(path: string): string | null {
@@ -263,6 +264,24 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   ['/dashboard/kitchen/reports', 'kitchen.report.view'],
   ['/dashboard/kitchen/reports/export', 'kitchen.report.export'],
   ['/dashboard/kitchen/audit', 'kitchen.audit.view'],
+  // Accounts — more specific paths first (matching is prefix-based).
+  ['/dashboard/accounts/dashboard', 'accounts.dashboard.view'],
+  ['/dashboard/accounts/chart', 'accounts.ledger.manage'],
+  ['/dashboard/accounts/vouchers/approve', 'accounts.voucher.approve'],
+  ['/dashboard/accounts/vouchers/cancel', 'accounts.voucher.cancel'],
+  ['/dashboard/accounts/vouchers/edit', 'accounts.voucher.edit'],
+  ['/dashboard/accounts/vouchers', 'accounts.voucher.create'],
+  ['/dashboard/accounts/ledger', 'accounts.ledger.manage'],
+  ['/dashboard/accounts/vehicles', 'accounts.vehicle-expense.manage'],
+  ['/dashboard/accounts/vehicle-expenses/approve', 'accounts.vehicle-expense.approve'],
+  ['/dashboard/accounts/fuel/approve', 'accounts.fuel.approve'],
+  ['/dashboard/accounts/fuel', 'accounts.fuel.manage'],
+  ['/dashboard/accounts/cheques', 'accounts.cheque.reconcile'],
+  ['/dashboard/accounts/reports/export', 'accounts.report.export'],
+  ['/dashboard/accounts/reports', 'accounts.report.view'],
+  ['/dashboard/accounts/settings', 'accounts.settings.manage'],
+  ['/dashboard/accounts/audit', 'accounts.audit.view'],
+  ['/dashboard/accounts', 'accounts.view'],
 ]
 
 /**

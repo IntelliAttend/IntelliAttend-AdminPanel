@@ -22,6 +22,11 @@ export type UserRoleValue =
   | 'registrar'
   | 'accounts'
   | 'exam_cell'
+  | 'accounts_admin'
+  | 'accounts_accountant'
+  | 'accounts_manager'
+  | 'accounts_auditor'
+  | 'accounts_read_only'
 
 export interface ContextualAccess {
   persona: string | null
@@ -171,6 +176,12 @@ export function mapPersonaToAxis(persona: string | null | undefined): string | n
     case 'store_keeper':
     case 'accountant':
     case 'viewer':                return 'kitchen'
+    case 'accounts':
+    case 'accounts_admin':
+    case 'accounts_accountant':
+    case 'accounts_manager':
+    case 'accounts_auditor':
+    case 'accounts_read_only':    return 'accounts'
     default:                      return null
   }
 }

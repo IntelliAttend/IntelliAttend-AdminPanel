@@ -20,8 +20,13 @@ export function mapRoleToAxis(role: string | null): string {
     case 'accountant': return 'kitchen'
     case 'viewer': return 'kitchen'
     case 'registrar':
-    case 'accounts':
     case 'exam_cell': return 'academic'
+    case 'accounts':
+    case 'accounts_admin':
+    case 'accounts_accountant':
+    case 'accounts_manager':
+    case 'accounts_auditor':
+    case 'accounts_read_only': return 'accounts'
     default: return 'unknown'
   }
 }

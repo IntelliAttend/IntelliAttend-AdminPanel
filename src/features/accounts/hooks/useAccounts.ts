@@ -1,0 +1,160 @@
+/** React Query hooks and capability helpers for the Accounts module. */
+import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
+import { useAuthStore } from '@store/authStore'
+import { accountsApi } from '../api'
+
+export const ACCOUNTS_KEY = ['accounts'] as const
+
+/** Master data must refresh on tab switches — the app-level client keeps it stale for 5 minutes. */
+const FRESH = { staleTime: 0, refetchOnMount: 'always' as const }
+
+export const ACCOUNTS_CAPABILITIES = {
+  view: 'accounts.view',
+  dashboardView: 'accounts.dashboard.view',
+  voucherCreate: 'accounts.voucher.create',
+  voucherEdit: 'accounts.voucher.edit',
+  voucherApprove: 'accounts.voucher.approve',
+  voucherCancel: 'accounts.voucher.cancel',
+  ledgerManage: 'accounts.ledger.manage',
+  vehicleExpenseManage: 'accounts.vehicle-expense.manage',
+  vehicleExpenseApprove: 'accounts.vehicle-expense.approve',
+  fuelManage: 'accounts.fuel.manage',
+  fuelApprove: 'accounts.fuel.approve',
+  chequeReconcile: 'accounts.cheque.reconcile',
+  reportView: 'accounts.report.view',
+  reportExport: 'accounts.report.export',
+  settingsManage: 'accounts.settings.manage',
+  auditView: 'accounts.audit.view',
+} as const
+
+export function useAccountsCapabilities() {
+  const capabilities = useAuthStore((state) => state.capabilities)
+  const has = (code: string) => capabilities.includes(code)
+  return {
+    capabilities,
+    has,
+    canView: has(ACCOUNTS_CAPABILITIES.view),
+    canDashboard: has(ACCOUNTS_CAPABILITIES.dashboardView),
+    canCreateVoucher: has(ACCOUNTS_CAPABILITIES.voucherCreate),
+    canEditVoucher: has(ACCOUNTS_CAPABILITIES.voucherEdit),
+    canApproveVoucher: has(ACCOUNTS_CAPABILITIES.voucherApprove),
+    canCancelVoucher: has(ACCOUNTS_CAPABILITIES.voucherCancel),
+    canManageLedger: has(ACCOUNTS_CAPABILITIES.ledgerManage),
+    canManageVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseManage),
+    canApproveVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseApprove),
+    canManageFuel: has(ACCOUNTS_CAPABILITIES.fuelManage),
+    canApproveFuel: has(ACCOUNTS_CAPABILITIES.fuelApprove),
+    canReconcileCheque: has(ACCOUNTS_CAPABILITIES.chequeReconcile),
+    canViewReport: has(ACCOUNTS_CAPABILITIES.reportView),
+    canExportReport: has(ACCOUNTS_CAPABILITIES.reportExport),
+    canManageSettings: has(ACCOUNTS_CAPABILITIES.settingsManage),
+    canViewAudit: has(ACCOUNTS_CAPABILITIES.auditView),
+  }
+}
+
+function useAccountsQuery<T>(
+  name: string,
+  queryFn: () => Promise<T>,
+  options: Partial<UseQueryOptions<T>> = {},
+) {
+  return useQuery<T>({ ...FRESH, queryKey: [...ACCOUNTS_KEY, name], queryFn, ...options })
+}
+
+export const useAccountsSettings = () =>
+  useAccountsQuery('settings', accountsApi.settings)
+
+export const useAccountHeads = () =>
+  useAccountsQuery('heads', accountsApi.heads)
+
+export const useAccountsList = () =>
+  useAccountsQuery('accounts', accountsApi.accounts)
+
+export const useAccountsDashboard = () =>
+  useAccountsQuery('dashboard', accountsApi.dashboard)
+
+export const useVouchers = (filters: Record<string, string | undefined>) =>
+  useAccountsQuery('vouchers', () => accountsApi.vouchers(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'vouchers', filters],
+  })
+
+export const useVoucher = (id: string | undefined) =>
+  useAccountsQuery('voucher', () => accountsApi.voucher(id ?? ''), {
+    queryKey: [...ACCOUNTS_KEY, 'voucher', id],
+    enabled: Boolean(id),
+  })
+
+export const useVehicles = () =>
+  useAccountsQuery('vehicles', accountsApi.vehicles)
+
+export const useVehicleExpenses = () =>
+  useAccountsQuery('vehicle-expenses', accountsApi.vehicleExpenses)
+
+export const useFuelEntries = (vehicleNumber?: string) =>
+  useAccountsQuery('fuel', () => accountsApi.fuelEntries(vehicleNumber), {
+    queryKey: [...ACCOUNTS_KEY, 'fuel', vehicleNumber ?? 'all'],
+  })
+
+export const useCheques = (status?: string) =>
+  useAccountsQuery('cheques', () => accountsApi.cheques(status), {
+    queryKey: [...ACCOUNTS_KEY, 'cheques', status ?? 'all'],
+  })
+
+export const useAccountsReport = (type: string, filters: Record<string, string | undefined>) =>
+  useAccountsQuery('report', () => accountsApi.report(type, filters), {
+    queryKey: [...ACCOUNTS_KEY, 'report', type, filters],
+    enabled: Boolean(type),
+  })
+
+export const useNotificationSettings = () =>
+  useAccountsQuery('notification-settings', accountsApi.notificationSettings)
+
+export const useNotificationHistory = () =>
+  useAccountsQuery('notification-history', accountsApi.notificationHistory)
+
+export const useAccountsAudit = (limit?: number) =>
+  useAccountsQuery('audit', () => accountsApi.audit(limit), {
+    queryKey: [...ACCOUNTS_KEY, 'audit', limit],
+  })
+
+/** Every Accounts mutation invalidates the whole module — ledgers are derived. */
+export function useAccountsMutation<TBody = Record<string, unknown>, TResult = unknown>(
+  action: (body: TBody) => Promise<TResult>,
+  message: string,
+) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: action,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ACCOUNTS_KEY })
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+    onError: (error: unknown) => {
+      if (import.meta.env.DEV) console.warn(`[accounts] ${message} failed`, error)
+    },
+  })
+}
+
+export const useCreateHead = () => useAccountsMutation(accountsApi.createHead, 'create head')
+export const useCreateAccount = () => useAccountsMutation(accountsApi.createAccount, 'create account')
+export const useUpdateSettings = () => useAccountsMutation(accountsApi.updateSettings, 'update settings')
+export const useCreateVoucher = () => useAccountsMutation(accountsApi.createVoucher, 'create voucher')
+export const useApproveVoucher = () => useAccountsMutation(accountsApi.approveVoucher, 'approve voucher')
+export const usePostVoucher = () => useAccountsMutation(accountsApi.postVoucher, 'post voucher')
+export const useCancelVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; reason: string }) => accountsApi.cancelVoucher(input.id, input.reason),
+    'cancel voucher',
+  )
+export const useCreateVehicle = () => useAccountsMutation(accountsApi.createVehicle, 'create vehicle')
+export const useCreateVehicleExpense = () => useAccountsMutation(accountsApi.createVehicleExpense, 'create expense')
+export const useApproveVehicleExpense = () => useAccountsMutation(accountsApi.approveVehicleExpense, 'approve expense')
+export const useCreateFuelEntry = () => useAccountsMutation(accountsApi.createFuelEntry, 'create fuel entry')
+export const useApproveFuelEntry = () => useAccountsMutation(accountsApi.approveFuelEntry, 'approve fuel entry')
+export const useCreateCheque = () => useAccountsMutation(accountsApi.createCheque, 'create cheque')
+export const useTransitionCheque = () =>
+  useAccountsMutation(
+    (input: { id: string; body: Record<string, unknown> }) =>
+      accountsApi.transitionCheque(input.id, input.body),
+    'transition cheque',
+  )
+export const useSaveNotificationSetting = () => useAccountsMutation(accountsApi.saveNotificationSetting, 'save notification')

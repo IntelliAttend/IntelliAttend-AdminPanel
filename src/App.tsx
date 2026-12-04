@@ -116,6 +116,18 @@ import KitchenPurchases from '@features/kitchen/pages/KitchenPurchases'
 import KitchenOperations from '@features/kitchen/pages/KitchenOperations'
 import KitchenReports from '@features/kitchen/pages/KitchenReports'
 import KitchenSnacks from '@features/kitchen/pages/KitchenSnacks'
+import AccountsDashboard from '@features/accounts/pages/AccountsDashboard'
+import AccountsChart from '@features/accounts/pages/AccountsChart'
+import Vouchers from '@features/accounts/pages/Vouchers'
+import VoucherForm from '@features/accounts/pages/VoucherForm'
+import VoucherDetail from '@features/accounts/pages/VoucherDetail'
+import Ledger from '@features/accounts/pages/Ledger'
+import Vehicles from '@features/accounts/pages/Vehicles'
+import Fuel from '@features/accounts/pages/Fuel'
+import Cheques from '@features/accounts/pages/Cheques'
+import AccountsReports from '@features/accounts/pages/Reports'
+import AccountsSettings from '@features/accounts/pages/Settings'
+import AccountsAudit from '@features/accounts/pages/Audit'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
@@ -345,6 +357,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (axis === 'oversight') navigate('/dashboard/oversight')
             else if (axis === 'hostel') navigate('/dashboard/hostel')
             else if (axis === 'kitchen') navigate('/dashboard/kitchen')
+            else if (axis === 'accounts') navigate('/dashboard/accounts')
             else if (effectiveRole || role) navigate('/dashboard/academic')
           }
         } catch (error) {
@@ -455,6 +468,7 @@ const RootRedirector = () => {
   if (axis === 'oversight') return <Navigate to="/dashboard/oversight" replace />
   if (axis === 'hostel') return <Navigate to="/dashboard/hostel" replace />
   if (axis === 'kitchen') return <Navigate to="/dashboard/kitchen" replace />
+  if (axis === 'accounts') return <Navigate to="/dashboard/accounts" replace />
   if (role) return <Navigate to="/dashboard/academic" replace />
   return <Navigate to="/login" replace />
 }
@@ -602,6 +616,31 @@ function App() {
                 <Route path="operations" element={<KitchenOperations />} />
                 <Route path="reports" element={<KitchenReports />} />
                 <Route path="snacks" element={<KitchenSnacks />} />
+              </Route>
+
+              {/* ── Accounts management: vouchers, ledger, cheques, reports ── */}
+              <Route
+                path="/dashboard/accounts"
+                element={
+                  <FeatureLayout
+                    requiredAxis={['accounts', 'academic']}
+                    requiredCapabilities={['accounts.view']}
+                  />
+                }
+              >
+                <Route index element={<AccountsDashboard />} />
+                <Route path="dashboard" element={<AccountsDashboard />} />
+                <Route path="chart" element={<AccountsChart />} />
+                <Route path="vouchers" element={<Vouchers />} />
+                <Route path="vouchers/new" element={<VoucherForm />} />
+                <Route path="vouchers/:id" element={<VoucherDetail />} />
+                <Route path="ledger" element={<Ledger />} />
+                <Route path="vehicles" element={<Vehicles />} />
+                <Route path="fuel" element={<Fuel />} />
+                <Route path="cheques" element={<Cheques />} />
+                <Route path="reports" element={<AccountsReports />} />
+                <Route path="settings" element={<AccountsSettings />} />
+                <Route path="audit" element={<AccountsAudit />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}

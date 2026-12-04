@@ -1,0 +1,206 @@
+/** Accounts Management API shapes. Mirrors backend/app/modules/accounts. */
+
+export interface AccountsSettings {
+  institution_id: string
+  financial_year_start_month: number
+  base_currency: string
+  dual_approval_ceiling: number
+  default_cash_account_id: string | null
+  default_bank_account_id: string | null
+}
+
+export interface AccountHead {
+  id: string
+  code: string
+  name: string
+  category: 'ASSET' | 'LIABILITY' | 'INCOME' | 'EXPENSE' | 'CAPITAL'
+  parent_id: string | null
+  nature: 'DEBIT' | 'CREDIT'
+  is_active: boolean
+}
+
+export type AccountType = 'CASH' | 'BANK' | 'RECEIVABLE' | 'PAYABLE' | 'GENERAL'
+
+export interface Account {
+  id: string
+  code: string
+  name: string
+  head_id: string
+  head_name: string
+  account_type: AccountType
+  bank_name: string | null
+  opening_balance: number
+  opening_nature: 'DEBIT' | 'CREDIT'
+  is_active: boolean
+}
+
+export type VoucherType = 'PAYMENT' | 'RECEIPT' | 'CONTRA' | 'JOURNAL' | 'DEBIT_NOTE' | 'CREDIT_NOTE'
+export type VoucherStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'POSTED' | 'CANCELLED'
+
+export interface VoucherLine {
+  id: string
+  account_id: string
+  account_name: string
+  head_id: string
+  debit: number
+  credit: number
+  narration: string | null
+}
+
+export interface Voucher {
+  id: string
+  voucher_no: string
+  voucher_date: string
+  voucher_type: VoucherType
+  source_domain: string
+  total_debit: number
+  total_credit: number
+  status: VoucherStatus
+  payment_mode: string
+}
+
+export interface VoucherDetail extends Voucher {
+  campus_id: string | null
+  reference_no: string | null
+  description: string | null
+  remarks: string | null
+  lines: VoucherLine[]
+}
+
+export interface DraftVoucherLine {
+  account_id: string
+  head_id?: string
+  debit: number | string
+  credit: number | string
+  narration?: string
+}
+
+export interface DraftVoucher {
+  voucher_date: string
+  voucher_type: VoucherType
+  payment_mode: string
+  campus_id?: string
+  reference_no?: string
+  description?: string
+  remarks?: string
+  lines: DraftVoucherLine[]
+}
+
+export interface DashboardSnapshot {
+  filters: Record<string, unknown>
+  total_income: number
+  total_expenses: number
+  cash_balance: number
+  bank_balance: number
+  receivables: number
+  payables: number
+  today_collections: number
+  today_expenses: number
+  pending_payments: number
+  pending_cheques: number
+  recent_vouchers: Array<{ id: string; voucher_no: string; status: VoucherStatus; voucher_type: VoucherType; date: string; amount: number }>
+  alerts: Array<{ id: string; type: string; message: string }>
+  analytics: Analytics
+}
+
+export interface Analytics {
+  monthly: Array<{ period: string; income: number; expense: number }>
+  yearly: Array<{ period: string; income: number; expense: number }>
+  category: Array<{ name: string; value: number }>
+  payment_mode: Array<{ name: string; value: number }>
+  cash_flow: Array<{ period: string; value: number }>
+}
+
+export interface Vehicle {
+  id: string
+  vehicle_number: string
+  vehicle_name: string
+  driver_name: string | null
+  is_active: boolean
+}
+
+export interface VehicleExpense {
+  id: string
+  vehicle_number: string
+  date: string
+  category: string
+  amount: number
+  status: string
+}
+
+export interface FuelEntry {
+  id: string
+  entry_no: string
+  date: string
+  vehicle_number: string
+  fuel_type: string
+  quantity_litres: number
+  rate_per_litre: number
+  total_amount: number
+  status: string
+}
+
+export interface Cheque {
+  id: string
+  cheque_no: string
+  bank_name: string
+  account_name: string | null
+  date: string
+  amount: number
+  party_name: string | null
+  status: 'TO_BE_CLEARED' | 'SENT_FOR_CLEARANCE' | 'CLEARED' | 'BOUNCED' | 'CANCELLED'
+  deposit_date: string | null
+  clearance_date: string | null
+}
+
+export interface ReportRow {
+  id: string
+  date: string
+  voucher: string
+  account: string
+  head: string
+  account_type: string
+  debit: number
+  credit: number
+  balance: number
+}
+
+export interface ReportResult {
+  report: string
+  rows: ReportRow[]
+  summary: { total_debit: number; total_credit: number; count: number }
+}
+
+export interface NotificationSetting {
+  id: string
+  event_key: string
+  is_enabled: boolean
+  recipients: string[]
+  template: string | null
+}
+
+export interface NotificationHistory {
+  id: string
+  event_key: string
+  recipient: string
+  status: string
+  sent_at: string | null
+}
+
+export interface AuditEvent {
+  id: string
+  entity_type: string
+  entity_id: string
+  action: string
+  actor_id: string | null
+  before: string | null
+  after: string | null
+  reason: string | null
+  created_at: string
+}
+
+export const VOUCHER_TYPES: VoucherType[] = ['PAYMENT', 'RECEIPT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE']
+export const HEAD_CATEGORIES = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'CAPITAL'] as const
+export const ACCOUNT_TYPES: AccountType[] = ['CASH', 'BANK', 'RECEIVABLE', 'PAYABLE', 'GENERAL']
+export const CHEQUE_STATES = ['TO_BE_CLEARED', 'SENT_FOR_CLEARANCE', 'CLEARED', 'BOUNCED', 'CANCELLED'] as const
+export const REPORT_TYPES = ['ledger', 'cash_incomes', 'bank_expenses', 'receipts_payments', 'fuel'] as const

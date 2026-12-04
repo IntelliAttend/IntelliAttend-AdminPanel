@@ -136,13 +136,31 @@ export const Permission = {
   WORKFLOW_VIEW: 'workflow:view',
   WORKFLOW_ACT: 'workflow:act',
   WORKFLOW_ADMIN: 'workflow:admin',
+
+  // Accounts management — mirrors app/core/rbac/permissions.py
+  ACCOUNTS_VIEW: 'accounts:view',
+  ACCOUNTS_DASHBOARD_VIEW: 'accounts:dashboard:view',
+  ACCOUNTS_VOUCHER_CREATE: 'accounts:voucher:create',
+  ACCOUNTS_VOUCHER_EDIT: 'accounts:voucher:edit',
+  ACCOUNTS_VOUCHER_APPROVE: 'accounts:voucher:approve',
+  ACCOUNTS_VOUCHER_CANCEL: 'accounts:voucher:cancel',
+  ACCOUNTS_LEDGER_MANAGE: 'accounts:ledger:manage',
+  ACCOUNTS_VEHICLE_EXPENSE_MANAGE: 'accounts:vehicle-expense:manage',
+  ACCOUNTS_VEHICLE_EXPENSE_APPROVE: 'accounts:vehicle-expense:approve',
+  ACCOUNTS_FUEL_MANAGE: 'accounts:fuel:manage',
+  ACCOUNTS_FUEL_APPROVE: 'accounts:fuel:approve',
+  ACCOUNTS_CHEQUE_RECONCILE: 'accounts:cheque:reconcile',
+  ACCOUNTS_REPORT_VIEW: 'accounts:report:view',
+  ACCOUNTS_REPORT_EXPORT: 'accounts:report:export',
+  ACCOUNTS_SETTINGS_MANAGE: 'accounts:settings:manage',
+  ACCOUNTS_AUDIT_VIEW: 'accounts:audit:view',
 } as const
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission]
 
 // ── Role Definitions ──────────────────────────────────────────────
 
-export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'infrastructure_admin' | 'institution_admin' | 'board' | 'warden' | 'hostel_admin' | 'kitchen_manager' | 'store_keeper' | 'accountant' | 'viewer'
+export type UserRole = 'student' | 'faculty' | 'hod' | 'principal' | 'admin' | 'super_admin' | 'watchman' | 'infrastructure_admin' | 'institution_admin' | 'board' | 'warden' | 'hostel_admin' | 'kitchen_manager' | 'store_keeper' | 'accountant' | 'viewer' | 'accounts_admin' | 'accounts_accountant' | 'accounts_manager' | 'accounts_auditor' | 'accounts_read_only'
 
 /** Map role to its sidebar axis (used for route grouping) */
 export const ROLE_AXIS: Record<UserRole, string> = {
@@ -162,6 +180,11 @@ export const ROLE_AXIS: Record<UserRole, string> = {
   store_keeper: 'kitchen',
   accountant: 'kitchen',
   viewer: 'kitchen',
+  accounts_admin: 'accounts',
+  accounts_accountant: 'accounts',
+  accounts_manager: 'accounts',
+  accounts_auditor: 'accounts',
+  accounts_read_only: 'accounts',
 }
 
 // ── Permission Checking Helpers ───────────────────────────────────
