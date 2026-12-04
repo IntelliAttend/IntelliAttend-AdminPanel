@@ -5,7 +5,7 @@ import {
   MenuItem, Tabs, TextField, Typography, alpha, useTheme,
 } from '@mui/material'
 import {
-  Radio, Link2, Package, ShieldCheck, History, RefreshCw, RotateCcw,
+  Radio, Link2, Package, ShieldCheck, History, RefreshCw,
   Plus, Search, ScanLine, CheckCircle2, AlertTriangle, Wifi, Download, Copy, KeyRound,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -526,30 +526,6 @@ export default function Rfid() {
               onClick={handleRefresh} disabled={isRefreshing} sx={outlineBtn}
             >
               {isRefreshing ? 'Refreshing...' : 'Refresh'}
-            </Button>
-            <Button
-              variant="outlined" size="small" startIcon={<RotateCcw size={14} />}
-              onClick={() => {
-                setPersonId('')
-                setCardId('')
-                setUidInput('')
-                setNewUid('')
-                setDetailUid(null)
-                setDecision(null)
-                setReason('')
-                setInventorySearch('')
-                setInventoryFilter('ALL')
-                void handleRefresh()
-              }}
-              sx={{ ...outlineBtn, '&:hover': { borderColor: '#ef4444', color: '#ef4444' } }}
-            >
-              Reset View
-            </Button>
-            <Button
-              variant="contained" size="small" startIcon={<Link2 size={15} />}
-              onClick={() => setTab(0)} sx={primaryBtn}
-            >
-              Assign RFID
             </Button>
           </Stack>
         </Box>
