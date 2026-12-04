@@ -1270,7 +1270,7 @@ export default function IdCards() {
                                 fontFamily: 'monospace',
                                 fontSize: '0.72rem',
                                 fontWeight: 700,
-                                color: template?.accent || 'text.secondary',
+                                color: 'text.primary',
                               }}
                             >
                               {template?.code ?? '-'}
@@ -1508,7 +1508,7 @@ export default function IdCards() {
                                 fontFamily: 'monospace',
                                 fontSize: '0.72rem',
                                 fontWeight: 700,
-                                color: template?.accent || 'text.secondary',
+                                color: 'text.primary',
                               }}
                             >
                               {template?.code ?? '-'}
