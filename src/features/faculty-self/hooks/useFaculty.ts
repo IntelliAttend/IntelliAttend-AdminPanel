@@ -732,8 +732,19 @@ export const useSetFacultyPin = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (payload: { pin: string; confirm_pin: string }) => {
-      const { data } = await apiClient.put<FacultyPinStatus>('/api/v1/faculty/pin', payload)
-      return data
+      try {
+        const { data } = await apiClient.put<FacultyPinStatus>('/api/v1/faculty/pin', payload)
+        return data
+      } catch (err: any) {
+        // Legacy/staging backends only expose the regenerate endpoint. Fall back
+        // so the user is never blocked, but prefer the user-chosen PIN when PUT
+        // is available.
+        if (err?.response?.status === 405) {
+          const { data } = await apiClient.post<FacultyPinStatus>('/api/v1/faculty/pin/regenerate')
+          return data
+        }
+        throw err
+      }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['faculty-pin-status'] }),
   })

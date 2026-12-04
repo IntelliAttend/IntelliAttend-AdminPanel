@@ -27,7 +27,6 @@ import {
   useDeleteFacultyPin,
   useFacultyPinStatus,
   useFacultySmartBoards,
-  useRegenerateFacultyPin,
   useSendFacultySmartBoardNotification,
   useSetFacultyPin,
 } from '../hooks/useFaculty'
@@ -143,7 +142,6 @@ export default function FacultyPin() {
 
   const { data: status, isLoading, isError } = useFacultyPinStatus()
   const setPin = useSetFacultyPin()
-  const regenerate = useRegenerateFacultyPin()
   const deletePin = useDeleteFacultyPin()
   const { data: boardsData, isLoading: boardsLoading } = useFacultySmartBoards()
   const sendNotification = useSendFacultySmartBoardNotification()
@@ -165,12 +163,12 @@ export default function FacultyPin() {
   const [notifSuccess, setNotifSuccess] = useState<string | null>(null)
   const [userTouchedBoards, setUserTouchedBoards] = useState(false)
 
-  const busy = regenerate.isPending || setPin.isPending || deletePin.isPending
+  const busy = setPin.isPending || deletePin.isPending
   const hasPin = !!status?.has_pin
   const pinValid = PIN_RE.test(pin)
   const confirmValid = PIN_RE.test(confirmPin)
   const mismatch = confirmPin.length > 0 && pin !== confirmPin
-  const canSave = !busy
+  const canSave = !busy && pinValid && confirmValid && pin === confirmPin
   const showForm = !hasPin || editing
 
   const resetMessages = () => { setLocalError(null); setLocalSuccess(null) }
@@ -181,13 +179,13 @@ export default function FacultyPin() {
     if (!pinValid) return setLocalError('Enter a 6-digit PIN.')
     if (pin !== confirmPin) return setLocalError('PIN confirmation does not match.')
     try {
-      const result = await regenerate.mutateAsync()
+      const result = await setPin.mutateAsync({ pin, confirm_pin: confirmPin })
       resetForm()
       setEditing(false)
       setLocalSuccess(
         result?.pin
-          ? `PIN generated: ${result.pin} — save it now, it cannot be shown again.`
-          : 'PIN generated successfully.',
+          ? `PIN saved: ${result.pin} — save it now, it cannot be shown again.`
+          : hasPin ? 'PIN changed successfully.' : 'PIN created successfully.',
       )
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: { message?: string }; message?: string } }; message?: string }
@@ -286,10 +284,10 @@ export default function FacultyPin() {
               ) : boards.length === 0 ? (
                 <Alert severity="info" sx={{ borderRadius: 2 }}>No SmartBoards found for your assigned classrooms.</Alert>
               ) : (
-                <Grid container spacing={{ xs: 2, md: 2.5 }} alignItems="flex-start">
+                <Grid container spacing={{ xs: 1.5, md: 2 }} alignItems="flex-start">
                   <Grid size={{ xs: 12, md: 7 }}>
                     <Stack spacing={2}>
-                      <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
+                      <Card sx={{ p: 1.5, borderRadius: 2, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                           Broadcast Priority Level
                         </Typography>
@@ -332,7 +330,7 @@ export default function FacultyPin() {
                         </Grid>
                       </Card>
 
-                      <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
+                      <Card sx={{ p: 1.5, borderRadius: 2, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 1.5, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                           Message Content
                         </Typography>
@@ -349,7 +347,7 @@ export default function FacultyPin() {
                     <Stack spacing={2}>
                       <SmartboardPreview priority={notifPriority} title={notifTitle} body={notifBody} durationSeconds={notifDuration} onDismiss={() => {}} />
 
-                      <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
+                      <Card sx={{ p: 1.5, borderRadius: 2, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.015) : '#fafafa' }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
                           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                             Target SmartBoards
@@ -408,7 +406,7 @@ export default function FacultyPin() {
           </Card>
           <Card elevation={0} sx={{ borderRadius: 3, border: '1px solid', borderColor: border, bgcolor: isDark ? alpha('#fff', 0.02) : '#fff', boxShadow: 'none', overflow: 'hidden' }}>
             <Stack spacing={0}>
-              <Box sx={{ px: { xs: 2.25, sm: 3 }, pt: { xs: 2.25, sm: 2.75 }, pb: { xs: 1.75, sm: 2 } }}>
+              <Box sx={{ px: { xs: 1.5, sm: 2 }, pt: { xs: 1.5, sm: 2 }, pb: { xs: 1, sm: 1.5 } }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
                   <Stack direction="row" spacing={1.5} alignItems="flex-start" minWidth={0}>
                     <Box sx={{ width: 42, height: 42, borderRadius: 2.5, display: 'grid', placeItems: 'center', flexShrink: 0, bgcolor: alpha(brandTeal, isDark ? 0.16 : 0.1), color: brandTeal }}>
@@ -497,8 +495,8 @@ export default function FacultyPin() {
 
                           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} justifyContent="space-between" alignItems={{ sm: 'center' }}>
                             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' } }}>
-                              <Button variant="contained" onClick={handleSetPin} disabled={!canSave} startIcon={regenerate.isPending ? <CircularProgress size={16} color="inherit" /> : <ShieldCheck size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, px: 2.5, fontWeight: 650, bgcolor: brandTeal, boxShadow: 'none', '&:hover': { bgcolor: '#0f766e', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: isDark ? alpha('#fff', 0.08) : alpha('#0f172a', 0.08) } }}>
-                                'Generate PIN'
+                              <Button variant="contained" onClick={handleSetPin} disabled={!canSave} startIcon={setPin.isPending ? <CircularProgress size={16} color="inherit" /> : <ShieldCheck size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, px: 2.5, fontWeight: 650, bgcolor: brandTeal, boxShadow: 'none', '&:hover': { bgcolor: '#0f766e', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: isDark ? alpha('#fff', 0.08) : alpha('#0f172a', 0.08) } }}>
+                                {hasPin ? 'Save new PIN' : 'Create PIN'}
                               </Button>
                               <Button variant="text" onClick={() => setMasked((m) => !m)} startIcon={masked ? <Eye size={16} /> : <EyeOff size={16} />} sx={{ textTransform: 'none', borderRadius: 2, minHeight: 44, color: 'text.secondary', px: 1.5 }}>
                                 {masked ? 'Show digits' : 'Hide digits'}
