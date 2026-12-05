@@ -81,6 +81,13 @@ export interface Voucher {
   created_by_name?: string | null
   created_at?: string | null
   attachment_count?: number
+  debit_account_name?: string | null
+  credit_account_name?: string | null
+  bank_account_name?: string | null
+  bank_name?: string | null
+  cheque_no?: string | null
+  cheque_date?: string | null
+  remarks?: string | null
 }
 
 export interface VoucherAttachment {
@@ -111,6 +118,13 @@ export interface VoucherDetail extends Voucher {
   cancellation_reason: string | null
   idempotency_key: string | null
   duplicate: boolean
+  debit_account_name: string | null
+  credit_account_name: string | null
+  bank_account_name: string | null
+  bank_name: string | null
+  cheque_no: string | null
+  cheque_date: string | null
+  head_name: string | null
   attachments: VoucherAttachment[]
   lines: VoucherLine[]
 }
@@ -134,6 +148,9 @@ export interface VoucherEntryPayload {
   amount: number | string
   narration: string
   reference_no?: string
+  cheque_no?: string
+  cheque_date?: string
+  bank_name?: string
   save_as_draft?: boolean
   idempotency_key?: string
   attachment_ids?: string[]
@@ -149,6 +166,18 @@ export interface NextVoucherNumber {
   voucher_number_format: string
   financial_year: string | null
   preview: boolean
+}
+
+export interface VoucherConfigOption {
+  value: string
+  label: string
+}
+
+export interface VoucherConfig {
+  voucher_types: VoucherConfigOption[]
+  statuses: VoucherConfigOption[]
+  payment_modes: string[]
+  groupable_columns: string[]
 }
 
 export interface DraftVoucherLine {

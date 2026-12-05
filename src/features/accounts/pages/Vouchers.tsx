@@ -342,6 +342,9 @@ const Vouchers: React.FC = () => {
         subtitle="Payment, receipt, contra and journal vouchers with their head, ledger account and posting status."
         actions={
           <>
+            <Button size="small" variant="outlined" onClick={() => navigate('/dashboard/accounts/vouchers/manage')}>
+              Manage Vouchers
+            </Button>
             <Button
               size="small"
               variant="outlined"

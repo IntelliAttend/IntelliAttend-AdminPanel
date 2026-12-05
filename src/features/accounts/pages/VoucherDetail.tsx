@@ -29,7 +29,7 @@ import {
 } from 'lucide-react'
 import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionSnackbar'
 import { useArtifactUrl } from '@shared/hooks/useArtifacts'
-import { useMeContext } from '@hooks/useMeContext'
+import { accountsApi, openBlob, saveBlob } from '../api'
 import {
   useAccountsCapabilities,
   useApproveVoucher,
@@ -46,7 +46,7 @@ import {
   StatusChip,
 } from '../components/AccountsUi'
 import { money, shortDate } from '../utils/format'
-import { amountInWords, downloadVoucherPdf, openVoucherPdf } from '../utils/voucherPdf'
+import { amountInWords } from '../utils/voucherPdf'
 import type { VoucherLine } from '../types'
 
 const MODE_LABELS: Record<string, string> = {
@@ -98,7 +98,6 @@ const VoucherDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const voucher = useVoucher(id)
-  const { data: me } = useMeContext()
   const artifactUrl = useArtifactUrl()
   const {
     canApproveVoucher,
@@ -157,6 +156,27 @@ const VoucherDetail: React.FC = () => {
       setSnack({ severity: 'error', message: errorMessage(error) })
     } finally {
       setBusyAttachment(null)
+    }
+  }
+
+  const printVoucher = async () => {
+    if (!data) return
+    try {
+      openBlob(await accountsApi.voucherPdf(data.id))
+    } catch (error) {
+      setSnack({ severity: 'error', message: errorMessage(error) })
+    }
+  }
+
+  const downloadVoucher = async () => {
+    if (!data) return
+    try {
+      saveBlob(
+        await accountsApi.voucherPdf(data.id),
+        `${data.voucher_no.replace(/[^A-Za-z0-9._-]/g, '-')}.pdf`,
+      )
+    } catch (error) {
+      setSnack({ severity: 'error', message: errorMessage(error) })
     }
   }
 
@@ -226,7 +246,7 @@ const VoucherDetail: React.FC = () => {
                   size="small"
                   variant="outlined"
                   startIcon={<Printer size={15} />}
-                  onClick={() => openVoucherPdf(data, me?.institution)}
+                  onClick={() => void printVoucher()}
                 >
                   Print
                 </Button>
@@ -234,7 +254,7 @@ const VoucherDetail: React.FC = () => {
                   size="small"
                   variant="outlined"
                   startIcon={<FileDown size={15} />}
-                  onClick={() => downloadVoucherPdf(data, me?.institution)}
+                  onClick={() => void downloadVoucher()}
                 >
                   Download PDF
                 </Button>
@@ -269,34 +289,58 @@ const VoucherDetail: React.FC = () => {
                 </Typography>
               </Grid>
               <Grid size={{ xs: 12, md: 7 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                  TRANSACTION INFORMATION
+                </Typography>
                 <Grid container spacing={2}>
+                  <DetailItem label="Voucher Number" value={data.voucher_no} />
+                  <DetailItem label="Transaction Type" value={data.voucher_type.replaceAll('_', ' ')} />
+                  <DetailItem label="Voucher Date" value={shortDate(data.voucher_date)} />
                   <DetailItem label="Status" value={<StatusChip status={data.status} />} />
+                </Grid>
+                <Divider sx={{ my: 1.5 }} />
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                  PARTY INFORMATION
+                </Typography>
+                <Grid container spacing={2}>
                   <DetailItem
-                    label="Payment To"
-                    value={
-                      <Box component="span" sx={{ fontWeight: 700 }}>
-                        {data.party_name || '—'}
-                      </Box>
-                    }
+                    label="Student / Party"
+                    value={<Box component="span" sx={{ fontWeight: 700 }}>{data.party_name || '—'}</Box>}
                   />
-                  <DetailItem label="Payment mode" value={modeLabel(data.payment_mode)} />
+                  <DetailItem label="Payment To" value={data.party_name || '—'} />
+                </Grid>
+                <Divider sx={{ my: 1.5 }} />
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                  ACCOUNTING INFORMATION
+                </Typography>
+                <Grid container spacing={2}>
+                  <DetailItem label="Debit Account" value={data.debit_account_name} />
+                  <DetailItem label="Credit Account" value={data.credit_account_name} />
+                  <DetailItem label="Head of Account" value={data.head_name} />
+                  <DetailItem label="Payment Mode" value={modeLabel(data.payment_mode)} />
+                  <DetailItem label="Cash / Bank Account" value={data.bank_account_name} />
                   <DetailItem label="Reference" value={data.reference_no || '—'} />
+                </Grid>
+                <Divider sx={{ my: 1.5 }} />
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                  ADDITIONAL INFORMATION
+                </Typography>
+                <Grid container spacing={2}>
+                  <DetailItem label="Cheque Number" value={data.cheque_no} />
                   <DetailItem
-                    label="Created"
-                    value={
-                      <span>
-                        {data.created_by_name || data.created_by || '—'}
-                        {data.created_at ? ` · ${new Date(data.created_at).toLocaleString('en-IN')}` : ''}
-                      </span>
-                    }
+                    label="Cheque Date"
+                    value={data.cheque_date ? shortDate(data.cheque_date) : null}
                   />
+                  <DetailItem label="Bank Name" value={data.bank_name} />
+                  <DetailItem label="Created By" value={data.created_by_name || data.created_by} />
                   <DetailItem
-                    label="Posted"
-                    value={
-                      data.posted_at
-                        ? `${data.posted_by || '—'} · ${new Date(data.posted_at).toLocaleString('en-IN')}`
-                        : 'Not posted'
-                    }
+                    label="Created Date"
+                    value={data.created_at ? new Date(data.created_at).toLocaleString('en-IN') : null}
+                  />
+                  <DetailItem label="Last Modified By" value={data.updated_by} />
+                  <DetailItem
+                    label="Last Modified Date"
+                    value={data.updated_at ? new Date(data.updated_at).toLocaleString('en-IN') : null}
                   />
                 </Grid>
               </Grid>

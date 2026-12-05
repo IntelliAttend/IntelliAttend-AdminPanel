@@ -90,6 +90,10 @@ const ERROR_TEXT: Record<string, string> = {
   CONTRA_REQUIRES_CASH_BANK: 'Contra vouchers can only move money between cash/bank accounts.',
   CONTRA_ACCOUNTS_MUST_DIFFER: 'Choose two different accounts for a contra voucher.',
   VOUCHER_NOT_EDITABLE: 'Only draft or pending vouchers can be edited. Posted vouchers must be cancelled and re-entered.',
+  CHEQUE_NO_REQUIRED: 'Cheque number is required for cheque payments.',
+  INVALID_CHEQUE_NO: 'Cheque number must be 60 characters or fewer.',
+  INVALID_BANK_NAME: 'Bank name must be 150 characters or fewer.',
+  DUPLICATE_CHEQUE: 'This cheque number is already recorded for another voucher.',
   TOO_MANY_ATTACHMENTS: 'Attach no more than 10 documents.',
   DUPLICATE_VOUCHER_NUMBER: 'The voucher number was taken by another entry. Please save again.',
   ARTIFACT_ALREADY_BOUND: 'One of the selected attachments is already linked to another record.',
@@ -121,6 +125,9 @@ interface FormState {
   amount: string
   narration: string
   reference: string
+  chequeNo: string
+  chequeDate: string
+  bankName: string
 }
 
 const blankForm = (): FormState => ({
@@ -134,6 +141,9 @@ const blankForm = (): FormState => ({
   amount: '',
   narration: '',
   reference: '',
+  chequeNo: '',
+  chequeDate: '',
+  bankName: '',
 })
 
 const optionLabel = (head: AccountHead) => `${head.name} (${head.code})`
@@ -208,6 +218,9 @@ const VoucherEntry: React.FC = () => {
       amount: String(detail.total_debit),
       narration: detail.description ?? '',
       reference: detail.reference_no ?? '',
+      chequeNo: detail.cheque_no ?? '',
+      chequeDate: detail.cheque_date ?? '',
+      bankName: detail.bank_name ?? '',
     }
     setForm(next)
     defaults.current = next
@@ -311,8 +324,34 @@ const VoucherEntry: React.FC = () => {
       cashAccountId:
         type === 'CONTRA' && current.accountId ? current.cashAccountId : current.cashAccountId,
       mode: HIDDEN_MODE_TYPES.has(type) ? 'CASH' : current.mode,
+      chequeNo: HIDDEN_MODE_TYPES.has(type) ? '' : current.chequeNo,
+      chequeDate: HIDDEN_MODE_TYPES.has(type) ? '' : current.chequeDate,
+      bankName: HIDDEN_MODE_TYPES.has(type) ? '' : current.bankName,
     }))
     setErrors({})
+  }
+
+  const changeMode = (mode: string) => {
+    setForm((current) => {
+      if (mode !== 'CHEQUE') {
+        return { ...current, mode, chequeNo: '', chequeDate: '', bankName: '' }
+      }
+      const bank = accountRows.find((account) => account.id === current.cashAccountId)
+      return {
+        ...current,
+        mode,
+        chequeDate: current.chequeDate || current.date || todayIso(),
+        bankName: current.bankName || bank?.bank_name || '',
+      }
+    })
+    setErrors((current) => {
+      const next = { ...current }
+      delete next.mode
+      delete next.chequeNo
+      delete next.chequeDate
+      delete next.bankName
+      return next
+    })
   }
 
   const validate = (): boolean => {
@@ -350,6 +389,11 @@ const VoucherEntry: React.FC = () => {
     }
     if (!HIDDEN_MODE_TYPES.has(form.type) && !form.mode) {
       next.mode = 'Select a mode of payment.'
+    }
+    if (!HIDDEN_MODE_TYPES.has(form.type) && form.mode === 'CHEQUE') {
+      if (!form.chequeNo.trim()) next.chequeNo = 'Cheque number is required.'
+      if (!form.chequeDate) next.chequeDate = 'Cheque date is required.'
+      if (!form.bankName.trim()) next.bankName = 'Bank name is required.'
     }
     const amount = Number(form.amount)
     if (!form.amount.trim() || !Number.isFinite(amount) || amount <= 0) {
@@ -401,6 +445,9 @@ const VoucherEntry: React.FC = () => {
           amount: String(detail.total_debit),
           narration: detail.description ?? '',
           reference: detail.reference_no ?? '',
+          chequeNo: detail.cheque_no ?? '',
+          chequeDate: detail.cheque_date ?? '',
+          bankName: detail.bank_name ?? '',
         })
         setFiles([])
         setErrors({})
@@ -449,6 +496,9 @@ const VoucherEntry: React.FC = () => {
         amount: form.amount.trim(),
         narration: form.narration.trim(),
         reference_no: form.reference.trim() || undefined,
+        cheque_no: form.mode === 'CHEQUE' ? form.chequeNo.trim() || undefined : undefined,
+        cheque_date: form.mode === 'CHEQUE' ? form.chequeDate || undefined : undefined,
+        bank_name: form.mode === 'CHEQUE' ? form.bankName.trim() || undefined : undefined,
         idempotency_key: isEdit ? undefined : idempotency.current,
         attachment_ids: attachmentIds,
       }
@@ -761,7 +811,7 @@ const VoucherEntry: React.FC = () => {
                     size="small"
                     label="Mode of Payment"
                     value={form.mode}
-                    onChange={(event) => set('mode', event.target.value)}
+                    onChange={(event) => changeMode(event.target.value)}
                     disabled={busy}
                     error={Boolean(errors.mode)}
                     helperText={
@@ -786,7 +836,16 @@ const VoucherEntry: React.FC = () => {
                   options={cashOptions}
                   value={selectedCash}
                   getOptionLabel={accountLabel}
-                  onChange={(_, value) => set('cashAccountId', value?.id ?? '')}
+                  onChange={(_, value) =>
+                    setForm((current) => ({
+                      ...current,
+                      cashAccountId: value?.id ?? '',
+                      bankName:
+                        current.mode === 'CHEQUE' && value?.bank_name
+                          ? value.bank_name
+                          : current.bankName,
+                    }))
+                  }
                   disabled={busy}
                   renderInput={(params) => (
                     <TextField
@@ -812,6 +871,50 @@ const VoucherEntry: React.FC = () => {
                   )}
                 />
               </Grid>
+              {form.mode === 'CHEQUE' && !HIDDEN_MODE_TYPES.has(form.type) && (
+                <>
+                  <Grid size={{ xs: 12, sm: 4 }}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      label="Cheque Number"
+                      value={form.chequeNo}
+                      onChange={(event) => set('chequeNo', event.target.value)}
+                      disabled={busy}
+                      error={Boolean(errors.chequeNo)}
+                      helperText={errors.chequeNo || 'Recorded in the cheque register.'}
+                      inputProps={{ maxLength: 60 }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 4 }}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      type="date"
+                      label="Cheque Date"
+                      value={form.chequeDate}
+                      onChange={(event) => set('chequeDate', event.target.value)}
+                      disabled={busy}
+                      error={Boolean(errors.chequeDate)}
+                      helperText={errors.chequeDate}
+                      InputLabelProps={{ shrink: true }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 4 }}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      label="Bank Name"
+                      value={form.bankName}
+                      onChange={(event) => set('bankName', event.target.value)}
+                      disabled={busy}
+                      error={Boolean(errors.bankName)}
+                      helperText={errors.bankName || 'Defaults to the selected bank account.'}
+                      inputProps={{ maxLength: 150 }}
+                    />
+                  </Grid>
+                </>
+              )}
             </Grid>
           </SectionCard>
 

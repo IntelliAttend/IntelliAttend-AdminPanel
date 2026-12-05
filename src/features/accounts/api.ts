@@ -14,6 +14,7 @@ import type {
   NotificationSetting,
   PartySuggestion,
   ReportResult,
+  VoucherConfig,
   VoucherDetail,
   VoucherEntryPayload,
   VoucherPage,
@@ -38,6 +39,37 @@ async function mutate<T>(method: 'post' | 'put', path: string, body: unknown): P
   return data
 }
 
+async function download(path: string, params?: Record<string, string | number | undefined>): Promise<Blob> {
+  const search = new URLSearchParams()
+  Object.entries(params ?? {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
+  })
+  const query = search.toString()
+  const { data } = await apiClient.request<Blob>({
+    method: 'get',
+    url: `${ROOT}${path}${query ? `?${query}` : ''}`,
+    responseType: 'blob',
+  })
+  return data
+}
+
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+export function openBlob(blob: Blob) {
+  const url = URL.createObjectURL(blob)
+  window.open(url, '_blank', 'noopener,noreferrer')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 export const accountsApi = {
   settings: () => get<AccountsSettings>('/settings'),
   updateSettings: (body: Partial<AccountsSettings>) => mutate<AccountsSettings>('put', '/settings', body),
@@ -58,6 +90,10 @@ export const accountsApi = {
       voucher_type: voucherType,
       voucher_date: voucherDate,
     }),
+  voucherConfig: () => get<VoucherConfig>('/vouchers/config'),
+  exportVouchers: (format: 'excel' | 'pdf', filters: Record<string, string | number | undefined>) =>
+    download(`/vouchers/export/${format}`, filters),
+  voucherPdf: (id: string) => download(`/vouchers/${encodeURIComponent(id)}/pdf`),
   parties: (search?: string) => get<PartySuggestion[]>('/vouchers/parties', { search }),
   createVoucherEntry: (body: VoucherEntryPayload) =>
     mutate<VoucherDetail>('post', '/vouchers/entry', body),

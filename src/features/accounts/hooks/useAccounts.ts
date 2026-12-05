@@ -99,6 +99,9 @@ export const useVoucherParties = (search: string) =>
     queryKey: [...ACCOUNTS_KEY, 'voucher-parties', search],
   })
 
+export const useVoucherConfig = () =>
+  useAccountsQuery('voucher-config', accountsApi.voucherConfig)
+
 export const useVehicles = () =>
   useAccountsQuery('vehicles', accountsApi.vehicles)
 
