@@ -36,7 +36,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "jszip": "^3.10.2",
-    "lucide-react": "^0.577.0",
+    "lucide-react": "^1.82.0",
     "page-flip": "^2.0.7",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.2.4",
