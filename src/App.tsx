@@ -180,7 +180,6 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setPermissions, setContextualAccess, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const axis = useEffectiveAxis()
   const locationRef = useRef(location.pathname)
 
   useEffect(() => {
@@ -347,17 +346,22 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             if (import.meta.env.DEV) console.warn('[auth] permissions lookup failed', error)
           }
 
+          // Route to the person's own dashboard. '/403' is included so a session
+          // that was bounced by a stale axis (e.g. accounts persona sent to the
+          // academic axis on first login) recovers on the next auth tick instead
+          // of staying stranded on the error page. Use `effectiveAxis` (resolved
+          // above, persona-aware) — the render-time axis can be stale here.
           const currentPath = locationRef.current
-          if (currentPath === '/login' || currentPath === '/') {
-            if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
-            else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
-            else if (axis === 'faculty') navigate('/dashboard/faculty')
-            else if (axis === 'student') navigate('/dashboard/student')
-            else if (axis === 'hod') navigate('/dashboard/hod')
-            else if (axis === 'oversight') navigate('/dashboard/oversight')
-            else if (axis === 'hostel') navigate('/dashboard/hostel')
-            else if (axis === 'kitchen') navigate('/dashboard/kitchen')
-            else if (axis === 'accounts') navigate('/dashboard/accounts')
+          if (currentPath === '/login' || currentPath === '/' || currentPath === '/403') {
+            if (effectiveAxis === 'academic' || effectiveAxis === 'admin') navigate('/dashboard/academic')
+            else if (effectiveAxis === 'infra') navigate(effectiveRole === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
+            else if (effectiveAxis === 'faculty') navigate('/dashboard/faculty')
+            else if (effectiveAxis === 'student') navigate('/dashboard/student')
+            else if (effectiveAxis === 'hod') navigate('/dashboard/hod')
+            else if (effectiveAxis === 'oversight') navigate('/dashboard/oversight')
+            else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel')
+            else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen')
+            else if (effectiveAxis === 'accounts') navigate('/dashboard/accounts')
             else if (effectiveRole || role) navigate('/dashboard/academic')
           }
         } catch (error) {

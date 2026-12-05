@@ -15,6 +15,19 @@ describe('axis resolution', () => {
       .toBe('custom_axis')
   })
 
+  it('maps every accounts persona onto the accounts axis', () => {
+    for (const persona of [
+      'accounts',
+      'accounts_admin',
+      'accounts_accountant',
+      'accounts_manager',
+      'accounts_auditor',
+      'accounts_read_only',
+    ]) {
+      expect(mapRoleToAxis(persona)).toBe('accounts')
+    }
+  })
+
   it('falls back to the Firebase claim, then the role map', () => {
     expect(resolveAxis('admin', { clearance_axis: 'operational' })).toBe('operational')
     expect(resolveAxis('faculty', undefined)).toBe('faculty')

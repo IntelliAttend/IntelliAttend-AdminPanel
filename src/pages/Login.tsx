@@ -53,6 +53,8 @@ const KNOWN_ROLES = new Set([
   'admin', 'super_admin', 'faculty', 'student', 'hod', 'principal',
   'warden', 'hostel_admin', 'kitchen_manager', 'store_keeper',
   'accountant', 'viewer', 'registrar', 'accounts', 'exam_cell',
+  'accounts_admin', 'accounts_accountant', 'accounts_manager',
+  'accounts_auditor', 'accounts_read_only',
 ]);
 
 const Login: React.FC = () => {
@@ -256,6 +258,10 @@ const Login: React.FC = () => {
       if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
       else if (effectiveAxis === 'hostel') navigate('/dashboard/hostel');
       else if (effectiveAxis === 'kitchen') navigate('/dashboard/kitchen');
+      // The Accounts axis must be routed here too: falling through to the
+      // academic default lands an accounts_* persona on /dashboard/academic,
+      // whose guard then sees clearance_axis='accounts' and bounces to /403.
+      else if (effectiveAxis === 'accounts') navigate('/dashboard/accounts');
       else if (effectiveRole === 'faculty') navigate('/dashboard/faculty');
       else if (effectiveRole === 'student') navigate('/dashboard/student');
       else if (effectiveRole === 'hod') navigate('/dashboard/hod');
