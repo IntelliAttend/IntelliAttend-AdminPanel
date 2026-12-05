@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useAuthStore } from '@store/authStore'
 import { accountsApi } from '../api'
+import type { VoucherEntryPayload } from '../types'
 
 export const ACCOUNTS_KEY = ['accounts'] as const
 
@@ -72,7 +73,7 @@ export const useAccountsList = () =>
 export const useAccountsDashboard = () =>
   useAccountsQuery('dashboard', accountsApi.dashboard)
 
-export const useVouchers = (filters: Record<string, string | undefined>) =>
+export const useVouchers = (filters: Record<string, string | number | undefined>) =>
   useAccountsQuery('vouchers', () => accountsApi.vouchers(filters), {
     queryKey: [...ACCOUNTS_KEY, 'vouchers', filters],
   })
@@ -81,6 +82,21 @@ export const useVoucher = (id: string | undefined) =>
   useAccountsQuery('voucher', () => accountsApi.voucher(id ?? ''), {
     queryKey: [...ACCOUNTS_KEY, 'voucher', id],
     enabled: Boolean(id),
+  })
+
+export const useNextVoucherNumber = (voucherType: string, voucherDate?: string) =>
+  useAccountsQuery(
+    'next-voucher-number',
+    () => accountsApi.nextVoucherNumber(voucherType, voucherDate),
+    {
+      queryKey: [...ACCOUNTS_KEY, 'next-voucher-number', voucherType, voucherDate],
+      enabled: Boolean(voucherType),
+    },
+  )
+
+export const useVoucherParties = (search: string) =>
+  useAccountsQuery('voucher-parties', () => accountsApi.parties(search), {
+    queryKey: [...ACCOUNTS_KEY, 'voucher-parties', search],
   })
 
 export const useVehicles = () =>
@@ -138,6 +154,14 @@ export const useCreateHead = () => useAccountsMutation(accountsApi.createHead, '
 export const useCreateAccount = () => useAccountsMutation(accountsApi.createAccount, 'create account')
 export const useUpdateSettings = () => useAccountsMutation(accountsApi.updateSettings, 'update settings')
 export const useCreateVoucher = () => useAccountsMutation(accountsApi.createVoucher, 'create voucher')
+export const useCreateVoucherEntry = () =>
+  useAccountsMutation(accountsApi.createVoucherEntry, 'create voucher entry')
+export const useUpdateVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; body: VoucherEntryPayload }) =>
+      accountsApi.updateVoucher(input.id, input.body),
+    'update voucher',
+  )
 export const useApproveVoucher = () => useAccountsMutation(accountsApi.approveVoucher, 'approve voucher')
 export const usePostVoucher = () => useAccountsMutation(accountsApi.postVoucher, 'post voucher')
 export const useCancelVoucher = () =>

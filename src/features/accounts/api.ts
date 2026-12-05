@@ -9,11 +9,14 @@ import type {
   DashboardSnapshot,
   DraftVoucher,
   FuelEntry,
+  NextVoucherNumber,
   NotificationHistory,
   NotificationSetting,
+  PartySuggestion,
   ReportResult,
-  Voucher,
   VoucherDetail,
+  VoucherEntryPayload,
+  VoucherPage,
   Vehicle,
   VehicleExpense,
 } from './types'
@@ -46,9 +49,20 @@ export const accountsApi = {
 
   dashboard: () => get<DashboardSnapshot>('/dashboard'),
 
-  vouchers: (filters: Record<string, string | undefined>) => get<Voucher[]>('/vouchers', filters),
+  vouchers: (filters: Record<string, string | number | undefined>) =>
+    get<VoucherPage>('/vouchers', filters),
   voucher: (id: string) => get<VoucherDetail>(`/vouchers/${encodeURIComponent(id)}`),
   createVoucher: (body: DraftVoucher) => mutate<{ id: string; voucher_no: string }>('post', '/vouchers', body),
+  nextVoucherNumber: (voucherType: string, voucherDate?: string) =>
+    get<NextVoucherNumber>('/vouchers/next-number', {
+      voucher_type: voucherType,
+      voucher_date: voucherDate,
+    }),
+  parties: (search?: string) => get<PartySuggestion[]>('/vouchers/parties', { search }),
+  createVoucherEntry: (body: VoucherEntryPayload) =>
+    mutate<VoucherDetail>('post', '/vouchers/entry', body),
+  updateVoucher: (id: string, body: VoucherEntryPayload) =>
+    mutate<VoucherDetail>('put', `/vouchers/${encodeURIComponent(id)}`, body),
   approveVoucher: (id: string) => mutate<{ id: string }>('post', `/vouchers/${encodeURIComponent(id)}/approve`, {}),
   postVoucher: (id: string) => mutate<{ id: string }>('post', `/vouchers/${encodeURIComponent(id)}/post`, {}),
   cancelVoucher: (id: string, reason: string) =>

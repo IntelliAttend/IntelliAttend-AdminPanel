@@ -34,6 +34,10 @@ const Settings: React.FC = () => {
   const [startMonth, setStartMonth] = useState('4')
   const [currency, setCurrency] = useState('INR')
   const [ceiling, setCeiling] = useState('0')
+  const [numberFormat, setNumberFormat] = useState('{PREFIX}-{SEQ:5}')
+  const [paymentModes, setPaymentModes] = useState('CASH, BANK_TRANSFER, CHEQUE, UPI, NEFT, RTGS, OTHER')
+  const [allowPastDates, setAllowPastDates] = useState(true)
+  const [pastDateLimit, setPastDateLimit] = useState('365')
   const [eventKey, setEventKey] = useState(DEFAULT_EVENTS[0])
   const [recipients, setRecipients] = useState('')
   const [template, setTemplate] = useState('')
@@ -44,6 +48,10 @@ const Settings: React.FC = () => {
       setStartMonth(String(settings.data.financial_year_start_month))
       setCurrency(settings.data.base_currency)
       setCeiling(String(settings.data.dual_approval_ceiling))
+      setNumberFormat(settings.data.voucher_number_format || '{PREFIX}-{SEQ:5}')
+      setPaymentModes((settings.data.payment_modes ?? []).join(', '))
+      setAllowPastDates(settings.data.allow_past_dates)
+      setPastDateLimit(String(settings.data.past_date_limit_days ?? 365))
     }
   }, [settings.data])
 
@@ -64,6 +72,13 @@ const Settings: React.FC = () => {
       financial_year_start_month: Number(startMonth),
       base_currency: currency,
       dual_approval_ceiling: Number(ceiling || 0),
+      voucher_number_format: numberFormat.trim(),
+      payment_modes: paymentModes
+        .split(',')
+        .map((value) => value.trim().toUpperCase())
+        .filter(Boolean),
+      allow_past_dates: allowPastDates,
+      past_date_limit_days: Number(pastDateLimit || 0),
     })
   })
 
@@ -92,6 +107,64 @@ const Settings: React.FC = () => {
           <TextField size="small" label="Dual approval ceiling" type="number" value={ceiling} onChange={(e) => setCeiling(e.target.value)} disabled={!canManageSettings} helperText={`Amounts above ${money(Number(ceiling || 0), currency)} need a second approval`} />
           {canManageSettings && <Button size="small" variant="contained" disabled={update.isPending} onClick={() => void submitSettings()}>Save settings</Button>}
         </Box>
+      </SectionCard>
+
+      <SectionCard title="Voucher entry configuration">
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <TextField
+            size="small"
+            label="Voucher number format"
+            value={numberFormat}
+            onChange={(e) => setNumberFormat(e.target.value)}
+            disabled={!canManageSettings}
+            sx={{ minWidth: 240 }}
+            helperText="Tokens: {PREFIX} {TYPE} {FY} {SEQ} or {SEQ:5}. Example: {PREFIX}-{FY}-{SEQ:4}"
+          />
+          <TextField
+            size="small"
+            label="Payment modes (comma-separated)"
+            value={paymentModes}
+            onChange={(e) => setPaymentModes(e.target.value)}
+            disabled={!canManageSettings}
+            sx={{ flex: 1, minWidth: 320 }}
+            helperText="These modes drive the entry form and are validated on the server."
+          />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={allowPastDates}
+                onChange={(e) => setAllowPastDates(e.target.checked)}
+                disabled={!canManageSettings}
+              />
+            }
+            label="Allow past-dated vouchers"
+          />
+          <TextField
+            size="small"
+            type="number"
+            label="Past date limit (days)"
+            value={pastDateLimit}
+            onChange={(e) => setPastDateLimit(e.target.value)}
+            disabled={!canManageSettings || !allowPastDates}
+            inputProps={{ min: 0, max: 3650 }}
+            helperText="0 means no limit (still bounded by the active financial year)."
+            sx={{ width: 220 }}
+          />
+          {canManageSettings && (
+            <Button
+              size="small"
+              variant="contained"
+              disabled={update.isPending}
+              onClick={() => void submitSettings()}
+            >
+              Save voucher settings
+            </Button>
+          )}
+        </Box>
+        <Typography variant="caption" color="text.secondary">
+          Sequence numbers are allocated per financial year inside the save transaction, so two
+          simultaneous entries can never receive the same voucher number.
+        </Typography>
       </SectionCard>
 
       <SectionCard title="Notification recipients & templates">

@@ -17,6 +17,13 @@ import type { DashboardSnapshot } from '../types'
 
 type RecentVoucher = DashboardSnapshot['recent_vouchers'][number]
 
+const isoDate = (date: Date) => {
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const Dashboard: React.FC = () => {
   const navigate = useNavigate()
   const dashboard = useAccountsDashboard()
@@ -24,6 +31,14 @@ const Dashboard: React.FC = () => {
 
   const cashFlow = data?.analytics.cash_flow ?? []
   const maxFlow = Math.max(1, ...cashFlow.map((point) => Math.abs(point.value)))
+  const today = new Date()
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+
+  const voucherLink = (params: Record<string, string> = {}) => {
+    const search = new URLSearchParams(params).toString()
+    return `/dashboard/accounts/vouchers${search ? `?${search}` : ''}`
+  }
 
   const columns: Array<Column<RecentVoucher>> = [
     { key: 'no', header: 'Voucher', render: (row) => <strong>{row.voucher_no}</strong> },
@@ -51,6 +66,73 @@ const Dashboard: React.FC = () => {
         }
       />
       <ErrorNote error={dashboard.error} />
+
+      <SectionCard
+        title="Voucher overview"
+        action={
+          <Button size="small" onClick={() => navigate(voucherLink())}>
+            Open all vouchers
+          </Button>
+        }
+      >
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Total Payments"
+              value={money(data?.total_payments)}
+              caption="Posted payment vouchers"
+              color="error.main"
+              onClick={() => navigate(voucherLink({ voucher_type: 'PAYMENT', voucher_status: 'POSTED' }))}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Total Receipts"
+              value={money(data?.total_receipts)}
+              caption="Posted receipt vouchers"
+              color="success.main"
+              onClick={() => navigate(voucherLink({ voucher_type: 'RECEIPT', voucher_status: 'POSTED' }))}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Total Vouchers"
+              value={data?.total_vouchers ?? 0}
+              caption="All vouchers in this institution"
+              onClick={() => navigate(voucherLink())}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Pending Approvals"
+              value={data?.pending_approvals ?? 0}
+              caption="Awaiting approval or posting"
+              color="warning.main"
+              onClick={() => navigate(voucherLink({ voucher_status: 'PENDING_APPROVAL' }))}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Today's Transactions"
+              value={data?.today_transactions ?? 0}
+              caption={`Vouchers dated ${today.toLocaleDateString('en-IN')}`}
+              onClick={() =>
+                navigate(voucherLink({ date_from: isoDate(today), date_to: isoDate(today) }))
+              }
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Monthly Transactions"
+              value={data?.monthly_transactions ?? 0}
+              caption={today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+              onClick={() =>
+                navigate(voucherLink({ date_from: isoDate(monthStart), date_to: isoDate(monthEnd) }))
+              }
+            />
+          </Grid>
+        </Grid>
+      </SectionCard>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>

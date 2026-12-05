@@ -119,6 +119,7 @@ import KitchenSnacks from '@features/kitchen/pages/KitchenSnacks'
 import AccountsDashboard from '@features/accounts/pages/AccountsDashboard'
 import AccountsChart from '@features/accounts/pages/AccountsChart'
 import Vouchers from '@features/accounts/pages/Vouchers'
+import VoucherEntry from '@features/accounts/pages/VoucherEntry'
 import VoucherForm from '@features/accounts/pages/VoucherForm'
 import VoucherDetail from '@features/accounts/pages/VoucherDetail'
 import Ledger from '@features/accounts/pages/Ledger'
@@ -636,8 +637,10 @@ function App() {
                 <Route path="dashboard" element={<AccountsDashboard />} />
                 <Route path="chart" element={<AccountsChart />} />
                 <Route path="vouchers" element={<Vouchers />} />
+                <Route path="vouchers/entry" element={<VoucherEntry />} />
                 <Route path="vouchers/new" element={<VoucherForm />} />
                 <Route path="vouchers/:id" element={<VoucherDetail />} />
+                <Route path="vouchers/:id/edit" element={<VoucherEntry />} />
                 <Route path="ledger" element={<Ledger />} />
                 <Route path="vehicles" element={<Vehicles />} />
                 <Route path="fuel" element={<Fuel />} />

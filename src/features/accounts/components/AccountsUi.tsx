@@ -38,14 +38,41 @@ export function StatCard({
   value,
   caption,
   color,
+  onClick,
 }: {
   label: string
   value: React.ReactNode
   caption?: React.ReactNode
   color?: string
+  onClick?: () => void
 }) {
   return (
-    <Paper variant="outlined" sx={{ p: 2, minHeight: 96, height: '100%' }}>
+    <Paper
+      variant="outlined"
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onClick()
+              }
+            }
+          : undefined
+      }
+      sx={{
+        p: 2,
+        minHeight: 96,
+        height: '100%',
+        cursor: onClick ? 'pointer' : 'default',
+        transition: 'border-color 120ms ease, box-shadow 120ms ease',
+        '&:hover': onClick
+          ? { borderColor: 'primary.main', boxShadow: 1 }
+          : undefined,
+      }}
+    >
       <Typography variant="caption" color="text.secondary">{label}</Typography>
       <Typography variant="h6" sx={{ fontWeight: 700, mt: 0.5, color: color ?? 'text.primary', wordBreak: 'break-word' }}>
         {value}
@@ -151,8 +178,15 @@ export function StatusChip({ status }: { status: string }) {
 
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null
-  const err = error as { response?: { data?: { detail?: unknown } }; message?: string }
+  const err = error as {
+    response?: { data?: { detail?: string | { error_code?: string; message?: string } } }
+    message?: string
+  }
   const detail = err.response?.data?.detail
-  const text = typeof detail === 'string' ? detail : err.message ?? 'Something went wrong.'
+  const text =
+    typeof detail === 'string'
+      ? detail.replaceAll('_', ' ')
+      : detail?.message ?? detail?.error_code?.replaceAll('_', ' ') ??
+        err.message ?? 'Something went wrong.'
   return <Alert severity="error" sx={{ mb: 2 }}>{text}</Alert>
 }

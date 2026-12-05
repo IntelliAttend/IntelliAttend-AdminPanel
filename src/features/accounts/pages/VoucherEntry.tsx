@@ -1,0 +1,996 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  FormControlLabel,
+  Grid,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileText,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Save,
+} from 'lucide-react'
+import AttachmentField from '@shared/components/AttachmentField'
+import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionSnackbar'
+import { useArtifactUrl, useUploadArtifacts } from '@shared/hooks/useArtifacts'
+import { useMeContext } from '@hooks/useMeContext'
+import {
+  useAccountHeads,
+  useAccountsList,
+  useAccountsSettings,
+  useCreateVoucherEntry,
+  useNextVoucherNumber,
+  useUpdateVoucher,
+  useVoucher,
+  useVoucherParties,
+} from '../hooks/useAccounts'
+import { ErrorNote, PageHeader, SectionCard } from '../components/AccountsUi'
+import { money } from '../utils/format'
+import { amountInWords, openVoucherPdf } from '../utils/voucherPdf'
+import { VOUCHER_TYPES } from '../types'
+import type {
+  Account,
+  AccountHead,
+  PartySuggestion,
+  VoucherDetail,
+  VoucherEntryPayload,
+  VoucherType,
+} from '../types'
+
+const MODE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+  { value: 'CHEQUE', label: 'Cheque' },
+  { value: 'UPI', label: 'UPI' },
+  { value: 'NEFT', label: 'NEFT' },
+  { value: 'RTGS', label: 'RTGS' },
+  { value: 'OTHER', label: 'Other' },
+]
+const BANK_MODES = new Set(['BANK_TRANSFER', 'CHEQUE', 'UPI', 'NEFT', 'RTGS'])
+const HIDDEN_MODE_TYPES = new Set<VoucherType>(['CONTRA', 'JOURNAL'])
+const PARTY_REQUIRED_TYPES = new Set(['PAYMENT', 'RECEIPT', 'DEBIT_NOTE', 'CREDIT_NOTE'])
+
+const TYPE_HELP: Record<string, string> = {
+  PAYMENT: 'Money paid to a party. Debits the selected head and credits cash/bank.',
+  RECEIPT: 'Money received from a party. Debits cash/bank and credits the selected head.',
+  CONTRA: 'Transfer between two cash/bank accounts. No party or expense head is involved.',
+  JOURNAL: 'Manual adjustment. Choose the account to debit and the account to credit.',
+  DEBIT_NOTE: 'Debit note against a party. Debits the selected head and credits cash/bank.',
+  CREDIT_NOTE: 'Credit note in favour of a party. Debits cash/bank and credits the selected head.',
+}
+
+const ERROR_TEXT: Record<string, string> = {
+  PARTY_REQUIRED: 'Payment To is required for this transaction type.',
+  INVALID_PARTY_NAME: 'Payment To must be 150 characters or fewer.',
+  INVALID_AMOUNT: 'Enter an amount greater than zero.',
+  INVALID_PAYMENT_MODE: 'The selected payment mode is not enabled for this institution.',
+  PAYMENT_MODE_ACCOUNT_MISMATCH:
+    'The selected account does not match the payment mode. Choose a cash account for cash and a bank account for bank modes.',
+  INVALID_VOUCHER_ACCOUNT: 'The selected account is not active or does not belong to this institution.',
+  ACCOUNT_HEAD_MISMATCH: 'The ledger account does not belong to the selected Head of Account.',
+  DATE_OUTSIDE_FINANCIAL_YEAR: 'The voucher date is outside the active financial year.',
+  DATE_OUTSIDE_ALLOWED_PERIOD: 'The voucher date is older than the allowed back-dating period.',
+  FUTURE_DATE_NOT_ALLOWED: 'Voucher date cannot be in the future.',
+  PAST_DATE_NOT_ALLOWED: 'Past-dated vouchers are disabled in Accounts Settings.',
+  CONTRA_REQUIRES_CASH_BANK: 'Contra vouchers can only move money between cash/bank accounts.',
+  CONTRA_ACCOUNTS_MUST_DIFFER: 'Choose two different accounts for a contra voucher.',
+  VOUCHER_NOT_EDITABLE: 'Only draft or pending vouchers can be edited. Posted vouchers must be cancelled and re-entered.',
+  TOO_MANY_ATTACHMENTS: 'Attach no more than 10 documents.',
+  DUPLICATE_VOUCHER_NUMBER: 'The voucher number was taken by another entry. Please save again.',
+  ARTIFACT_ALREADY_BOUND: 'One of the selected attachments is already linked to another record.',
+  ARTIFACT_NOT_FOUND: 'An uploaded attachment could not be found. Please re-upload it.',
+  MODULE_NOT_ENABLED: 'The Accounts module is not enabled for this institution.',
+}
+
+function apiMessage(error: unknown): string {
+  const err = error as {
+    response?: { data?: { detail?: string | { error_code?: string; message?: string } } }
+    message?: string
+  }
+  const detail = err.response?.data?.detail
+  if (typeof detail === 'string') return ERROR_TEXT[detail] || detail
+  if (detail?.error_code) return ERROR_TEXT[detail.error_code] || detail.message || detail.error_code
+  return err.message || 'Something went wrong. Please try again.'
+}
+
+const todayIso = () => new Date().toISOString().slice(0, 10)
+
+interface FormState {
+  type: VoucherType
+  date: string
+  party: string
+  headId: string
+  accountId: string
+  cashAccountId: string
+  mode: string
+  amount: string
+  narration: string
+  reference: string
+}
+
+const blankForm = (): FormState => ({
+  type: 'PAYMENT',
+  date: todayIso(),
+  party: '',
+  headId: '',
+  accountId: '',
+  cashAccountId: '',
+  mode: 'CASH',
+  amount: '',
+  narration: '',
+  reference: '',
+})
+
+const optionLabel = (head: AccountHead) => `${head.name} (${head.code})`
+const accountLabel = (account: Account) =>
+  `${account.name}${account.bank_name ? ` — ${account.bank_name}` : ''} (${account.code})`
+
+const VoucherEntry: React.FC = () => {
+  const navigate = useNavigate()
+  const { id: editId } = useParams<{ id: string }>()
+  const isEdit = Boolean(editId)
+
+  const settings = useAccountsSettings()
+  const heads = useAccountHeads()
+  const accounts = useAccountsList()
+  const { data: me } = useMeContext()
+  const editVoucher = useVoucher(editId)
+  const create = useCreateVoucherEntry()
+  const update = useUpdateVoucher()
+  const upload = useUploadArtifacts()
+  const artifactUrl = useArtifactUrl()
+
+  const [form, setForm] = useState<FormState>(blankForm)
+  const [files, setFiles] = useState<File[]>([])
+  const [partySearch, setPartySearch] = useState('')
+  const parties = useVoucherParties(partySearch)
+  const nextNumber = useNextVoucherNumber(form.type, form.date)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [snack, setSnack] = useState<SnackbarMessage | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [printAfterSave, setPrintAfterSave] = useState(false)
+  const [lastSaved, setLastSaved] = useState<VoucherDetail | null>(null)
+  const idempotency = useRef<string>(crypto.randomUUID())
+  const prefilled = useRef(false)
+  const defaults = useRef<FormState>(blankForm())
+
+  const settingsData = settings.data
+  const headRows = useMemo(
+    () => (heads.data ?? []).filter((head) => head.is_active),
+    [heads.data],
+  )
+  const accountRows = useMemo(
+    () => (accounts.data ?? []).filter((account) => account.is_active),
+    [accounts.data],
+  )
+  const cashBankAccounts = useMemo(
+    () => accountRows.filter((account) => ['CASH', 'BANK'].includes(account.account_type)),
+    [accountRows],
+  )
+
+  // Prefill an existing draft/pending voucher once.
+  useEffect(() => {
+    if (!editVoucher.data || prefilled.current) return
+    const detail = editVoucher.data
+    const business =
+      detail.lines.find(
+        (line) => line.account_type !== 'CASH' && line.account_type !== 'BANK',
+      ) ?? detail.lines[0]
+    const cashLine =
+      detail.lines.find(
+        (line) =>
+          line.account_id !== business?.account_id &&
+          ['CASH', 'BANK'].includes(line.account_type ?? ''),
+      ) ?? detail.lines.find((line) => line.account_id !== business?.account_id)
+    const next: FormState = {
+      type: detail.voucher_type,
+      date: detail.voucher_date.slice(0, 10),
+      party: detail.party_name ?? '',
+      headId: business?.head_id ?? '',
+      accountId: business?.account_id ?? '',
+      cashAccountId: cashLine?.account_id ?? '',
+      mode: detail.payment_mode || 'CASH',
+      amount: String(detail.total_debit),
+      narration: detail.description ?? '',
+      reference: detail.reference_no ?? '',
+    }
+    setForm(next)
+    defaults.current = next
+    prefilled.current = true
+  }, [editVoucher.data])
+
+  // New-entry defaults: cash/bank account from settings and its matching mode.
+  useEffect(() => {
+    if (isEdit || prefilled.current || !settingsData) return
+    setForm((current) => {
+      if (current.cashAccountId) return current
+      const cashId = settingsData.default_cash_account_id ?? ''
+      const bankId = settingsData.default_bank_account_id ?? ''
+      if (current.mode === 'CASH' && cashId) return { ...current, cashAccountId: cashId }
+      if (BANK_MODES.has(current.mode) && bankId) return { ...current, cashAccountId: bankId }
+      return current
+    })
+  }, [isEdit, settingsData])
+
+  // Keep the selected cash/bank account compatible with the mode.
+  useEffect(() => {
+    if (isEdit || prefilled.current) return
+    setForm((current) => {
+      if (!current.cashAccountId || current.type === 'CONTRA' || current.type === 'JOURNAL') {
+        return current
+      }
+      const selected = cashBankAccounts.find((row) => row.id === current.cashAccountId)
+      if (!selected) return current
+      const valid =
+        current.mode === 'CASH'
+          ? selected.account_type === 'CASH'
+          : BANK_MODES.has(current.mode)
+            ? selected.account_type === 'BANK'
+            : true
+      if (valid) return current
+      const replacement =
+        current.mode === 'CASH'
+          ? cashBankAccounts.find((row) => row.account_type === 'CASH')
+          : cashBankAccounts.find((row) => row.account_type === 'BANK')
+      return { ...current, cashAccountId: replacement?.id ?? '' }
+    })
+  }, [cashBankAccounts, isEdit, form.mode])
+
+  const businessOptions = useMemo(() => {
+    if (form.type === 'CONTRA') return cashBankAccounts
+    if (form.type === 'JOURNAL') return accountRows
+    return accountRows.filter((account) => !form.headId || account.head_id === form.headId)
+  }, [accountRows, cashBankAccounts, form.headId, form.type])
+
+  const cashOptions = useMemo(() => {
+    if (form.type === 'CONTRA') return cashBankAccounts
+    if (form.type === 'JOURNAL') return accountRows
+    if (form.mode === 'CASH') {
+      return cashBankAccounts.filter((account) => account.account_type === 'CASH')
+    }
+    if (BANK_MODES.has(form.mode)) {
+      return cashBankAccounts.filter((account) => account.account_type === 'BANK')
+    }
+    return cashBankAccounts
+  }, [accountRows, cashBankAccounts, form.mode, form.type])
+
+  const selectedHead = headRows.find((head) => head.id === form.headId) ?? null
+  const selectedAccount = accountRows.find((account) => account.id === form.accountId) ?? null
+  const selectedCash = accountRows.find((account) => account.id === form.cashAccountId) ?? null
+  const partyOptions: PartySuggestion[] = parties.data ?? []
+  const hasPartyField = PARTY_REQUIRED_TYPES.has(form.type)
+  const needsHead = !['CONTRA', 'JOURNAL'].includes(form.type)
+
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(defaults.current) || files.length > 0,
+    [files.length, form],
+  )
+
+  useEffect(() => {
+    const handler = (event: BeforeUnloadEvent) => {
+      if (!dirty) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [dirty])
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    setErrors((current) => {
+      if (!current[key as string]) return current
+      const next = { ...current }
+      delete next[key as string]
+      return next
+    })
+  }
+
+  const changeType = (type: VoucherType) => {
+    setForm((current) => ({
+      ...current,
+      type,
+      party: PARTY_REQUIRED_TYPES.has(type) ? current.party : '',
+      headId: ['CONTRA', 'JOURNAL'].includes(type) ? '' : current.headId,
+      accountId: '',
+      cashAccountId:
+        type === 'CONTRA' && current.accountId ? current.cashAccountId : current.cashAccountId,
+      mode: HIDDEN_MODE_TYPES.has(type) ? 'CASH' : current.mode,
+    }))
+    setErrors({})
+  }
+
+  const validate = (): boolean => {
+    const next: Record<string, string> = {}
+    if (!form.date) next.date = 'Voucher date is required.'
+    if (!form.type) next.type = 'Transaction type is required.'
+    if (hasPartyField && !form.party.trim()) next.party = 'Payment To is required.'
+    if (needsHead && !form.headId) next.headId = 'Select a Head of Account.'
+    if (!form.accountId) {
+      next.accountId =
+        form.type === 'CONTRA'
+          ? 'Select the account to transfer from.'
+          : form.type === 'JOURNAL'
+            ? 'Select the debit account.'
+            : 'Select the ledger account.'
+    }
+    if (!form.cashAccountId) {
+      next.cashAccountId =
+        form.type === 'CONTRA'
+          ? 'Select the account to transfer to.'
+          : form.type === 'JOURNAL'
+            ? 'Select the credit account.'
+            : 'Select a cash or bank account.'
+    }
+    if (form.accountId && form.cashAccountId && form.accountId === form.cashAccountId) {
+      next.cashAccountId = 'Debit and credit accounts must be different.'
+    }
+    if (
+      needsHead &&
+      selectedAccount &&
+      form.headId &&
+      selectedAccount.head_id !== form.headId
+    ) {
+      next.accountId = 'This account does not belong to the selected head.'
+    }
+    if (!HIDDEN_MODE_TYPES.has(form.type) && !form.mode) {
+      next.mode = 'Select a mode of payment.'
+    }
+    const amount = Number(form.amount)
+    if (!form.amount.trim() || !Number.isFinite(amount) || amount <= 0) {
+      next.amount = 'Enter an amount greater than zero.'
+    } else if (amount >= 1e16) {
+      next.amount = 'Amount exceeds the maximum supported value.'
+    } else if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim())) {
+      next.amount = 'Use up to two decimal places.'
+    }
+    if (next.date && form.date) delete next.date
+    setErrors(next)
+    return Object.keys(next).length === 0
+  }
+
+  const resetForm = (keepType = false) => {
+    const next = { ...blankForm(), type: keepType ? form.type : ('PAYMENT' as VoucherType) }
+    if (settingsData) {
+      next.cashAccountId =
+        next.mode === 'CASH'
+          ? settingsData.default_cash_account_id ?? ''
+          : settingsData.default_bank_account_id ?? ''
+    }
+    setForm(next)
+    defaults.current = next
+    setFiles([])
+    setErrors({})
+    setLastSaved(null)
+    setPrintAfterSave(false)
+    idempotency.current = crypto.randomUUID()
+  }
+
+  const handleClear = () => {
+    if (isEdit) {
+      if (prefilled.current && editVoucher.data) {
+        const detail = editVoucher.data
+        const business =
+          detail.lines.find(
+            (line) => line.account_type !== 'CASH' && line.account_type !== 'BANK',
+          ) ?? detail.lines[0]
+        const cashLine = detail.lines.find((line) => line.account_id !== business?.account_id)
+        setForm({
+          type: detail.voucher_type,
+          date: detail.voucher_date.slice(0, 10),
+          party: detail.party_name ?? '',
+          headId: business?.head_id ?? '',
+          accountId: business?.account_id ?? '',
+          cashAccountId: cashLine?.account_id ?? '',
+          mode: detail.payment_mode || 'CASH',
+          amount: String(detail.total_debit),
+          narration: detail.description ?? '',
+          reference: detail.reference_no ?? '',
+        })
+        setFiles([])
+        setErrors({})
+        setSnack({ severity: 'info', message: 'Form reset to the saved voucher values.' })
+        return
+      }
+      navigate('/dashboard/accounts/vouchers')
+      return
+    }
+    if (dirty && !window.confirm('Discard the unsaved voucher entry?')) return
+    resetForm()
+    setSnack({ severity: 'info', message: 'Form cleared.' })
+  }
+
+  const handleSave = async () => {
+    if (saving) return
+    if (isEdit && editVoucher.data && !['DRAFT', 'PENDING_APPROVAL'].includes(editVoucher.data.status)) {
+      setSnack({
+        severity: 'error',
+        message: 'Only draft or pending vouchers can be edited.',
+      })
+      return
+    }
+    if (!validate()) {
+      setSnack({ severity: 'warning', message: 'Please fix the highlighted fields.' })
+      return
+    }
+    setSaving(true)
+    try {
+      let attachmentIds: string[] = []
+      if (files.length) {
+        attachmentIds = await upload.mutateAsync({
+          files,
+          kind: 'voucher',
+          entity_type: 'voucher',
+        })
+      }
+      const payload: VoucherEntryPayload = {
+        voucher_type: form.type,
+        voucher_date: form.date,
+        party_name: form.party.trim(),
+        head_id: form.headId,
+        account_id: form.accountId,
+        cash_account_id: form.cashAccountId,
+        payment_mode: form.mode,
+        amount: form.amount.trim(),
+        narration: form.narration.trim(),
+        reference_no: form.reference.trim() || undefined,
+        idempotency_key: isEdit ? undefined : idempotency.current,
+        attachment_ids: attachmentIds,
+      }
+      const saved = isEdit
+        ? await update.mutateAsync({ id: editId as string, body: payload })
+        : await create.mutateAsync(payload)
+      setLastSaved(saved)
+      setSnack({
+        severity: 'success',
+        message: saved.duplicate
+          ? `Voucher ${saved.voucher_no} was already saved — duplicate prevented.`
+          : `Voucher ${saved.voucher_no} saved successfully for ₹${Number(saved.total_debit).toLocaleString('en-IN')}.`,
+      })
+      if (printAfterSave) {
+        openVoucherPdf(saved, me?.institution)
+      }
+      if (isEdit) {
+        navigate(`/dashboard/accounts/vouchers/${saved.id}`)
+        return
+      }
+      resetForm(true)
+      setLastSaved(saved)
+    } catch (error) {
+      setSnack({ severity: 'error', message: apiMessage(error) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const openExistingAttachment = async (artifactId: string) => {
+    try {
+      const result = await artifactUrl.mutateAsync(artifactId)
+      window.open(result.url, '_blank', 'noopener,noreferrer')
+    } catch (error) {
+      setSnack({ severity: 'error', message: apiMessage(error) })
+    }
+  }
+
+  const editBlocked =
+    isEdit &&
+    editVoucher.data !== undefined &&
+    !['DRAFT', 'PENDING_APPROVAL'].includes(editVoucher.data.status)
+
+  const busy = saving || upload.isPending
+
+  return (
+    <Box>
+      <PageHeader
+        title={isEdit ? 'Edit Voucher' : 'Voucher Entry'}
+        subtitle={
+          isEdit
+            ? 'Update a draft or pending voucher. Posted vouchers are corrected by cancellation and re-entry.'
+            : 'Record a payment, receipt, contra or journal voucher with automatic double-entry posting.'
+        }
+        actions={
+          <Button
+            variant="outlined"
+            startIcon={<ArrowLeft size={16} />}
+            onClick={() => navigate('/dashboard/accounts/vouchers')}
+          >
+            Back to vouchers
+          </Button>
+        }
+      />
+
+      {(settings.error || heads.error || accounts.error || editVoucher.error) && (
+        <ErrorNote error={settings.error || heads.error || accounts.error || editVoucher.error} />
+      )}
+
+      {editBlocked && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Voucher {editVoucher.data?.voucher_no} is {editVoucher.data?.status.replaceAll('_', ' ')}.
+          Posted vouchers cannot be edited; cancel it and create a corrected voucher instead.
+        </Alert>
+      )}
+
+      {lastSaved && (
+        <Alert
+          severity="success"
+          sx={{ mb: 2 }}
+          action={
+            <Stack direction="row" spacing={1}>
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => navigate(`/dashboard/accounts/vouchers/${lastSaved.id}`)}
+              >
+                View {lastSaved.voucher_no}
+              </Button>
+              <Button
+                color="inherit"
+                size="small"
+                startIcon={<FileText size={14} />}
+                onClick={() => openVoucherPdf(lastSaved, me?.institution)}
+              >
+                Print
+              </Button>
+            </Stack>
+          }
+        >
+          Saved voucher {lastSaved.voucher_no} — {money(lastSaved.total_debit)}. Ledger entries are
+          posted and cash/bank balances are updated.
+        </Alert>
+      )}
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <SectionCard title="1. Transaction Information">
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Transaction Type"
+                  value={form.type}
+                  onChange={(event) => changeType(event.target.value as VoucherType)}
+                  disabled={busy}
+                  error={Boolean(errors.type)}
+                  helperText={TYPE_HELP[form.type]}
+                >
+                  {VOUCHER_TYPES.map((type) => (
+                    <MenuItem key={type} value={type}>
+                      {type.replaceAll('_', ' ')}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Voucher Number"
+                  value={
+                    isEdit
+                      ? editVoucher.data?.voucher_no ?? '—'
+                      : nextNumber.data?.voucher_no ??
+                        (nextNumber.isLoading ? 'Generating…' : '—')
+                  }
+                  InputProps={{
+                    readOnly: true,
+                    endAdornment: (
+                      <IconButton
+                        size="small"
+                        aria-label="Refresh voucher number"
+                        onClick={() => void nextNumber.refetch()}
+                        disabled={isEdit}
+                      >
+                        <RefreshCw size={14} />
+                      </IconButton>
+                    ),
+                  }}
+                  helperText={
+                    isEdit
+                      ? 'Voucher number is fixed after creation.'
+                      : nextNumber.data?.financial_year
+                        ? `Financial year ${nextNumber.data.financial_year} • final number is assigned on save`
+                        : 'Final number is assigned on save'
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="date"
+                  label="Date"
+                  value={form.date}
+                  onChange={(event) => set('date', event.target.value)}
+                  disabled={busy}
+                  error={Boolean(errors.date)}
+                  helperText={
+                    errors.date ||
+                    (settingsData
+                      ? settingsData.allow_past_dates
+                        ? `Past dates allowed up to ${settingsData.past_date_limit_days || 'unlimited'} days • future dates blocked`
+                        : 'Past and future dates are blocked by Accounts Settings'
+                      : undefined)
+                  }
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{
+                    max: todayIso(),
+                    min:
+                      settingsData?.allow_past_dates && settingsData.past_date_limit_days > 0
+                        ? new Date(
+                            Date.now() - settingsData.past_date_limit_days * 86400000,
+                          )
+                            .toISOString()
+                            .slice(0, 10)
+                        : todayIso(),
+                  }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Reference No. (optional)"
+                  value={form.reference}
+                  onChange={(event) => set('reference', event.target.value)}
+                  disabled={busy}
+                  placeholder="Cheque / UTR / bill number"
+                />
+              </Grid>
+            </Grid>
+          </SectionCard>
+
+          <SectionCard title="2. Payment Information">
+            <Grid container spacing={2}>
+              {hasPartyField && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Autocomplete
+                    freeSolo
+                    options={partyOptions}
+                    loading={parties.isLoading}
+                    getOptionLabel={(option) =>
+                      typeof option === 'string' ? option : option.name
+                    }
+                    inputValue={form.party}
+                    onInputChange={(_, value, reason) => {
+                      set('party', value)
+                      if (reason === 'input' || reason === 'clear') setPartySearch(value)
+                    }}
+                    onChange={(_, value) => {
+                      const name = typeof value === 'string' ? value : value?.name ?? ''
+                      set('party', name)
+                      setPartySearch(name)
+                    }}
+                    disabled={busy}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        size="small"
+                        label="Payment To"
+                        placeholder="Search a previous party or type a new name"
+                        error={Boolean(errors.party)}
+                        helperText={
+                          errors.party ||
+                          'Existing parties are suggested from the voucher history; manual entry is allowed.'
+                        }
+                      />
+                    )}
+                  />
+                </Grid>
+              )}
+              {needsHead && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Autocomplete
+                    options={headRows}
+                    value={selectedHead}
+                    getOptionLabel={optionLabel}
+                    onChange={(_, value) => {
+                      setForm((current) => ({
+                        ...current,
+                        headId: value?.id ?? '',
+                        accountId: '',
+                      }))
+                      setErrors((current) => ({ ...current, headId: '', accountId: '' }))
+                    }}
+                    disabled={busy}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        size="small"
+                        label="Head of Account"
+                        error={Boolean(errors.headId)}
+                        helperText={
+                          errors.headId ||
+                          'Fetched from the database. Administrators can add more heads in Chart of Accounts.'
+                        }
+                      />
+                    )}
+                  />
+                </Grid>
+              )}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Autocomplete
+                  options={businessOptions}
+                  value={selectedAccount}
+                  getOptionLabel={accountLabel}
+                  onChange={(_, value) => set('accountId', value?.id ?? '')}
+                  disabled={busy || (needsHead && !form.headId)}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label={
+                        form.type === 'CONTRA'
+                          ? 'From Cash/Bank Account'
+                          : form.type === 'JOURNAL'
+                            ? 'Debit Account'
+                            : 'Account'
+                      }
+                      error={Boolean(errors.accountId)}
+                      helperText={
+                        errors.accountId ||
+                        (needsHead && !form.headId
+                          ? 'Select a head first.'
+                          : 'Ledger accounts are filtered by the selected head.')
+                      }
+                    />
+                  )}
+                />
+              </Grid>
+              {!HIDDEN_MODE_TYPES.has(form.type) && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    label="Mode of Payment"
+                    value={form.mode}
+                    onChange={(event) => set('mode', event.target.value)}
+                    disabled={busy}
+                    error={Boolean(errors.mode)}
+                    helperText={
+                      errors.mode ||
+                      'Modes are configurable in Accounts Settings.'
+                    }
+                  >
+                    {(settingsData?.payment_modes?.length
+                      ? settingsData.payment_modes
+                      : MODE_OPTIONS.map((option) => option.value)
+                    ).map((value) => (
+                      <MenuItem key={value} value={value}>
+                        {MODE_OPTIONS.find((option) => option.value === value)?.label ??
+                          value.replaceAll('_', ' ')}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              )}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Autocomplete
+                  options={cashOptions}
+                  value={selectedCash}
+                  getOptionLabel={accountLabel}
+                  onChange={(_, value) => set('cashAccountId', value?.id ?? '')}
+                  disabled={busy}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label={
+                        form.type === 'CONTRA'
+                          ? 'To Cash/Bank Account'
+                          : form.type === 'JOURNAL'
+                            ? 'Credit Account'
+                            : form.mode === 'CASH'
+                              ? 'Cash Account'
+                              : 'Bank Account'
+                      }
+                      error={Boolean(errors.cashAccountId)}
+                      helperText={
+                        errors.cashAccountId ||
+                        (selectedCash
+                          ? `Available balance ${money(selectedCash.balance)}`
+                          : 'Cash/bank accounts are filtered by the payment mode.')
+                      }
+                    />
+                  )}
+                />
+              </Grid>
+            </Grid>
+          </SectionCard>
+
+          <SectionCard title="3. Transaction Amount">
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 5 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Amount"
+                  value={form.amount}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    if (/^\d*\.?\d{0,2}$/.test(value)) set('amount', value)
+                  }}
+                  disabled={busy}
+                  error={Boolean(errors.amount)}
+                  helperText={
+                    errors.amount ||
+                    (Number(form.amount) > 0 ? amountInWords(Number(form.amount)) : 'Enter the voucher amount in INR.')
+                  }
+                  InputProps={{ startAdornment: <Typography sx={{ mr: 0.5, color: 'text.secondary' }}>₹</Typography> }}
+                  inputProps={{ inputMode: 'decimal', autoComplete: 'off' }}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 7 }}>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  size="small"
+                  label="Narration"
+                  value={form.narration}
+                  onChange={(event) => set('narration', event.target.value)}
+                  disabled={busy}
+                  inputProps={{ maxLength: 2000 }}
+                  helperText={`${form.narration.length}/2000 — describe the purpose of this voucher.`}
+                />
+              </Grid>
+            </Grid>
+          </SectionCard>
+
+          <SectionCard title="4. Supporting Documents">
+            <AttachmentField
+              files={files}
+              onFilesChange={setFiles}
+              label="Voucher photo / supporting documents"
+              disabled={busy}
+            />
+            {isEdit && (editVoucher.data?.attachments?.length ?? 0) > 0 && (
+              <Box sx={{ mt: 1.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  Already attached
+                </Typography>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 0.75 }}>
+                  {editVoucher.data?.attachments.map((attachment) => (
+                    <Chip
+                      key={attachment.id}
+                      size="small"
+                      icon={<FileText size={13} />}
+                      label={attachment.file_name}
+                      onClick={() => void openExistingAttachment(attachment.id)}
+                      onDelete={() => void openExistingAttachment(attachment.id)}
+                      deleteIcon={<Printer size={13} />}
+                    />
+                  ))}
+                </Stack>
+              </Box>
+            )}
+          </SectionCard>
+        </Grid>
+
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Paper variant="outlined" sx={{ p: 2, position: { lg: 'sticky' }, top: { lg: 16 } }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
+              5. Summary &amp; Actions
+            </Typography>
+            <Stack spacing={1.2}>
+              <SummaryRow label="Transaction" value={form.type.replaceAll('_', ' ')} />
+              <SummaryRow
+                label="Voucher no."
+                value={isEdit ? editVoucher.data?.voucher_no ?? '—' : nextNumber.data?.voucher_no ?? '—'}
+              />
+              <SummaryRow label="Date" value={form.date || '—'} />
+              <SummaryRow label="Payment to" value={form.party || '—'} />
+              <SummaryRow label="Head" value={selectedHead?.name ?? '—'} />
+              <SummaryRow label="Account" value={selectedAccount?.name ?? '—'} />
+              <SummaryRow
+                label={form.type === 'CONTRA' ? 'To account' : 'Cash / bank'}
+                value={selectedCash?.name ?? '—'}
+              />
+              <SummaryRow label="Amount" value={form.amount ? money(Number(form.amount)) : '—'} bold />
+            </Stack>
+            <FormControlLabel
+              sx={{ mt: 1.5 }}
+              control={
+                <input
+                  type="checkbox"
+                  checked={printAfterSave}
+                  onChange={(event) => setPrintAfterSave(event.target.checked)}
+                  disabled={busy}
+                  style={{ marginRight: 8 }}
+                />
+              }
+              label="Print voucher after save"
+            />
+            <Stack spacing={1} sx={{ mt: 1.5 }}>
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <Save size={18} />}
+                onClick={() => void handleSave()}
+                disabled={busy || editBlocked}
+              >
+                {busy ? 'Saving…' : printAfterSave ? 'Save & Print' : isEdit ? 'Save changes' : 'Save voucher'}
+              </Button>
+              {printAfterSave && (
+                <Typography variant="caption" color="text.secondary">
+                  The voucher is posted first, then opened in a print-ready PDF preview.
+                </Typography>
+              )}
+              <Button
+                variant="outlined"
+                startIcon={<RotateCcw size={16} />}
+                onClick={handleClear}
+                disabled={busy}
+              >
+                Clear
+              </Button>
+              <Button
+                variant="text"
+                startIcon={<Printer size={16} />}
+                onClick={() => {
+                  if (lastSaved) openVoucherPdf(lastSaved, me?.institution)
+                  else setSnack({
+                    severity: 'info',
+                    message: 'Save the voucher first, then print it from here or the voucher detail page.',
+                  })
+                }}
+                disabled={!lastSaved || busy}
+              >
+                Print last saved
+              </Button>
+            </Stack>
+            <Alert severity="info" icon={<CheckCircle2 size={16} />} sx={{ mt: 2 }}>
+              Saving runs in one database transaction: voucher, balanced ledger entries, cash/bank
+              balances, attachments and the audit trail are committed together.
+            </Alert>
+          </Paper>
+        </Grid>
+      </Grid>
+
+      <ActionSnackbar snack={snack} onClose={() => setSnack(null)} />
+    </Box>
+  )
+}
+
+function SummaryRow({
+  label,
+  value,
+  bold = false,
+}: {
+  label: string
+  value: React.ReactNode
+  bold?: boolean
+}) {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+      <Typography variant="caption" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography
+        variant="body2"
+        sx={{ fontWeight: bold ? 700 : 500, textAlign: 'right', wordBreak: 'break-word' }}
+      >
+        {value}
+      </Typography>
+    </Box>
+  )
+}
+
+export default VoucherEntry

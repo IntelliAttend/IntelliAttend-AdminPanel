@@ -7,6 +7,10 @@ export interface AccountsSettings {
   dual_approval_ceiling: number
   default_cash_account_id: string | null
   default_bank_account_id: string | null
+  voucher_number_format: string
+  payment_modes: string[]
+  allow_past_dates: boolean
+  past_date_limit_days: number
 }
 
 export interface AccountHead {
@@ -29,8 +33,12 @@ export interface Account {
   head_name: string
   account_type: AccountType
   bank_name: string | null
+  bank_account_number?: string | null
+  branch?: string | null
+  ifsc?: string | null
   opening_balance: number
   opening_nature: 'DEBIT' | 'CREDIT'
+  balance: number
   is_active: boolean
 }
 
@@ -41,7 +49,11 @@ export interface VoucherLine {
   id: string
   account_id: string
   account_name: string
+  account_code?: string
+  account_type?: string
   head_id: string
+  head_name?: string
+  head_code?: string
   debit: number
   credit: number
   narration: string | null
@@ -57,6 +69,27 @@ export interface Voucher {
   total_credit: number
   status: VoucherStatus
   payment_mode: string
+  party_name?: string | null
+  reference_no?: string | null
+  description?: string | null
+  head_id?: string | null
+  head_name?: string | null
+  account_id?: string | null
+  account_name?: string | null
+  account_code?: string | null
+  created_by?: string | null
+  created_by_name?: string | null
+  created_at?: string | null
+  attachment_count?: number
+}
+
+export interface VoucherAttachment {
+  id: string
+  file_name: string
+  mime: string
+  size_bytes: number
+  security_status: string
+  created_at: string | null
 }
 
 export interface VoucherDetail extends Voucher {
@@ -64,7 +97,58 @@ export interface VoucherDetail extends Voucher {
   reference_no: string | null
   description: string | null
   remarks: string | null
+  created_by: string | null
+  created_by_name: string | null
+  updated_by: string | null
+  approved_by: string | null
+  posted_by: string | null
+  cancelled_by: string | null
+  created_at: string | null
+  updated_at: string | null
+  approved_at: string | null
+  posted_at: string | null
+  cancelled_at: string | null
+  cancellation_reason: string | null
+  idempotency_key: string | null
+  duplicate: boolean
+  attachments: VoucherAttachment[]
   lines: VoucherLine[]
+}
+
+export interface VoucherPage {
+  items: Voucher[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+export interface VoucherEntryPayload {
+  voucher_type: VoucherType
+  voucher_date: string
+  party_name: string
+  head_id: string
+  account_id: string
+  cash_account_id: string
+  payment_mode: string
+  amount: number | string
+  narration: string
+  reference_no?: string
+  save_as_draft?: boolean
+  idempotency_key?: string
+  attachment_ids?: string[]
+}
+
+export interface PartySuggestion {
+  name: string
+  last_used: string | null
+}
+
+export interface NextVoucherNumber {
+  voucher_no: string
+  voucher_number_format: string
+  financial_year: string | null
+  preview: boolean
 }
 
 export interface DraftVoucherLine {
@@ -98,6 +182,12 @@ export interface DashboardSnapshot {
   today_expenses: number
   pending_payments: number
   pending_cheques: number
+  total_payments: number
+  total_receipts: number
+  total_vouchers: number
+  pending_approvals: number
+  today_transactions: number
+  monthly_transactions: number
   recent_vouchers: Array<{ id: string; voucher_no: string; status: VoucherStatus; voucher_type: VoucherType; date: string; amount: number }>
   alerts: Array<{ id: string; type: string; message: string }>
   analytics: Analytics
