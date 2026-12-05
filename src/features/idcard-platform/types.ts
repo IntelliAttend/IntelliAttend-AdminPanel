@@ -35,6 +35,8 @@ export interface CapabilityItem {
   module: string | null
 }
 
+import type { CardDesign } from '../id-cards/design/types'
+
 export interface BlueprintFormValues {
   template_code: string
   name: string
@@ -46,6 +48,8 @@ export interface BlueprintFormValues {
   palette: Record<string, unknown>
   field_layout: string[]
   animation_preset: string
+  /** Data-driven design document. Null for legacy blueprint drafts. */
+  design: CardDesign | null
 }
 
 export interface TemplateVersion {

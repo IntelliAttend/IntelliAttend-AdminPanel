@@ -1,4 +1,5 @@
 /** Isolated, frontend-only mock domain for ID cards + RFID credentials. */
+import type { CardDesign } from './design/types'
 
 export type PersonType = 'student' | 'faculty' | 'staff'
 
@@ -65,6 +66,12 @@ export interface PersonMock {
   village?: string
   phone?: string
   category?: string
+  /** Data-driven design fields. Legacy themes never read these. */
+  motherName?: string
+  address?: string
+  validUpto?: string
+  bloodGroup?: string
+  cardNumber?: string
 }
 
 export interface CardTemplateMock {
@@ -79,6 +86,8 @@ export interface CardTemplateMock {
   accent: string
   enabled: boolean
   version: number
+  /** Present on data-driven templates; legacy themes leave this undefined. */
+  design?: CardDesign | null
 }
 
 export interface CardOrderMock {
@@ -102,6 +111,7 @@ export interface LogicalCardMock {
   status: CardStatus
   generatedAt: string
   issuedAt?: string
+  validUntil?: string
   artworkVersion: number
   replacedBy?: string
 }

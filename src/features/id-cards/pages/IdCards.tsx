@@ -1,21 +1,21 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Avatar, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
+  Alert, Avatar, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
-  Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
+  Tab, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow,
   Tabs, TextField, Tooltip, Typography, alpha, useTheme,
 } from '@mui/material'
 import {
   CreditCard, CheckCircle2, Clock, LayoutGrid, Sparkles, Search,
   Eye, Printer, Download, RefreshCw, RotateCcw, ShieldCheck, Check,
-  AlertTriangle, ClipboardList, X, ChevronLeft, ChevronRight
+  AlertTriangle, ClipboardList, X, ChevronLeft, ChevronRight, Users, Info
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
 import { useFeedback } from '@shared/hooks/useFeedback'
 import { useIdCardsStore } from '../api/viewModel'
 import {
-  cardKeys, useApproveOrder, useBookOrder, useGenerateCard, useIssueCard, useReissueCard,
+  cardKeys, useApproveOrder, useBookOrder, useBulkIssue, useGenerateCard, useIssueCard, useReissueCard,
   useCardQrToken, usePublishedTemplates, useSelectPublishedTemplate, useTemplateAssignments,
 } from '../api/hooks'
 import { resolveTemplateForRole } from '../utils/bookingDefaults'
@@ -43,6 +43,7 @@ const TABS = [
   { key: 1, label: 'Book a Card', icon: <Sparkles size={15} /> },
   { key: 2, label: 'Orders', icon: <ClipboardList size={15} /> },
   { key: 3, label: 'Cards Directory', icon: <CreditCard size={15} /> },
+  { key: 4, label: 'Bulk Issue', icon: <Users size={15} /> },
 ] as const
 
 const getInitials = (name?: string): string => {
@@ -75,6 +76,7 @@ export default function IdCards() {
   const generateMutation = useGenerateCard()
   const issueMutation = useIssueCard()
   const reissueMutation = useReissueCard()
+  const bulkIssueMutation = useBulkIssue()
   const publishedTemplates = usePublishedTemplates()
   const templateAssignments = useTemplateAssignments()
   const selectTemplateMutation = useSelectPublishedTemplate()
@@ -109,6 +111,19 @@ export default function IdCards() {
   const [activeKpi, setActiveKpi] = useState<ActiveKpi>(null)
   const [csvDownloading, setCsvDownloading] = useState(false)
   const [cardsCsvDownloading, setCardsCsvDownloading] = useState(false)
+
+  // Bulk issue state
+  const [bulkRole, setBulkRole] = useState<PersonType>('student')
+  const [bulkClass, setBulkClass] = useState('ALL')
+  const [bulkSection, setBulkSection] = useState('ALL')
+  const [bulkSearch, setBulkSearch] = useState('')
+  const [bulkSelected, setBulkSelected] = useState<string[]>([])
+  const [bulkPage, setBulkPage] = useState(0)
+  const [bulkRowsPerPage, setBulkRowsPerPage] = useState(50)
+  const [bulkTemplateDefaultId, setBulkTemplateDefaultId] = useState('')
+  const [bulkTemplateOverrides, setBulkTemplateOverrides] = useState<Record<string, string>>({})
+  const [bulkResult, setBulkResult] = useState<{ issued: number; skipped: number; failed: string | null } | null>(null)
+  const [isBulkIssuing, setIsBulkIssuing] = useState(false)
   const printRef = useRef<HTMLDivElement | null>(null)
   const frontExportRef = useRef<HTMLDivElement | null>(null)
   const backExportRef = useRef<HTMLDivElement | null>(null)
@@ -397,6 +412,178 @@ export default function IdCards() {
       status: 'ISSUED',
       generatedAt: PREVIEW_GENERATED_AT,
       artworkVersion: 1,
+    }
+  }
+
+  // ---- Bulk issue ----
+  const bulkRoles = useMemo(
+    () => ROLES.filter((role) => directoryPeople.some((person) => person.type === role)),
+    [directoryPeople],
+  )
+  useEffect(() => {
+    if (bulkRoles.length > 0 && !bulkRoles.includes(bulkRole)) {
+      setBulkRole(bulkRoles[0])
+      setBulkClass('ALL')
+      setBulkSection('ALL')
+    }
+  }, [bulkRoles, bulkRole])
+  const bulkPeople = useMemo(
+    () => directoryPeople.filter((person) => person.type === bulkRole),
+    [directoryPeople, bulkRole],
+  )
+  const bulkClassOptions = useMemo(
+    () => Array.from(new Set(bulkPeople.map((person) => person.className).filter(Boolean) as string[])).sort(),
+    [bulkPeople],
+  )
+  const bulkSectionOptions = useMemo(
+    () => Array.from(new Set(bulkPeople.map((person) => person.section).filter(Boolean) as string[])).sort(),
+    [bulkPeople],
+  )
+  const bulkRows = useMemo(() => {
+    const query = bulkSearch.trim().toLowerCase()
+    return bulkPeople
+      .filter((person) => bulkClass === 'ALL' || person.className === bulkClass)
+      .filter((person) => bulkSection === 'ALL' || person.section === bulkSection)
+      .filter((person) => {
+        if (!query) return true
+        return [person.name, person.rollNumber, person.admissionNo, person.email, person.department]
+          .filter(Boolean)
+          .some((value) => (value as string).toLowerCase().includes(query))
+      })
+      .map((person) => ({
+        person,
+        existing: findExistingCardRecordInStore(store, person.id),
+        hasPhoto: Boolean(person.photo || person.photoUrl),
+      }))
+  }, [bulkPeople, bulkClass, bulkSection, bulkSearch, store])
+
+  // Keep the table reachable for large cohorts (1000+ students).
+  useEffect(() => {
+    setBulkPage(0)
+  }, [bulkRole, bulkClass, bulkSection, bulkSearch])
+
+  const bulkPageCount = Math.max(1, Math.ceil(bulkRows.length / bulkRowsPerPage))
+  const bulkSafePage = Math.min(bulkPage, bulkPageCount - 1)
+  useEffect(() => {
+    if (bulkPage !== bulkSafePage) setBulkPage(bulkSafePage)
+  }, [bulkPage, bulkSafePage])
+
+  const bulkPageRows = bulkRows.slice(
+    bulkSafePage * bulkRowsPerPage,
+    (bulkSafePage + 1) * bulkRowsPerPage,
+  )
+  const bulkReady = bulkRows.filter((row) => !row.existing)
+  const bulkBlocked = bulkRows.filter((row) => row.existing)
+  const bulkMissingPhoto = bulkRows.filter((row) => !row.hasPhoto)
+  const bulkSelectedSet = useMemo(() => new Set(bulkSelected), [bulkSelected])
+  const allBulkVisibleSelected = bulkReady.length > 0
+    && bulkReady.every((row) => bulkSelectedSet.has(row.person.id))
+
+  // Enabled templates a person of this role may receive.
+  const bulkTemplates = useMemo(
+    () => store.templates.filter((template) =>
+      template.enabled &&
+      (bulkRole === 'student' ? template.audience.startsWith('student_') : template.audience === 'professional'),
+    ),
+    [store.templates, bulkRole],
+  )
+  const bulkPreferredTemplate = useMemo(() => {
+    const preferredAudience = bulkRole === 'student' ? 'student_floral' : 'professional'
+    return bulkTemplates.find((template) => template.audience === preferredAudience) ?? bulkTemplates[0]
+  }, [bulkTemplates, bulkRole])
+  useEffect(() => {
+    if (bulkTemplates.length === 0) {
+      if (bulkTemplateDefaultId) setBulkTemplateDefaultId('')
+      return
+    }
+    if (!bulkTemplates.some((template) => template.id === bulkTemplateDefaultId)) {
+      setBulkTemplateDefaultId(bulkPreferredTemplate?.id ?? bulkTemplates[0].id)
+    }
+  }, [bulkTemplates, bulkPreferredTemplate, bulkTemplateDefaultId])
+  const bulkDefaultTemplate = bulkTemplates.find((template) => template.id === bulkTemplateDefaultId)
+    ?? bulkPreferredTemplate
+
+  const toggleBulkRow = (id: string) => {
+    setBulkSelected((current) => current.includes(id)
+      ? current.filter((item) => item !== id)
+      : [...current, id])
+  }
+
+  // Clicking a student picks their whole class/section; the checkbox stays single-row.
+  const bulkGroupKey = (person: { className?: string | null; section?: string | null }) =>
+    `${(person.className ?? '').trim().toLowerCase()}::${(person.section ?? '').trim().toLowerCase()}`
+
+  const toggleBulkGroup = (id: string) => {
+    const anchor = bulkRows.find((row) => row.person.id === id)
+    if (!anchor) return
+    // Faculty/staff rows have no class, so they behave like a normal row toggle.
+    if (!anchor.person.className) {
+      toggleBulkRow(id)
+      return
+    }
+    const groupKey = bulkGroupKey(anchor.person)
+    const groupIds = bulkRows
+      .filter((row) => !row.existing && bulkGroupKey(row.person) === groupKey)
+      .map((row) => row.person.id)
+    if (groupIds.length === 0) return
+    setBulkSelected((current) => {
+      const currentSet = new Set(current)
+      const allSelected = groupIds.every((groupId) => currentSet.has(groupId))
+      return allSelected
+        ? current.filter((groupId) => !groupIds.includes(groupId))
+        : Array.from(new Set([...current, ...groupIds]))
+    })
+  }
+
+  const toggleBulkAll = () => {
+    const visibleIds = bulkReady.map((row) => row.person.id)
+    setBulkSelected((current) => allBulkVisibleSelected
+      ? current.filter((id) => !visibleIds.includes(id))
+      : Array.from(new Set([...current, ...visibleIds])))
+  }
+
+  const applyBulkTemplateToSelected = () => {
+    if (!bulkDefaultTemplate || bulkSelected.length === 0) return
+    setBulkTemplateOverrides((current) => {
+      const next = { ...current }
+      for (const id of bulkSelected) next[id] = bulkDefaultTemplate.id
+      return next
+    })
+  }
+
+  const onBulkIssue = async () => {
+    const ids = bulkSelected.filter((id) => !findExistingCardRecordInStore(store, id))
+    if (ids.length === 0 || bulkTemplates.length === 0) return
+    const fallbackTemplateId = bulkDefaultTemplate?.id ?? bulkTemplates[0]?.id ?? ''
+    const templateAssignments: Record<string, number> = {}
+    for (const id of ids) {
+      const overrideId = bulkTemplateOverrides[id]
+      const templateId = overrideId && bulkTemplates.some((template) => template.id === overrideId)
+        ? overrideId
+        : fallbackTemplateId
+      const numericId = Number(templateId)
+      if (!Number.isFinite(numericId) || numericId <= 0) {
+        setBulkResult({ issued: 0, skipped: 0, failed: 'Choose a valid template for every selected person.' })
+        return
+      }
+      templateAssignments[id] = numericId
+    }
+    setBulkResult(null)
+    setIsBulkIssuing(true)
+    try {
+      const issued = await bulkIssueMutation.mutateAsync({
+        person_ids: ids,
+        person_role: bulkRole,
+        template_assignments: templateAssignments,
+        source: 'admin_bulk',
+      })
+      setBulkResult({ issued: issued.length, skipped: bulkSelected.length - ids.length, failed: null })
+      setBulkSelected([])
+      show(`${issued.length} card${issued.length === 1 ? '' : 's'} issued.`)
+    } catch (error) {
+      setBulkResult({ issued: 0, skipped: 0, failed: errorMessage(error) })
+    } finally {
+      setIsBulkIssuing(false)
     }
   }
 
@@ -1547,6 +1734,394 @@ export default function IdCards() {
               }}
               rowsPerPageOptions={[5, 10, 25]}
             />
+          </Card>
+        )}
+
+        {/* TAB 4: BULK ISSUE */}
+        {tab === 4 && (
+          <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: cardBg, boxShadow: 'none', overflow: 'hidden' }}>
+            <Box sx={{
+              p: 1.5, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg,
+              display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1,
+            }}>
+              <TextField
+                size="small"
+                placeholder="Search name, roll number or email"
+                value={bulkSearch}
+                onChange={(e) => setBulkSearch(e.target.value)}
+                InputProps={{ startAdornment: <Search size={15} style={{ marginRight: 8, color: '#94a3b8' }} /> }}
+                sx={{
+                  flex: '1 1 220px',
+                  maxWidth: { md: 340 },
+                  '& .MuiOutlinedInput-root': {
+                    height: 36, borderRadius: 2, fontSize: '0.8rem',
+                    bgcolor: isDark ? '#121212' : '#ffffff',
+                  },
+                }}
+              />
+              <Select
+                size="small"
+                value={bulkRole}
+                onChange={(e) => {
+                  setBulkRole(e.target.value as PersonType)
+                  setBulkClass('ALL')
+                  setBulkSection('ALL')
+                  setBulkSelected([])
+                  setBulkTemplateOverrides({})
+                  setBulkTemplateDefaultId('')
+                  setBulkResult(null)
+                }}
+                renderValue={(value) => ROLE_LABELS[value as PersonType]}
+                sx={{ ...compactBareSelectSx, minWidth: 118 }}
+              >
+                {bulkRoles.map((role) => (
+                  <MenuItem key={role} value={role} sx={compactMenuItemSx}>{ROLE_LABELS[role]}</MenuItem>
+                ))}
+              </Select>
+              {bulkRole === 'student' && (
+                <>
+                  <Select
+                    size="small"
+                    value={bulkClass}
+                    onChange={(e) => setBulkClass(e.target.value)}
+                    renderValue={(value) => (value === 'ALL' ? 'All classes' : `Class ${value}`)}
+                    sx={{ ...compactBareSelectSx, minWidth: 132 }}
+                  >
+                    <MenuItem value="ALL" sx={compactMenuItemSx}>All classes</MenuItem>
+                    {bulkClassOptions.map((value) => (
+                      <MenuItem key={value} value={value} sx={compactMenuItemSx}>Class {value}</MenuItem>
+                    ))}
+                  </Select>
+                  <Select
+                    size="small"
+                    value={bulkSection}
+                    onChange={(e) => setBulkSection(e.target.value)}
+                    renderValue={(value) => (value === 'ALL' ? 'All sections' : `Section ${value}`)}
+                    sx={{ ...compactBareSelectSx, minWidth: 148 }}
+                  >
+                    <MenuItem value="ALL" sx={compactMenuItemSx}>All sections</MenuItem>
+                    {bulkSectionOptions.map((value) => (
+                      <MenuItem key={value} value={value} sx={compactMenuItemSx}>Section {value}</MenuItem>
+                    ))}
+                  </Select>
+                </>
+              )}
+            </Box>
+
+            {/* Pre-flight summary */}
+            <Box sx={{
+              px: 1.5, py: 0.9, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5,
+              borderBottom: '1px solid', borderColor: border,
+            }}>
+              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+                <Typography sx={{ fontSize: '0.74rem', color: 'text.secondary' }}>Default template</Typography>
+                <Select
+                  size="small"
+                  value={bulkDefaultTemplate?.id ?? ''}
+                  onChange={(e) => setBulkTemplateDefaultId(e.target.value)}
+                  disabled={bulkTemplates.length === 0}
+                  renderValue={(value) => {
+                    const template = bulkTemplates.find((item) => item.id === value)
+                    return template ? template.name : 'No template'
+                  }}
+                  sx={{ ...compactBareSelectSx, minWidth: 160, height: 30 }}
+                >
+                  {bulkTemplates.map((template) => (
+                    <MenuItem key={template.id} value={template.id} sx={compactMenuItemSx}>
+                      {template.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+                <Button
+                  size="small"
+                  onClick={applyBulkTemplateToSelected}
+                  disabled={bulkSelected.length === 0 || !bulkDefaultTemplate}
+                  sx={{
+                    minWidth: 0, px: 0.75, textTransform: 'none',
+                    fontSize: '0.72rem', color: brandTeal,
+                  }}
+                >
+                  Apply to selected
+                </Button>
+                <Tooltip title="Each row can use its own template. The default applies to rows you have not changed individually.">
+                  <Box component="span" sx={{ display: 'inline-flex', color: 'text.disabled', cursor: 'help' }}>
+                    <Info size={13} />
+                  </Box>
+                </Tooltip>
+              </Stack>
+              <Stack direction="row" spacing={1.25} alignItems="center" sx={{ ml: 'auto', flexWrap: 'wrap' }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.74rem',
+                    fontWeight: bulkSelected.length > 0 ? 700 : 400,
+                    color: bulkSelected.length > 0 ? brandTeal : 'text.secondary',
+                  }}
+                >
+                  {bulkSelected.length} selected
+                </Typography>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'text.disabled' }} />
+                <Typography sx={{ fontSize: '0.74rem' }}>
+                  <Box component="span" sx={{ fontWeight: 700 }}>{bulkReady.length}</Box> ready
+                </Typography>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'text.disabled' }} />
+                <Typography sx={{ fontSize: '0.74rem', color: bulkBlocked.length ? 'warning.main' : 'text.secondary' }}>
+                  {bulkBlocked.length} already issued or booked
+                </Typography>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'text.disabled' }} />
+                <Typography sx={{ fontSize: '0.74rem', color: bulkMissingPhoto.length ? 'warning.main' : 'text.secondary' }}>
+                  {bulkMissingPhoto.length} without photo
+                </Typography>
+              </Stack>
+            </Box>
+
+            {bulkResult && (
+              <Alert
+                severity={bulkResult.failed ? 'error' : 'success'}
+                onClose={() => setBulkResult(null)}
+                sx={{ mx: 1.5, my: 1.25, borderRadius: 2, fontSize: '0.8rem' }}
+              >
+                {bulkResult.failed
+                  ? `Bulk issue failed: ${bulkResult.failed}`
+                  : `${bulkResult.issued} card${bulkResult.issued === 1 ? '' : 's'} issued${bulkResult.skipped ? `, ${bulkResult.skipped} skipped` : ''}.`}
+              </Alert>
+            )}
+
+            <TableContainer>
+            <Table size="small" sx={{ '& .MuiTableCell-root': { px: 1.5, borderColor: border } }}>
+              <TableHead sx={{ bgcolor: headerBg }}>
+                <TableRow>
+                  <TableCell padding="checkbox" sx={{ width: 46 }}>
+                    <Checkbox
+                      size="small"
+                      checked={allBulkVisibleSelected}
+                      indeterminate={bulkReady.some((row) => bulkSelectedSet.has(row.person.id)) && !allBulkVisibleSelected}
+                      onChange={toggleBulkAll}
+                      disabled={bulkReady.length === 0}
+                      inputProps={{ 'aria-label': 'Select everyone in this view without a card' }}
+                    />
+                  </TableCell>
+                  {['Cardholder', 'Class / Section', 'Template', 'Status'].map((label) => (
+                    <TableCell
+                      key={label}
+                      sx={{
+                        py: 1, fontSize: '0.7rem', fontWeight: 700,
+                        letterSpacing: '0.06em', textTransform: 'uppercase', color: 'text.secondary',
+                      }}
+                    >
+                      {label}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {bulkRows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} sx={{ py: 7, border: 0 }}>
+                      <Stack spacing={1} alignItems="center" sx={{ color: 'text.secondary' }}>
+                        <Users size={22} />
+                        <Typography sx={{ fontSize: '0.84rem' }}>
+                          {directoryLoading ? 'Loading directory...' : 'No people match these filters.'}
+                        </Typography>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                )}
+                {bulkPageRows.map(({ person, existing, hasPhoto }) => {
+                  const selected = bulkSelectedSet.has(person.id)
+                  const requestedTemplateId = bulkTemplateOverrides[person.id] ?? bulkDefaultTemplate?.id ?? ''
+                  const rowTemplate = bulkTemplates.find((template) => template.id === requestedTemplateId)
+                    ?? bulkDefaultTemplate
+                  return (
+                    <TableRow
+                      key={person.id}
+                      hover={!existing}
+                      selected={selected}
+                      onClick={() => {
+                        if (!existing) toggleBulkGroup(person.id)
+                      }}
+                      sx={{
+                        opacity: existing ? 0.62 : 1,
+                        cursor: existing ? 'default' : 'pointer',
+                        '& .MuiTableCell-root': { py: 1 },
+                      }}
+                    >
+                      <TableCell
+                        padding="checkbox"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Checkbox
+                          size="small"
+                          checked={selected}
+                          disabled={Boolean(existing)}
+                          onChange={() => toggleBulkGroup(person.id)}
+                          inputProps={{ 'aria-label': `Select ${person.name}'s class and section` }}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={1.1} alignItems="center">
+                          <Avatar
+                            src={person.photo || person.photoUrl}
+                            sx={{ width: 30, height: 30, fontSize: '0.68rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.12), color: brandTeal }}
+                          >
+                            {getInitials(person.name)}
+                          </Avatar>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Stack direction="row" spacing={0.6} alignItems="center">
+                              <Typography noWrap sx={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                                {person.name}
+                              </Typography>
+                              {!hasPhoto && (
+                                <Tooltip title="No photo on file — the card will print with a placeholder">
+                                  <Box
+                                    sx={{
+                                      width: 6, height: 6, borderRadius: '50%',
+                                      bgcolor: 'warning.main', flexShrink: 0,
+                                    }}
+                                  />
+                                </Tooltip>
+                              )}
+                            </Stack>
+                            <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+                              {person.rollNumber
+                                ? `Roll ${person.rollNumber}`
+                                : person.admissionNo
+                                  ? `Adm ${person.admissionNo}`
+                                  : person.email ?? '—'}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Typography noWrap sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>
+                          {[person.className, person.section].filter(Boolean).join(' · ') || person.department || '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell onClick={selected ? (event) => event.stopPropagation() : undefined}>
+                        {selected ? (
+                          <Select
+                            size="small"
+                            value={rowTemplate?.id ?? ''}
+                            onChange={(event) => {
+                              const templateId = event.target.value
+                              setBulkTemplateOverrides((current) => ({ ...current, [person.id]: templateId }))
+                            }}
+                            disabled={Boolean(existing) || bulkTemplates.length === 0}
+                            renderValue={(value) => {
+                              const template = bulkTemplates.find((item) => item.id === value)
+                              return template?.name ?? '—'
+                            }}
+                            inputProps={{ 'aria-label': `Template for ${person.name}` }}
+                            sx={{
+                              minWidth: 140, maxWidth: 190, height: 30, borderRadius: 1.5,
+                              fontSize: '0.74rem',
+                              '& fieldset': { borderColor: border },
+                              '& .MuiSelect-select': {
+                                py: 0.5, px: 1, overflow: 'hidden',
+                                textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                              },
+                              '& .MuiSelect-select.Mui-disabled': { WebkitTextFillColor: 'inherit' },
+                            }}
+                          >
+                            {bulkTemplates.map((template) => (
+                              <MenuItem key={template.id} value={template.id} sx={compactMenuItemSx}>
+                                {template.name}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        ) : (
+                          <Tooltip title={rowTemplate ? rowTemplate.name : 'No template available'}>
+                            <Typography
+                              noWrap
+                              sx={{
+                                display: 'block', maxWidth: 190,
+                                fontSize: '0.74rem', color: 'text.secondary',
+                              }}
+                            >
+                              {rowTemplate?.name ?? '—'}
+                            </Typography>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: existing ? 'warning.main' : 'success.main' }}>
+                          {existing ? (existing.kind === 'order' ? 'Booked' : 'Issued') : 'Ready'}
+                        </Typography>
+                        {existing && (
+                          <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
+                            {existing.status}
+                          </Typography>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+            </TableContainer>
+
+            <TablePagination
+              component="div"
+              count={bulkRows.length}
+              page={bulkSafePage}
+              onPageChange={(_event, page) => setBulkPage(page)}
+              rowsPerPage={bulkRowsPerPage}
+              onRowsPerPageChange={(event) => {
+                setBulkRowsPerPage(parseInt(event.target.value, 10))
+                setBulkPage(0)
+              }}
+              rowsPerPageOptions={[25, 50, 100]}
+              sx={{
+                borderTop: '1px solid', borderColor: border,
+                '& .MuiTablePagination-toolbar': { minHeight: 44 },
+                '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { fontSize: '0.75rem' },
+              }}
+            />
+
+            <Box sx={{
+              px: 1.5, py: 1.25,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1,
+            }}>
+              <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary' }}>
+                {bulkRows.length} {bulkRows.length === 1 ? 'person' : 'people'}
+                {' · '}
+                <Box
+                  component="span"
+                  sx={{
+                    fontWeight: bulkSelected.length > 0 ? 700 : 400,
+                    color: bulkSelected.length > 0 ? brandTeal : 'inherit',
+                  }}
+                >
+                  {bulkSelected.length} selected
+                </Box>
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Button
+                  size="small"
+                  onClick={() => setBulkSelected([])}
+                  disabled={bulkSelected.length === 0}
+                  sx={{ textTransform: 'none', fontSize: '0.78rem', color: 'text.secondary' }}
+                >
+                  Clear selection
+                </Button>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={isBulkIssuing ? <CircularProgress size={13} color="inherit" /> : <CheckCircle2 size={14} />}
+                  disabled={bulkSelected.length === 0 || isBulkIssuing || !bulkDefaultTemplate}
+                  onClick={() => void onBulkIssue()}
+                  sx={{
+                    minWidth: 150, textTransform: 'none', fontSize: '0.8rem', borderRadius: 2,
+                    bgcolor: brandTeal, boxShadow: 'none', '&:hover': { bgcolor: '#0b7c72', boxShadow: 'none' },
+                  }}
+                >
+                  {isBulkIssuing
+                    ? 'Issuing...'
+                    : bulkSelected.length === 0
+                      ? 'Issue cards'
+                      : `Issue ${bulkSelected.length} card${bulkSelected.length === 1 ? '' : 's'}`}
+                </Button>
+              </Stack>
+            </Box>
           </Card>
         )}
       </Reveal>

@@ -10,6 +10,8 @@ export interface TemplateOut {
   palette: Record<string, unknown> | null
   field_layout: unknown[] | null
   animation_preset: string | null
+  /** Data-driven design document; null on legacy hardcoded themes. */
+  design: Record<string, unknown> | null
   enabled: boolean
   version: number
 }
@@ -22,6 +24,7 @@ export interface CreateTemplateInput {
   palette?: Record<string, unknown> | null
   field_layout?: unknown[] | null
   animation_preset?: string | null
+  design?: Record<string, unknown> | null
   enabled?: boolean
 }
 
@@ -130,6 +133,8 @@ export interface LifecycleInput {
 export interface BulkIssueInput {
   person_ids: string[]
   person_role: string
+  /** person_id -> template_id, so one batch can print different designs. */
+  template_assignments?: Record<string, number>
   audience?: string | null
   source?: string
   created_by?: string | null

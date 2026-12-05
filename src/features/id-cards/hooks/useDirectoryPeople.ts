@@ -31,6 +31,7 @@ export function useDirectoryPeople() {
       village: s.village,
       phone: s.phone,
       category: s.category,
+      address: s.permanent_address,
     })),
     ...dbFaculty.map((f) => ({
       id: f.id,

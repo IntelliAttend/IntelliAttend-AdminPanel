@@ -14,7 +14,6 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import VerifyCard from '@pages/VerifyCard'
-import Dashboard from '@features/dashboard/pages/Dashboard'
 import Students from '@features/students/pages/Students'
 import StudentDetail from '@features/students/pages/StudentDetail'
 import Faculty from '@features/faculty/pages/Faculty'
@@ -75,6 +74,7 @@ import PlatformGuard from '@features/idcard-platform/components/PlatformGuard'
 import IdCardPlatformDashboard from '@features/idcard-platform/pages/IdCardPlatformDashboard'
 import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatformAdmins'
 import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
+import IdCardTemplateDesigner from '@features/idcard-platform/pages/IdCardTemplateDesigner'
 import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
 import IdCardPlatformQr from '@features/idcard-platform/pages/IdCardPlatformQr'
 import IdCardPlatformWorkflows from '@features/idcard-platform/pages/IdCardPlatformWorkflows'
@@ -442,6 +442,8 @@ function App() {
                 <Route path="operations" element={<PlatformOperations />} />
                 <Route path="admins" element={<IdCardPlatformAdmins />} />
                 <Route path="templates" element={<IdCardPlatformTemplates />} />
+                <Route path="templates/new" element={<IdCardTemplateDesigner />} />
+                <Route path="templates/:blueprintId/design" element={<IdCardTemplateDesigner />} />
                 <Route path="features" element={<IdCardPlatformFeatures />} />
                 <Route path="qr" element={<IdCardPlatformQr />} />
                 <Route path="workflows" element={<IdCardPlatformWorkflows />} />
@@ -456,7 +458,7 @@ function App() {
                 without ever blanking the sidebar or appbar.
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
-                <Route index                        element={<Dashboard />} />
+                <Route index                        element={<Navigate to="id-cards" replace />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />

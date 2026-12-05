@@ -12,6 +12,7 @@ import type {
   MockStore,
   PersonType,
 } from '../types'
+import { isCardDesign } from '../design/types'
 import type { CardOut, OrderOut, TemplateOut } from './types'
 import { useCards, useOrders, useTemplates } from './hooks'
 
@@ -54,11 +55,12 @@ function mapTemplate(row: TemplateOut): CardTemplateMock {
     id: String(row.id),
     code: row.code,
     name: row.name,
-    audience: (row.audience === 'professional' || row.audience.startsWith('student_')
+    audience: (row.audience === 'professional' || row.audience === 'visitor' || row.audience.startsWith('student_')
       ? row.audience
       : style.audience) as CardTemplateMock['audience'],
     enabled: row.enabled,
     version: row.version,
+    design: isCardDesign(row.design) ? row.design : null,
   }
 }
 
@@ -87,6 +89,7 @@ function mapCard(row: CardOut, orders: OrderOut[]): LogicalCardMock {
     status: row.status as LogicalCardMock['status'],
     generatedAt: str(snapshot.generated_at) ?? str(snapshot.issued_at) ?? '',
     issuedAt: str(snapshot.issued_at),
+    validUntil: row.valid_until ?? undefined,
     artworkVersion: row.version,
   }
 }

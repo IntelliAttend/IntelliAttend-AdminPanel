@@ -2,6 +2,7 @@ import '../id-card.css'
 import type { CardTemplateMock, InstitutionMock, LogicalCardMock, PersonMock } from '../types'
 import { CarsCard, FlowerCard, HeroCard, ProfessionalCard } from './templates'
 import FlowerNewOneCard from './FlowerNewOneCard'
+import CardDesignRenderer from './CardDesignRenderer'
 import { isFlowerNewOneTemplate } from '../utils/flowerNewOne'
 
 interface Props {
@@ -21,7 +22,24 @@ export default function CardArtwork({ side, card, person, template, institution,
   const audience = template?.audience || ''
   const id = template?.id || ''
 
-  // 0. flower_new_one — isolated pink floral school ID. This must be checked
+  // 0. Data-driven design. New platform templates carry a `design` document;
+  // legacy themes below never set it, so their rendering is untouched.
+  if (template?.design) {
+    return (
+      <CardDesignRenderer
+        side={side}
+        card={card}
+        person={person}
+        template={template}
+        institution={institution}
+        design={template.design}
+        className={className}
+        qrValue={qrValue}
+      />
+    )
+  }
+
+  // 1. flower_new_one — isolated pink floral school ID. This must be checked
   // BEFORE the broad FLOWER-01 branch below (code.includes('FLOWER') would
   // otherwise catch it). Existing themes are untouched.
   if (isFlowerNewOneTemplate(template)) {

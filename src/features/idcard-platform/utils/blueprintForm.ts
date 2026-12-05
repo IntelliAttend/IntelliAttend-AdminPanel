@@ -1,4 +1,5 @@
 import type { CardTemplateMock } from '../../id-cards/types'
+import { isCardDesign } from '../../id-cards/design/types.ts'
 import type { BlueprintDetail, BlueprintFormValues } from '../types'
 
 export const BLUEPRINT_AUDIENCES = [
@@ -36,6 +37,7 @@ export function emptyBlueprintForm(): BlueprintFormValues {
     palette: { header: '#0f766e', body: '#ffffff', ink: '#0f172a', accent: '#0d9488' },
     field_layout: ['name', 'rollNumber', 'photo', 'qr'],
     animation_preset: '',
+    design: null,
   }
 }
 
@@ -86,6 +88,7 @@ export function formToPreviewTemplate(form: BlueprintFormValues): CardTemplateMo
     accent: String(form.palette.accent || '#0d9488'),
     enabled: true,
     version: 1,
+    design: form.design,
   }
 }
 
@@ -114,5 +117,6 @@ export function detailToForm(detail: BlueprintDetail): BlueprintFormValues {
     palette: asRecord(snapshot.palette),
     field_layout: asStringArray(snapshot.field_layout),
     animation_preset: typeof snapshot.animation_preset === 'string' ? snapshot.animation_preset : '',
+    design: isCardDesign(snapshot.design) ? snapshot.design : null,
   }
 }
