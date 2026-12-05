@@ -5,7 +5,7 @@
  * that drive both sides of the card (routing, detail rows, mottos, footer).
  */
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import {
   FLOWER_NEW_ONE_DEFAULT_FIELDS,
   FLOWER_NEW_ONE_FOOTER,

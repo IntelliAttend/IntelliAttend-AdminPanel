@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import {
   ADVENTURE_DESIGN, ADVENTURE_LANDSCAPE_DESIGN, BLANK_DESIGN, DESIGN_PRESETS,
   designForOrientation,

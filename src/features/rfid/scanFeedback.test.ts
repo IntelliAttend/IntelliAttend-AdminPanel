@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import type { DecisionOut } from '../id-cards/api/types.ts'
 import { buildAssignScanRequest, scanErrorView, scanResultView, toAccessDecision } from './scanFeedback.ts'
 

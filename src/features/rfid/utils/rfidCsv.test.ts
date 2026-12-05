@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { buildRfidInventoryCsv, buildRfidLogCsv } from './rfidCsv.ts'
 import type { LifecycleEventMock, RfidCredentialMock } from '../../id-cards/types.ts'
 

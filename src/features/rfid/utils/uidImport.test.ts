@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { isValidUidFormat, parseUidList } from './uidImport.ts'
 
 test('parseUidList splits newlines, commas, spaces and semicolons', () => {

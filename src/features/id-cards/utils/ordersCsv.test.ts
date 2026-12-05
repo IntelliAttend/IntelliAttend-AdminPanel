@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { buildOrdersCsv, escapeCsv } from './ordersCsv.ts'
 import type { CardOrderMock, CardTemplateMock, PersonMock } from '../types.ts'
 

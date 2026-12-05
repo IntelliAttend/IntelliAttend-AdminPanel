@@ -164,7 +164,7 @@ const PrincipalDashboard = () => {
           loading={dayViewLoading}
           sections={sections}
           facultyMap={facultyMap}
-          basePath="/dashboard/academic"
+          basePath="/dashboard/oversight"
         />
       </Reveal>
     </Box>

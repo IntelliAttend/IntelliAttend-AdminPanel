@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { cardPdfFileName } from './cardFileName.ts'
 
 test('uses name and card reference for the filename', () => {

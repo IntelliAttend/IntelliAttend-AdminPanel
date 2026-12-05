@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { errorCode, errorMessage } from './types.ts'
 
 test('errorMessage surfaces the backend detail message for a duplicate UID', () => {

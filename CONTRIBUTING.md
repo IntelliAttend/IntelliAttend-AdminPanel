@@ -8,7 +8,7 @@
 
 ```
 feature/* ──PR──▶ school-dev ─────────────▶ DEVELOPMENT
-                       │                    · dev backend: api-dev.balaseetharamanjaneyulu.com
+                       │                    · dev backend: api-stage.intelliattend.app
                        │ (validate on dev)
                        ▼
                  PR + green CI ──▶ school-main ──▶ PRODUCTION (Cloudflare Pages, prod API)
@@ -49,7 +49,7 @@ If production is broken and you cannot wait for the dev loop:
 
 | Branch | API | WebSocket | Pages target |
 |---|---|---|---|
-| `school-dev` | `https://api-dev.balaseetharamanjaneyulu.com` | `wss://api-dev.balaseetharamanjaneyulu.com/ws` | preview deployment |
+| `school-dev` | `https://api-stage.intelliattend.app` | `wss://api-stage.intelliattend.app/ws` | preview deployment |
 | `school-main` | `https://api.intelliattend.app` | `wss://api.intelliattend.app/ws` | **production** |
 
 URL selection is automatic by branch (`resolve-env` job). Dev URLs come from repo variables `VITE_API_BASE_URL_DEV` / `VITE_WS_URL_DEV`.

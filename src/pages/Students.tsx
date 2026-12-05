@@ -78,6 +78,9 @@ const Students: React.FC = () => {
 
   // Add Student Form State
   const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [credentials, setCredentials] = useState<{
+    id: string; name: string; email: string; password: string
+  } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     roll_number: '',
@@ -164,7 +167,7 @@ const Students: React.FC = () => {
     }
     try {
       setFormError(null)
-      await createStudent.mutateAsync({
+      const result: any = await createStudent.mutateAsync({
         roll_number: formData.roll_number.trim(),
         name: formData.name.trim(),
         email: formData.email.trim(),
@@ -178,6 +181,13 @@ const Students: React.FC = () => {
         category: formData.category.trim() || undefined,
         photo_url: formData.photo_url || undefined,
       })
+      const created = result?.student ?? result
+      if (created?.temporary_password) {
+        setCredentials({
+          id: created.id, name: created.name,
+          email: created.email, password: created.temporary_password,
+        })
+      }
       setAddDialogOpen(false)
       setFormData({
         roll_number: '',
@@ -834,6 +844,36 @@ const Students: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {credentials && (
+        <Dialog open onClose={() => setCredentials(null)} maxWidth="xs" fullWidth
+          PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
+          <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem' }}>Student Account Created</DialogTitle>
+          <DialogContent sx={{ px: 3 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.82rem' }}>
+              Share these temporary credentials with the student. They are shown once and cannot be retrieved again.
+            </Typography>
+            <Box sx={{ p: 2, borderRadius: 2, bgcolor: alpha(brandTeal, 0.06), border: `1px solid ${border}`, display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Email</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: 'monospace' }}>{credentials.email}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Temporary Password</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: 'monospace', color: brandTeal }}>{credentials.password}</Typography>
+              </Box>
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ p: 2, px: 3 }}>
+            <Button size="small" sx={{ fontSize: '0.8rem', color: brandTeal }}
+              onClick={() => navigator.clipboard?.writeText(`Email: ${credentials.email}\nPassword: ${credentials.password}`)}>
+              Copy Credentials
+            </Button>
+            <Button onClick={() => setCredentials(null)} variant="contained" size="small"
+              sx={{ bgcolor: brandTeal, borderRadius: 2, px: 3 }}>Done</Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </Box>
   )
 }

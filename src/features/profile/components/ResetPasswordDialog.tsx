@@ -5,7 +5,7 @@ import {
   Box, Typography, CircularProgress, useTheme, alpha,
 } from '@mui/material'
 import { KeyRound, Eye, EyeOff, Lock } from 'lucide-react'
-import { reauthenticateWithCredential, EmailAuthProvider, updatePassword } from 'firebase/auth'
+import { reauthenticateWithCredential, EmailAuthProvider, updatePassword } from '@firebase/auth'
 import { auth } from '@shared/lib/firebase'
 
 interface ResetPasswordDialogProps {

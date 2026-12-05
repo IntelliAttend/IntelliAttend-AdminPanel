@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -8,6 +8,8 @@ import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
 // error text (e.g. "Firebase: Error (auth/invalid-credential)") is never shown.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 const toFriendlyLoginError = (err: unknown): string => {
   const code = (err as { code?: string })?.code || '';
   switch (code) {
@@ -80,6 +82,8 @@ const Login: React.FC = () => {
           'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
           'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
           'leave:approve', 'leave:view',
+          'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+          'fee:view', 'fee:manage', 'fee:collect',
         ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');
@@ -103,7 +107,7 @@ const Login: React.FC = () => {
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
       try {
-        const response = await fetch(`/api/v1/auth/status`, {
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
@@ -155,7 +159,7 @@ const Login: React.FC = () => {
 
       // Step 5b: Fetch granular permissions
       try {
-        const permRes = await fetch(`/api/v1/auth/permissions`, {
+        const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
         });
