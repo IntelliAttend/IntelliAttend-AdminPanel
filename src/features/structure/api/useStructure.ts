@@ -28,7 +28,10 @@ export const useCreateCampus = () => {
       const { data } = await apiClient.post(CAMPUSES, body)
       return data as CampusItem
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+    },
   })
 }
 
@@ -82,7 +85,10 @@ export const useActivateTerm = () => {
       const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/activate`)
       return data as TermItem
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'terms'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'terms'] })
+    },
   })
 }
 
@@ -106,7 +112,7 @@ export const usePrograms = () =>
 export const useCreateProgram = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: { id: string; name: string; department_id: string; code?: string; duration_years?: number }) => {
+    mutationFn: async (body: { id?: string; name: string; department_id: string; code?: string; duration_years?: number }) => {
       const { data } = await apiClient.post(`${ACADEMICS}/programs`, body)
       return data as ProgramItem
     },

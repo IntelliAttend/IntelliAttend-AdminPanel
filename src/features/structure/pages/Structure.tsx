@@ -8,12 +8,16 @@
 import { useState } from 'react'
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
-  DialogTitle, Stack, Tab, Table, TableBody, TableCell,
+  DialogTitle, MenuItem, Stack, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material'
 import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useTerminology } from '@hooks/useTerminology'
+import {
+  useCreateDepartment, useDeleteDepartment, useDepartments, useUpdateDepartment,
+  type DepartmentRecord,
+} from '@hooks/useApi'
 import {
   useActivateTerm, useBatches, useCampuses, useConfirmTerm, useCreateBatch,
   useCreateCampus, useCreateProgram, useCreateTerm, usePrograms, useTerms,
@@ -28,7 +32,7 @@ const when = (v: string | null) => {
 export default function Structure() {
   const t = useTerminology()
   const [tab, setTab] = useState(0)
-  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'confirm' | null>(null)
+  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'department' | 'departmentEdit' | 'confirm' | null>(null)
   const [error, setError] = useState('')
   const [confirmId, setConfirmId] = useState('')
   const [confirmStart, setConfirmStart] = useState('')
@@ -48,6 +52,9 @@ export default function Structure() {
   const [programId, setProgramId] = useState('')
   const [programName, setProgramName] = useState('')
   const [programDept, setProgramDept] = useState('')
+  const [deptCode, setDeptCode] = useState('')
+  const [deptName, setDeptName] = useState('')
+  const [deptEditId, setDeptEditId] = useState('')
 
   const campuses = useCampuses()
   const terms = useTerms()
@@ -59,6 +66,10 @@ export default function Structure() {
   const activateTerm = useActivateTerm()
   const programs = usePrograms()
   const createProgram = useCreateProgram()
+  const departments = useDepartments()
+  const createDepartment = useCreateDepartment()
+  const updateDepartment = useUpdateDepartment()
+  const deleteDepartment = useDeleteDepartment()
 
   const submit = async () => {
     setError('')
@@ -82,9 +93,17 @@ export default function Structure() {
         setConfirmId('')
       } else if (dialog === 'program') {
         await createProgram.mutateAsync({
-          id: programId, name: programName, department_id: programDept,
+          id: programId || undefined, name: programName,
+          ...(programId ? { code: programId } : {}), department_id: programDept,
         })
-        setProgramId(''); setProgramName(''); setProgramDept('')
+        setProgramId(''); setProgramName('')
+      } else if (dialog === 'department' || dialog === 'departmentEdit') {
+        if (dialog === 'department') {
+          await createDepartment.mutateAsync({ code: deptCode, name: deptName })
+        } else {
+          await updateDepartment.mutateAsync({ id: deptEditId, code: deptCode, name: deptName })
+        }
+        setDeptCode(''); setDeptName(''); setDeptEditId('')
       }
       setDialog(null)
     } catch (e) {
@@ -101,7 +120,18 @@ export default function Structure() {
     }
   }
 
-  const busy = createCampus.isPending || createTerm.isPending || createBatch.isPending || confirmTerm.isPending
+  const handleDeleteDepartment = async (id: string) => {
+    setError('')
+    try {
+      await deleteDepartment.mutateAsync(id)
+    } catch (e) {
+      setError(apiErrorDetail(e, 'Could not delete the department.'))
+    }
+  }
+
+  const busy = createCampus.isPending || createTerm.isPending || createBatch.isPending
+    || confirmTerm.isPending || createDepartment.isPending || updateDepartment.isPending
+    || deleteDepartment.isPending
 
   return (
     <Box>
@@ -110,8 +140,13 @@ export default function Structure() {
         subtitle="Campuses, academic terms and intake cohorts. Institution is the tenant; these are the parts inside it."
         breadcrumb="Academic / Structure"
         actions={
-          <Button variant="contained" onClick={() => { setError(''); setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? 'program' : 'batch') }}>
-            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? t.program.toLowerCase() : 'batch'}
+          <Button variant="contained" onClick={() => {
+            setError('')
+            if (tab === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
+            if (tab === 3) setProgramDept(departments.data?.[0]?.id ?? '')
+            setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? 'department' : tab === 3 ? 'program' : 'batch')
+          }}>
+            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? t.department.toLowerCase() : tab === 3 ? t.program.toLowerCase() : 'batch'}
           </Button>
         }
       />
@@ -121,6 +156,7 @@ export default function Structure() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
         <Tab label={`${t.terms} (${terms.data?.length ?? 0})`} />
+        <Tab label={`${t.departments ?? 'Departments'} (${departments.data?.length ?? 0})`} />
         <Tab label={`${t.programs} (${programs.data?.length ?? 0})`} />
         <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
       </Tabs>
@@ -199,6 +235,36 @@ export default function Structure() {
       )}
 
       {tab === 2 && (
+        <Panel title={`${t.departments} / Wings`} subtitle={`Create and manage the tenant's ${t.departments.toLowerCase()} without leaving this screen`}>
+          {departments.isPending && <InlineLoader label={`Loading ${t.departments.toLowerCase()}…`} />}
+          {departments.isError && <ErrorState message={`Could not load ${t.departments.toLowerCase()}.`} onRetry={() => void departments.refetch()} />}
+          {departments.isSuccess && (departments.data?.length ?? 0) === 0 && (
+            <EmptyState title={`No ${t.departments.toLowerCase()} yet`} message={`Create the first ${t.department.toLowerCase()} before adding a ${t.program.toLowerCase()}.`} />
+          )}
+          {(departments.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>ID</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+              <TableBody>
+                {departments.data?.map((d: DepartmentRecord) => (
+                  <TableRow key={d.id} hover>
+                    <TableCell>{d.code}</TableCell>
+                    <TableCell>{d.name}</TableCell>
+                    <TableCell>{d.id}</TableCell>
+                    <TableCell align="right">
+                      <Button size="small" onClick={() => {
+                        setDeptEditId(d.id); setDeptCode(d.code); setDeptName(d.name); setError(''); setDialog('departmentEdit')
+                      }}>Edit</Button>
+                      <Button size="small" color="error" disabled={busy} onClick={() => void handleDeleteDepartment(d.id)}>Delete</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 3 && (
         <Panel title={t.programs} subtitle="Grade for a school, degree branch for a college">
           {programs.isPending && <InlineLoader label={`Loading ${t.programs.toLowerCase()}…`} />}
           {programs.isError && <ErrorState message={`Could not load ${t.programs.toLowerCase()}.`} onRetry={() => void programs.refetch()} />}
@@ -218,7 +284,7 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 3 && (
+      {tab === 4 && (
         <Panel title="Intake batches" subtitle="Stable cohorts, not a year in a roll number">
           {batches.isPending && <InlineLoader label="Loading batches…" />}
           {batches.isError && <ErrorState message="Could not load batches." onRetry={() => void batches.refetch()} />}
@@ -244,7 +310,11 @@ export default function Structure() {
       )}
 
       <Dialog open={Boolean(dialog)} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{dialog === 'confirm' ? 'Confirm term dates' : `Add ${dialog}`}</DialogTitle>
+        <DialogTitle>
+          {dialog === 'confirm' ? 'Confirm term dates'
+            : dialog === 'departmentEdit' ? `Edit ${t.department.toLowerCase()}`
+            : `Add ${dialog === 'department' ? t.department.toLowerCase() : dialog}`}
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {dialog === 'campus' && (
@@ -279,11 +349,24 @@ export default function Structure() {
                   onChange={(e) => setConfirmEnd(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
               </Stack>
             )}
+            {(dialog === 'department' || dialog === 'departmentEdit') && (
+              <>
+                <TextField fullWidth label="Code" value={deptCode} onChange={(e) => setDeptCode(e.target.value)} helperText="Human-facing code, e.g. AIML. The id is generated tenant-scoped." />
+                <TextField fullWidth label="Name" value={deptName} onChange={(e) => setDeptName(e.target.value)} />
+              </>
+            )}
             {dialog === 'program' && (
               <>
-                <TextField fullWidth label={`${t.program} ID`} value={programId} onChange={(e) => setProgramId(e.target.value)} helperText="Stable code, e.g. G5 or BTECH-CSE" />
+                <TextField fullWidth label={`${t.program} ID`} value={programId} onChange={(e) => setProgramId(e.target.value)} helperText="Optional; leave blank for a tenant-scoped id. e.g. G5 or BTECH-CSE" />
                 <TextField fullWidth label={`${t.program} name`} value={programName} onChange={(e) => setProgramName(e.target.value)} />
-                <TextField fullWidth label="Department / Wing ID" value={programDept} onChange={(e) => setProgramDept(e.target.value)} />
+                <TextField select fullWidth label={`${t.department} / Wing`} value={programDept}
+                  onChange={(e) => setProgramDept(e.target.value)}
+                  helperText={departments.data?.length ? 'Pick a real department created on this tenant' : `Create a ${t.department.toLowerCase()} first`}>
+                  <MenuItem value="">Select…</MenuItem>
+                  {departments.data?.map((d: DepartmentRecord) => (
+                    <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>
+                  ))}
+                </TextField>
               </>
             )}
             {dialog === 'batch' && (

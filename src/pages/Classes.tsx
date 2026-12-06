@@ -11,7 +11,8 @@ import {
 } from 'lucide-react'
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
-  useEnrollments, useCreateSubject,
+  useEnrollments, useCreateSubject, useDepartments as useDepartmentRecords,
+  type DepartmentRecord,
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
@@ -19,6 +20,16 @@ import { useTerminology } from '@hooks/useTerminology'
 import { useBatches, usePrograms, useTerms } from '@features/structure/api/useStructure'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+// FastAPI validation errors are arrays of {msg, loc}; rendering them directly
+// as a React child crashes the page. Keep the error surface textual.
+const errorText = (err: any, fallback: string): string => {
+  const detail = err?.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) return detail.map((d: any) => d?.msg ?? String(d)).join('; ')
+  if (detail && typeof detail === 'object') return detail.message ?? detail.error_code ?? fallback
+  return err?.message ?? fallback
+}
 
 const DEPT_COLORS: Record<string, { color: string; bg: string }> = {
   'CSE': { color: '#0d9488', bg: 'rgba(13, 148, 136, 0.12)' },
@@ -59,6 +70,7 @@ const Classes: React.FC = () => {
   const createSection = useCreateSection()
   const deleteSection = useDeleteSection()
   const createSubject = useCreateSubject()
+  const { data: departmentRecords = [] } = useDepartmentRecords()
 
   const [activeTab, setActiveTab] = useState(0)
   const [addSectionOpen, setAddSectionOpen] = useState(false)
@@ -79,6 +91,9 @@ const Classes: React.FC = () => {
   const [subjectCode, setSubjectCode] = useState('')
   const [subjectName, setSubjectName] = useState('')
   const [subjectCredits, setSubjectCredits] = useState('')
+  const [subjectDept, setSubjectDept] = useState('')
+  const [subjectShortName, setSubjectShortName] = useState('')
+  const [subjectRegulation, setSubjectRegulation] = useState('')
   const [subjectError, setSubjectError] = useState<string | null>(null)
 
   const [sectionPage, setSectionPage] = useState(0)
@@ -193,7 +208,7 @@ const Classes: React.FC = () => {
       setAddSectionOpen(false)
       setSectionName('')
     } catch (err: any) {
-      setSectionError(err?.response?.data?.detail || 'Failed to create section')
+      setSectionError(errorText(err, 'Failed to create section'))
     }
   }
 
@@ -205,13 +220,19 @@ const Classes: React.FC = () => {
         code: subjectCode.trim().toUpperCase(),
         name: subjectName.trim(),
         credits: subjectCredits ? Number(subjectCredits) : null,
+        department_id: subjectDept || undefined,
+        short_name: subjectShortName.trim() || undefined,
+        regulation_code: subjectRegulation.trim() || undefined,
       })
       setAddSubjectOpen(false)
       setSubjectCode('')
       setSubjectName('')
       setSubjectCredits('')
+      setSubjectDept('')
+      setSubjectShortName('')
+      setSubjectRegulation('')
     } catch (err: any) {
-      setSubjectError(err?.response?.data?.detail || 'Failed to create course')
+      setSubjectError(errorText(err, 'Failed to create course'))
     }
   }
 
@@ -220,7 +241,7 @@ const Classes: React.FC = () => {
       await deleteSection.mutateAsync(id)
       setConfirmDeleteSection(null)
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to delete section')
+      alert(errorText(err, 'Failed to delete section'))
     }
   }
 
@@ -701,6 +722,19 @@ const Classes: React.FC = () => {
                   fullWidth required size="small" placeholder="e.g. Introduction to Programming" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
                 <TextField label="Credits" type="number" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)}
                   fullWidth size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField select label={`${t.department} / Wing`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}
+                  fullWidth size="small" helperText="Optional — links the course to a real tenant department">
+                  <MenuItem value="">None</MenuItem>
+                  {departmentRecords.map((d: DepartmentRecord) => (
+                    <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>
+                  ))}
+                </TextField>
+                <Stack direction="row" spacing={2}>
+                  <TextField label="Short name" value={subjectShortName} onChange={(e) => setSubjectShortName(e.target.value)}
+                    fullWidth size="small" placeholder="e.g. PPS" />
+                  <TextField label="Regulation code" value={subjectRegulation} onChange={(e) => setSubjectRegulation(e.target.value)}
+                    fullWidth size="small" placeholder="e.g. R22" />
+                </Stack>
               </Stack>
             </DialogContent>
             <DialogActions sx={{ p: 2, px: 3 }}>

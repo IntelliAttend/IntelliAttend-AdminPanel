@@ -411,6 +411,7 @@ export interface CreateSubjectPayload {
   department_id?: string | null;
   credits?: number | null;
   short_name?: string | null;
+  regulation_code?: string | null;
 }
 
 export const useCreateSubject = () => {
@@ -420,7 +421,10 @@ export const useCreateSubject = () => {
       const { data } = await apiClient.post('/api/v2/admin/subjects', payload);
       return data as Record<string, unknown>;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'subjects'] });
+      await qc.refetchQueries({ queryKey: ['admin', 'subjects'] });
+    },
   });
 };
 
@@ -1760,7 +1764,7 @@ export const useDepartments = () =>
 export const useCreateDepartment = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { id: string; name: string; code: string; institution_id?: string }) => {
+    mutationFn: async (payload: { id?: string; name: string; code: string; institution_id?: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/departments', payload);
       return data;
     },

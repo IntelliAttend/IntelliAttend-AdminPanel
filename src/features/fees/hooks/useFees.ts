@@ -414,7 +414,11 @@ export const useCreateFeeStructure = () => {
       const { data } = await apiClient.post(`${FEES}/structures`, body)
       return data
     },
-    onSuccess: () => invalidateStructureFees(qc),
+    onSuccess: async () => {
+      invalidateStructureFees(qc)
+      await qc.invalidateQueries({ queryKey: ['admin', 'fees', 'structures'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'fees', 'structures'] })
+    },
   })
 }
 
