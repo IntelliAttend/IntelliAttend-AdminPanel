@@ -414,12 +414,9 @@ const Settings: React.FC = () => {
               </Box>
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 500, fontSize: '0.82rem' }}>University LMS & Moodle Sync</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Status: Connected · Last synchronized 14 mins ago</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>Integration access is configured by your platform administrator.</Typography>
               </Box>
             </Box>
-            <Button variant="outlined" size="small" startIcon={<RefreshCw size={12} />} sx={{ borderRadius: 1.5, fontSize: '0.72rem', fontWeight: 500, borderColor: border, color: brandTeal }}>
-              Sync Now
-            </Button>
           </Box>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, border: `1px solid ${border}`, borderRadius: 2, bgcolor: headerBg }}>
