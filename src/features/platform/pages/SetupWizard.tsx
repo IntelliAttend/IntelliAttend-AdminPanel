@@ -34,7 +34,10 @@ const STEPS = [
 ]
 
 const EMPTY_CONFIG = {
-  identity: {} as Record<string, unknown>,
+  // Defaults shown in the Mode step are display-only unless they are stored
+  // in the draft config. seed the ones the publish validator checks so a
+  // fresh wizard can actually be published without retyping them.
+  identity: { timezone: 'Asia/Kolkata', plan: 'campus_core' } as Record<string, unknown>,
   modules: [] as string[],
   clients: {} as Record<string, boolean>,
   functions: {} as Record<string, boolean>,
@@ -185,7 +188,7 @@ export default function SetupWizard() {
     if (!String(id.slug || '').trim()) return 'Slug is required.'
     if (!String(id.timezone || '').trim()) return 'Timezone is required.'
     if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
     if (!String(id.address_line1 || '').trim()) return 'Address line 1 is required.'
     if (!String(id.city || '').trim()) return 'City is required.'
     if (!String(id.state || '').trim()) return 'State is required.'
