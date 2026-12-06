@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useAuthStore } from '@store/authStore'
 import { accountsApi } from '../api'
-import type { VehicleExpenseEntryPayload, VoucherEntryPayload } from '../types'
+import type { FuelEntryPayload, VehicleExpenseEntryPayload, VoucherEntryPayload } from '../types'
 
 export const ACCOUNTS_KEY = ['accounts'] as const
 
@@ -27,6 +27,12 @@ export const ACCOUNTS_CAPABILITIES = {
   vehicleExpenseExport: 'accounts.vehicle-expense.export',
   fuelManage: 'accounts.fuel.manage',
   fuelApprove: 'accounts.fuel.approve',
+  fuelView: 'accounts.fuel.view',
+  fuelCreate: 'accounts.fuel.create',
+  fuelEdit: 'accounts.fuel.edit',
+  fuelCancel: 'accounts.fuel.cancel',
+  fuelPrint: 'accounts.fuel.print',
+  fuelExport: 'accounts.fuel.export',
   chequeReconcile: 'accounts.cheque.reconcile',
   reportView: 'accounts.report.view',
   reportExport: 'accounts.report.export',
@@ -57,6 +63,12 @@ export function useAccountsCapabilities() {
     canExportVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseExport),
     canManageFuel: has(ACCOUNTS_CAPABILITIES.fuelManage),
     canApproveFuel: has(ACCOUNTS_CAPABILITIES.fuelApprove),
+    canViewFuel: has(ACCOUNTS_CAPABILITIES.fuelView),
+    canCreateFuel: has(ACCOUNTS_CAPABILITIES.fuelCreate),
+    canEditFuel: has(ACCOUNTS_CAPABILITIES.fuelEdit),
+    canCancelFuel: has(ACCOUNTS_CAPABILITIES.fuelCancel),
+    canPrintFuel: has(ACCOUNTS_CAPABILITIES.fuelPrint),
+    canExportFuel: has(ACCOUNTS_CAPABILITIES.fuelExport),
     canReconcileCheque: has(ACCOUNTS_CAPABILITIES.chequeReconcile),
     canViewReport: has(ACCOUNTS_CAPABILITIES.reportView),
     canExportReport: has(ACCOUNTS_CAPABILITIES.reportExport),
@@ -139,6 +151,19 @@ export const useFuelEntries = (vehicleNumber?: string) =>
     queryKey: [...ACCOUNTS_KEY, 'fuel', vehicleNumber ?? 'all'],
   })
 
+export const useFuelEntryConfig = () =>
+  useAccountsQuery('fuel-entry-config', accountsApi.fuelEntryConfig)
+
+export const useFuelEntryList = (filters: Record<string, string | number | undefined>) =>
+  useAccountsQuery('fuel-entry-list', () => accountsApi.fuelEntryList(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'fuel-entry-list', filters],
+  })
+
+export const useFuelEntryReport = (filters: Record<string, string | undefined>) =>
+  useAccountsQuery('fuel-entry-report', () => accountsApi.fuelEntryReport(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'fuel-entry-report', filters],
+  })
+
 export const useCheques = (status?: string) =>
   useAccountsQuery('cheques', () => accountsApi.cheques(status), {
     queryKey: [...ACCOUNTS_KEY, 'cheques', status ?? 'all'],
@@ -217,6 +242,20 @@ export const useCancelVehicleExpenseVoucher = () =>
   )
 export const useCreateFuelEntry = () => useAccountsMutation(accountsApi.createFuelEntry, 'create fuel entry')
 export const useApproveFuelEntry = () => useAccountsMutation(accountsApi.approveFuelEntry, 'approve fuel entry')
+export const useCreateFuelEntryVoucher = () =>
+  useAccountsMutation(accountsApi.createFuelEntryVoucher, 'create fuel entry voucher')
+export const useUpdateFuelEntryVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; body: FuelEntryPayload }) =>
+      accountsApi.updateFuelEntryVoucher(input.id, input.body),
+    'update fuel entry voucher',
+  )
+export const useCancelFuelEntryVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; reason: string }) =>
+      accountsApi.cancelFuelEntryVoucher(input.id, input.reason),
+    'cancel fuel entry voucher',
+  )
 export const useCreateCheque = () => useAccountsMutation(accountsApi.createCheque, 'create cheque')
 export const useTransitionCheque = () =>
   useAccountsMutation(

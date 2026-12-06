@@ -434,6 +434,42 @@ const VoucherDetail: React.FC = () => {
             </SectionCard>
           )}
 
+          {data.fuel && (
+            <SectionCard
+              title="Fuel entry details"
+              action={
+                <Button
+                  size="small"
+                  startIcon={<FileText size={14} />}
+                  onClick={() => navigate('/dashboard/accounts/fuel-entry')}
+                >
+                  Open Fuel Entry
+                </Button>
+              }
+            >
+              <Grid container spacing={2}>
+                <DetailItem label="Vehicle number" value={data.fuel.vehicle_number} />
+                <DetailItem label="Vehicle name" value={data.fuel.vehicle_name} />
+                <DetailItem label="Vehicle type" value={data.fuel.vehicle_type ?? '—'} />
+                <DetailItem label="Fuel type" value={data.fuel.fuel_type ?? '—'} />
+                <DetailItem label="Fuel station" value={data.fuel.fuel_station ?? '—'} />
+                <DetailItem label="Quantity (L)" value={String(data.fuel.quantity_litres)} />
+                <DetailItem label="Rate / litre" value={money(data.fuel.rate_per_litre)} />
+                <DetailItem label="Previous reading" value={String(data.fuel.previous_reading)} />
+                <DetailItem label="Current reading" value={String(data.fuel.current_reading)} />
+                <DetailItem
+                  label="Consumption"
+                  value={
+                    data.fuel.consumption_per_litre !== null
+                      ? `${data.fuel.consumption_per_litre.toFixed(2)} km/L`
+                      : '—'
+                  }
+                />
+                <DetailItem label="Entry status" value={data.fuel.entry_status} />
+              </Grid>
+            </SectionCard>
+          )}
+
           <SectionCard title="Double-entry lines">
             <AccountsTable columns={columns} rows={data.lines} rowKey={(row) => row.id} />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 4, mt: 2, flexWrap: 'wrap' }}>

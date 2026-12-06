@@ -9,6 +9,9 @@ import type {
   DashboardSnapshot,
   DraftVoucher,
   FuelEntry,
+  FuelEntryConfig,
+  FuelEntryPayload,
+  FuelEntryReport,
   NextVoucherNumber,
   NotificationHistory,
   NotificationSetting,
@@ -137,6 +140,30 @@ export const accountsApi = {
     format: 'excel' | 'pdf',
     filters: Record<string, string | number | undefined>,
   ) => download(`/vehicle-expenses/export/${format}`, filters),
+
+  fuelEntryConfig: () => get<FuelEntryConfig>('/fuel-entry/config'),
+  fuelEntryReport: (filters: Record<string, string | undefined>) =>
+    get<FuelEntryReport>('/fuel-entry/report', filters),
+  fuelEntryList: (filters: Record<string, string | number | undefined>) =>
+    get<VoucherPage>('/fuel-entry/list', filters),
+  createFuelEntryVoucher: (body: FuelEntryPayload) =>
+    mutate<VoucherDetail>('post', '/fuel-entry/entry', body),
+  updateFuelEntryVoucher: (id: string, body: FuelEntryPayload) =>
+    mutate<VoucherDetail>('put', `/fuel-entry/vouchers/${encodeURIComponent(id)}`, body),
+  cancelFuelEntryVoucher: (id: string, reason: string) =>
+    mutate<{ id: string; status: string }>(
+      'post',
+      `/fuel-entry/vouchers/${encodeURIComponent(id)}/cancel`,
+      { reason },
+    ),
+  fuelEntryVoucherPdf: (id: string) =>
+    download(`/fuel-entry/vouchers/${encodeURIComponent(id)}/pdf`),
+  fuelEntryVoucherExcel: (id: string) =>
+    download(`/fuel-entry/vouchers/${encodeURIComponent(id)}/excel`),
+  fuelEntryExport: (
+    format: 'excel' | 'pdf',
+    filters: Record<string, string | number | undefined>,
+  ) => download(`/fuel-entry/export/${format}`, filters),
 
   fuelEntries: (vehicleNumber?: string) => get<FuelEntry[]>('/fuel-entries', { vehicle_number: vehicleNumber }),
   createFuelEntry: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/fuel-entries', body),

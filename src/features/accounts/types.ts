@@ -95,6 +95,12 @@ export interface Voucher {
   expense_category?: string | null
   driver_name?: string | null
   vehicle_expense_id?: string | null
+  fuel_entry_id?: string | null
+  fuel_type?: string | null
+  fuel_quantity?: number | null
+  fuel_reading?: number | null
+  fuel_rate?: number | null
+  fuel_status?: string | null
 }
 
 export interface VoucherAttachment {
@@ -135,6 +141,24 @@ export interface VoucherDetail extends Voucher {
   attachments: VoucherAttachment[]
   lines: VoucherLine[]
   vehicle: LinkedVehicleExpense | null
+  fuel: LinkedFuelEntry | null
+}
+
+export interface LinkedFuelEntry {
+  entry_id: string
+  vehicle_id: string
+  vehicle_number: string
+  vehicle_name: string
+  vehicle_type: string | null
+  fuel_type: string | null
+  fuel_station: string | null
+  driver_name: string | null
+  quantity_litres: number
+  rate_per_litre: number
+  previous_reading: number
+  current_reading: number
+  consumption_per_litre: number | null
+  entry_status: string
 }
 
 export interface LinkedVehicleExpense {
@@ -379,6 +403,7 @@ export interface Vehicle {
   vehicle_number: string
   vehicle_name: string
   vehicle_type: string | null
+  fuel_type: string | null
   driver_name: string | null
   is_active: boolean
 }
@@ -468,3 +493,112 @@ export const HEAD_CATEGORIES = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'CAPI
 export const ACCOUNT_TYPES: AccountType[] = ['CASH', 'BANK', 'RECEIVABLE', 'PAYABLE', 'GENERAL']
 export const CHEQUE_STATES = ['TO_BE_CLEARED', 'SENT_FOR_CLEARANCE', 'CLEARED', 'BOUNCED', 'CANCELLED'] as const
 export const REPORT_TYPES = ['ledger', 'cash_incomes', 'bank_expenses', 'receipts_payments', 'fuel'] as const
+
+export interface FuelEntryConfig {
+  vehicles: Array<
+    Vehicle & {
+      fuel_type: string | null
+      totals: {
+        total: number
+        quantity: number
+        month_total: number
+        year_total: number
+        last_reading: number
+        last_fuel_date: string | null
+        voucher_count: number
+      }
+    }
+  >
+  heads: Array<{ id: string; name: string; code: string; category: string }>
+  accounts: Array<{
+    id: string
+    name: string
+    code: string
+    head_id: string
+    head_name: string
+    head_code: string
+    account_type: AccountType
+    bank_name: string | null
+    category: string
+  }>
+  payment_modes: string[]
+  fuel_types: string[]
+  default_cash_account_id: string | null
+  default_bank_account_id: string | null
+  allow_past_dates: boolean
+  past_date_limit_days: number
+  financial_year_start: string
+  next_voucher_number: string
+}
+
+export interface FuelEntryReport {
+  filters: Record<string, string | null>
+  summary: {
+    total: number
+    total_quantity: number
+    count: number
+    avg_cost_per_litre: number
+    financial_year_start: string
+    financial_year_end: string
+  }
+  daily: Array<{ date: string; quantity: number; total: number; count: number }>
+  monthly: Array<{ period: string; quantity: number; total: number; count: number }>
+  by_vehicle: Array<{
+    vehicle_id: string
+    vehicle_number: string
+    vehicle_name: string
+    vehicle_type: string | null
+    quantity: number
+    total: number
+    count: number
+    avg_cost_per_litre: number
+  }>
+  by_payment_mode: Array<{ payment_mode: string; count: number; total: number }>
+  ledger: Array<{
+    id: string
+    date: string
+    voucher_no: string
+    account: string
+    head: string
+    debit: number
+    credit: number
+    narration: string | null
+  }>
+  recent: Array<{
+    id: string
+    voucher_id: string
+    date: string
+    vehicle_id: string
+    vehicle_number: string
+    vehicle_name: string
+    fuel_type: string | null
+    quantity: number
+    amount: number
+    reading: number
+    payment_mode: string
+    status: string
+  }>
+}
+
+export interface FuelEntryPayload {
+  voucher_date: string
+  party_name: string
+  head_id: string
+  account_id: string
+  cash_account_id: string
+  payment_mode: string
+  amount: number | string
+  narration: string
+  reference_no?: string
+  idempotency_key?: string
+  save_as_draft?: boolean
+  fuel_entry: {
+    vehicle_id: string
+    fuel_type: string
+    quantity_litres: number | string
+    reading: number | string
+    previous_reading?: number | string
+    fuel_station?: string
+    driver_name?: string | null
+  }
+}

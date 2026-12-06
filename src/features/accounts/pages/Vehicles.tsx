@@ -18,6 +18,7 @@ import { AccountsTable, ErrorNote, type Column, PageHeader } from '../components
 import type { Vehicle } from '../types'
 
 const VEHICLE_TYPES = ['BUS', 'CAR', 'VAN', 'TRUCK', 'BIKE', 'OTHER']
+const FUEL_TYPES = ['PETROL', 'DIESEL', 'CNG', 'ELECTRIC', 'OTHER']
 
 const Vehicles: React.FC = () => {
   const navigate = useNavigate()
@@ -26,6 +27,7 @@ const Vehicles: React.FC = () => {
     vehicle_number: '',
     vehicle_name: '',
     vehicle_type: '',
+    fuel_type: '',
     driver_name: '',
   })
   const [formError, setFormError] = useState<unknown>(null)
@@ -38,6 +40,7 @@ const Vehicles: React.FC = () => {
     { key: 'number', header: 'Vehicle no.', render: (row) => <strong>{row.vehicle_number}</strong> },
     { key: 'name', header: 'Name', render: (row) => row.vehicle_name },
     { key: 'type', header: 'Type', render: (row) => row.vehicle_type ?? '—' },
+    { key: 'fuel', header: 'Fuel', render: (row) => row.fuel_type ?? '—' },
     { key: 'driver', header: 'Driver', render: (row) => row.driver_name ?? '—' },
     {
       key: 'active',
@@ -60,9 +63,10 @@ const Vehicles: React.FC = () => {
         vehicle_number: vehicleForm.vehicle_number.trim(),
         vehicle_name: vehicleForm.vehicle_name.trim(),
         vehicle_type: vehicleForm.vehicle_type || null,
+        fuel_type: vehicleForm.fuel_type || null,
         driver_name: vehicleForm.driver_name.trim() || null,
       })
-      setVehicleForm({ vehicle_number: '', vehicle_name: '', vehicle_type: '', driver_name: '' })
+      setVehicleForm({ vehicle_number: '', vehicle_name: '', vehicle_type: '', fuel_type: '', driver_name: '' })
       setVehicleOpen(false)
     } catch (error) {
       setFormError(error)
@@ -128,6 +132,15 @@ const Vehicles: React.FC = () => {
                 {type}
               </MenuItem>
             ))}
+          </TextField>
+          <TextField
+            select
+            label="Fuel type"
+            value={vehicleForm.fuel_type}
+            onChange={(event) => setVehicleForm({ ...vehicleForm, fuel_type: event.target.value })}
+          >
+            <MenuItem value="">Unspecified</MenuItem>
+            {FUEL_TYPES.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
           </TextField>
           <TextField
             label="Driver name"
