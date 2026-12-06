@@ -120,8 +120,8 @@ export default function Structure() {
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
-        <Tab label={`${t.term}s (${terms.data?.length ?? 0})`} />
-        <Tab label={`${t.program}s (${programs.data?.length ?? 0})`} />
+        <Tab label={`${t.terms} (${terms.data?.length ?? 0})`} />
+        <Tab label={`${t.programs} (${programs.data?.length ?? 0})`} />
         <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
       </Tabs>
 
@@ -199,11 +199,11 @@ export default function Structure() {
       )}
 
       {tab === 2 && (
-        <Panel title={`${t.program}s / Classes`} subtitle="Grade for a school, degree branch for a college">
-          {programs.isPending && <InlineLoader label={`Loading ${t.program.toLowerCase()}s…`} />}
-          {programs.isError && <ErrorState message={`Could not load ${t.program.toLowerCase()}s.`} onRetry={() => void programs.refetch()} />}
+        <Panel title={t.programs} subtitle="Grade for a school, degree branch for a college">
+          {programs.isPending && <InlineLoader label={`Loading ${t.programs.toLowerCase()}…`} />}
+          {programs.isError && <ErrorState message={`Could not load ${t.programs.toLowerCase()}.`} onRetry={() => void programs.refetch()} />}
           {programs.isSuccess && (programs.data?.length ?? 0) === 0 && (
-            <EmptyState title={`No ${t.program.toLowerCase()}s yet`} message="Create the first grade or degree branch." />
+            <EmptyState title={`No ${t.programs.toLowerCase()} yet`} message="Create the first grade or degree branch." />
           )}
           {(programs.data?.length ?? 0) > 0 && (
             <Table size="small">

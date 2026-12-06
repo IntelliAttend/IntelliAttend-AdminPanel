@@ -74,7 +74,7 @@ export default function FeeOperations() {
           <TextField size="small" label="Structure code" value={grp.structure_code} onChange={e => setGrp({ ...grp, structure_code: e.target.value })} />
           <TextField size="small" label="Academic year" value={grp.academic_year} onChange={e => setGrp({ ...grp, academic_year: e.target.value })} />
           <Select size="small" value={grp.program_id || ''} onChange={e => setGrp({ ...grp, program_id: e.target.value })} sx={{ minWidth: 180 }}>
-            <MenuItem value="">All {t.program.toLowerCase()}s</MenuItem>
+            <MenuItem value="">All {t.programs.toLowerCase()}</MenuItem>
             {programs.map(p => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
           </Select>
           <TextField size="small" label="Section ID" value={grp.section_id} onChange={e => setGrp({ ...grp, section_id: e.target.value })} />

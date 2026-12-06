@@ -291,7 +291,7 @@ const Classes: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            {t.program} Classes &amp; {t.section}s
+            {t.programs} &amp; {t.sections}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
             Manage departmental cohorts, course offerings, lecture timetables, and student enrollments.
@@ -370,7 +370,7 @@ const Classes: React.FC = () => {
           }}
         >
           <Tab label="Sections" icon={<Layers size={15} />} iconPosition="start" />
-          <Tab label={`${t.program}s`} icon={<BookOpen size={15} />} iconPosition="start" />
+          <Tab label={t.programs} icon={<BookOpen size={15} />} iconPosition="start" />
           <Tab label="Timetable" icon={<Clock size={15} />} iconPosition="start" />
           <Tab label="Enrollments" icon={<GraduationCap size={15} />} iconPosition="start" />
         </Tabs>

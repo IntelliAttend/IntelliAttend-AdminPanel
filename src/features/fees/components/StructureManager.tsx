@@ -52,7 +52,7 @@ export default function StructureManager() {
           <TextField size="small" label="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
           <TextField size="small" label="Academic year" value={form.academic_year} onChange={e => setForm({ ...form, academic_year: e.target.value })} />
           <Select size="small" value={form.programme_id} onChange={e => setForm({ ...form, programme_id: e.target.value })} displayEmpty sx={{ minWidth: 180 }}>
-            <MenuItem value="">All {t.program.toLowerCase()}s</MenuItem>
+            <MenuItem value="">All {t.programs.toLowerCase()}</MenuItem>
             {programs.map(p => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
           </Select>
           <Select size="small" value={form.campus_id} onChange={e => setForm({ ...form, campus_id: e.target.value })} displayEmpty sx={{ minWidth: 150 }}>

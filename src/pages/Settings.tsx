@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
   Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar,
@@ -38,7 +38,10 @@ const Settings: React.FC = () => {
   const ALLOWED_SETTINGS = [
     'admission_number_prefix', 'receipt_number_prefix', 'fiscal_year_start_month',
     'archetype', 'student_email_domain', 'working_days',
+    'label_department', 'label_program', 'label_section', 'label_term',
   ] as const
+  const LABEL_KEYS = new Set(['label_department', 'label_program', 'label_section', 'label_term'])
+  const isDirty = useRef(false)
 
   const [activeTab, setActiveTab] = useState(0)
   const [settings, setSettings] = useState<any>({
@@ -56,7 +59,8 @@ const Settings: React.FC = () => {
   const [, setAvatarNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    if (serverSettings) {
+    // Window-focus refetches must never overwrite unsaved typing.
+    if (serverSettings && !isDirty.current) {
       setSettings((prev: any) => ({ ...prev, ...serverSettings }))
     }
   }, [serverSettings])
@@ -66,6 +70,7 @@ const Settings: React.FC = () => {
   const brandTeal = '#0d9488'
 
   const handleChange = (field: string, value: any) => {
+    isDirty.current = true
     setSettings((prev: any) => ({ ...prev, [field]: value }))
   }
 
@@ -101,10 +106,12 @@ const Settings: React.FC = () => {
       for (const key of ALLOWED_SETTINGS) {
         const value = settings[key]
         if (value === undefined) continue
-        if (typeof value === 'string' && value.trim() === '') continue
+        // Empty label overrides are meaningful: they restore the preset.
+        if (!LABEL_KEYS.has(key) && typeof value === 'string' && value.trim() === '') continue
         values[key] = value
       }
       await updateSettingsMutation.mutateAsync(values)
+      isDirty.current = false
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (error) {
@@ -133,6 +140,18 @@ const Settings: React.FC = () => {
             </Select>
             <TextField size="small" label="Student email domain" value={settings.student_email_domain ?? ''} onChange={e => handleChange('student_email_domain', e.target.value)} />
             <TextField size="small" label="Working days (comma)" value={Array.isArray(settings.working_days) ? settings.working_days.join(',') : (settings.working_days ?? '')} onChange={e => handleChange('working_days', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} />
+          </Stack>
+        </Card>
+        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>Terminology</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+            Leave blank to use the archetype preset (e.g. Program / Branch, Term). Plurals are generated automatically.
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
+            <TextField size="small" label="Department label" value={settings.label_department ?? ''} onChange={e => handleChange('label_department', e.target.value)} />
+            <TextField size="small" label="Program label" value={settings.label_program ?? ''} onChange={e => handleChange('label_program', e.target.value)} />
+            <TextField size="small" label="Section label" value={settings.label_section ?? ''} onChange={e => handleChange('label_section', e.target.value)} />
+            <TextField size="small" label="Term label" value={settings.label_term ?? ''} onChange={e => handleChange('label_term', e.target.value)} />
           </Stack>
         </Card>
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
