@@ -54,26 +54,10 @@ import {
   type AdmissionRow,
 } from '../hooks/useAdmissions'
 import { useFeeStructures } from '../../fees/hooks/useFees'
+import { useAllotRollNumbers, useAllotSection } from '@hooks/useApi'
+import { useSections } from '@hooks/useApi'
 
-const STATE_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  registered: 'Registered',
-  fee_agreed: 'Fee agreed',
-  approved: 'Approved',
-  student: 'Enrolled',
-  rejected: 'Rejected',
-  cancelled: 'Cancelled',
-}
-
-const STATE_COLORS: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
-  draft: 'default',
-  registered: 'info',
-  fee_agreed: 'warning',
-  approved: 'success',
-  student: 'success',
-  rejected: 'error',
-  cancelled: 'error',
-}
+import { STATE_LABELS, STATE_COLORS } from '../constants'
 
 /** Which action each state offers next. Mirrors the seeded workflow. */
 const NEXT_ACTIONS: Record<string, { action: AdmissionAction; label: string }[]> = {
@@ -118,9 +102,15 @@ export default function Admissions() {
   const [rollNumber, setRollNumber] = useState('')
   const [academicYear, setAcademicYear] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+  const [allotSectionId, setAllotSectionId] = useState('')
+  const [allotStudentIds, setAllotStudentIds] = useState('')
+  const [rollAssignments, setRollAssignments] = useState('')
 
   const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions()
   const { data: feeStructures = [] } = useFeeStructures()
+  const { data: sections = [] } = useSections()
+  const allotSection = useAllotSection()
+  const allotRolls = useAllotRollNumbers()
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
 
@@ -262,6 +252,36 @@ export default function Admissions() {
       </Reveal>
 
       <Reveal delay={140}>
+        <Card sx={{ p: 2, mb: 2 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>Bulk allotment (enrolled students)</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
+            <Select size="small" value={allotSectionId} onChange={(e) => setAllotSectionId(e.target.value)} displayEmpty sx={{ minWidth: 200 }}>
+              <MenuItem value="">Select section</MenuItem>
+              {sections.map((s: { id: string; name: string }) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+            </Select>
+            <TextField size="small" label="Student IDs (comma separated)" value={allotStudentIds} onChange={(e) => setAllotStudentIds(e.target.value)} sx={{ minWidth: 280 }} />
+            <Button size="small" variant="outlined" disabled={!allotSectionId || !allotStudentIds.trim() || allotSection.isPending}
+              onClick={() => void allotSection.mutateAsync({
+                sectionId: allotSectionId,
+                studentIds: allotStudentIds.split(',').map(s => s.trim()).filter(Boolean),
+              }).then(() => setSnack({ message: 'Sections allotted', severity: 'success' }))
+                .catch((e: any) => setSnack({ message: e?.response?.data?.detail ?? 'Allotment failed', severity: 'error' }))}>
+              Allot section
+            </Button>
+            <TextField size="small" label="Roll assignments (student_id:roll, one per line)" value={rollAssignments} onChange={(e) => setRollAssignments(e.target.value)} fullWidth multiline minRows={2} />
+            <Button size="small" variant="outlined" disabled={!rollAssignments.trim() || allotRolls.isPending}
+              onClick={() => void allotRolls.mutateAsync(rollAssignments.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+                const [student_id, roll_number] = l.split(':').map(s => s.trim())
+                return { student_id, roll_number }
+              })).then(() => setSnack({ message: 'Roll numbers allotted', severity: 'success' }))
+                .catch((e: any) => setSnack({ message: e?.response?.data?.detail ?? 'Roll allotment failed', severity: 'error' }))}>
+              Allot roll numbers
+            </Button>
+          </Stack>
+        </Card>
+      </Reveal>
+
+      <Reveal delay={140}>
         <Card>
           <TableContainer>
             <Table size="small">
@@ -312,7 +332,7 @@ export default function Admissions() {
                         variant="body2"
                         fontWeight={600}
                         sx={{ cursor: 'pointer', '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}
-                        onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/edit`)}
+                        onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
                       >
                         {row.student_name}
                       </Typography>

@@ -40,7 +40,7 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { usePrograms } from '../../structure/api/useStructure'
+import { useBatches, usePrograms } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
@@ -70,7 +70,13 @@ interface WizardForm {
   programme_id: string
   campus_id: string
   section_id: string
+  batch_id: string
   batch_year: string
+  emergency_name: string
+  emergency_phone: string
+  emergency_email: string
+  performance_name: string
+  performance_phone: string
   admission_type: string
   previous_school: string
   previous_class: string
@@ -105,7 +111,13 @@ const EMPTY_FORM: WizardForm = {
   programme_id: '',
   campus_id: '',
   section_id: '',
+  batch_id: '',
   batch_year: '',
+  emergency_name: '',
+  emergency_phone: '',
+  emergency_email: '',
+  performance_name: '',
+  performance_phone: '',
   admission_type: '',
   previous_school: '',
   previous_class: '',
@@ -196,7 +208,12 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     programme_id: trim(form.programme_id),
     campus_id: trim(form.campus_id),
     section_id: trim(form.section_id),
+    batch_id: form.batch_id ? Number(form.batch_id) : null,
     batch_year: int(form.batch_year),
+    contacts: [
+      ...(form.emergency_name.trim() ? [{ kind: 'emergency', name: form.emergency_name.trim(), phone: trim(form.emergency_phone), email: trim(form.emergency_email) }] : []),
+      ...(form.performance_name.trim() ? [{ kind: 'performance', name: form.performance_name.trim(), phone: trim(form.performance_phone) }] : []),
+    ] as NonNullable<AdmissionCreatePayload['contacts']>,
     admission_type: trim(form.admission_type),
     previous_school: trim(form.previous_school),
     previous_class: trim(form.previous_class),
@@ -237,7 +254,13 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     programme_id: str('programme_id'),
     campus_id: str('campus_id'),
     section_id: str('section_id'),
+    batch_id: detail.batch_id ? String(detail.batch_id) : '',
     batch_year: str('batch_year'),
+    emergency_name: (detail.contacts as Array<{ kind: string; name: string }> | undefined)?.find(c => c.kind === 'emergency')?.name ?? '',
+    emergency_phone: (detail.contacts as Array<{ kind: string; phone?: string }> | undefined)?.find(c => c.kind === 'emergency')?.phone ?? '',
+    emergency_email: (detail.contacts as Array<{ kind: string; email?: string }> | undefined)?.find(c => c.kind === 'emergency')?.email ?? '',
+    performance_name: (detail.contacts as Array<{ kind: string; name: string }> | undefined)?.find(c => c.kind === 'performance')?.name ?? '',
+    performance_phone: (detail.contacts as Array<{ kind: string; phone?: string }> | undefined)?.find(c => c.kind === 'performance')?.phone ?? '',
     admission_type: str('admission_type'),
     previous_school: str('previous_school'),
     previous_class: str('previous_class'),
@@ -287,6 +310,7 @@ export default function AdmissionWizard() {
 
   const { data: existing, isLoading: existingLoading } = useAdmission(admissionId)
   const { data: programs = [] } = usePrograms()
+  const { data: batches = [] } = useBatches()
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
@@ -385,7 +409,7 @@ export default function AdmissionWizard() {
       saveDraft(created.id, { form, activeStep, serverId: created.id })
       setSnack({ message: 'Draft created.', severity: 'success' })
       if (navigateToEditOnCreate) {
-        navigate(`/dashboard/academic/admissions/${created.id}/edit`, { replace: true })
+        navigate(`/dashboard/academic/admissions/${created.id}/entry`, { replace: true })
       }
       return created.id
     } catch (e: unknown) {
@@ -528,6 +552,11 @@ export default function AdmissionWizard() {
               <F sm={4}><TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth /></F>
               <F sm={4}><TextField label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)} fullWidth /></F>
               <F sm={4}><TextField label="Pincode" value={form.pincode} onChange={(e) => setField('pincode', e.target.value)} fullWidth error={Boolean(errors.pincode)} helperText={errors.pincode} /></F>
+              <F sm={4}><TextField label="Emergency contact name" value={form.emergency_name} onChange={(e) => setField('emergency_name', e.target.value)} fullWidth /></F>
+              <F sm={4}><TextField label="Emergency phone" value={form.emergency_phone} onChange={(e) => setField('emergency_phone', e.target.value)} fullWidth /></F>
+              <F sm={4}><TextField label="Emergency email" value={form.emergency_email} onChange={(e) => setField('emergency_email', e.target.value)} fullWidth /></F>
+              <F sm={4}><TextField label="Performance contact name" value={form.performance_name} onChange={(e) => setField('performance_name', e.target.value)} fullWidth /></F>
+              <F sm={4}><TextField label="Performance phone" value={form.performance_phone} onChange={(e) => setField('performance_phone', e.target.value)} fullWidth /></F>
             </FieldRow>
           )}
 
@@ -545,6 +574,12 @@ export default function AdmissionWizard() {
                     </Select>
                   </F>
                   <F sm={3}><TextField label="Section ID" value={form.section_id} onChange={(e) => setField('section_id', e.target.value)} fullWidth /></F>
+                  <F sm={3}>
+                    <Select label="Intake batch" value={form.batch_id || ''} onChange={(e) => setField('batch_id', e.target.value)} fullWidth size="small">
+                      <MenuItem value="">Not assigned</MenuItem>
+                      {batches.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
+                    </Select>
+                  </F>
                   <F sm={3}><TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setField('batch_year', e.target.value)} fullWidth /></F>
                 </FieldRow>
               </Box>

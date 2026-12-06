@@ -12,103 +12,12 @@ import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
 import { newIdempotencyKey } from '@shared/lib/idempotency'
 
-export type AdmissionState =
-  | 'draft'
-  | 'registered'
-  | 'fee_agreed'
-  | 'approved'
-  | 'student'
-  | 'rejected'
-  | 'cancelled'
-
-export type AdmissionAction =
-  | 'submit'
-  | 'agree_fee'
-  | 'approve'
-  | 'reject'
-  | 'cancel'
-  | 'enrol'
-
-export interface AdmissionRow {
-  id: string
-  application_no: string
-  admission_no: string | null
-  state: AdmissionState
-  student_name: string
-  guardian_name: string | null
-  guardian_phone: string | null
-  guardian_email: string | null
-  guardian_relation: string | null
-  address: string | null
-  city: string | null
-  section_id: string | null
-  programme_id: string | null
-  campus_id: string | null
-  source: string | null
-  campaign: string | null
-  remarks: string | null
-  created_at: string | null
-}
-
-export interface AdmissionDetail extends AdmissionRow {
-  workflow_instance_id: string | null
-  guardian_occupation: string | null
-  blood_group: string | null
-  pincode: string | null
-  state_name: string | null
-  photo_url: string | null
-  previous_school: string | null
-  previous_class: string | null
-  previous_board: string | null
-  previous_percentage: number | null
-  previous_year: number | null
-  allergies: string | null
-  chronic_conditions: string | null
-  medication: string | null
-  medical_notes: string | null
-  fee_structure_id: string | null
-  fee_agreed_at: string | null
-  approved_by: string | null
-  approved_at: string | null
-  roll_number: string | null
-  student_id: string | null
-  enrolled_at: string | null
-  checklist_instance_ids: string[]
-}
-
-export interface AdmissionCreatePayload {
-  student_name: string
-  dob?: string | null
-  gender?: string | null
-  guardian_name?: string | null
-  guardian_relation?: string | null
-  guardian_phone?: string | null
-  guardian_email?: string | null
-  guardian_occupation?: string | null
-  address?: string | null
-  city?: string | null
-  state_name?: string | null
-  pincode?: string | null
-  previous_school?: string | null
-  previous_class?: string | null
-  previous_board?: string | null
-  previous_percentage?: number | null
-  previous_year?: number | null
-  allergies?: string | null
-  chronic_conditions?: string | null
-  medication?: string | null
-  medical_notes?: string | null
-  source?: string | null
-  campaign?: string | null
-  counsellor?: string | null
-  enquiry_fee?: number | null
-  remarks?: string | null
-  programme_id?: string | null
-  campus_id?: string | null
-  section_id?: string | null
-  batch_year?: number | null
-  admission_type?: string | null
-}
+import type {
+  AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
+  AdmissionCreatePayload, AdmissionUpdatePayload,
+} from '../types'
+export type { AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
+  AdmissionCreatePayload, AdmissionUpdatePayload }
 
 const ENDPOINT = '/api/v1/admissions'
 
@@ -143,7 +52,6 @@ export const useAdmission = (admissionId: string | undefined) =>
     enabled: Boolean(admissionId),
   })
 
-export type AdmissionUpdatePayload = Partial<AdmissionCreatePayload>
 
 export const useCreateAdmission = () => {
   const qc = useQueryClient()
