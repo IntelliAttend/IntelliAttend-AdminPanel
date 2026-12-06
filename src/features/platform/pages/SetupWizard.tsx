@@ -23,8 +23,11 @@ import {
   useTenantLifecycle, useTransition,
 } from '../api/usePlatform'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
+import GateSteps from '../components/GateSteps'
+import { DEFAULT_GATES } from '../components/gateDefaults'
 import {
-  useDraft, useDrafts, usePreviewSetup, useProvisionOperator, usePublishSetup,
+  useDraft, useDrafts, useHandover, usePreviewSetup, useProvisionOperator,
+  usePublishOnboarding, usePublishSetup, useValidateGates,
   useResetOperator, useRevokeOperator, useSaveDraft,
   type PersonaPreview,
 } from '../api/useSetup'
@@ -32,7 +35,8 @@ import {
 type Mode = 'new' | 'update' | 'subscription'
 
 const STEPS = [
-  'Mode', 'Identity', 'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
+  'Mode', 'Identity', 'Legal', 'Branding', 'DPDP', 'Financial', 'Comms', 'Governance',
+  'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
 ]
 
 const EMPTY_CONFIG = {
@@ -49,6 +53,7 @@ const EMPTY_CONFIG = {
   org_preset: '',
   root_admin_user_id: '',
   archetype: '',
+  gates: DEFAULT_GATES,
 }
 
 function SectionTitle({ children, note }: { children: React.ReactNode; note?: string }) {
@@ -94,6 +99,9 @@ export default function SetupWizard() {
 
   const saveDraft = useSaveDraft()
   const publish = usePublishSetup()
+  const validateGatesCall = useValidateGates()
+  const publishOnboardingCall = usePublishOnboarding()
+  const handoverCall = useHandover()
   const previewCall = usePreviewSetup()
   const provision = useProvisionOperator()
   const reset = useResetOperator()
@@ -278,6 +286,66 @@ export default function SetupWizard() {
   const busy = saveDraft.isPending || publish.isPending || previewCall.isPending ||
     provision.isPending || createInstitution.isPending
 
+  const gates = config.gates ?? DEFAULT_GATES
+  const setGates = (next: any) => setConfigValue('gates', next)
+  const gateArchetype = String(config.archetype || '')
+  const gateState = String(config.identity?.state ?? 'Telangana')
+
+  const runGateValidate = async () => {
+    setNotice(null)
+    try {
+      const result = await validateGatesCall.mutateAsync({
+        gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null,
+      })
+      setNotice({
+        text: result.valid
+          ? `All five gates clear${result.has_pending_exceptions ? ' (with approved pending statutory exceptions)' : ''}.`
+          : `${result.issues.length} gate issue(s): ${result.issues.slice(0, 3).map((i: any) => i.message).join('; ')}`,
+        tone: result.valid ? 'success' : 'error',
+      })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Gate validation failed'), tone: 'error' })
+    }
+  }
+
+  const runOnboardingPublish = async () => {
+    setNotice(null)
+    try {
+      const result = await publishOnboardingCall.mutateAsync({
+        institution_id: institutionId, gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null, reason: 'Published from setup wizard',
+      })
+      setNotice({ text: `Onboarding snapshot v${result.version} locked (${result.payload_sha256.slice(0, 12)}…). Status: ${result.status}.`, tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Onboarding publish failed'), tone: 'error' })
+    }
+  }
+
+  const runHandover = async () => {
+    setNotice(null)
+    try {
+      const result = await handoverCall.mutateAsync({
+        institution_id: institutionId,
+        operator_name: gates.governance.academic_owner.name || 'Primary Admin',
+        operator_email: gates.governance.academic_owner.email || null,
+      })
+      if (result.already_handed_over) {
+        setNotice({ text: 'Already handed over — no new credentials issued.', tone: 'error' })
+        return
+      }
+      setCredential({
+        email: result.operator_email,
+        temporary_password: result.temporary_password,
+        institution_id: institutionId,
+        user_id: result.operator_user_id ?? '',
+      })
+      setNotice({ text: 'Credentials issued once. Store them now.', tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Handover failed'), tone: 'error' })
+    }
+  }
+
   return (
     <Box>
       <PageHeader
@@ -416,7 +484,21 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 2 && (
+          {step >= 2 && step <= 7 && (
+            <GateSteps step={step} gates={gates} setGates={setGates}
+              institutionId={institutionId} archetype={gateArchetype} stateName={gateState} />
+          )}
+          {step >= 2 && step <= 7 && (
+            <Stack direction="row" spacing={1}>
+              <Button variant="outlined" size="small" onClick={() => void runGateValidate()}
+                disabled={validateGatesCall.isPending}>Validate gates</Button>
+              <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
+                Gate results are advisory until publish locks the snapshot.
+              </Typography>
+            </Stack>
+          )}
+
+          {step === 8 && (
             <Box>
               <SectionTitle note="Modules set the ceiling; surfaces and functions decide what each panel shows.">Subscription & surfaces</SectionTitle>
               <Typography variant="caption" color="text.secondary">Modules</Typography>
@@ -488,7 +570,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 3 && (
+          {step === 9 && (
             <Box>
               <SectionTitle note="Structure and polity are seeded by presets; they never overwrite your edits.">Structure & time</SectionTitle>
               <Stack spacing={2} sx={{ maxWidth: 560 }}>
@@ -530,7 +612,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 4 && (
+          {step === 10 && (
             <Box>
               <SectionTitle note="One person can hold many responsibilities — like a principal who is also the examiner.">Operators & credentials</SectionTitle>
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ maxWidth: 860 }}>
@@ -560,7 +642,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 5 && (
+          {step === 11 && (
             <Box>
               <SectionTitle note="Server-generated from the draft using the same resolvers as /me/context.">Persona simulator</SectionTitle>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
@@ -599,7 +681,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 6 && (
+          {step === 12 && (
             <Box>
               <SectionTitle note="Publish writes to the authoritative tables in one transaction.">Review & publish</SectionTitle>
               <Stack spacing={1.5} sx={{ maxWidth: 640 }}>
@@ -614,6 +696,16 @@ export default function SetupWizard() {
                 </Alert>
                 <Button variant="contained" disabled={busy || !institutionId} onClick={runPublish}>
                   Publish configuration
+                </Button>
+                <Button variant="contained" color="secondary"
+                  disabled={busy || !institutionId || publishOnboardingCall.isPending}
+                  onClick={() => void runOnboardingPublish()}>
+                  Lock onboarding snapshot
+                </Button>
+                <Button variant="outlined"
+                  disabled={busy || !institutionId || handoverCall.isPending}
+                  onClick={() => void runHandover()}>
+                  Issue credentials (handover)
                 </Button>
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2">Readiness & go-live</Typography>
