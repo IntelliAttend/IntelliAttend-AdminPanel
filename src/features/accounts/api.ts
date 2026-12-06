@@ -146,6 +146,14 @@ export const accountsApi = {
     get<FuelEntryReport>('/fuel-entry/report', filters),
   fuelEntryList: (filters: Record<string, string | number | undefined>) =>
     get<VoucherPage>('/fuel-entry/list', filters),
+  fuelEntrySummary: (filters: Record<string, string | number | undefined>) =>
+    get<{
+      count: number
+      total_amount: number
+      total_quantity: number
+      avg_cost_per_litre: number
+      filters: Record<string, string | number | undefined>
+    }>('/fuel-entry/summary', filters),
   createFuelEntryVoucher: (body: FuelEntryPayload) =>
     mutate<VoucherDetail>('post', '/fuel-entry/entry', body),
   updateFuelEntryVoucher: (id: string, body: FuelEntryPayload) =>

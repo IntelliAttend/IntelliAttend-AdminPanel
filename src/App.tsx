@@ -128,6 +128,7 @@ import Vehicles from '@features/accounts/pages/Vehicles'
 import VehicleExpensesEntry from '@features/accounts/pages/VehicleExpensesEntry'
 import Fuel from '@features/accounts/pages/Fuel'
 import FuelEntry from '@features/accounts/pages/FuelEntry'
+import ManageFuel from '@features/accounts/pages/ManageFuel'
 import Cheques from '@features/accounts/pages/Cheques'
 import AccountsReports from '@features/accounts/pages/Reports'
 import AccountsSettings from '@features/accounts/pages/Settings'
@@ -652,6 +653,8 @@ function App() {
                 <Route path="fuel" element={<Fuel />} />
                 <Route path="fuel-entry" element={<FuelEntry />} />
                 <Route path="fuel/entry" element={<FuelEntry />} />
+                <Route path="fuel-management/manage-fuel" element={<ManageFuel />} />
+                <Route path="fuel/manage" element={<ManageFuel />} />
                 <Route path="cheques" element={<Cheques />} />
                 <Route path="reports" element={<AccountsReports />} />
                 <Route path="settings" element={<AccountsSettings />} />

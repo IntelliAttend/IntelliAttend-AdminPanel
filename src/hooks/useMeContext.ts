@@ -287,6 +287,8 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   ['/dashboard/accounts/fuel/export', 'accounts.fuel.export'],
   ['/dashboard/accounts/fuel/print', 'accounts.fuel.print'],
   ['/dashboard/accounts/fuel/list', 'accounts.fuel.view'],
+  ['/dashboard/accounts/fuel/manage', 'accounts.fuel.view'],
+  ['/dashboard/accounts/fuel-management/manage-fuel', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel-entry', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel', 'accounts.fuel.manage'],
   ['/dashboard/accounts/cheques', 'accounts.cheque.reconcile'],

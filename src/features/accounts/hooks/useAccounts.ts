@@ -159,6 +159,11 @@ export const useFuelEntryList = (filters: Record<string, string | number | undef
     queryKey: [...ACCOUNTS_KEY, 'fuel-entry-list', filters],
   })
 
+export const useFuelEntrySummary = (filters: Record<string, string | number | undefined>) =>
+  useAccountsQuery('fuel-entry-summary', () => accountsApi.fuelEntrySummary(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'fuel-entry-summary', filters],
+  })
+
 export const useFuelEntryReport = (filters: Record<string, string | undefined>) =>
   useAccountsQuery('fuel-entry-report', () => accountsApi.fuelEntryReport(filters), {
     queryKey: [...ACCOUNTS_KEY, 'fuel-entry-report', filters],
