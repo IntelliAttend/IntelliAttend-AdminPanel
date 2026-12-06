@@ -405,6 +405,25 @@ export const useSubjects = () =>
     staleTime: 300_000,
   });
 
+export interface CreateSubjectPayload {
+  code: string;
+  name: string;
+  department_id?: string | null;
+  credits?: number | null;
+  short_name?: string | null;
+}
+
+export const useCreateSubject = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CreateSubjectPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/subjects', payload);
+      return data as Record<string, unknown>;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+  });
+};
+
 export const useSettings = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],

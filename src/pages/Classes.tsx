@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
-  useEnrollments,
+  useEnrollments, useCreateSubject,
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
@@ -52,6 +52,7 @@ const Classes: React.FC = () => {
   const { data: enrollments, isLoading: enrollmentsLoading } = useEnrollments()
   const createSection = useCreateSection()
   const deleteSection = useDeleteSection()
+  const createSubject = useCreateSubject()
 
   const [activeTab, setActiveTab] = useState(0)
   const [addSectionOpen, setAddSectionOpen] = useState(false)
@@ -65,6 +66,11 @@ const Classes: React.FC = () => {
   const [filterDay, setFilterDay] = useState<string>('All')
   const [confirmDeleteSection, setConfirmDeleteSection] = useState<string | null>(null)
   const [subjectSearch, setSubjectSearch] = useState('')
+  const [addSubjectOpen, setAddSubjectOpen] = useState(false)
+  const [subjectCode, setSubjectCode] = useState('')
+  const [subjectName, setSubjectName] = useState('')
+  const [subjectCredits, setSubjectCredits] = useState('')
+  const [subjectError, setSubjectError] = useState<string | null>(null)
 
   const [sectionPage, setSectionPage] = useState(0)
   const [sectionRowsPerPage, setSectionRowsPerPage] = useState(20)
@@ -176,6 +182,24 @@ const Classes: React.FC = () => {
       setSectionName('')
     } catch (err: any) {
       setSectionError(err?.response?.data?.detail || 'Failed to create section')
+    }
+  }
+
+  const handleCreateSubject = async () => {
+    if (!subjectCode.trim() || !subjectName.trim()) return
+    setSubjectError(null)
+    try {
+      await createSubject.mutateAsync({
+        code: subjectCode.trim().toUpperCase(),
+        name: subjectName.trim(),
+        credits: subjectCredits ? Number(subjectCredits) : null,
+      })
+      setAddSubjectOpen(false)
+      setSubjectCode('')
+      setSubjectName('')
+      setSubjectCredits('')
+    } catch (err: any) {
+      setSubjectError(err?.response?.data?.detail || 'Failed to create course')
     }
   }
 
@@ -573,6 +597,15 @@ const Classes: React.FC = () => {
             <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
               {subjects?.length || 0} total
             </Typography>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Plus size={15} />}
+              onClick={() => setAddSubjectOpen(true)}
+              sx={{ flexShrink: 0, borderRadius: 2, fontSize: '0.78rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
+            >
+              Add Course
+            </Button>
           </Box>
 
           {/* Subject List */}
@@ -638,6 +671,38 @@ const Classes: React.FC = () => {
               </Box>
             )}
           </Card>
+
+          {/* Add Course Dialog */}
+          <Dialog
+            open={addSubjectOpen}
+            onClose={() => setAddSubjectOpen(false)}
+            maxWidth="sm"
+            fullWidth
+            PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+          >
+            <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+              Add Course / Subject
+            </DialogTitle>
+            <DialogContent sx={{ px: 3 }}>
+              {subjectError && <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5, fontSize: '0.8rem' }}>{subjectError}</Alert>}
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <TextField label="Course code" value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}
+                  fullWidth required size="small" placeholder="e.g. CSE101" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField label="Course name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)}
+                  fullWidth required size="small" placeholder="e.g. Introduction to Programming" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField label="Credits" type="number" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)}
+                  fullWidth size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ p: 2, px: 3 }}>
+              <Button onClick={() => setAddSubjectOpen(false)} color="inherit" sx={{ fontWeight: 500, fontSize: '0.8rem' }}>Cancel</Button>
+              <Button onClick={handleCreateSubject} variant="contained"
+                disabled={!subjectCode.trim() || !subjectName.trim() || createSubject.isPending}
+                sx={{ fontWeight: 500, borderRadius: 2, px: 3, fontSize: '0.8rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                {createSubject.isPending ? 'Creating...' : 'Create Course'}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Box>
       )}
 
