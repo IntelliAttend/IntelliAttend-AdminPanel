@@ -42,13 +42,21 @@ export default function ReceiptsPanel() {
             {rows.map((r: any) => (
               <TableRow key={r.id} sx={{ opacity: r.cancelled_at ? 0.6 : 1 }}>
                 <TableCell padding="checkbox"><Checkbox size="small" checked={!!selected[r.id]} onChange={e => setSelected(s => ({ ...s, [r.id]: e.target.checked }))} /></TableCell>
-                <TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount)}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : 'ÔÇö'}</TableCell>
+                <TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount)}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : 'ï¿½ï¿½ï¿½'}</TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={0.5}>
                     {r.cancelled_at
                       ? <Button size="small" onClick={async () => { try { await reactivateReceipt.mutateAsync({ receiptId: r.id }); setMsg('Reactivated') } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed') } }}>Reactivate</Button>
                       : <Button size="small" color="warning" onClick={async () => { try { await cancelReceipt.mutateAsync({ receiptId: r.id }); setMsg('Receipt cancelled') } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed') } }}>Cancel</Button>}
-                    <Button size="small" onClick={() => window.open(`${apiClient.defaults.baseURL || ''}/api/v1/fees/receipts/${r.id}/print`, '_blank')}>Print</Button>
+                    <Button size="small" onClick={async () => {
+                      try {
+                        // A direct window.open carries no Authorization header.
+                        const res = await apiClient.get(`/api/v1/fees/receipts/${r.id}/print`, { responseType: 'text' })
+                        const w = window.open('', '_blank')
+                        if (w) { w.document.write(String(res.data)); w.document.close() }
+                        else setMsg('Allow pop-ups to print receipts')
+                      } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Print failed') }
+                    }}>Print</Button>
                   </Stack>
                 </TableCell>
               </TableRow>
