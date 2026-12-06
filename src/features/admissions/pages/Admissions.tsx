@@ -86,7 +86,13 @@ const NEXT_ACTIONS: Record<string, { action: AdmissionAction; label: string }[]>
     { action: 'cancel', label: 'Cancel' },
   ],
   fee_agreed: [
-    { action: 'approve', label: 'Approve admission' },
+    { action: 'approve', label: 'Approve' },
+    { action: 'reject', label: 'Reject' },
+  ],
+  // The backend uses `fee_selected` after the fee is agreed; keep both keys
+  // so the row never silently loses its Approve action.
+  fee_selected: [
+    { action: 'approve', label: 'Approve' },
     { action: 'reject', label: 'Reject' },
   ],
   approved: [{ action: 'enrol', label: 'Create student record' }],

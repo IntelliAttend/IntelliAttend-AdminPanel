@@ -565,7 +565,7 @@ export default function Fees() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCollectOpen(false)}>Cancel</Button>
+          <Button onClick={() => setCollectOpen(false)}>Close</Button>
           <Button variant="contained" onClick={doCollect} disabled={collect.isPending}>
             Issue receipt
           </Button>

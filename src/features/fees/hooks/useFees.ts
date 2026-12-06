@@ -215,6 +215,9 @@ export const useCollectFee = () => {
     },
     onSuccess: (_data, variables) => {
       invalidateFinancialFees(qc)
+      // Be explicit about the receipts list: its key carries search params,
+      // so a prefix invalidate is the only way to refresh every variant.
+      void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'receipts'] })
       void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'ledger', variables.studentId] })
     },
   })
