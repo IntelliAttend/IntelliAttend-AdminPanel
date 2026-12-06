@@ -99,7 +99,10 @@ const Settings: React.FC = () => {
     try {
       const values: Record<string, unknown> = {}
       for (const key of ALLOWED_SETTINGS) {
-        if (settings[key] !== undefined) values[key] = settings[key]
+        const value = settings[key]
+        if (value === undefined) continue
+        if (typeof value === 'string' && value.trim() === '') continue
+        values[key] = value
       }
       await updateSettingsMutation.mutateAsync(values)
       setSuccess(true)

@@ -39,7 +39,7 @@ const EMPTY_CONFIG = {
   // Defaults shown in the Mode step are display-only unless they are stored
   // in the draft config. seed the ones the publish validator checks so a
   // fresh wizard can actually be published without retyping them.
-  identity: { timezone: 'Asia/Kolkata', plan: 'campus_core' } as Record<string, unknown>,
+  identity: { timezone: 'Asia/Kolkata', plan: 'campus_core', institution_type: 'k12' } as Record<string, unknown>,
   modules: [] as string[],
   clients: {} as Record<string, boolean>,
   functions: {} as Record<string, boolean>,
@@ -354,8 +354,6 @@ export default function SetupWizard() {
                   </TextField>
                   <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
-                  <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, capacity: e.target.value })} />
                   <TextField select label="Starting plan" value={config.identity?.plan ?? 'campus_core'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, plan: e.target.value })}>
                     {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => (
