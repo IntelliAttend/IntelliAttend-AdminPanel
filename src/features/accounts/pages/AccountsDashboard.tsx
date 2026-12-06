@@ -1,6 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Button, Grid, LinearProgress, Typography } from '@mui/material'
+import { Box, Button, Grid, LinearProgress, TextField, Typography } from '@mui/material'
 import { RefreshCw } from 'lucide-react'
 import { useAccountsDashboard } from '../hooks/useAccounts'
 import {
@@ -26,8 +26,10 @@ const isoDate = (date: Date) => {
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate()
-  const dashboard = useAccountsDashboard()
+  const [range, setRange] = useState({ date_from: '', date_to: '' })
+  const dashboard = useAccountsDashboard(range)
   const data = dashboard.data
+  const vehicles = data?.vehicle_expenses
 
   const cashFlow = data?.analytics.cash_flow ?? []
   const maxFlow = Math.max(1, ...cashFlow.map((point) => Math.abs(point.value)))
@@ -47,6 +49,26 @@ const Dashboard: React.FC = () => {
     { key: 'status', header: 'Status', render: (row) => <StatusChip status={row.status} /> },
     { key: 'amount', header: 'Amount', align: 'right', render: (row) => money(row.amount) },
   ]
+  const vehicleColumns: Array<
+    Column<NonNullable<NonNullable<typeof data>['vehicle_expenses']>['by_vehicle'][number]>
+  > = [
+    {
+      key: 'vehicle',
+      header: 'Vehicle',
+      render: (row) => (
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {row.vehicle_number}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {row.vehicle_name}
+          </Typography>
+        </Box>
+      ),
+    },
+    { key: 'count', header: 'Vouchers', align: 'right', render: (row) => row.count },
+    { key: 'total', header: 'Expenses', align: 'right', render: (row) => money(row.total) },
+  ]
 
   return (
     <Box>
@@ -54,15 +76,33 @@ const Dashboard: React.FC = () => {
         title="Accounts Dashboard"
         subtitle="Consolidated cash, bank, income and expense position from the posted ledger."
         actions={
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<RefreshCw size={15} />}
-            onClick={() => void dashboard.refetch()}
-            disabled={dashboard.isFetching}
-          >
-            Refresh
-          </Button>
+          <>
+            <TextField
+              size="small"
+              type="date"
+              label="Date from"
+              value={range.date_from}
+              onChange={(event) => setRange((current) => ({ ...current, date_from: event.target.value }))}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="Date to"
+              value={range.date_to}
+              onChange={(event) => setRange((current) => ({ ...current, date_to: event.target.value }))}
+              InputLabelProps={{ shrink: true }}
+            />
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<RefreshCw size={15} />}
+              onClick={() => void dashboard.refetch()}
+              disabled={dashboard.isFetching}
+            >
+              Refresh
+            </Button>
+          </>
         }
       />
       <ErrorNote error={dashboard.error} />
@@ -160,6 +200,39 @@ const Dashboard: React.FC = () => {
           <StatCard label="Today's expenses" value={money(data?.today_expenses)} color="error.main" />
         </Grid>
       </Grid>
+
+      <SectionCard
+        title="Vehicle expenses"
+        action={
+          <Button size="small" onClick={() => navigate('/dashboard/accounts/vehicle-expenses?tab=reports')}>
+            Open vehicle report
+          </Button>
+        }
+      >
+        <Grid container spacing={2} sx={{ mb: 2 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard label="Vehicle expenses in range" value={money(vehicles?.total)} caption={`${vehicles?.count ?? 0} voucher(s)`} color="error.main" />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard label="Current month" value={money(vehicles?.current_month)} caption={`${vehicles?.current_month_count ?? 0} voucher(s)`} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard label="Current financial year" value={money(vehicles?.current_fy)} caption={`${vehicles?.current_fy_count ?? 0} voucher(s)`} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard label="Cash paid" value={money(vehicles?.cash_total)} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard label="Bank paid" value={money(vehicles?.bank_total)} />
+          </Grid>
+        </Grid>
+        <AccountsTable
+          columns={vehicleColumns}
+          rows={vehicles?.by_vehicle ?? []}
+          rowKey={(row) => row.vehicle_id}
+          empty="No vehicle expenses posted for this range."
+        />
+      </SectionCard>
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 7 }}>

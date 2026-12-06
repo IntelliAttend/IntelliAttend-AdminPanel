@@ -410,6 +410,30 @@ const VoucherDetail: React.FC = () => {
             </Stack>
           </Paper>
 
+          {data.vehicle && (
+            <SectionCard
+              title="Vehicle expense details"
+              action={
+                <Button
+                  size="small"
+                  startIcon={<FileText size={14} />}
+                  onClick={() => navigate('/dashboard/accounts/vehicle-expenses')}
+                >
+                  Open Vehicle Expenses
+                </Button>
+              }
+            >
+              <Grid container spacing={2}>
+                <DetailItem label="Vehicle number" value={data.vehicle.vehicle_number} />
+                <DetailItem label="Vehicle name" value={data.vehicle.vehicle_name} />
+                <DetailItem label="Vehicle type" value={data.vehicle.vehicle_type ?? '—'} />
+                <DetailItem label="Expense category" value={data.vehicle.category_label} />
+                <DetailItem label="Driver" value={data.vehicle.driver_name ?? '—'} />
+                <DetailItem label="Expense status" value={data.vehicle.expense_status} />
+              </Grid>
+            </SectionCard>
+          )}
+
           <SectionCard title="Double-entry lines">
             <AccountsTable columns={columns} rows={data.lines} rowKey={(row) => row.id} />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 4, mt: 2, flexWrap: 'wrap' }}>

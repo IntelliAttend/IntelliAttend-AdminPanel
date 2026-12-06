@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useAuthStore } from '@store/authStore'
 import { accountsApi } from '../api'
-import type { VoucherEntryPayload } from '../types'
+import type { VehicleExpenseEntryPayload, VoucherEntryPayload } from '../types'
 
 export const ACCOUNTS_KEY = ['accounts'] as const
 
@@ -19,6 +19,12 @@ export const ACCOUNTS_CAPABILITIES = {
   ledgerManage: 'accounts.ledger.manage',
   vehicleExpenseManage: 'accounts.vehicle-expense.manage',
   vehicleExpenseApprove: 'accounts.vehicle-expense.approve',
+  vehicleExpenseView: 'accounts.vehicle-expense.view',
+  vehicleExpenseCreate: 'accounts.vehicle-expense.create',
+  vehicleExpenseEdit: 'accounts.vehicle-expense.edit',
+  vehicleExpenseCancel: 'accounts.vehicle-expense.cancel',
+  vehicleExpensePrint: 'accounts.vehicle-expense.print',
+  vehicleExpenseExport: 'accounts.vehicle-expense.export',
   fuelManage: 'accounts.fuel.manage',
   fuelApprove: 'accounts.fuel.approve',
   chequeReconcile: 'accounts.cheque.reconcile',
@@ -43,6 +49,12 @@ export function useAccountsCapabilities() {
     canManageLedger: has(ACCOUNTS_CAPABILITIES.ledgerManage),
     canManageVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseManage),
     canApproveVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseApprove),
+    canViewVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseView),
+    canCreateVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseCreate),
+    canEditVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseEdit),
+    canCancelVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseCancel),
+    canPrintVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpensePrint),
+    canExportVehicleExpense: has(ACCOUNTS_CAPABILITIES.vehicleExpenseExport),
     canManageFuel: has(ACCOUNTS_CAPABILITIES.fuelManage),
     canApproveFuel: has(ACCOUNTS_CAPABILITIES.fuelApprove),
     canReconcileCheque: has(ACCOUNTS_CAPABILITIES.chequeReconcile),
@@ -70,8 +82,12 @@ export const useAccountHeads = () =>
 export const useAccountsList = () =>
   useAccountsQuery('accounts', accountsApi.accounts)
 
-export const useAccountsDashboard = () =>
-  useAccountsQuery('dashboard', accountsApi.dashboard)
+export const useAccountsDashboard = (
+  filters: Record<string, string | undefined> = {},
+) =>
+  useAccountsQuery('dashboard', () => accountsApi.dashboard(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'dashboard', filters],
+  })
 
 export const useVouchers = (filters: Record<string, string | number | undefined>) =>
   useAccountsQuery('vouchers', () => accountsApi.vouchers(filters), {
@@ -107,6 +123,16 @@ export const useVehicles = () =>
 
 export const useVehicleExpenses = () =>
   useAccountsQuery('vehicle-expenses', accountsApi.vehicleExpenses)
+
+export const useVehicleExpenseConfig = () =>
+  useAccountsQuery('vehicle-expense-config', accountsApi.vehicleExpenseConfig)
+
+export const useVehicleExpenseReport = (
+  filters: Record<string, string | undefined>,
+) =>
+  useAccountsQuery('vehicle-expense-report', () => accountsApi.vehicleExpenseReport(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'vehicle-expense-report', filters],
+  })
 
 export const useFuelEntries = (vehicleNumber?: string) =>
   useAccountsQuery('fuel', () => accountsApi.fuelEntries(vehicleNumber), {
@@ -175,6 +201,20 @@ export const useCancelVoucher = () =>
 export const useCreateVehicle = () => useAccountsMutation(accountsApi.createVehicle, 'create vehicle')
 export const useCreateVehicleExpense = () => useAccountsMutation(accountsApi.createVehicleExpense, 'create expense')
 export const useApproveVehicleExpense = () => useAccountsMutation(accountsApi.approveVehicleExpense, 'approve expense')
+export const useCreateVehicleExpenseVoucher = () =>
+  useAccountsMutation(accountsApi.createVehicleExpenseVoucher, 'create vehicle expense voucher')
+export const useUpdateVehicleExpenseVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; body: VehicleExpenseEntryPayload }) =>
+      accountsApi.updateVehicleExpenseVoucher(input.id, input.body),
+    'update vehicle expense voucher',
+  )
+export const useCancelVehicleExpenseVoucher = () =>
+  useAccountsMutation(
+    (input: { id: string; reason: string }) =>
+      accountsApi.cancelVehicleExpenseVoucher(input.id, input.reason),
+    'cancel vehicle expense voucher',
+  )
 export const useCreateFuelEntry = () => useAccountsMutation(accountsApi.createFuelEntry, 'create fuel entry')
 export const useApproveFuelEntry = () => useAccountsMutation(accountsApi.approveFuelEntry, 'approve fuel entry')
 export const useCreateCheque = () => useAccountsMutation(accountsApi.createCheque, 'create cheque')

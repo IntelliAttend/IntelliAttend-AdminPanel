@@ -88,6 +88,13 @@ export interface Voucher {
   cheque_no?: string | null
   cheque_date?: string | null
   remarks?: string | null
+  vehicle_id?: string | null
+  vehicle_number?: string | null
+  vehicle_name?: string | null
+  vehicle_type?: string | null
+  expense_category?: string | null
+  driver_name?: string | null
+  vehicle_expense_id?: string | null
 }
 
 export interface VoucherAttachment {
@@ -127,6 +134,19 @@ export interface VoucherDetail extends Voucher {
   head_name: string | null
   attachments: VoucherAttachment[]
   lines: VoucherLine[]
+  vehicle: LinkedVehicleExpense | null
+}
+
+export interface LinkedVehicleExpense {
+  expense_id: string
+  vehicle_id: string
+  vehicle_number: string
+  vehicle_name: string
+  vehicle_type: string | null
+  driver_name: string | null
+  category: string
+  category_label: string
+  expense_status: string
 }
 
 export interface VoucherPage {
@@ -154,6 +174,11 @@ export interface VoucherEntryPayload {
   save_as_draft?: boolean
   idempotency_key?: string
   attachment_ids?: string[]
+  vehicle_expense?: {
+    vehicle_id: string
+    category: string
+    driver_name?: string | null
+  }
 }
 
 export interface PartySuggestion {
@@ -220,6 +245,125 @@ export interface DashboardSnapshot {
   recent_vouchers: Array<{ id: string; voucher_no: string; status: VoucherStatus; voucher_type: VoucherType; date: string; amount: number }>
   alerts: Array<{ id: string; type: string; message: string }>
   analytics: Analytics
+  vehicle_expenses: VehicleExpenseDashboard
+}
+
+export interface VehicleExpenseTotals {
+  total: number
+  count: number
+  current_month: number
+  current_month_count: number
+  current_fy: number
+  current_fy_count: number
+  cash_total: number
+  bank_total: number
+  financial_year_start: string
+  financial_year_end: string
+  by_vehicle: Array<{
+    vehicle_id: string
+    vehicle_number: string
+    vehicle_name: string
+    vehicle_type: string | null
+    count: number
+    total: number
+  }>
+}
+
+export type VehicleExpenseDashboard = VehicleExpenseTotals
+
+export interface VehicleExpenseConfig {
+  vehicles: Array<
+    Vehicle & {
+      totals: {
+        total: number
+        month_total: number
+        year_total: number
+        last_expense_date: string | null
+        voucher_count: number
+      }
+    }
+  >
+  categories: Array<{
+    value: string
+    label: string
+    head_id: string | null
+    head_code: string
+    account_id: string | null
+    account_code: string
+  }>
+  expense_accounts: Array<{
+    id: string
+    name: string
+    code: string
+    head_id: string
+    head_name: string
+    head_code: string
+  }>
+  payment_modes: string[]
+  default_cash_account_id: string | null
+  default_bank_account_id: string | null
+  allow_past_dates: boolean
+  past_date_limit_days: number
+  financial_year_start: string
+}
+
+export interface VehicleExpenseReport {
+  filters: Record<string, string | null>
+  summary: {
+    total: number
+    count: number
+    cash_total: number
+    bank_total: number
+    current_month: number
+    current_month_count: number
+    current_fy: number
+    current_fy_count: number
+    financial_year_start: string
+    financial_year_end: string
+  }
+  by_vehicle: Array<{
+    vehicle_id: string
+    vehicle_number: string
+    vehicle_name: string
+    vehicle_type: string | null
+    count: number
+    total: number
+  }>
+  by_category: Array<{ category: string; label: string; count: number; total: number }>
+  by_payment_mode: Array<{ payment_mode: string; count: number; total: number }>
+  monthly: Array<{ period: string; total: number }>
+  yearly: Array<{ period: string; total: number }>
+  recent: Array<{
+    id: string
+    voucher_id: string
+    date: string
+    vehicle_id: string
+    vehicle_number: string
+    vehicle_name: string
+    category: string
+    amount: number
+    payment_mode: string
+    status: string
+  }>
+}
+
+export interface VehicleExpenseEntryPayload {
+  voucher_date: string
+  party_name: string
+  head_id: string
+  account_id: string
+  cash_account_id: string
+  payment_mode: string
+  amount: number | string
+  narration: string
+  reference_no?: string
+  save_as_draft?: boolean
+  idempotency_key?: string
+  vehicle_expense: {
+    vehicle_id: string
+    category: string
+    driver_name?: string | null
+  }
 }
 
 export interface Analytics {
@@ -234,6 +378,7 @@ export interface Vehicle {
   id: string
   vehicle_number: string
   vehicle_name: string
+  vehicle_type: string | null
   driver_name: string | null
   is_active: boolean
 }

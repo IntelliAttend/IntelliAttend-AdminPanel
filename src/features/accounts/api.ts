@@ -14,6 +14,9 @@ import type {
   NotificationSetting,
   PartySuggestion,
   ReportResult,
+  VehicleExpenseConfig,
+  VehicleExpenseEntryPayload,
+  VehicleExpenseReport,
   VoucherConfig,
   VoucherDetail,
   VoucherEntryPayload,
@@ -79,7 +82,8 @@ export const accountsApi = {
   accounts: () => get<Account[]>('/accounts'),
   createAccount: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/accounts', body),
 
-  dashboard: () => get<DashboardSnapshot>('/dashboard'),
+  dashboard: (filters?: Record<string, string | undefined>) =>
+    get<DashboardSnapshot>('/dashboard', filters),
 
   vouchers: (filters: Record<string, string | number | undefined>) =>
     get<VoucherPage>('/vouchers', filters),
@@ -111,6 +115,28 @@ export const accountsApi = {
     mutate<{ id: string }>('post', '/vehicle-expenses', body),
   approveVehicleExpense: (id: string) =>
     mutate<{ id: string }>('post', `/vehicle-expenses/${encodeURIComponent(id)}/approve`, {}),
+
+  vehicleExpenseConfig: () => get<VehicleExpenseConfig>('/vehicle-expenses/config'),
+  vehicleExpenseReport: (filters: Record<string, string | undefined>) =>
+    get<VehicleExpenseReport>('/vehicle-expenses/report', filters),
+  createVehicleExpenseVoucher: (body: VehicleExpenseEntryPayload) =>
+    mutate<VoucherDetail>('post', '/vehicle-expenses/entry', body),
+  updateVehicleExpenseVoucher: (id: string, body: VehicleExpenseEntryPayload) =>
+    mutate<VoucherDetail>('put', `/vehicle-expenses/vouchers/${encodeURIComponent(id)}`, body),
+  cancelVehicleExpenseVoucher: (id: string, reason: string) =>
+    mutate<{ id: string; status: string }>(
+      'post',
+      `/vehicle-expenses/vouchers/${encodeURIComponent(id)}/cancel`,
+      { reason },
+    ),
+  vehicleExpenseVoucherPdf: (id: string) =>
+    download(`/vehicle-expenses/vouchers/${encodeURIComponent(id)}/pdf`),
+  vehicleExpenseVoucherExcel: (id: string) =>
+    download(`/vehicle-expenses/vouchers/${encodeURIComponent(id)}/excel`),
+  vehicleExpenseExport: (
+    format: 'excel' | 'pdf',
+    filters: Record<string, string | number | undefined>,
+  ) => download(`/vehicle-expenses/export/${format}`, filters),
 
   fuelEntries: (vehicleNumber?: string) => get<FuelEntry[]>('/fuel-entries', { vehicle_number: vehicleNumber }),
   createFuelEntry: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/fuel-entries', body),

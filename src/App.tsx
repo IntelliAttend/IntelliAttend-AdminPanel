@@ -125,6 +125,7 @@ import VoucherForm from '@features/accounts/pages/VoucherForm'
 import VoucherDetail from '@features/accounts/pages/VoucherDetail'
 import Ledger from '@features/accounts/pages/Ledger'
 import Vehicles from '@features/accounts/pages/Vehicles'
+import VehicleExpensesEntry from '@features/accounts/pages/VehicleExpensesEntry'
 import Fuel from '@features/accounts/pages/Fuel'
 import Cheques from '@features/accounts/pages/Cheques'
 import AccountsReports from '@features/accounts/pages/Reports'
@@ -645,6 +646,8 @@ function App() {
                 <Route path="vouchers/:id/edit" element={<VoucherEntry />} />
                 <Route path="ledger" element={<Ledger />} />
                 <Route path="vehicles" element={<Vehicles />} />
+                <Route path="vehicle-expenses" element={<VehicleExpensesEntry />} />
+                <Route path="vehicles/expenses" element={<VehicleExpensesEntry />} />
                 <Route path="fuel" element={<Fuel />} />
                 <Route path="cheques" element={<Cheques />} />
                 <Route path="reports" element={<AccountsReports />} />
