@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import {
   Box, Typography, Card, Button, Alert, Switch,
   Divider, Stack, Tabs, Tab, alpha, useTheme, Slider, Chip, Avatar,
-  Table, TableBody, TableCell, TableHead, TableRow,
+  Table, TableBody, TableCell, TableHead, TableRow, TextField, MenuItem, Select,
 } from '@mui/material'
 import {
   Save, Mail, Smartphone, RefreshCw,
@@ -13,7 +13,7 @@ import { Reveal } from '@shared/components/Reveal'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore } from '@store/authStore'
 import { useEffectiveAxis } from '@hooks/useMeContext'
-import { useSettings, useUpdateSettings } from '@hooks/useApi'
+import { useInstitutionSettings, useUpdateInstitutionSettings } from '@hooks/useApi'
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 
@@ -33,8 +33,12 @@ const Settings: React.FC = () => {
   const facultyDept = facultyProfile?.profile?.department || facultyProfile?.department || undefined
   const facultyDesignation = facultyProfile?.profile?.designation || facultyProfile?.designation || undefined
 
-  const { data: serverSettings } = useSettings()
-  const updateSettingsMutation = useUpdateSettings()
+  const { data: serverSettings } = useInstitutionSettings()
+  const updateSettingsMutation = useUpdateInstitutionSettings()
+  const ALLOWED_SETTINGS = [
+    'admission_number_prefix', 'receipt_number_prefix', 'fiscal_year_start_month',
+    'archetype', 'student_email_domain', 'working_days',
+  ] as const
 
   const [activeTab, setActiveTab] = useState(0)
   const [settings, setSettings] = useState<any>({
@@ -93,7 +97,11 @@ const Settings: React.FC = () => {
     setSaving(true)
     setSuccess(false)
     try {
-      await updateSettingsMutation.mutateAsync(settings)
+      const values: Record<string, unknown> = {}
+      for (const key of ALLOWED_SETTINGS) {
+        if (settings[key] !== undefined) values[key] = settings[key]
+      }
+      await updateSettingsMutation.mutateAsync(values)
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (error) {
@@ -107,6 +115,23 @@ const Settings: React.FC = () => {
     // 0: Profile & Account
     <motion.div key="profile" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
       <Stack spacing={2.5}>
+        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>Institution defaults</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
+            <TextField size="small" label="Admission number prefix" value={settings.admission_number_prefix ?? ''} onChange={e => handleChange('admission_number_prefix', e.target.value)} />
+            <TextField size="small" label="Receipt number prefix" value={settings.receipt_number_prefix ?? ''} onChange={e => handleChange('receipt_number_prefix', e.target.value)} />
+            <TextField size="small" type="number" label="Fiscal start month" value={settings.fiscal_year_start_month ?? 7} onChange={e => handleChange('fiscal_year_start_month', Number(e.target.value))} />
+            <Select size="small" value={settings.archetype ?? ''} onChange={e => handleChange('archetype', e.target.value)} sx={{ minWidth: 180 }}>
+              <MenuItem value="">Not chosen</MenuItem>
+              <MenuItem value="k12_school">K-12 School</MenuItem>
+              <MenuItem value="engineering_college">Engineering College</MenuItem>
+              <MenuItem value="university">University</MenuItem>
+              <MenuItem value="coaching_center">Coaching Center</MenuItem>
+            </Select>
+            <TextField size="small" label="Student email domain" value={settings.student_email_domain ?? ''} onChange={e => handleChange('student_email_domain', e.target.value)} />
+            <TextField size="small" label="Working days (comma)" value={Array.isArray(settings.working_days) ? settings.working_days.join(',') : (settings.working_days ?? '')} onChange={e => handleChange('working_days', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} />
+          </Stack>
+        </Card>
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
           <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2.5, mb: 3 }}>
             {/* Avatar with Upload Trigger */}

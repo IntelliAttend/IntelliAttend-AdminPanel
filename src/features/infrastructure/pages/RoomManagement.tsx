@@ -88,7 +88,6 @@ const RoomManagement: React.FC = () => {
         id: deptForm.id.trim(),
         name: deptForm.name.trim(),
         code: deptForm.code.trim().toUpperCase(),
-        institution_id: 'mrcet',
       });
       setAddDeptOpen(false);
       setDeptForm({ id: '', name: '', code: '' });

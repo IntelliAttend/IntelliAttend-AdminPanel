@@ -40,6 +40,8 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { usePrograms } from '../../structure/api/useStructure'
+import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
@@ -284,6 +286,8 @@ export default function AdmissionWizard() {
   const isEdit = Boolean(admissionId)
 
   const { data: existing, isLoading: existingLoading } = useAdmission(admissionId)
+  const { data: programs = [] } = usePrograms()
+  const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
 
@@ -534,7 +538,12 @@ export default function AdmissionWizard() {
                 <FieldRow>
                   <F sm={3}><TextField label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)} fullWidth placeholder="Regular / Lateral / ..." /></F>
                   <F sm={3}><TextField label="Campus ID" value={form.campus_id} onChange={(e) => setField('campus_id', e.target.value)} fullWidth helperText="Use campus identifier if known" /></F>
-                  <F sm={3}><TextField label="Programme ID" value={form.programme_id} onChange={(e) => setField('programme_id', e.target.value)} fullWidth /></F>
+                  <F sm={3}>
+                    <Select label={`${t.program} ID`} value={form.programme_id || ''} onChange={(e) => setField('programme_id', e.target.value)} fullWidth size="small">
+                      <MenuItem value="">Not assigned</MenuItem>
+                      {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                    </Select>
+                  </F>
                   <F sm={3}><TextField label="Section ID" value={form.section_id} onChange={(e) => setField('section_id', e.target.value)} fullWidth /></F>
                   <F sm={3}><TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setField('batch_year', e.target.value)} fullWidth /></F>
                 </FieldRow>

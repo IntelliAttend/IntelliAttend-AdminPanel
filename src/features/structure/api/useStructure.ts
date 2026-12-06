@@ -86,6 +86,34 @@ export const useActivateTerm = () => {
   })
 }
 
+export interface ProgramItem {
+  id: string
+  code: string | null
+  name: string
+  department_id: string
+  duration_years: number
+}
+
+export const usePrograms = () =>
+  useQuery<ProgramItem[]>({
+    queryKey: ['admin', 'structure', 'programs'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ACADEMICS}/programs`)
+      return assertArray<ProgramItem>((data as { items?: ProgramItem[] })?.items, `${ACADEMICS}/programs`)
+    },
+  })
+
+export const useCreateProgram = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { id: string; name: string; department_id: string; code?: string; duration_years?: number }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/programs`, body)
+      return data as ProgramItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
 export const useBatches = (admissionYear?: number) =>
   useQuery<BatchItem[]>({
     queryKey: ['admin', 'structure', 'batches', admissionYear ?? 'all'],

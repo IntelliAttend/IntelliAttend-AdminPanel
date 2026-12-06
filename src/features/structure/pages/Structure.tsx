@@ -13,9 +13,10 @@ import {
 } from '@mui/material'
 import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
+import { useTerminology } from '@hooks/useTerminology'
 import {
   useActivateTerm, useBatches, useCampuses, useConfirmTerm, useCreateBatch,
-  useCreateCampus, useCreateTerm, useTerms,
+  useCreateCampus, useCreateProgram, useCreateTerm, usePrograms, useTerms,
 } from '../api/useStructure'
 
 const when = (v: string | null) => {
@@ -25,8 +26,9 @@ const when = (v: string | null) => {
 }
 
 export default function Structure() {
+  const t = useTerminology()
   const [tab, setTab] = useState(0)
-  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'confirm' | null>(null)
+  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'confirm' | null>(null)
   const [error, setError] = useState('')
   const [confirmId, setConfirmId] = useState('')
   const [confirmStart, setConfirmStart] = useState('')
@@ -43,6 +45,9 @@ export default function Structure() {
   const [batchCode, setBatchCode] = useState('')
   const [batchName, setBatchName] = useState('')
   const [batchYear, setBatchYear] = useState('2026')
+  const [programId, setProgramId] = useState('')
+  const [programName, setProgramName] = useState('')
+  const [programDept, setProgramDept] = useState('')
 
   const campuses = useCampuses()
   const terms = useTerms()
@@ -52,6 +57,8 @@ export default function Structure() {
   const confirmTerm = useConfirmTerm()
   const createBatch = useCreateBatch()
   const activateTerm = useActivateTerm()
+  const programs = usePrograms()
+  const createProgram = useCreateProgram()
 
   const submit = async () => {
     setError('')
@@ -73,6 +80,11 @@ export default function Structure() {
       } else if (dialog === 'confirm') {
         await confirmTerm.mutateAsync({ id: confirmId, starts_on: confirmStart, ends_on: confirmEnd })
         setConfirmId('')
+      } else if (dialog === 'program') {
+        await createProgram.mutateAsync({
+          id: programId, name: programName, department_id: programDept,
+        })
+        setProgramId(''); setProgramName(''); setProgramDept('')
       }
       setDialog(null)
     } catch (e) {
@@ -98,8 +110,8 @@ export default function Structure() {
         subtitle="Campuses, academic terms and intake cohorts. Institution is the tenant; these are the parts inside it."
         breadcrumb="Academic / Structure"
         actions={
-          <Button variant="contained" onClick={() => { setError(''); setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : 'batch') }}>
-            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : 'batch'}
+          <Button variant="contained" onClick={() => { setError(''); setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? 'program' : 'batch') }}>
+            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? t.program.toLowerCase() : 'batch'}
           </Button>
         }
       />
@@ -108,7 +120,8 @@ export default function Structure() {
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
-        <Tab label={`Academic terms (${terms.data?.length ?? 0})`} />
+        <Tab label={`${t.term}s (${terms.data?.length ?? 0})`} />
+        <Tab label={`${t.program}s (${programs.data?.length ?? 0})`} />
         <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
       </Tabs>
 
@@ -186,6 +199,26 @@ export default function Structure() {
       )}
 
       {tab === 2 && (
+        <Panel title={`${t.program}s / Classes`} subtitle="Grade for a school, degree branch for a college">
+          {programs.isPending && <InlineLoader label={`Loading ${t.program.toLowerCase()}s…`} />}
+          {programs.isError && <ErrorState message={`Could not load ${t.program.toLowerCase()}s.`} onRetry={() => void programs.refetch()} />}
+          {programs.isSuccess && (programs.data?.length ?? 0) === 0 && (
+            <EmptyState title={`No ${t.program.toLowerCase()}s yet`} message="Create the first grade or degree branch." />
+          )}
+          {(programs.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Years</TableCell></TableRow></TableHead>
+              <TableBody>
+                {programs.data?.map((p) => (
+                  <TableRow key={p.id}><TableCell>{p.code || p.id}</TableCell><TableCell>{p.name}</TableCell><TableCell>{p.department_id}</TableCell><TableCell>{p.duration_years}</TableCell></TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 3 && (
         <Panel title="Intake batches" subtitle="Stable cohorts, not a year in a roll number">
           {batches.isPending && <InlineLoader label="Loading batches…" />}
           {batches.isError && <ErrorState message="Could not load batches." onRetry={() => void batches.refetch()} />}
@@ -245,6 +278,13 @@ export default function Structure() {
                 <TextField fullWidth type="date" label="Ends on" value={confirmEnd}
                   onChange={(e) => setConfirmEnd(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
               </Stack>
+            )}
+            {dialog === 'program' && (
+              <>
+                <TextField fullWidth label={`${t.program} ID`} value={programId} onChange={(e) => setProgramId(e.target.value)} helperText="Stable code, e.g. G5 or BTECH-CSE" />
+                <TextField fullWidth label={`${t.program} name`} value={programName} onChange={(e) => setProgramName(e.target.value)} />
+                <TextField fullWidth label="Department / Wing ID" value={programDept} onChange={(e) => setProgramDept(e.target.value)} />
+              </>
             )}
             {dialog === 'batch' && (
               <>

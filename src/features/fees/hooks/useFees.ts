@@ -518,7 +518,7 @@ export const useAdjustFee = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (body: {
-      student_id: string; amount: number; kind?: 'credit' | 'debit'; head_id?: string | null;
+      student_id: string; amount: number; kind?: 'credit' | 'debit' | 'waiver' | 'concession' | 'advance'; head_id?: string | null;
       agreement_id?: string | null; academic_year?: string | null; reason?: string | null;
     }) => {
       const { data } = await apiClient.post(`${FEES}/adjustments`, body)

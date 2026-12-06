@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Card, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Button, Card, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
 import { useApplyFeeStructure, useApplyStructureGroup, useAdjustFee, useApproveAdjustment, usePayRefund, useRolloverFees } from '../hooks/useFees'
+import { usePrograms } from '../../structure/api/useStructure'
+import { useTerminology } from '@hooks/useTerminology'
 
 export default function FeeOperations() {
   const apply = useApplyFeeStructure()
@@ -9,6 +11,8 @@ export default function FeeOperations() {
   const payRefund = usePayRefund()
   const rollover = useRolloverFees()
   const applyGroup = useApplyStructureGroup()
+  const { data: programs = [] } = usePrograms()
+  const t = useTerminology()
   const [msg, setMsg] = useState<string | null>(null)
   const [applyForm, setApplyForm] = useState({ studentId: '', structureCode: '', academicYear: '' })
   const [adj, setAdj] = useState({ student_id: '', amount: '', kind: 'credit' as 'credit' | 'debit', reason: '' })
@@ -69,7 +73,10 @@ export default function FeeOperations() {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} flexWrap="wrap">
           <TextField size="small" label="Structure code" value={grp.structure_code} onChange={e => setGrp({ ...grp, structure_code: e.target.value })} />
           <TextField size="small" label="Academic year" value={grp.academic_year} onChange={e => setGrp({ ...grp, academic_year: e.target.value })} />
-          <TextField size="small" label="Program ID" value={grp.program_id} onChange={e => setGrp({ ...grp, program_id: e.target.value })} />
+          <Select size="small" value={grp.program_id || ''} onChange={e => setGrp({ ...grp, program_id: e.target.value })} sx={{ minWidth: 180 }}>
+            <MenuItem value="">All {t.program.toLowerCase()}s</MenuItem>
+            {programs.map(p => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+          </Select>
           <TextField size="small" label="Section ID" value={grp.section_id} onChange={e => setGrp({ ...grp, section_id: e.target.value })} />
           <TextField size="small" label="Year" value={grp.year} onChange={e => setGrp({ ...grp, year: e.target.value })} />
           <Button variant="contained" disabled={applyGroup.isPending} onClick={() => run(() => applyGroup.mutateAsync({ structure_code: grp.structure_code, academic_year: grp.academic_year || undefined, program_id: grp.program_id || undefined, section_id: grp.section_id || undefined, year: grp.year ? Number(grp.year) : undefined }), 'Group apply completed')}>Apply</Button>

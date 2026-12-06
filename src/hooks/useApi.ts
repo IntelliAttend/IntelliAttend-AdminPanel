@@ -424,6 +424,30 @@ export const useCreateSubject = () => {
   });
 };
 
+export const useInstitutionSettings = () =>
+  useQuery<Record<string, unknown>>({
+    queryKey: ['institution', 'settings'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/settings');
+      return (data as { values?: Record<string, unknown> })?.values ?? {};
+    },
+    staleTime: 30_000,
+  });
+
+export const useUpdateInstitutionSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      const { data } = await apiClient.put('/api/v1/institution/settings', { values });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['institution', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'context'] });
+    },
+  });
+};
+
 export const useSettings = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],
@@ -1561,6 +1585,8 @@ export interface SectionRecord {
   id: string;
   name: string;
   program_id?: string;
+  term_id?: string;
+  batch_id?: number;
   academic_year: string;
   semester: string;
   student_count: number;
@@ -1636,7 +1662,7 @@ export const useSectionDetail = (sectionId: string | undefined) =>
 export const useCreateSection = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { name: string; program_id?: string; academic_year: string; semester: string }) => {
+    mutationFn: async (payload: { name: string; program_id?: string; term_id?: string; batch_id?: number; academic_year: string; semester: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/sections', payload);
       return data;
     },

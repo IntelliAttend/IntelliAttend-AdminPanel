@@ -15,6 +15,8 @@ import {
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { useTerminology } from '@hooks/useTerminology'
+import { useBatches, usePrograms, useTerms } from '@features/structure/api/useStructure'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -40,6 +42,10 @@ const Classes: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const navigate = useNavigate()
   const location = useLocation()
+  const t = useTerminology()
+  const { data: programs = [] } = usePrograms()
+  const { data: terms = [] } = useTerms()
+  const { data: batches = [] } = useBatches()
   const basePath = location.pathname.replace(/\/classes\/?$/, '')
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
@@ -58,7 +64,10 @@ const Classes: React.FC = () => {
   const [addSectionOpen, setAddSectionOpen] = useState(false)
   const [sectionName, setSectionName] = useState('')
   const [sectionYear, setSectionYear] = useState('2026-27')
-  const [sectionSemester, setSectionSemester] = useState('Fall')
+  const [sectionSemester, setSectionSemester] = useState('')
+  const [sectionProgram, setSectionProgram] = useState('')
+  const [sectionTerm, setSectionTerm] = useState('')
+  const [sectionBatch, setSectionBatch] = useState('')
   const [sectionError, setSectionError] = useState<string | null>(null)
 
   const [filterDept, setFilterDept] = useState<string>('All')
@@ -177,6 +186,9 @@ const Classes: React.FC = () => {
         name: sectionName.trim(),
         academic_year: sectionYear,
         semester: sectionSemester,
+        program_id: sectionProgram || undefined,
+        term_id: sectionTerm || undefined,
+        batch_id: sectionBatch ? Number(sectionBatch) : undefined,
       })
       setAddSectionOpen(false)
       setSectionName('')
@@ -279,7 +291,7 @@ const Classes: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Academic Classes & Sections
+            {t.program} Classes &amp; {t.section}s
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
             Manage departmental cohorts, course offerings, lecture timetables, and student enrollments.
@@ -358,7 +370,7 @@ const Classes: React.FC = () => {
           }}
         >
           <Tab label="Sections" icon={<Layers size={15} />} iconPosition="start" />
-          <Tab label="Subjects" icon={<BookOpen size={15} />} iconPosition="start" />
+          <Tab label={`${t.program}s`} icon={<BookOpen size={15} />} iconPosition="start" />
           <Tab label="Timetable" icon={<Clock size={15} />} iconPosition="start" />
           <Tab label="Enrollments" icon={<GraduationCap size={15} />} iconPosition="start" />
         </Tabs>
@@ -530,22 +542,19 @@ const Classes: React.FC = () => {
                   fullWidth required placeholder="e.g. CSE-A, ECE-1" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
                 <TextField label="Academic Year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)}
                   fullWidth placeholder="e.g. 2026-27" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
-                    Semester
-                  </Typography>
-                  <Select
-                    value={sectionSemester}
-                    onChange={(e) => setSectionSemester(e.target.value)}
-                    fullWidth
-                    size="small"
-                    sx={{ borderRadius: 1.5, fontSize: '0.84rem' }}
-                  >
-                    <MenuItem value="Fall">Fall Semester</MenuItem>
-                    <MenuItem value="Spring">Spring Semester</MenuItem>
-                    <MenuItem value="Summer">Summer Term</MenuItem>
-                  </Select>
-                </Box>
+                <Select value={sectionProgram} onChange={(e) => setSectionProgram(e.target.value)} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No {t.program.toLowerCase()} assigned</MenuItem>
+                  {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </Select>
+                <Select value={sectionTerm} onChange={(e) => { setSectionTerm(e.target.value); const term = terms.find(x => x.id === e.target.value); if (term) setSectionSemester(term.semester); }} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No {t.term.toLowerCase()} assigned</MenuItem>
+                  {terms.map((term) => <MenuItem key={term.id} value={term.id}>{term.academic_year} {term.semester}</MenuItem>)}
+                </Select>
+                <Select value={sectionBatch} onChange={(e) => setSectionBatch(e.target.value)} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No intake batch</MenuItem>
+                  {batches.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
+                </Select>
+                <TextField label={t.term} value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} fullWidth size="small" helperText="Defaults from the selected term, editable" />
               </Stack>
             </DialogContent>
             <DialogActions sx={{ p: 2, px: 3 }}>
