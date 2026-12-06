@@ -20,7 +20,9 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
+  useTenantLifecycle, useTransition,
 } from '../api/usePlatform'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useDraft, useDrafts, usePreviewSetup, useProvisionOperator, usePublishSetup,
   useResetOperator, useRevokeOperator, useSaveDraft,
@@ -74,6 +76,7 @@ export default function SetupWizard() {
   const [previewPersona, setPreviewPersona] = useState('student')
   const [preview, setPreview] = useState<PersonaPreview | null>(null)
   const [prefilledFor, setPrefilledFor] = useState('')
+  const [activation, setActivation] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null)
 
   const institutions = usePlatformInstitutions()
   const catalog = usePlatformCatalog()
@@ -86,6 +89,8 @@ export default function SetupWizard() {
   const subscription = usePlatformSubscription(institutionId || null)
   const draft = useDraft(draftId || null)
   const drafts = useDrafts(institutionId || undefined)
+  const lifecycle = useTenantLifecycle(institutionId || null)
+  const transition = useTransition(institutionId || 'pending')
 
   const saveDraft = useSaveDraft()
   const publish = usePublishSetup()
@@ -185,7 +190,9 @@ export default function SetupWizard() {
   const validateIdentity = (): string | null => {
     const id = config.identity || {}
     if (!String(id.name || '').trim()) return 'Institution name is required.'
-    if (!String(id.slug || '').trim()) return 'Slug is required.'
+    if (!/^[a-z][a-z0-9-]{2,31}$/.test(String(id.slug || '').trim())) {
+      return 'Slug must be 3–32 lowercase letters, digits or hyphens, starting with a letter.'
+    }
     if (!String(id.timezone || '').trim()) return 'Timezone is required.'
     if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
@@ -210,6 +217,38 @@ export default function SetupWizard() {
       })
     } catch (e: any) {
       setNotice({ text: e?.response?.data?.detail?.message ?? 'Publish failed', tone: 'error' })
+    }
+  }
+
+  const runActivation = async () => {
+    setActivation(null)
+    try {
+      const report: any = (await lifecycle.refetch()).data
+      const blockers: string[] = report?.readiness?.blockers ?? []
+      if (blockers.length > 0) {
+        setActivation({
+          tone: 'warning',
+          text: `${report.readiness.summary ?? 'Readiness not met'}: ${blockers.join(', ')}`,
+        })
+        return
+      }
+      const state = String(report?.state ?? 'provisioning')
+      const actions = state === 'provisioning'
+        ? ['begin_configuration', 'begin_validation', 'activate']
+        : state === 'configuring'
+          ? ['begin_validation', 'activate']
+          : state === 'validating' ? ['activate'] : []
+      if (actions.length === 0) {
+        setActivation({ tone: 'success', text: `Tenant is ${state}.` })
+        return
+      }
+      for (const action of actions) {
+        await transition.mutateAsync({ action })
+      }
+      await lifecycle.refetch()
+      setActivation({ tone: 'success', text: 'Readiness passed — tenant is live.' })
+    } catch (e: unknown) {
+      setActivation({ tone: 'error', text: apiErrorDetail(e, 'Could not activate the tenant.') })
     }
   }
 
@@ -288,7 +327,9 @@ export default function SetupWizard() {
                   </TextField>
 
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })}
+                    helperText="3–32 chars: lowercase letters, digits or hyphens; must start with a letter (e.g. trial-demo)."
+                    error={Boolean(config.identity?.slug) && !/^[a-z][a-z0-9-]{2,31}$/.test(String(config.identity?.slug))} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, timezone: e.target.value })} />
                   <TextField label="Contact email" value={config.identity?.contact_email ?? ''}
@@ -576,13 +617,23 @@ export default function SetupWizard() {
                 <Button variant="contained" disabled={busy || !institutionId} onClick={runPublish}>
                   Publish configuration
                 </Button>
+                <Divider sx={{ my: 1 }} />
+                <Typography variant="subtitle2">Readiness & go-live</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {lifecycle.data?.readiness?.summary ?? 'Load the tenant lifecycle to see readiness.'}
+                </Typography>
+                <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
+                  onClick={() => void runActivation()}>
+                  Run readiness & activate
+                </Button>
+                {activation && <Alert severity={activation.tone}>{activation.text}</Alert>}
               </Stack>
             </Box>
           )}
 
           <Divider />
           <Stack direction="row" justifyContent="space-between">
-            <Button disabled={step === 0} onClick={() => setStep((s) => s - 1)}>Back</Button>
+            <Button disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</Button>
             <Button disabled={step === STEPS.length - 1} onClick={() => setStep((s) => s + 1)}>Next</Button>
           </Stack>
         </Stack>

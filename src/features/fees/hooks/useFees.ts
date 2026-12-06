@@ -6,7 +6,7 @@
  * recomputes them - so the UI always asks the server.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
 import { newIdempotencyKey } from '@shared/lib/idempotency'
@@ -31,7 +31,11 @@ export interface FeeStructure {
   id: string
   code: string
   name: string
+  programme_id?: string | null
+  campus_id?: string | null
+  academic_year?: string | null
   total: number
+  line_count?: number
 }
 
 export interface FeeAgreement {
@@ -62,6 +66,7 @@ export interface FeeLedgerLine {
   agreed: number
   paid: number
   adjusted: number
+  refunded?: number
   due: number
 }
 
@@ -73,11 +78,25 @@ export interface FeeLedger {
     agreed: number
     paid: number
     adjusted: number
+    refunded?: number
     due: number
     unallocated_paid: number
     unallocated_credit: number
+    unallocated_debit?: number
+    unallocated_refunded?: number
   }
   receipts: FeeReceipt[]
+}
+
+export interface FeeInstalment {
+  id: string
+  agreement_id: string
+  head_id: string | null
+  head_code: string | null
+  head_name: string | null
+  sequence: number
+  due_date: string | null
+  amount: number
 }
 
 export interface DueStudent {
@@ -89,6 +108,17 @@ export interface DueStudent {
 }
 
 const FEES = '/api/v1/fees'
+
+const FINANCIAL_FEE_KEYS = ['dues','ledger','instalments','receipts','refunds','adjustments','collection-summary','collection-rows','debt-analysis','dues-projection','branch-collection','student-structure-report','student-transactions-report','fee-changes','concessions','advances','dues-summary'] as const
+const invalidateFinancialFees = (qc: QueryClient) => {
+  for (const k of FINANCIAL_FEE_KEYS) void qc.invalidateQueries({ queryKey: ['admin', 'fees', k] })
+}
+const invalidateCatalogueFees = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'catalogue'] }) }
+const invalidateStructureFees = (qc: QueryClient) => {
+  void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'structures'] })
+  void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'catalogue'] })
+  invalidateFinancialFees(qc)
+}
 
 export const useFeeCatalogue = () =>
   useQuery<FeeFirm[]>({
@@ -123,13 +153,15 @@ export const useFeeLedger = (studentId: string | undefined, academicYear?: strin
     enabled: Boolean(studentId),
   })
 
-export const useDues = (limit = 200) =>
-  useQuery<DueStudent[]>({
-    queryKey: ['admin', 'fees', 'dues', limit],
+export const useDues = (limit = 200, academicYear?: string, offset = 0) =>
+  useQuery<{ students: DueStudent[]; total: number; limit: number; offset: number }>({
+    queryKey: ['admin', 'fees', 'dues', limit, academicYear ?? 'current', offset],
     queryFn: async () => {
-      const { data } = await apiClient.get(`${FEES}/dues`, { params: { limit } })
-      const students = (data as { students?: DueStudent[] })?.students
-      return assertArray<DueStudent>(students, `${FEES}/dues`)
+      const { data } = await apiClient.get(`${FEES}/dues`, {
+        params: { limit, offset, ...(academicYear ? { academic_year: academicYear } : {}) },
+      })
+      const students = assertArray<DueStudent>((data as any)?.students, `${FEES}/dues`)
+      return { students, total: Number((data as any)?.total ?? students.length), limit: Number((data as any)?.limit ?? limit), offset: Number((data as any)?.offset ?? offset) }
     },
   })
 
@@ -144,6 +176,8 @@ export const useCollectFee = () => {
       agreementId,
       periodLabel,
       receivedFrom,
+      reference,
+      remarks,
       academicYear,
       campusId,
     }: {
@@ -154,6 +188,8 @@ export const useCollectFee = () => {
       agreementId?: string
       periodLabel?: string
       receivedFrom?: string
+      reference?: string
+      remarks?: string
       academicYear?: string
       campusId?: string
     }) => {
@@ -168,6 +204,8 @@ export const useCollectFee = () => {
           agreement_id: agreementId ?? null,
           period_label: periodLabel ?? null,
           received_from: receivedFrom ?? null,
+          reference: reference ?? null,
+          remarks: remarks ?? null,
           academic_year: academicYear ?? null,
           campus_id: campusId ?? null,
         },
@@ -176,8 +214,8 @@ export const useCollectFee = () => {
       return data as FeeReceipt
     },
     onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: ['admin', 'fees'] })
-      qc.invalidateQueries({ queryKey: ['admin', 'fees', 'ledger', variables.studentId] })
+      invalidateFinancialFees(qc)
+      void qc.invalidateQueries({ queryKey: ['admin', 'fees', 'ledger', variables.studentId] })
     },
   })
 }
@@ -204,7 +242,7 @@ export const useApplyFeeStructure = () => {
       })
       return data as FeeAgreement
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+    onSuccess: () => invalidateStructureFees(qc),
   })
 }
 
@@ -221,7 +259,7 @@ export const useReviseFeeStructure = () => {
       })
       return data as { id: string; version: number }
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+    onSuccess: () => invalidateStructureFees(qc),
   })
 }
 
@@ -244,7 +282,7 @@ export const useRolloverFees = () => {
         failed: Array<{ student_id: string; error: string }>
       }
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+    onSuccess: () => invalidateStructureFees(qc),
   })
 }
 
@@ -257,12 +295,14 @@ export const useRequestFeeRefund = () => {
       reason,
       receiptId,
       headId,
+      agreementId,
     }: {
       studentId: string
       amount: number
       reason?: string
       receiptId?: string
       headId?: string
+      agreementId?: string
     }) => {
       const idempotencyKey = newIdempotencyKey()
       const { data } = await apiClient.post(
@@ -273,11 +313,214 @@ export const useRequestFeeRefund = () => {
           reason: reason ?? null,
           receipt_id: receiptId ?? null,
           head_id: headId ?? null,
+          agreement_id: agreementId ?? null,
         },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
       return data as { id: string; status: string }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const useCancelReceipt = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ receiptId, reason }: { receiptId: string; reason?: string }) => {
+      const { data } = await apiClient.post(`${FEES}/receipts/${receiptId}/cancel`, { reason: reason ?? null })
+      return data as { id: string; status: string }
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const useReactivateReceipt = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ receiptId }: { receiptId: string }) => {
+      const { data } = await apiClient.post(`${FEES}/receipts/${receiptId}/reactivate`, {})
+      return data as { id: string; status: string }
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const usePayRefund = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ refundId, note }: { refundId: string; note?: string }) => {
+      const { data } = await apiClient.post(`${FEES}/refunds/${refundId}/pay`, { note: note ?? null })
+      return data as { id: string; status: string }
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const useApproveAdjustment = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ adjustmentId }: { adjustmentId: string }) => {
+      const { data } = await apiClient.post(`${FEES}/adjustments/${adjustmentId}/approve`, {})
+      return data as { id: string }
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const useFeeInstalments = (studentId: string | undefined, academicYear?: string) =>
+  useQuery<FeeInstalment[]>({
+    queryKey: ['admin', 'fees', 'instalments', studentId, academicYear ?? 'current'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/instalments/${studentId}`, {
+        params: academicYear ? { academic_year: academicYear } : undefined,
+      })
+      return assertArray<FeeInstalment>((data as any)?.items, `${FEES}/instalments/${studentId}`)
+    },
+    enabled: Boolean(studentId),
+  })
+
+export const useCreateFeeFirm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { code: string; name: string; description?: string | null }) => {
+      const { data } = await apiClient.post(`${FEES}/firms`, body)
+      return data
+    },
+    onSuccess: () => invalidateCatalogueFees(qc),
+  })
+}
+
+export const useCreateFeeHead = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { firm_code: string; code: string; name: string; recurrence?: string; is_mandatory?: boolean }) => {
+      const { data } = await apiClient.post(`${FEES}/heads`, body)
+      return data
+    },
+    onSuccess: () => invalidateCatalogueFees(qc),
+  })
+}
+
+export const useCreateFeeStructure = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      code: string; name: string; lines: Array<{ head_code: string; amount: number }>;
+      programme_id?: string | null; campus_id?: string | null; academic_year?: string | null;
+    }) => {
+      const { data } = await apiClient.post(`${FEES}/structures`, body)
+      return data
+    },
+    onSuccess: () => invalidateStructureFees(qc),
+  })
+}
+
+export const useFeeReceipts = (params?: { studentId?: string; number?: string; includeCancelled?: boolean }) =>
+  useQuery({
+    queryKey: ['admin','fees','receipts',params?.studentId ?? '',params?.number ?? '', params?.includeCancelled ? '1':'0'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/receipts`, { params: { student_id: params?.studentId || undefined, number: params?.number || undefined, include_cancelled: params?.includeCancelled || undefined } })
+      return assertArray<any>((data as any)?.items, `${FEES}/receipts`)
+    },
+  })
+
+export const useFeeRefunds = (studentId?: string) =>
+  useQuery({
+    queryKey: ['admin','fees','refunds',studentId ?? ''],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/refunds`, { params: { student_id: studentId || undefined } })
+      return assertArray<any>((data as any)?.items, `${FEES}/refunds`)
+    },
+  })
+
+export const useCollectionSummary = (dateFrom?: string, dateTo?: string, groupBy?: string) =>
+  useQuery({
+    queryKey: ['admin','fees','collection-summary',dateFrom ?? '',dateTo ?? '', groupBy ?? 'day'],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/collection-summary`, { params: { date_from: dateFrom || undefined, date_to: dateTo || undefined, group_by: groupBy || undefined } }); return data as any },
+  })
+
+export const useFeeChanges = (status?: string) =>
+  useQuery({
+    queryKey: ['admin','fees','fee-changes',status ?? ''],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/fee-changes`, { params: { status: status || undefined } }); return assertArray<any>((data as any)?.items, `${FEES}/fee-changes`) },
+  })
+
+export const useFeeConcessions = () =>
+  useQuery({
+    queryKey: ['admin','fees','concessions'],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/concessions`); return assertArray<any>((data as any)?.items, `${FEES}/concessions`) },
+  })
+
+export const useFeeAdvances = () =>
+  useQuery({
+    queryKey: ['admin','fees','advances'],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/advances`); return assertArray<any>((data as any)?.items, `${FEES}/advances`) },
+  })
+
+export const useRejectAdjustment = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ adjustmentId, reason }: { adjustmentId: string; reason?: string }) => {
+      const { data } = await apiClient.post(`${FEES}/adjustments/${adjustmentId}/reject`, { reason: reason ?? null })
+      return data
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
+export const useCollectionRows = (dateFrom?: string, dateTo?: string) =>
+  useQuery({
+    queryKey: ['admin','fees','collection-rows',dateFrom ?? '',dateTo ?? ''],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/collection-rows`, { params: { date_from: dateFrom || undefined, date_to: dateTo || undefined } }); return assertArray<any>((data as any)?.items, `${FEES}/reports/collection-rows`) },
+  })
+
+export const useDebtAnalysis = () =>
+  useQuery({
+    queryKey: ['admin','fees','debt-analysis'],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/debt-analysis`); return data as any },
+  })
+
+export const useApplyStructureGroup = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { structure_code: string; academic_year?: string; program_id?: string; section_id?: string; year?: number; limit?: number }) => {
+      const { data } = await apiClient.post(`${FEES}/structures/apply-group`, body)
+      return data
+    },
+    onSuccess: () => invalidateStructureFees(qc),
+  })
+}
+
+export const useDuesProjection = () => useQuery({ queryKey: ['admin','fees','dues-projection'], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/dues-projection`); return data as any } })
+export const useBranchCollection = () => useQuery({ queryKey: ['admin','fees','branch-collection'], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/branch-collection`); return data as any } })
+export const useStudentFeeStructureReport = (studentId: string) => useQuery({ queryKey: ['admin','fees','student-structure-report',studentId], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/student-fee-structure/${studentId}`); return data as any }, enabled: !!studentId })
+export const useStudentTransactionsReport = (studentId: string) => useQuery({ queryKey: ['admin','fees','student-transactions-report',studentId], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/student-transactions/${studentId}`); return data as any }, enabled: !!studentId })
+
+export const useDuesSummary = () =>
+  useQuery({
+    queryKey: ['admin','fees','dues-summary'],
+    queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/dues-summary`); return data as any },
+  })
+
+export const useFeeAdjustments = (studentId?: string) =>
+  useQuery({
+    queryKey: ['admin','fees','adjustments',studentId ?? ''],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/adjustments`, { params: { student_id: studentId || undefined } })
+      return assertArray<any>((data as any)?.items, `${FEES}/adjustments`)
+    },
+  })
+
+export const useAdjustFee = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      student_id: string; amount: number; kind?: 'credit' | 'debit'; head_id?: string | null;
+      agreement_id?: string | null; academic_year?: string | null; reason?: string | null;
+    }) => {
+      const { data } = await apiClient.post(`${FEES}/adjustments`, body)
+      return data
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
   })
 }

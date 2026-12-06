@@ -41,6 +41,7 @@ import {
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmission,
   useCreateAdmission,
@@ -385,12 +386,12 @@ export default function AdmissionWizard() {
       return created.id
     } catch (e: unknown) {
       // If backend update isn't available, keep local draft and be explicit.
-      const detail = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      const detail = apiErrorDetail(e, 'Could not save draft.')
       if (serverId) {
-        setSnack({ message: detail ? `Server save failed: ${detail}. Draft kept locally.` : 'Server save failed. Draft kept locally.', severity: 'info' })
+        setSnack({ message: `Server save failed: ${detail}. Draft kept locally.`, severity: 'error' })
         return serverId
       }
-      setSnack({ message: detail ?? 'Could not save draft.', severity: 'error' })
+      setSnack({ message: detail, severity: 'error' })
       return null
     }
   }, [form, serverId, updateAdmission, createAdmission, activeStep, navigate])

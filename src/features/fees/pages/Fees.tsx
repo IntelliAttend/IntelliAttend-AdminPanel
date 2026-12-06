@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -24,14 +23,17 @@ import {
   InputLabel,
   MenuItem,
   Select,
+  Skeleton,
   Snackbar,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material'
@@ -39,16 +41,24 @@ import { Banknote, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
+  useCancelReceipt,
   useCollectFee,
   useDues,
   useFeeLedger,
   useFeeStructures,
   useRequestFeeRefund,
 } from '../hooks/useFees'
+import CatalogueManager from '../components/CatalogueManager'
+import StructureManager from '../components/StructureManager'
+import FeeOperations from '../components/FeeOperations'
+import ReceiptsPanel from '../components/ReceiptsPanel'
+import RefundsAdjustmentsPanel from '../components/RefundsAdjustmentsPanel'
+import FeeReportsPanel from '../components/FeeReportsPanel'
 
-const money = (n: number | null | undefined) =>
-  (n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+import { formatCurrency } from '@shared/utils/currency'
+const money = (n: number | null | undefined) => formatCurrency(n)
 
 export default function Fees() {
   const [search, setSearch] = useState('')
@@ -61,14 +71,22 @@ export default function Fees() {
   const [period, setPeriod] = useState('')
   const [headId, setHeadId] = useState('')
   const [receivedFrom, setReceivedFrom] = useState('')
+  const [reference, setReference] = useState('')
+  const [remarks, setRemarks] = useState('')
   const [reason, setReason] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+  const [tab, setTab] = useState(0)
+  const [duesOffset, setDuesOffset] = useState(0)
+  const [pageSize, setPageSize] = useState(200)
 
-  const { data: dues = [], isLoading } = useDues()
-  const { data: ledger, isLoading: ledgerLoading } = useFeeLedger(selected ?? undefined, academicYear || undefined)
+  const { data: duesResp, isLoading, isError: duesError, refetch: refetchDues } = useDues(pageSize, academicYear || undefined, duesOffset)
+  const dues = duesResp?.students ?? []
+  const duesTotal = duesResp?.total ?? 0
+  const { data: ledger, isLoading: ledgerLoading, isError: ledgerError } = useFeeLedger(selected ?? undefined, academicYear || undefined)
   const { data: structures = [] } = useFeeStructures()
   const collect = useCollectFee()
   const requestRefund = useRequestFeeRefund()
+  const cancelReceipt = useCancelReceipt()
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -104,6 +122,8 @@ export default function Fees() {
         headId: headId || undefined,
         periodLabel: period.trim() || undefined,
         receivedFrom: receivedFrom.trim() || undefined,
+        reference: reference.trim() || undefined,
+        remarks: remarks.trim() || undefined,
         academicYear: academicYear.trim() || undefined,
       })
       setCollectOpen(false)
@@ -111,14 +131,11 @@ export default function Fees() {
       setPeriod('')
       setHeadId('')
       setReceivedFrom('')
+      setReference('')
+      setRemarks('')
       setSnack({ message: 'Receipt issued.', severity: 'success' })
     } catch (e: unknown) {
-      setSnack({
-        message:
-          (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Could not collect.',
-        severity: 'error',
-      })
+      setSnack({ message: apiErrorDetail(e, 'Could not collect.'), severity: 'error' })
     }
   }
 
@@ -140,12 +157,7 @@ export default function Fees() {
       setReason('')
       setSnack({ message: 'Refund requested.', severity: 'success' })
     } catch (e: unknown) {
-      setSnack({
-        message:
-          (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Could not request the refund.',
-        severity: 'error',
-      })
+      setSnack({ message: apiErrorDetail(e, 'Could not request the refund.'), severity: 'error' })
     }
   }
 
@@ -160,13 +172,26 @@ export default function Fees() {
         </Typography>
       </Reveal>
 
+      <Card sx={{ mb: 2 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
+          <Tab label="Dues & Ledger" />
+          <Tab label="Catalogue" />
+          <Tab label="Structures" />
+          <Tab label="Operations" />
+          <Tab label="Receipts" />
+          <Tab label="Refunds & Adjustments" />
+          <Tab label="Reports & Coverage" />
+        </Tabs>
+      </Card>
+
+      {tab === 0 && (<>
       <Reveal delay={40}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
           <TextField
             label="Academic year"
             placeholder="2026-27"
             value={academicYear}
-            onChange={(e) => setAcademicYear(e.target.value)}
+            onChange={(e) => { setAcademicYear(e.target.value); setDuesOffset(0) }}
             size="small"
             sx={{ minWidth: 180 }}
             helperText="Blank = current year"
@@ -231,6 +256,16 @@ export default function Fees() {
 
       <Reveal delay={140}>
         <Card sx={{ mb: 3 }}>
+          <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography variant="body2" color="text.secondary">Total: {duesTotal} -� Showing {dues.length}</Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField select size="small" label="Page size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setDuesOffset(0) }} sx={{ width: 110 }}>
+                {[50,100,200,500].map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+              </TextField>
+              <Button size="small" disabled={duesOffset <= 0} onClick={() => setDuesOffset(Math.max(0, duesOffset - pageSize))}>Prev</Button>
+              <Button size="small" disabled={duesOffset + pageSize >= duesTotal} onClick={() => setDuesOffset(duesOffset + pageSize)}>Next</Button>
+            </Stack>
+          </Stack>
           <TableContainer>
             <Table size="small">
               <TableHead>
@@ -244,20 +279,26 @@ export default function Fees() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {isLoading && (
+                {isLoading && Array.from({ length: 6 }).map((_, i) => (
+                  <TableRow key={`sk-${i}`}>
+                    <TableCell colSpan={6}><Skeleton variant="text" height={28} /></TableCell>
+                  </TableRow>
+                ))}
+                {!isLoading && duesError && (
                   <TableRow>
                     <TableCell colSpan={6}>
-                      <Box sx={{ textAlign: 'center', py: 3 }}>
-                        <CircularProgress size={22} />
-                      </Box>
+                      <Stack spacing={1} alignItems="center" sx={{ py: 3 }}>
+                        <Typography variant="body2" color="error">Failed to load dues. Check permissions or try again.</Typography>
+                        <Button size="small" variant="outlined" onClick={() => refetchDues()}>Retry</Button>
+                      </Stack>
                     </TableCell>
                   </TableRow>
                 )}
-                {!isLoading && filtered.length === 0 && (
+                {!isLoading && !duesError && filtered.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6}>
                       <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
-                        Nobody owes anything.
+                        {search.trim() ? 'No matching students.' : 'Nobody owes anything.'}
                       </Typography>
                     </TableCell>
                   </TableRow>
@@ -269,7 +310,7 @@ export default function Fees() {
                         {row.student_id}
                       </Typography>
                     </TableCell>
-                    <TableCell>{row.academic_year ?? '—'}</TableCell>
+                    <TableCell>{row.academic_year ?? '���'}</TableCell>
                     <TableCell align="right">{money(row.agreed)}</TableCell>
                     <TableCell align="right">{money(row.paid)}</TableCell>
                     <TableCell align="right">
@@ -328,14 +369,16 @@ export default function Fees() {
         <Reveal delay={180}>
           <Card sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
-              Ledger · {selected}
+              Ledger -� {selected}
             </Typography>
-            {ledgerLoading && <CircularProgress size={20} />}
-            {ledger && (
+            {ledgerLoading && <Skeleton variant="text" width={220} height={32} />}
+            {ledgerError && <Typography color="error">Failed to load ledger.</Typography>}
+            {ledger && !ledgerError && (
               <>
                 <Stack direction="row" spacing={2} sx={{ mb: 1, flexWrap: 'wrap' }}>
                   <Chip size="small" label={`Agreed ${money(ledger.totals.agreed)}`} />
                   <Chip size="small" color="success" label={`Paid ${money(ledger.totals.paid)}`} />
+                  <Chip size="small" color="warning" label={`Refunded ${money(ledger.totals.refunded)}`} />
                   <Chip
                     size="small"
                     color={ledger.totals.due > 0 ? 'error' : 'default'}
@@ -350,6 +393,7 @@ export default function Fees() {
                         <TableCell align="right">Agreed</TableCell>
                         <TableCell align="right">Paid</TableCell>
                         <TableCell align="right">Adjusted</TableCell>
+                        <TableCell align="right">Refunded</TableCell>
                         <TableCell align="right">Due</TableCell>
                       </TableRow>
                     </TableHead>
@@ -360,12 +404,13 @@ export default function Fees() {
                           <TableCell align="right">{money(line.agreed)}</TableCell>
                           <TableCell align="right">{money(line.paid)}</TableCell>
                           <TableCell align="right">{money(line.adjusted)}</TableCell>
+                          <TableCell align="right">{money(line.refunded)}</TableCell>
                           <TableCell align="right">{money(line.due)}</TableCell>
                         </TableRow>
                       ))}
                       {ledger.lines.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={5}>
+                          <TableCell colSpan={6}>
                             <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
                               No fee structure agreed for this student yet.
                             </Typography>
@@ -388,19 +433,39 @@ export default function Fees() {
                             <TableCell align="right">Amount</TableCell>
                             <TableCell>Mode</TableCell>
                             <TableCell>Period</TableCell>
+                            <TableCell>Received</TableCell>
+                            <TableCell align="right">Action</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
                           {ledger.receipts.map((r) => (
                             <TableRow key={r.id}>
                               <TableCell>
-                                <Typography variant="body2" fontFamily="monospace">
-                                  {r.number}
-                                </Typography>
+                                <Typography variant="body2" fontFamily="monospace">{r.number}</Typography>
                               </TableCell>
                               <TableCell align="right">{money(r.amount)}</TableCell>
                               <TableCell>{r.mode}</TableCell>
-                              <TableCell>{r.period_label ?? '—'}</TableCell>
+                              <TableCell>{r.period_label ?? '���'}</TableCell>
+                              <TableCell>{r.received_at ? new Date(r.received_at).toLocaleDateString() : '���'}</TableCell>
+                              <TableCell align="right">
+                                <Can permission={Permission.FEE_MANAGE}>
+                                  <Button
+                                    size="small"
+                                    color="warning"
+                                    disabled={cancelReceipt.isPending}
+                                    onClick={async () => {
+                                      try {
+                                        await cancelReceipt.mutateAsync({ receiptId: r.id })
+                                        setSnack({ message: 'Receipt cancelled.', severity: 'success' })
+                                      } catch (e: any) {
+                                        setSnack({ message: e?.response?.data?.detail ?? 'Cancel failed', severity: 'error' })
+                                      }
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </Can>
+                              </TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
@@ -418,6 +483,14 @@ export default function Fees() {
           </Card>
         </Reveal>
       )}
+
+      </>)}
+      {tab === 1 && <CatalogueManager />}
+      {tab === 2 && <StructureManager />}
+      {tab === 3 && <FeeOperations />}
+      {tab === 4 && <ReceiptsPanel />}
+      {tab === 5 && <RefundsAdjustmentsPanel />}
+      {tab === 6 && <FeeReportsPanel />}
 
       {/* collect */}
       <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="sm" fullWidth>
@@ -462,7 +535,7 @@ export default function Fees() {
                 <MenuItem value="">Unallocated / auto</MenuItem>
                 {(ledger?.student_id === selected ? ledger.lines : []).map((line) => (
                   <MenuItem key={line.head_id} value={line.head_id}>
-                    {line.head_name ?? line.head_code ?? line.head_id} · Due {money(line.due)}
+                    {line.head_name ?? line.head_code ?? line.head_id} -� Due {money(line.due)}
                   </MenuItem>
                 ))}
               </Select>
@@ -473,6 +546,21 @@ export default function Fees() {
               onChange={(e) => setReceivedFrom(e.target.value)}
               size="small"
               placeholder="Parent / guardian / student"
+            />
+            <TextField
+              label="Reference (optional)"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              size="small"
+              placeholder="Cheque/UTR/txn ref"
+            />
+            <TextField
+              label="Remarks (optional)"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              size="small"
+              multiline
+              minRows={2}
             />
           </Stack>
         </DialogContent>

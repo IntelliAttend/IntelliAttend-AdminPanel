@@ -12,8 +12,9 @@ import {
   TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material'
 import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '@features/platform/ui'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
-  useBatches, useCampuses, useConfirmTerm, useCreateBatch,
+  useActivateTerm, useBatches, useCampuses, useConfirmTerm, useCreateBatch,
   useCreateCampus, useCreateTerm, useTerms,
 } from '../api/useStructure'
 
@@ -25,8 +26,11 @@ const when = (v: string | null) => {
 
 export default function Structure() {
   const [tab, setTab] = useState(0)
-  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | null>(null)
+  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'confirm' | null>(null)
   const [error, setError] = useState('')
+  const [confirmId, setConfirmId] = useState('')
+  const [confirmStart, setConfirmStart] = useState('')
+  const [confirmEnd, setConfirmEnd] = useState('')
 
   const [campusCode, setCampusCode] = useState('')
   const [campusName, setCampusName] = useState('')
@@ -47,6 +51,7 @@ export default function Structure() {
   const createTerm = useCreateTerm()
   const confirmTerm = useConfirmTerm()
   const createBatch = useCreateBatch()
+  const activateTerm = useActivateTerm()
 
   const submit = async () => {
     setError('')
@@ -65,10 +70,22 @@ export default function Structure() {
           code: batchCode, name: batchName, admission_year: Number(batchYear),
         })
         setBatchCode(''); setBatchName('')
+      } else if (dialog === 'confirm') {
+        await confirmTerm.mutateAsync({ id: confirmId, starts_on: confirmStart, ends_on: confirmEnd })
+        setConfirmId('')
       }
       setDialog(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The server refused the change.')
+      setError(apiErrorDetail(e, 'The server refused the change.'))
+    }
+  }
+
+  const handleActivate = async (id: string) => {
+    setError('')
+    try {
+      await activateTerm.mutateAsync(id)
+    } catch (e) {
+      setError(apiErrorDetail(e, 'Could not activate the term.'))
     }
   }
 
@@ -143,10 +160,22 @@ export default function Structure() {
                     <TableCell align="right">
                       {t.source !== 'confirmed' && (
                         <Button size="small" variant="outlined" disabled={busy}
-                          onClick={() => void confirmTerm.mutateAsync({ id: t.id, starts_on: '2026-07-01', ends_on: '2026-12-31' }).catch(() => undefined)}>
+                          onClick={() => {
+                            setConfirmId(t.id)
+                            setConfirmStart(t.starts_on ?? '')
+                            setConfirmEnd(t.ends_on ?? '')
+                            setError(''); setDialog('confirm')
+                          }}>
                           Confirm dates
                         </Button>
                       )}
+                      {t.status !== 'active' && (
+                        <Button size="small" variant="contained" disabled={busy || activateTerm.isPending}
+                          onClick={() => void handleActivate(t.id)} sx={{ ml: 1 }}>
+                          Activate
+                        </Button>
+                      )}
+                      {t.status === 'active' && <Chip size="small" color="success" label="Active" variant="outlined" />}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -182,7 +211,7 @@ export default function Structure() {
       )}
 
       <Dialog open={Boolean(dialog)} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Add {dialog}</DialogTitle>
+        <DialogTitle>{dialog === 'confirm' ? 'Confirm term dates' : `Add ${dialog}`}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {dialog === 'campus' && (
@@ -205,6 +234,17 @@ export default function Structure() {
                   Supplying real dates marks the term confirmed. A blank date leaves it conventional.
                 </Typography>
               </>
+            )}
+            {dialog === 'confirm' && (
+              <Stack spacing={2}>
+                <Typography variant="body2" color="text.secondary">
+                  Set the real dates for this term before activating it for admissions.
+                </Typography>
+                <TextField fullWidth type="date" label="Starts on" value={confirmStart}
+                  onChange={(e) => setConfirmStart(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+                <TextField fullWidth type="date" label="Ends on" value={confirmEnd}
+                  onChange={(e) => setConfirmEnd(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+              </Stack>
             )}
             {dialog === 'batch' && (
               <>

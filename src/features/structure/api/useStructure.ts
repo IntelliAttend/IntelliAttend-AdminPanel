@@ -75,6 +75,17 @@ export const useConfirmTerm = () => {
   })
 }
 
+export const useActivateTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/activate`)
+      return data as TermItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
 export const useBatches = (admissionYear?: number) =>
   useQuery<BatchItem[]>({
     queryKey: ['admin', 'structure', 'batches', admissionYear ?? 'all'],
