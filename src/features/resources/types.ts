@@ -12,6 +12,10 @@ export interface ResourceItem {
   security_status: string
   is_active: boolean
   created_at: string | null
+  can_delete?: boolean
+  can_toggle?: boolean
+  board_visible?: boolean
+  board_render_kind?: string
 }
 
 export interface ResourceUploadResponse {

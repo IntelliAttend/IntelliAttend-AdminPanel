@@ -124,7 +124,6 @@ export const useFacultyUploadResource = () => {
         ppt: 'application/vnd.ms-powerpoint',
         docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         doc: 'application/msword',
-        zip: 'application/zip',
       }
       let uploadFile = file
       if (mimeByExt[ext] && file.type !== mimeByExt[ext]) {
@@ -166,6 +165,23 @@ export const useFacultyDeleteResource = () => {
   return useMutation({
     mutationFn: async (resourceId: string) => {
       const { data } = await apiClient.delete(`/api/v1/faculty/resources/${resourceId}`)
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['faculty-resources'] })
+      qc.invalidateQueries({ queryKey: ['faculty-college-resources'] })
+    },
+  })
+}
+
+export const useFacultySetBoardVisibility = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ resourceId, enabled }: { resourceId: string; enabled: boolean }) => {
+      const { data } = await apiClient.patch(
+        `/api/v1/faculty/resources/${resourceId}/board-visibility`,
+        { enabled },
+      )
       return data
     },
     onSuccess: () => {

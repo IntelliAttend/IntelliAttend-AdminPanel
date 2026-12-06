@@ -160,6 +160,7 @@ const Storage = () => {
                 <TableCell sx={{ fontWeight: 700 }}>Faculty</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Size</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Board</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Date</TableCell>
                 <TableCell sx={{ fontWeight: 700 }} align="right">Actions</TableCell>
               </TableRow>
@@ -167,12 +168,12 @@ const Storage = () => {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={8}><LinearProgress /></TableCell>
+                  <TableCell colSpan={9}><LinearProgress /></TableCell>
                 </TableRow>
               )}
               {!isLoading && resources?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} align="center">
+                  <TableCell colSpan={9} align="center">
                     <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
                       No resources found
                     </Typography>
@@ -216,6 +217,13 @@ const Storage = () => {
                       size="small"
                       color={r.is_active ? 'success' : 'error'}
                       variant="outlined"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={r.board_visible ? 'Visible' : 'Hidden'}
+                      size="small" variant="outlined"
+                      color={r.board_visible ? 'primary' : 'default'}
                     />
                   </TableCell>
                   <TableCell>

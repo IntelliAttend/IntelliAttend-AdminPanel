@@ -209,6 +209,16 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
  */
 const PATH_CAPABILITIES: Array<[string, string]> = [
   // More specific paths first — matching is prefix-based.
+  ['/dashboard/faculty/resources/upload', 'resource.upload'],
+  ['/dashboard/faculty/resources/toggle', 'resource.toggle_board'],
+  ['/dashboard/faculty/resources/delete', 'resource.delete_own'],
+  ['/dashboard/faculty/resources', 'resource.view'],
+  ['/dashboard/infrastructure/storage/restore', 'resource.restore'],
+  ['/dashboard/infrastructure/storage/hard-delete', 'resource.hard_delete'],
+  ['/dashboard/infrastructure/storage/manage', 'resource.manage_any'],
+  ['/dashboard/infrastructure/storage', 'resource.delete_any'],
+  ['/dashboard/infrastructure/platform/storage', 'resource.toggle_board_any'],
+  ['/dashboard/academic/smartboards/resources', 'resource.board_view'],
   ['/dashboard/academic/attendance/mark', 'attendance.mark'],
   ['/dashboard/academic/timetable/publish', 'timetable.publish'],
   ['/dashboard/academic/exams/schedule', 'exams.schedule'],

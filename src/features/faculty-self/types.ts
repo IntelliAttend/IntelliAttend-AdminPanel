@@ -59,6 +59,10 @@ export interface ResourceItem {
   scope: string
   security_status: string
   created_at: string | null
+  can_delete?: boolean
+  can_toggle?: boolean
+  board_visible?: boolean
+  board_render_kind?: string
 }
 
 export interface CourseReport {

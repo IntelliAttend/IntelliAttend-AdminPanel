@@ -18,8 +18,7 @@ import {
 } from '@shared/components/ResourcePreview'
 import PdfFlipBook from '@shared/components/PdfFlipBook'
 import apiClient from '@config/apiClient'
-import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
-import { useAuthStore } from '@store/authStore'
+import { useFacultyResources, useFacultyCollegeResources, useFacultyUploadResource, useFacultyDeleteResource, useFacultySetBoardVisibility, useFacultyPushToSession, useFacultySessionHistory, useFacultyProfile } from '../hooks/useFaculty'
 
 const formatSize = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`
 
@@ -56,52 +55,12 @@ const matchesFormat = (r: any, filter: string): boolean => {
 const FacultyResources = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
-  const { user, claims } = useAuthStore()
   const { data: facultyProfile } = useFacultyProfile()
 
-  const myFacultyIds = useMemo(() => {
-    const ids = new Set<string>()
-    const add = (v: any) => {
-      if (v !== undefined && v !== null && String(v).trim() !== '') {
-        ids.add(String(v).trim().toLowerCase())
-      }
-    }
-    add((facultyProfile as any)?.profile?.faculty_id)
-    add((facultyProfile as any)?.faculty_id)
-    add((facultyProfile as any)?.profile?.id)
-    add((facultyProfile as any)?.id)
-    add((facultyProfile as any)?.profile?.employee_id)
-    add((facultyProfile as any)?.employee_id)
-    add((claims as any)?.faculty_id)
-    add((claims as any)?.employee_id)
-    add((user as any)?.faculty_id)
-    add(user?.uid)
-    add(user?.email)
-    return ids
-  }, [facultyProfile, claims, user])
-
-  const isFacultyResource = useCallback((r: any): boolean => {
-    // Ownership first: if the resource's uploader matches the logged-in faculty, it's their upload.
-    const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
-    if (fid && myFacultyIds.has(fid)) {
-      return true
-    }
-    // Then fall back to explicit scope labels.
-    const scope = String(r?.scope || '').toLowerCase().trim()
-    if (scope === 'faculty_private' || scope === 'private' || scope === 'faculty') {
-      return true
-    }
-    return false
-  }, [myFacultyIds])
-
-  const canDeleteResource = (r: any): boolean => {
-    if (!isFacultyResource(r)) return false
-    const fid = String(r?.faculty_id || r?.owner_id || r?.created_by || r?.user_id || '').trim().toLowerCase()
-    if (fid && myFacultyIds.size > 0) {
-      return myFacultyIds.has(fid)
-    }
-    return true
-  }
+  // Rights are resolved by the server from the institution's RBAC grants.
+  // The UI only renders them — it never guesses ownership from field names.
+  const isFacultyResource = useCallback((r: any): boolean => r?.can_delete === true, [])
+  const canDeleteResource = (r: any): boolean => r?.can_delete === true
 
   const [tabFilter, setTabFilter] = useState<'all' | 'private' | 'college'>('all')
   const [search, setSearch] = useState('')
@@ -145,6 +104,7 @@ const FacultyResources = () => {
   const { data: collegeResources = [] } = useFacultyCollegeResources()
   const uploadMutation = useFacultyUploadResource()
   const deleteMutation = useFacultyDeleteResource()
+  const visibilityMutation = useFacultySetBoardVisibility()
   const pushToSessionMutation = useFacultyPushToSession()
 
   const resources = useMemo(() => {
@@ -205,7 +165,7 @@ const FacultyResources = () => {
       }
       return true
     })
-  }, [resources, tabFilter, typeFilter, search, myFacultyIds, isFacultyResource])
+  }, [resources, tabFilter, typeFilter, search, isFacultyResource])
 
   const totalBytes = resources.reduce((acc, r) => acc + r.file_size, 0)
   const storagePct = Math.min(100, Math.round((totalBytes / (500 * 1024 * 1024)) * 100))
@@ -232,6 +192,24 @@ const FacultyResources = () => {
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to delete file'
       setSnack({ msg, severity: 'error' })
+    }
+  }
+
+  const toggleBoardVisibility = async (r: any) => {
+    const next = !r.board_visible
+    try {
+      await visibilityMutation.mutateAsync({ resourceId: r.id, enabled: next })
+      setSnack({
+        msg: next
+          ? `"${r.file_name}" will appear on your SmartBoard.`
+          : `"${r.file_name}" hidden from the SmartBoard.`,
+        severity: 'success',
+      })
+    } catch (err: any) {
+      setSnack({
+        msg: err?.response?.data?.message || err?.message || 'Failed to update board visibility',
+        severity: 'error',
+      })
     }
   }
 
@@ -626,6 +604,21 @@ const FacultyResources = () => {
                           </IconButton>
                         </Tooltip>
 
+                        {r.can_toggle && (
+                          <Tooltip title={r.board_visible ? 'Hide from SmartBoard' : 'Show on SmartBoard'}>
+                            <IconButton
+                              size="small"
+                              onClick={() => toggleBoardVisibility(r)}
+                              sx={{
+                                color: r.board_visible ? brandTeal : '#64748b',
+                                bgcolor: alpha(r.board_visible ? brandTeal : '#64748b', 0.08),
+                              }}
+                            >
+                              <Eye size={15} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+
                         {canDelete && (
                           <Tooltip title="Delete file">
                             <IconButton
@@ -812,6 +805,17 @@ const FacultyResources = () => {
                       >
                         Push
                       </Button>
+                      {r.can_toggle && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<Eye size={14} />}
+                          onClick={() => toggleBoardVisibility(r)}
+                          sx={{ flex: 1, textTransform: 'none', color: r.board_visible ? brandTeal : '#64748b' }}
+                        >
+                          {r.board_visible ? 'Hide' : 'Show on board'}
+                        </Button>
+                      )}
                       {canDelete && (
                         <Button
                           size="small"
