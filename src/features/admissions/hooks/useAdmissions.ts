@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
+import { newIdempotencyKey } from '@shared/lib/idempotency'
 
 export type AdmissionState =
   | 'draft'
@@ -212,11 +213,16 @@ export const useEnrolAdmission = () => {
       academicYear: string
       semester?: string
     }) => {
-      const { data } = await apiClient.post(`${ENDPOINT}/${admissionId}/enrol`, {
-        roll_number: rollNumber,
-        academic_year: academicYear,
-        semester: semester ?? '1',
-      })
+      const idempotencyKey = newIdempotencyKey()
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/enrol`,
+        {
+          roll_number: rollNumber,
+          academic_year: academicYear,
+          semester: semester ?? '1',
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
       return data as AdmissionDetail
     },
     onSuccess: (_data, variables) => {

@@ -9,6 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
+import { newIdempotencyKey } from '@shared/lib/idempotency'
 
 export interface FeeFirm {
   id: string
@@ -156,17 +157,22 @@ export const useCollectFee = () => {
       academicYear?: string
       campusId?: string
     }) => {
-      const { data } = await apiClient.post(`${FEES}/receipts`, {
-        student_id: studentId,
-        amount,
-        mode: mode ?? 'cash',
-        head_id: headId ?? null,
-        agreement_id: agreementId ?? null,
-        period_label: periodLabel ?? null,
-        received_from: receivedFrom ?? null,
-        academic_year: academicYear ?? null,
-        campus_id: campusId ?? null,
-      })
+      const idempotencyKey = newIdempotencyKey()
+      const { data } = await apiClient.post(
+        `${FEES}/receipts`,
+        {
+          student_id: studentId,
+          amount,
+          mode: mode ?? 'cash',
+          head_id: headId ?? null,
+          agreement_id: agreementId ?? null,
+          period_label: periodLabel ?? null,
+          received_from: receivedFrom ?? null,
+          academic_year: academicYear ?? null,
+          campus_id: campusId ?? null,
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
       return data as FeeReceipt
     },
     onSuccess: (_data, variables) => {
@@ -258,13 +264,18 @@ export const useRequestFeeRefund = () => {
       receiptId?: string
       headId?: string
     }) => {
-      const { data } = await apiClient.post(`${FEES}/refunds`, {
-        student_id: studentId,
-        amount,
-        reason: reason ?? null,
-        receipt_id: receiptId ?? null,
-        head_id: headId ?? null,
-      })
+      const idempotencyKey = newIdempotencyKey()
+      const { data } = await apiClient.post(
+        `${FEES}/refunds`,
+        {
+          student_id: studentId,
+          amount,
+          reason: reason ?? null,
+          receipt_id: receiptId ?? null,
+          head_id: headId ?? null,
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
       return data as { id: string; status: string }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'fees'] }),
