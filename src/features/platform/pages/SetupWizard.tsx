@@ -354,7 +354,7 @@ export default function SetupWizard() {
         subtitle="Stage a complete configuration, preview it as any persona, then publish it in one step."
         actions={
           <Stack direction="row" spacing={1}>
-            <Button variant="outlined" disabled={busy || !institutionId} onClick={persistDraft}>Save draft</Button>
+            <Button variant="outlined" disabled={busy || (mode !== 'new' && !institutionId)} onClick={persistDraft}>Save draft</Button>
             <Button variant="contained" disabled={busy} onClick={runPublish}>Publish</Button>
           </Stack>
         }

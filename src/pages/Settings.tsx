@@ -33,7 +33,10 @@ const Settings: React.FC = () => {
   const facultyDept = facultyProfile?.profile?.department || facultyProfile?.department || undefined
   const facultyDesignation = facultyProfile?.profile?.designation || facultyProfile?.designation || undefined
 
-  const { data: serverSettings } = useInstitutionSettings()
+  const { data: settingsSnapshot } = useInstitutionSettings()
+  const serverSettings = settingsSnapshot?.values
+  const lockedKeys = settingsSnapshot?.locked_keys ?? []
+  const isLocked = (key: string) => lockedKeys.includes(key)
   const updateSettingsMutation = useUpdateInstitutionSettings()
   const ALLOWED_SETTINGS = [
     'admission_number_prefix', 'receipt_number_prefix', 'fiscal_year_start_month',
@@ -104,6 +107,8 @@ const Settings: React.FC = () => {
     try {
       const values: Record<string, unknown> = {}
       for (const key of ALLOWED_SETTINGS) {
+        // Locked keys are refused by the server (403); never send them.
+        if (isLocked(key)) continue
         const value = settings[key]
         if (value === undefined) continue
         // Empty label overrides are meaningful: they restore the preset.
@@ -128,9 +133,9 @@ const Settings: React.FC = () => {
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>Institution defaults</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
-            <TextField size="small" label="Admission number prefix" value={settings.admission_number_prefix ?? ''} onChange={e => handleChange('admission_number_prefix', e.target.value)} />
-            <TextField size="small" label="Receipt number prefix" value={settings.receipt_number_prefix ?? ''} onChange={e => handleChange('receipt_number_prefix', e.target.value)} />
-            <TextField size="small" type="number" label="Fiscal start month" value={settings.fiscal_year_start_month ?? 7} onChange={e => handleChange('fiscal_year_start_month', Number(e.target.value))} />
+            <TextField size="small" label="Admission number prefix" value={settings.admission_number_prefix ?? ''} disabled={isLocked('admission_number_prefix')} onChange={e => handleChange('admission_number_prefix', e.target.value)} />
+            <TextField size="small" label="Receipt number prefix" value={settings.receipt_number_prefix ?? ''} disabled={isLocked('receipt_number_prefix')} onChange={e => handleChange('receipt_number_prefix', e.target.value)} />
+            <TextField size="small" type="number" label="Fiscal start month" value={settings.fiscal_year_start_month ?? 7} disabled={isLocked('fiscal_year_start_month')} onChange={e => handleChange('fiscal_year_start_month', Number(e.target.value))} />
             <Select size="small" value={settings.archetype ?? ''} onChange={e => handleChange('archetype', e.target.value)} sx={{ minWidth: 180 }}>
               <MenuItem value="">Not chosen</MenuItem>
               <MenuItem value="k12_school">K-12 School</MenuItem>
@@ -141,6 +146,11 @@ const Settings: React.FC = () => {
             <TextField size="small" label="Student email domain" value={settings.student_email_domain ?? ''} onChange={e => handleChange('student_email_domain', e.target.value)} />
             <TextField size="small" label="Working days (comma)" value={Array.isArray(settings.working_days) ? settings.working_days.join(',') : (settings.working_days ?? '')} onChange={e => handleChange('working_days', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} />
           </Stack>
+          {lockedKeys.length > 0 && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+              Locked after institutional handover — requires platform v2 amendment.
+            </Typography>
+          )}
         </Card>
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>Terminology</Typography>

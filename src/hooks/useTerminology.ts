@@ -56,8 +56,9 @@ function pluralize(word: string): string {
 
 export function useTerminology(): Terminology {
   const { data } = useInstitutionSettings()
+  const settings = data?.values
   const value = (key: string): string =>
-    typeof data?.[key] === 'string' ? (data[key] as string).trim() : ''
+    typeof settings?.[key] === 'string' ? (settings[key] as string).trim() : ''
   const archetype = value('archetype')
   const preset = PRESETS[archetype] ?? PRESETS.k12_school
   const override = (key: keyof Preset, fallback: string): string => value(`label_${key}`) || fallback

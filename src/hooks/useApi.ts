@@ -428,12 +428,18 @@ export const useCreateSubject = () => {
   });
 };
 
+export interface InstitutionSettingsSnapshot {
+  values: Record<string, unknown>;
+  locked_keys: string[];
+}
+
 export const useInstitutionSettings = () =>
-  useQuery<Record<string, unknown>>({
+  useQuery<InstitutionSettingsSnapshot>({
     queryKey: ['institution', 'settings'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/institution/settings');
-      return (data as { values?: Record<string, unknown> })?.values ?? {};
+      const body = data as { values?: Record<string, unknown>; locked_keys?: string[] };
+      return { values: body?.values ?? {}, locked_keys: body?.locked_keys ?? [] };
     },
     staleTime: 30_000,
   });
