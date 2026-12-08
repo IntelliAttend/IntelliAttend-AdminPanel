@@ -30,6 +30,17 @@ export default function FeeReportsPanel() {
   const { data: structureRpt } = useStudentFeeStructureReport(studentId)
   const { data: txRpt } = useStudentTransactionsReport(studentId)
 
+  // Authenticated fetch: a bare window.open carries no Authorization header.
+  const openReport = async (path: string) => {
+    try {
+      const res = await apiClient.get(path, { responseType: 'text' })
+      const w = window.open('', '_blank')
+      if (w) { w.document.write(String(res.data)); w.document.close() }
+    } catch {
+      console.error('Report fetch failed')
+    }
+  }
+
   return (
     <Stack spacing={2}>
       <Card sx={{ p: 2 }}>
@@ -42,7 +53,7 @@ export default function FeeReportsPanel() {
         </Stack>
         <Typography variant="body2">Total: {col?.total ?? 0} -ภ Receipts: {col?.count ?? 0}</Typography>
         <Box sx={{ maxHeight: 180, overflow: 'auto' }}><Table size="small"><TableHead><TableRow><TableCell>Number</TableCell><TableCell>Student</TableCell><TableCell align="right">Amount</TableCell><TableCell>Mode</TableCell><TableCell>Date</TableCell></TableRow></TableHead>
-          <TableBody>{rows.slice(0, 40).map((r: any) => <TableRow key={r.id}><TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount)}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : 'ิว๖'}</TableCell></TableRow>)}</TableBody></Table></Box>
+          <TableBody>{rows.slice(0, 40).map((r: any) => <TableRow key={r.id}><TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount, r.currency_code ?? 'INR')}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : 'ิว๖'}</TableCell></TableRow>)}</TableBody></Table></Box>
       </Card>
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}><Card sx={{ p: 2 }}><Typography fontWeight={700}>Dues summary</Typography><Typography variant="body2">Students: {dues?.students ?? 0}</Typography><Typography variant="body2">Agreed: {dues?.agreed ?? 0}</Typography><Typography variant="body2">Paid: {dues?.paid ?? 0}</Typography><Typography variant="body2">Due: {dues?.due ?? 0}</Typography></Card></Grid>
@@ -53,8 +64,8 @@ export default function FeeReportsPanel() {
         <Typography fontWeight={700} sx={{ mb: 1 }}>Student fee reports</Typography>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 1 }}>
           <TextField size="small" label="Student ID" value={studentId} onChange={e => setStudentId(e.target.value)} />
-          <Button size="small" variant="outlined" disabled={!studentId} onClick={() => window.open(`${apiClient.defaults.baseURL || ''}/api/v1/fees/reports/intimation/${studentId}`, '_blank')}>Intimation</Button>
-          <Button size="small" variant="outlined" disabled={!studentId} onClick={() => window.open(`${apiClient.defaults.baseURL || ''}/api/v1/fees/reports/tax-certificate/${studentId}`, '_blank')}>Tax certificate</Button>
+          <Button size="small" variant="outlined" disabled={!studentId} onClick={() => void openReport(`/api/v1/fees/reports/intimation/${studentId}`)}>Intimation</Button>
+          <Button size="small" variant="outlined" disabled={!studentId} onClick={() => void openReport(`/api/v1/fees/reports/tax-certificate/${studentId}`)}>Tax certificate</Button>
         </Stack>
         {studentId && <Grid container spacing={2}><Grid size={{ xs: 12, md: 6 }}><Typography variant="subtitle2">Structure/ledger</Typography><Typography variant="body2">Agreements: {structureRpt?.agreements?.length ?? 0}</Typography><Typography variant="body2">Lines: {structureRpt?.lines?.length ?? 0}</Typography><Typography variant="body2">Due: {structureRpt?.totals?.due ?? 0}</Typography></Grid><Grid size={{ xs: 12, md: 6 }}><Typography variant="subtitle2">Transactions</Typography><Typography variant="body2">Receipts: {txRpt?.ledger?.receipts?.length ?? 0}</Typography><Typography variant="body2">Adjustments: {txRpt?.adjustments?.length ?? 0}</Typography><Typography variant="body2">Refunds: {txRpt?.refunds?.length ?? 0}</Typography></Grid></Grid>}
       </Card>

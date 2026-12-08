@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Alert, Button, Card, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
+import { Alert, Box, Button, Card, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
+import { formatCurrency } from '@shared/utils/currency'
 import { useCreateFeeStructure, useFeeStructures, useReviseFeeStructure } from '../hooks/useFees'
 import { usePrograms } from '../../structure/api/useStructure'
 import { useCampuses } from '../../structure/api/useStructure'
@@ -32,14 +34,14 @@ export default function StructureManager() {
         lines: parseLines(form.lines),
       })
       setMsg('Structure created')
-    } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed to create structure') }
+    } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed to create structure')) }
   }
   const onRevise = async () => {
     setMsg(null)
     try {
       await reviseStructure.mutateAsync({ structureId: revise.structureId, name: revise.name || undefined, lines: parseLines(revise.lines) })
       setMsg('Structure revised')
-    } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed to revise structure') }
+    } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed to revise structure')) }
   }
 
   return (
@@ -77,9 +79,15 @@ export default function StructureManager() {
         {isLoading && <Typography>Loading...</Typography>}
         {isError && <Typography color="error">Failed to load structures.</Typography>}
         {structures.map(s => (
-          <Typography key={s.id} variant="body2" sx={{ mb: 0.5 }}>
-            <b>{s.code}</b> ��� {s.name} -� {s.academic_year ?? '���'} -� total {s.total} -� id {s.id}
-          </Typography>
+          <Box key={s.id} sx={{ mb: 1, pb: 1, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography variant="body2">
+              <b>{s.code}</b> - {s.name} - {s.academic_year ?? '-'} - total {formatCurrency(s.total, s.currency_code ?? 'INR')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              version {s.version ?? '-'} - effective {s.effective_from ?? '-'} to {s.effective_to ?? 'open'}
+              {s.superseded_by_id ? ` - superseded by ${s.superseded_by_id}` : ''} - id {s.id}
+            </Typography>
+          </Box>
         ))}
         {!isLoading && structures.length === 0 && <Typography color="text.secondary">No structures yet.</Typography>}
       </Card>

@@ -34,6 +34,11 @@ export interface FeeStructure {
   programme_id?: string | null
   campus_id?: string | null
   academic_year?: string | null
+  version?: number | null
+  effective_from?: string | null
+  effective_to?: string | null
+  superseded_by_id?: string | null
+  currency_code?: string | null
   total: number
   line_count?: number
 }
@@ -97,6 +102,7 @@ export interface FeeInstalment {
   sequence: number
   due_date: string | null
   amount: number
+  currency_code?: string | null
 }
 
 export interface DueStudent {
@@ -398,6 +404,39 @@ export const useCreateFeeHead = () => {
   return useMutation({
     mutationFn: async (body: { firm_code: string; code: string; name: string; recurrence?: string; is_mandatory?: boolean }) => {
       const { data } = await apiClient.post(`${FEES}/heads`, body)
+      return data
+    },
+    onSuccess: () => invalidateCatalogueFees(qc),
+  })
+}
+
+export const useUpdateFeeFirm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ code, name, description }: { code: string; name?: string; description?: string }) => {
+      const { data } = await apiClient.put(`${FEES}/firms/${code}`, { name, description })
+      return data
+    },
+    onSuccess: () => invalidateCatalogueFees(qc),
+  })
+}
+
+export const useDeactivateFeeFirm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => {
+      const { data } = await apiClient.post(`${FEES}/firms/${code}/deactivate`, {})
+      return data
+    },
+    onSuccess: () => invalidateCatalogueFees(qc),
+  })
+}
+
+export const useDeactivateFeeHead = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => {
+      const { data } = await apiClient.post(`${FEES}/heads/${code}/deactivate`, {})
       return data
     },
     onSuccess: () => invalidateCatalogueFees(qc),

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { Alert, Button, Card, Checkbox, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { useCancelReceipt, useFeeReceipts, useReactivateReceipt } from '../hooks/useFees'
 import apiClient from '@config/apiClient'
@@ -19,7 +20,7 @@ export default function ReceiptsPanel() {
     try {
       const res = await apiClient.post('/api/v1/fees/receipts/bulk-print', { receipt_ids: ids }, { responseType: 'text' })
       const w = window.open('', '_blank'); if (w) { w.document.write(res.data as string); w.document.close() }
-    } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed') }
+    } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) }
   }
 
   return (
@@ -42,12 +43,12 @@ export default function ReceiptsPanel() {
             {rows.map((r: any) => (
               <TableRow key={r.id} sx={{ opacity: r.cancelled_at ? 0.6 : 1 }}>
                 <TableCell padding="checkbox"><Checkbox size="small" checked={!!selected[r.id]} onChange={e => setSelected(s => ({ ...s, [r.id]: e.target.checked }))} /></TableCell>
-                <TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount)}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : '���'}</TableCell>
+                <TableCell>{r.number}</TableCell><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount, r.currency_code ?? 'INR')}</TableCell><TableCell>{r.mode}</TableCell><TableCell>{r.received_at ? new Date(r.received_at).toLocaleString() : '���'}</TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={0.5}>
                     {r.cancelled_at
-                      ? <Button size="small" onClick={async () => { try { await reactivateReceipt.mutateAsync({ receiptId: r.id }); setMsg('Reactivated') } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed') } }}>Reactivate</Button>
-                      : <Button size="small" color="warning" onClick={async () => { try { await cancelReceipt.mutateAsync({ receiptId: r.id }); setMsg('Receipt cancelled') } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Failed') } }}>Cancel</Button>}
+                      ? <Button size="small" onClick={async () => { try { await reactivateReceipt.mutateAsync({ receiptId: r.id }); setMsg('Reactivated') } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) } }}>Reactivate</Button>
+                      : <Button size="small" color="warning" onClick={async () => { try { await cancelReceipt.mutateAsync({ receiptId: r.id }); setMsg('Receipt cancelled') } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) } }}>Cancel</Button>}
                     <Button size="small" onClick={async () => {
                       try {
                         // A direct window.open carries no Authorization header.
@@ -55,7 +56,7 @@ export default function ReceiptsPanel() {
                         const w = window.open('', '_blank')
                         if (w) { w.document.write(String(res.data)); w.document.close() }
                         else setMsg('Allow pop-ups to print receipts')
-                      } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Print failed') }
+                      } catch (e: any) { setMsg(apiErrorDetail(e, 'Print failed')) }
                     }}>Print</Button>
                   </Stack>
                 </TableCell>

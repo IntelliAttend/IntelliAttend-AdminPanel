@@ -48,6 +48,9 @@ import {
   useDues,
   useFeeLedger,
   useFeeStructures,
+  useFeeCatalogue,
+  useFeeInstalments,
+  useFeeReceipts,
   useRequestFeeRefund,
 } from '../hooks/useFees'
 import CatalogueManager from '../components/CatalogueManager'
@@ -74,6 +77,9 @@ export default function Fees() {
   const [reference, setReference] = useState('')
   const [remarks, setRemarks] = useState('')
   const [reason, setReason] = useState('')
+  const [refundReceiptId, setRefundReceiptId] = useState('')
+  const [refundHeadId, setRefundHeadId] = useState('')
+  const [instStudent, setInstStudent] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [tab, setTab] = useState(0)
   const [duesOffset, setDuesOffset] = useState(0)
@@ -87,6 +93,10 @@ export default function Fees() {
   const collect = useCollectFee()
   const requestRefund = useRequestFeeRefund()
   const cancelReceipt = useCancelReceipt()
+  const { data: instalments = [], isLoading: instalmentsLoading } = useFeeInstalments(instStudent || undefined)
+  const { data: refundReceipts = [] } = useFeeReceipts({ studentId: selected ?? undefined })
+  const { data: catalogueFirms = [] } = useFeeCatalogue()
+  const feeHeads = catalogueFirms.flatMap((f) => f.heads.map((h) => ({ ...h, firm: f.code })))
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -151,10 +161,14 @@ export default function Fees() {
         studentId: selected,
         amount: value,
         reason: reason.trim() || undefined,
+        receiptId: refundReceiptId || undefined,
+        headId: refundHeadId || undefined,
       })
       setRefundOpen(false)
       setAmount('')
       setReason('')
+      setRefundReceiptId('')
+      setRefundHeadId('')
       setSnack({ message: 'Refund requested.', severity: 'success' })
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not request the refund.'), severity: 'error' })
@@ -181,6 +195,7 @@ export default function Fees() {
           <Tab label="Receipts" />
           <Tab label="Refunds & Adjustments" />
           <Tab label="Reports & Coverage" />
+          <Tab label="Instalments" />
         </Tabs>
       </Card>
 
@@ -458,7 +473,7 @@ export default function Fees() {
                                         await cancelReceipt.mutateAsync({ receiptId: r.id })
                                         setSnack({ message: 'Receipt cancelled.', severity: 'success' })
                                       } catch (e: any) {
-                                        setSnack({ message: e?.response?.data?.detail ?? 'Cancel failed', severity: 'error' })
+                                        setSnack({ message: apiErrorDetail(e, 'Cancel failed'), severity: 'error' })
                                       }
                                     }}
                                   >
@@ -572,6 +587,39 @@ export default function Fees() {
         </DialogActions>
       </Dialog>
 
+      {tab === 7 && (
+        <Card sx={{ p: 2, mb: 2 }}>
+          <Typography fontWeight={700} sx={{ mb: 1 }}>Instalment schedule</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
+            <TextField size="small" label="Student ID" value={instStudent} onChange={(e) => setInstStudent(e.target.value)} sx={{ minWidth: 280 }} />
+          </Stack>
+          {!instStudent && <Typography color="text.secondary" variant="body2">Enter a student ID to view its dated instalments.</Typography>}
+          {instStudent && instalmentsLoading && <Typography variant="body2">Loading...</Typography>}
+          {instStudent && !instalmentsLoading && instalments.length === 0 && (
+            <Typography color="text.secondary" variant="body2">No instalments for the current academic year.</Typography>
+          )}
+          {instalments.length > 0 && (
+            <Table size="small">
+              <TableHead><TableRow>
+                <TableCell>#</TableCell><TableCell>Head</TableCell><TableCell>Due date</TableCell>
+                <TableCell align="right">Amount</TableCell><TableCell>Currency</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {instalments.map((inst) => (
+                  <TableRow key={inst.id}>
+                    <TableCell>{inst.sequence}</TableCell>
+                    <TableCell>{inst.head_name ?? inst.head_code ?? inst.head_id ?? '-'}</TableCell>
+                    <TableCell>{inst.due_date ? new Date(inst.due_date).toLocaleDateString() : '-'}</TableCell>
+                    <TableCell align="right">{formatCurrency(inst.amount, inst.currency_code ?? 'INR')}</TableCell>
+                    <TableCell>{inst.currency_code ?? 'INR'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      )}
+
       {/* refund */}
       <Dialog open={refundOpen} onClose={() => setRefundOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Request a refund</DialogTitle>
@@ -588,6 +636,30 @@ export default function Fees() {
               size="small"
               required
             />
+            <TextField
+              select
+              label="Receipt (optional)"
+              value={refundReceiptId}
+              onChange={(e) => setRefundReceiptId(e.target.value)}
+              size="small"
+            >
+              <MenuItem value="">No specific receipt</MenuItem>
+              {refundReceipts.map((r) => (
+                <MenuItem key={r.id} value={r.id}>{r.number} - {formatCurrency(r.amount, r.currency_code ?? 'INR')}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              label="Fee head (optional)"
+              value={refundHeadId}
+              onChange={(e) => setRefundHeadId(e.target.value)}
+              size="small"
+            >
+              <MenuItem value="">No specific head</MenuItem>
+              {feeHeads.map((h) => (
+                <MenuItem key={h.id} value={h.id}>{h.firm} / {h.code} - {h.name}</MenuItem>
+              ))}
+            </TextField>
             <TextField
               label="Reason"
               value={reason}

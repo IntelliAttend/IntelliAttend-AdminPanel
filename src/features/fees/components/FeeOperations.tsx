@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { Alert, Button, Card, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
 import { useApplyFeeStructure, useApplyStructureGroup, useAdjustFee, useApproveAdjustment, usePayRefund, useRolloverFees } from '../hooks/useFees'
 import { usePrograms } from '../../structure/api/useStructure'
@@ -23,7 +24,7 @@ export default function FeeOperations() {
 
   const run = async (fn: () => Promise<any>, ok: string) => {
     setMsg(null)
-    try { await fn(); setMsg(ok) } catch (e: any) { setMsg(e?.response?.data?.detail ?? 'Operation failed') }
+    try { await fn(); setMsg(ok) } catch (e: any) { setMsg(apiErrorDetail(e, 'Operation failed')) }
   }
 
   return (
