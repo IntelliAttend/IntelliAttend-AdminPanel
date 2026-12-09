@@ -699,6 +699,16 @@ const { slots: slotDefinitions } = useSlotDefinitions()
     return { loading, items }
   }, [matchingSlotSessions, slotAttendanceResults])
 
+  const facultyInitials = (name?: string) =>
+    (name || '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join('')
+      .replace(/[^A-Z]/gi, '')
+      .slice(0, 3)
+      .toUpperCase()
+
   // ── Cell renderer (same style as Admin) ──
   const renderCell = (slot: TimetableSlot | undefined, entry: PlanEntry, highlighted = false) => {
     if (!slot) {
@@ -748,6 +758,11 @@ const { slots: slotDefinitions } = useSlotDefinitions()
           <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.65rem', color: 'text.secondary', lineHeight: 1.2 }}>
             {formatSectionLabel(slot.section_id)}
           </Typography>
+          {slot.faculty_name && (
+            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1.2 }}>
+              {facultyInitials(slot.faculty_name)}
+            </Typography>
+          )}
           <Box sx={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             bgcolor: isLab ? '#ecfccb' : '#F3F4F6', color: isLab ? '#65a30d' : '#6B7280',
