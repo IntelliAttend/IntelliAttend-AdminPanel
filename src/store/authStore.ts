@@ -88,6 +88,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ permissions })
   },
   logout: () => {
+    // Explicit-logout marker: the Firebase session may outlive the store
+    // reset (signOut racing navigation), and AuthBootloader must not
+    // silently resurrect a session the user just ended.
+    sessionStorage.setItem('ia_explicit_logout', '1')
     resetQueryCache()
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')

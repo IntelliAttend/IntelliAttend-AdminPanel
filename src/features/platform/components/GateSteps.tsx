@@ -14,6 +14,46 @@ const PRIMARY_LANGUAGE: Record<string, string> = {
   Rajasthan: 'hi', 'Uttar Pradesh': 'hi', Delhi: 'hi', Punjab: 'pa', Odisha: 'or',
 }
 
+const LANG_LABELS: Record<string, string> = {
+  en: 'English', te: 'Telugu', kn: 'Kannada', ta: 'Tamil', mr: 'Marathi',
+  ml: 'Malayalam', bn: 'Bengali', gu: 'Gujarati', hi: 'Hindi', pa: 'Punjabi', or: 'Odia',
+}
+
+const GOVT_CODE_LABELS: Record<string, string> = {
+  udise_plus: 'UDISE+ code',
+  board_name: 'Affiliation board',
+  board_affiliation_no: 'Board affiliation number',
+  school_code: 'School code',
+  state_recognition_no: 'State recognition number',
+}
+
+const RETENTION_LABELS: Record<string, string> = {
+  processing_logs: 'Activity logs — keep for (days)',
+  financial_tax: 'Financial / tax records — keep for (years)',
+  contracts: 'Contracts — keep for (years)',
+  academic_tc: 'Transfer certificates — retention',
+}
+
+/** ISO datetime stored in gate payloads, edited via a native picker. */
+function IsoDateTimeField({ label, value, onChange }: {
+  label: string
+  value: string | null | undefined
+  onChange: (next: string | null) => void
+}) {
+  const localValue = value ? value.slice(0, 16) : ''
+  return (
+    <TextField label={label} type="datetime-local" value={localValue}
+      slotProps={{ inputLabel: { shrink: true } }}
+      helperText="Pick the date and time — stored automatically in ISO format."
+      onChange={(e) => {
+        const raw = e.target.value
+        if (!raw) { onChange(null); return }
+        const parsed = new Date(raw)
+        onChange(Number.isNaN(parsed.getTime()) ? null : parsed.toISOString())
+      }} />
+  )
+}
+
 export default function GateSteps({ step, gates, setGates, institutionId, archetype, stateName }: {
   step: number
   gates: any
@@ -47,8 +87,8 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
           onChange={(e) => nested('legal', 'legal_name', e.target.value)} />
         <TextField select label="Entity type" value={gates.legal.entity_type}
           onChange={(e) => nested('legal', 'entity_type', e.target.value)}>
-          {['trust', 'society', 'section8_company', 'company', 'llp', 'proprietorship'].map((v) =>
-            <MenuItem key={v} value={v}>{v}</MenuItem>)}
+          {(['trust', 'society', 'section8_company', 'company', 'llp', 'proprietorship'] as const).map((v) =>
+            <MenuItem key={v} value={v}>{v.replaceAll('_', ' ')}</MenuItem>)}
         </TextField>
         <TextField label="Registration number" value={gates.legal.registration_no}
           onChange={(e) => nested('legal', 'registration_no', e.target.value)} />
@@ -60,18 +100,25 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
           </TextField>
         )}
         <TextField label="PAN" value={gates.legal.pan}
+          helperText="10 characters, e.g. AAAPL1234C"
           onChange={(e) => nested('legal', 'pan', e.target.value.toUpperCase())} />
-        <TextField label="GSTIN" value={gates.legal.gstin ?? ''}
+        <TextField label="GSTIN (if any)" value={gates.legal.gstin ?? ''}
+          helperText="15 characters, e.g. 36AAAPL1234C1Z5"
           onChange={(e) => nested('legal', 'gstin', e.target.value.toUpperCase() || null)} />
         <FormControlLabel control={<Checkbox checked={gates.legal.gst_exempt_below_threshold}
           onChange={(e) => nested('legal', 'gst_exempt_below_threshold', e.target.checked)} />}
           label="GST exempt below threshold (coaching)" />
         <Divider />
         <Typography variant="subtitle2">Government codes</Typography>
-        {isK12 && (
+        {!archetype && (
+          <Typography variant="caption" color="text.secondary">
+            Showing school codes by default — pick the institution type in Step 1 to see the right set.
+          </Typography>
+        )}
+        {(isK12 || !archetype) && (
           <Stack spacing={1.5}>
             {(['udise_plus', 'board_name', 'board_affiliation_no', 'school_code', 'state_recognition_no'] as const).map((key) => (
-              <TextField key={key} label={key} value={codes[key] ?? ''}
+              <TextField key={key} label={GOVT_CODE_LABELS[key]} value={codes[key] ?? ''}
                 onChange={(e) => nested('legal', 'govt_codes', { ...codes, [key]: e.target.value })} />
             ))}
           </Stack>
@@ -138,13 +185,12 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
           onChange={(e) => nested('compliance', 'dpa_accepted', e.target.checked)} />} label="DPA accepted" />
         <TextField label="DPA signatory" value={gates.compliance.dpa_signatory}
           onChange={(e) => nested('compliance', 'dpa_signatory', e.target.value)} />
-        <TextField label="DPA accepted at (ISO)" value={gates.compliance.dpa_accepted_at}
-          placeholder="2026-12-07T00:00:00Z"
-          onChange={(e) => nested('compliance', 'dpa_accepted_at', e.target.value)} />
+        <IsoDateTimeField label="DPA accepted at" value={gates.compliance.dpa_accepted_at}
+          onChange={(v) => nested('compliance', 'dpa_accepted_at', v)} />
         <Divider />
         <Typography variant="subtitle2">Grievance Officer</Typography>
         {(['name', 'email', 'phone', 'address'] as const).map((key) => (
-          <TextField key={key} label={key} value={gates.compliance.grievance_officer[key]}
+          <TextField key={key} label={key[0].toUpperCase() + key.slice(1)} value={gates.compliance.grievance_officer[key]}
             onChange={(e) => nested('compliance', 'grievance_officer',
               { ...gates.compliance.grievance_officer, [key]: e.target.value })} />
         ))}
@@ -154,7 +200,7 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
         <Divider />
         <Typography variant="subtitle2">Consent notices</Typography>
         {['en', primary].filter((v, i, a) => a.indexOf(v) === i).map((lang) => (
-          <TextField key={lang} label={`${lang} notice body`}
+          <TextField key={lang} label={`${LANG_LABELS[lang] ?? lang} consent notice`}
             value={gates.compliance.notices_by_lang[lang]?.body_text ?? ''}
             onChange={(e) => nested('compliance', 'notices_by_lang', {
               ...gates.compliance.notices_by_lang,
@@ -164,10 +210,11 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
         <Divider />
         <Typography variant="subtitle2">Retention</Typography>
         {(['processing_logs', 'financial_tax', 'contracts', 'academic_tc'] as const).map((key) => (
-          <TextField key={key} label={key} value={String(gates.compliance.retention[key])}
+          <TextField key={key} label={RETENTION_LABELS[key]} value={String(gates.compliance.retention[key])}
+            helperText={key === 'academic_tc' ? 'Usually "permanent" for transfer certificates.' : undefined}
             onChange={(e) => nested('compliance', 'retention', {
               ...gates.compliance.retention,
-              [key]: key === 'academic_tc' ? 'permanent' : Number(e.target.value),
+              [key]: key === 'academic_tc' ? e.target.value : Number(e.target.value),
             })} />
         ))}
       </Stack>
@@ -175,7 +222,7 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
   )
 
   if (step === 5) return (
-    <GatePanel title="4 · Fee Firms & Register Continuity" note="Starting numbers come from the last paper entry, never 000001.">
+    <GatePanel title="4 · Fee Firms & Register Continuity" note="For each register series, enter the last number used on paper so numbering continues without collisions.">
       <Stack spacing={1.5}>
         {gates.financial.firms.map((firm: any, idx: number) => (
           <Box key={idx} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
@@ -220,7 +267,7 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
         <TextField label="Late fee rule" value={gates.financial.policies.late_fee_rule}
           onChange={(e) => nested('financial', 'policies',
             { ...gates.financial.policies, late_fee_rule: e.target.value })} />
-        <TextField label="Concession ceiling" type="number" value={gates.financial.policies.concession_ceiling}
+        <TextField label="Concession ceiling (INR)" type="number" value={gates.financial.policies.concession_ceiling}
           onChange={(e) => nested('financial', 'policies',
             { ...gates.financial.policies, concession_ceiling: Number(e.target.value) })} />
         <TextField label="Refund policy" value={gates.financial.policies.refund_policy}
@@ -235,8 +282,8 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
       <Stack spacing={1.5}>
         <TextField select label="Domain mode" value={gates.comms.domain.mode}
           onChange={(e) => nested('comms', 'domain', { ...gates.comms.domain, mode: e.target.value })}>
-          <MenuItem value="platform_subdomain">platform_subdomain</MenuItem>
-          <MenuItem value="custom_domain">custom_domain</MenuItem>
+          <MenuItem value="platform_subdomain">Provided web address (subdomain)</MenuItem>
+          <MenuItem value="custom_domain">Own domain</MenuItem>
         </TextField>
         {gates.comms.domain.mode === 'custom_domain' && (
           <>
@@ -255,8 +302,8 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
         <Divider />
         <TextField select label="Email mode" value={gates.comms.email_mode}
           onChange={(e) => nested('comms', 'email_mode', e.target.value)}>
-          <MenuItem value="platform_default">platform_default</MenuItem>
-          <MenuItem value="custom_smtp">custom_smtp</MenuItem>
+          <MenuItem value="platform_default">Platform email service</MenuItem>
+          <MenuItem value="custom_smtp">Own SMTP server</MenuItem>
         </TextField>
         {gates.comms.email_mode === 'custom_smtp' && (
           <>
@@ -322,9 +369,8 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
           label="Single owner attested (small institution)" />
         <TextField label="Attested by" value={gates.governance.attested_by}
           onChange={(e) => nested('governance', 'attested_by', e.target.value)} />
-        <TextField label="Attested at (ISO)" value={gates.governance.attested_at}
-          placeholder="2026-12-07T00:00:00Z"
-          onChange={(e) => nested('governance', 'attested_at', e.target.value)} />
+        <IsoDateTimeField label="Attested at" value={gates.governance.attested_at}
+          onChange={(v) => nested('governance', 'attested_at', v)} />
       </Stack>
     </GatePanel>
   )

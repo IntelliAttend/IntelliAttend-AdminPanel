@@ -213,6 +213,19 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
     }
 
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      // Explicit sign-out wins over session restore: if the user just ended
+      // the session, a surviving Firebase user must be signed out again
+      // instead of being bounced back into the app.
+      if (sessionStorage.getItem('ia_explicit_logout') === '1') {
+        if (user) {
+          try { await auth.signOut() } catch { /* store already cleared */ }
+        }
+        logout()
+        setLoading(false)
+        setAuthReady(true)
+        if (locationRef.current !== '/login') navigate('/login')
+        return
+      }
       if (user) {
         try {
           const tokenResult = await getIdTokenResult(user)
@@ -293,7 +306,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
+            if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
+            else if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
             else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
@@ -401,8 +415,9 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
+  if (role === 'super_admin') return <Navigate to="/dashboard/infrastructure/platform" replace />
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
-  if (axis === 'infra') return <Navigate to={role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure'} replace />
+  if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
   if (axis === 'hod') return <Navigate to="/dashboard/hod" replace />

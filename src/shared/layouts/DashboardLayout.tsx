@@ -519,6 +519,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <ListItemButton
                 component={Link}
                 to={item.path}
+                aria-label={item.text}
                 onClick={() => setMobileOpen(false)}
                 sx={{
                   borderRadius: 2,
