@@ -123,7 +123,7 @@ export default function ReportCatalog() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Card>
           <TableContainer>
             <Table size="small">
@@ -197,7 +197,7 @@ export default function ReportCatalog() {
       </Reveal>
 
       {selected && (
-        <Reveal delay={140}>
+        <Reveal delay={0.14}>
           <Card sx={{ p: 2, mt: 3 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography variant="subtitle1" fontWeight={700}>

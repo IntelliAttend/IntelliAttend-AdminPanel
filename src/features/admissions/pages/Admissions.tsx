@@ -206,7 +206,7 @@ export default function Admissions() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={60}>
+      <Reveal delay={0.06}>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
           <TextField
             size="small"
@@ -236,7 +236,7 @@ export default function Admissions() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
           {Object.entries(STATE_LABELS).map(([value, label]) => (
             <Chip
@@ -251,7 +251,7 @@ export default function Admissions() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={140}>
+      <Reveal delay={0.14}>
         <Card sx={{ p: 2, mb: 2 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>Bulk allotment (enrolled students)</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
@@ -281,7 +281,7 @@ export default function Admissions() {
         </Card>
       </Reveal>
 
-      <Reveal delay={140}>
+      <Reveal delay={0.14}>
         <Card>
           <TableContainer>
             <Table size="small">
