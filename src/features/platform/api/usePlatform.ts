@@ -121,6 +121,15 @@ export const useTenantLifecycle = (id: string | null) =>
     enabled: !!id,
   })
 
+export const useSeedStarterKit = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (institutionId) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/starter-kit`, {})).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform'] }),
+  })
+}
+
 export const useLifecycleMachine = () =>
   useQuery<any>({
     queryKey: ['platform', 'lifecycle-machine'],

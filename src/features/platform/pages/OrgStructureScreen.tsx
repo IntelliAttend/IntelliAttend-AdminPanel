@@ -181,10 +181,17 @@ export default function OrgStructureScreen({
         title="No organization structure yet"
         message="Apply a preset to create the institution tree, starter role bundles and its root administrator."
         action={
-          <Button variant="contained" size="small" onClick={() => applyPreset.mutate(
-            { preset, root_admin_user_id: userRows[0]?.id ?? '' },
-            { onSuccess: () => notify('Preset applied.'), onError: fail },
-          )}>Apply preset</Button>
+          <Stack spacing={1} alignItems="flex-start">
+            <Button variant="contained" size="small" disabled={!userRows.length} onClick={() => applyPreset.mutate(
+              { preset, root_admin_user_id: userRows[0]?.id ?? '' },
+              { onSuccess: () => notify('Preset applied.'), onError: fail },
+            )}>Apply preset</Button>
+            {!userRows.length && (
+              <Typography variant="caption" color="text.secondary">
+                Issue credentials (handover) first — a preset needs a root administrator account.
+              </Typography>
+            )}
+          </Stack>
         }
       />
     )
@@ -205,14 +212,16 @@ export default function OrgStructureScreen({
           ))}
         </TextField>
         <Button
-          variant="outlined" size="small"
+          variant="outlined" size="small" disabled={!userRows.length}
           onClick={() => applyPreset.mutate(
             { preset, root_admin_user_id: userRows[0]?.id ?? '' },
             { onSuccess: () => notify('Preset applied — existing nodes were preserved.'), onError: fail },
           )}
         >Apply preset</Button>
         <Typography variant="caption" color="text.secondary">
-          Presets seed defaults; they never overwrite your edits.
+          {!userRows.length
+            ? 'Issue credentials (handover) first — a preset needs a root administrator account.'
+            : 'Presets seed defaults; they never overwrite your edits.'}
         </Typography>
       </ToolbarRow>
 
