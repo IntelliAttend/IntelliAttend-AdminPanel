@@ -327,6 +327,31 @@ export const usePlatformPlans = () =>
 export const usePlatformFleet = () =>
   useQuery<any>({ queryKey: ['platform', 'fleet'], queryFn: async () => (await apiClient.get(`${BASE}/fleet`)).data })
 
+export const useTenantRooms = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'tenant-rooms', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/rooms`)).data,
+    enabled: !!id,
+  })
+
+export const useAssignBoardRoom = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; roomId: string | null }>({
+    mutationFn: async ({ profileId, roomId }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/room`, { room_id: roomId })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet'] }),
+  })
+}
+
+export const useSetBoardStatus = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; status: string }>({
+    mutationFn: async ({ profileId, status }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/status`, { status })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet'] }),
+  })
+}
+
 export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
   useQuery<any>({
     queryKey: ['platform', 'audit-rows', institutionId, limit],
