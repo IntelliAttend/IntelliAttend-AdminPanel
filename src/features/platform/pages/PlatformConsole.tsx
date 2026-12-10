@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
-  MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
+  Menu, MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -21,6 +21,7 @@ import {
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
+  useTenantRooms, useAssignBoardRoom, useSetBoardStatus,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import apiClient from '@config/apiClient'
@@ -82,6 +83,16 @@ function PanelState({ loading, error, empty, onRetry, children, emptyTitle, empt
   return <>{children}</>
 }
 
+function heartbeatAge(iso: string | null | undefined): string {
+  if (!iso) return 'Never'
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 48) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
 function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -135,6 +146,14 @@ export default function PlatformConsole() {
   const [capabilitySearch, setCapabilitySearch] = useState('')
   const [fleetSearch, setFleetSearch] = useState('')
   const [fleetPage, setFleetPage] = useState(0)
+  const [fleetMenuAnchor, setFleetMenuAnchor] = useState<null | HTMLElement>(null)
+  const [fleetBoard, setFleetBoard] = useState<any>(null)
+  const [assignBoard, setAssignBoard] = useState<any>(null)
+  const [assignRoomId, setAssignRoomId] = useState('')
+  const [boardStatusTarget, setBoardStatusTarget] = useState<{ board: any; status: string } | null>(null)
+  const assignBoardRoom = useAssignBoardRoom()
+  const setBoardStatus = useSetBoardStatus()
+  const assignRooms = useTenantRooms(assignBoard?.institution_id ?? null)
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
@@ -918,14 +937,28 @@ export default function PlatformConsole() {
             <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => { setFleetSearch(e.target.value); setFleetPage(0) }} sx={{ my: 2, width: 320 }} />
             <PanelState loading={fleet.isLoading} error={fleet.error} empty={!filteredFleet.length} onRetry={() => fleet.refetch()}>
               <Table size={density === 'compact' ? 'small' : 'medium'}>
-                <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
+                <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Room</th><th>Version</th><th>Last heartbeat</th><th>State</th><th /></TableRow></TableHead>
                 <TableBody>
                   {fleetPageRows.map((b: any) => (
                     <TableRow key={b.id}>
-                      <TableCell>{b.name}<br /><Typography variant="caption">{b.board_id}</Typography></TableCell>
-                      <TableCell>{b.institution_id}</TableCell><TableCell>{b.app_version ?? '—'}</TableCell>
-                      <TableCell>{when(b.last_heartbeat_at)}</TableCell>
-                      <TableCell><Chip size="small" label={b.status ?? (b.online ? 'online' : 'offline')} color={b.online ? 'success' : 'default'} /></TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontFamily="monospace" fontWeight={600}>{b.serial ?? b.board_id}</Typography>
+                        {b.device_name && b.device_name !== (b.serial ?? b.board_id) && (
+                          <Typography variant="caption" color="text.secondary">{b.device_name}</Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>{b.institution_id}</TableCell>
+                      <TableCell>{b.room_label ?? '—'}</TableCell>
+                      <TableCell>{b.app_version ?? '—'}</TableCell>
+                      <TableCell title={b.last_heartbeat_at ? when(b.last_heartbeat_at) : undefined}>{heartbeatAge(b.last_heartbeat_at)}</TableCell>
+                      <TableCell><Chip size="small" label={b.online ? 'online' : (b.status ?? 'offline')} color={b.online ? 'success' : 'default'} /></TableCell>
+                      <TableCell>
+                        <IconButton size="small" aria-label={`Actions for board ${b.serial ?? b.board_id}`}
+                          aria-haspopup="menu"
+                          onClick={(e) => { setFleetBoard(b); setFleetMenuAnchor(e.currentTarget) }}>
+                          ⋯
+                        </IconButton>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -944,6 +977,76 @@ export default function PlatformConsole() {
             <Button variant="outlined" onClick={() => { setTab(1); setDetailTab(4) }}>Open support sessions</Button>
           </Stack>
           <Alert severity="info">Release rollout and global maintenance mode are planned — backend not yet built.</Alert>
+
+          <Menu anchorEl={fleetMenuAnchor} open={!!fleetMenuAnchor}
+            onClose={() => { setFleetMenuAnchor(null); setFleetBoard(null) }}>
+            <MenuItem onClick={() => {
+              setAssignBoard(fleetBoard); setAssignRoomId(fleetBoard?.room_id ?? '')
+              setFleetMenuAnchor(null)
+            }}>Assign room…</MenuItem>
+            <MenuItem onClick={() => {
+              setBoardStatusTarget({
+                board: fleetBoard,
+                status: fleetBoard?.status === 'deactivated' ? 'active' : 'deactivated',
+              })
+              setFleetMenuAnchor(null)
+            }}>{fleetBoard?.status === 'deactivated' ? 'Activate board' : 'Deactivate board'}</MenuItem>
+          </Menu>
+
+          <Dialog open={!!assignBoard} onClose={() => setAssignBoard(null)} fullWidth maxWidth="xs">
+            <DialogTitle>Assign room — {assignBoard?.serial ?? assignBoard?.board_id}</DialogTitle>
+            <DialogContent>
+              <TextField select fullWidth label="Room" value={assignRoomId} disabled={assignRooms.isLoading}
+                helperText={assignRooms.isLoading ? 'Loading rooms…'
+                  : list(assignRooms.data).length === 0 ? 'No active rooms in this tenant yet — create rooms in the tenant first.'
+                  : `Current: ${assignBoard?.room_label ?? 'Unassigned'}`}
+                onChange={(e) => setAssignRoomId(e.target.value)}>
+                <MenuItem value="">Unassign (no room)</MenuItem>
+                {list(assignRooms.data).map((r: any) => (
+                  <MenuItem key={r.id} value={r.id}>{r.label}</MenuItem>
+                ))}
+              </TextField>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setAssignBoard(null)}>Cancel</Button>
+              <Button variant="contained" disabled={assignBoardRoom.isPending || assignRooms.isLoading}
+                onClick={() => assignBoardRoom.mutate(
+                  { profileId: assignBoard.id, roomId: assignRoomId || null },
+                  {
+                    onSuccess: () => { ok('Board room updated.'); setAssignBoard(null) },
+                    onError: fail,
+                  },
+                )}>Assign</Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!boardStatusTarget} onClose={() => setBoardStatusTarget(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {boardStatusTarget?.status === 'active' ? 'Activate' : 'Deactivate'} board — {boardStatusTarget?.board?.serial ?? boardStatusTarget?.board?.board_id}?
+            </DialogTitle>
+            <DialogContent>
+              <Alert severity={boardStatusTarget?.status === 'active' ? 'info' : 'warning'}>
+                {boardStatusTarget?.status === 'active'
+                  ? 'The board becomes eligible for sessions and content pushes in its tenant again.'
+                  : 'The board stops receiving sessions and content pushes. Its profile and history are kept.'}
+              </Alert>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setBoardStatusTarget(null)}>Cancel</Button>
+              <Button variant="contained"
+                color={boardStatusTarget?.status === 'active' ? 'primary' : 'error'}
+                disabled={setBoardStatus.isPending}
+                onClick={() => boardStatusTarget && setBoardStatus.mutate(
+                  { profileId: boardStatusTarget.board.id, status: boardStatusTarget.status },
+                  {
+                    onSuccess: () => { ok(`Board ${boardStatusTarget.status === 'active' ? 'activated' : 'deactivated'}.`); setBoardStatusTarget(null) },
+                    onError: fail,
+                  },
+                )}>
+                Confirm {boardStatusTarget?.status === 'active' ? 'activate' : 'deactivate'}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Stack>
       )}
 

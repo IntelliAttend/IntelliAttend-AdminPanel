@@ -23,6 +23,11 @@ const ERROR_CODE_HINTS: Record<string, string> = {
   RAW_SECRET_REJECTED:
     'Secrets must be stored as vault references (for example env://PAYMENT_KEY), never pasted here.',
   GATES_NOT_CLEARED: 'The onboarding gates are not fully satisfied yet — see the highlighted items.',
+  BOARD_NOT_FOUND: 'This board no longer exists in the fleet registry.',
+  ROOM_NOT_FOUND: 'That room no longer exists.',
+  ROOM_TENANT_MISMATCH: 'That room belongs to a different tenant and cannot be assigned to this board.',
+  ROOM_NOT_ACTIVE: 'That room is not active.',
+  BOARD_STATUS_INVALID: 'Board status must be active or deactivated.',
 }
 
 function humaniseFieldMessage(msg: string): string {
