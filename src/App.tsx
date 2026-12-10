@@ -73,13 +73,9 @@ import Storage from '@features/resources/pages/Storage'
 import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
-import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
 import AccessModulesPage from '@features/platform/pages/AccessModulesPage'
 import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
 import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
-import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
-import CatalogPage from '@features/platform/pages/CatalogPage'
-import AuditPage from '@features/platform/pages/AuditPage'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -633,12 +629,8 @@ function App() {
                 <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="platform/storage"      element={<R2StorageScreen />} />
-                <Route path="platform/legacy"       element={<PlatformDashboard />} />
                 <Route path="platform/legacy/institutions" element={<InstitutionsPage />} />
                 <Route path="platform/legacy/institutions/:id" element={<InstitutionDetailPage />} />
-                <Route path="platform/legacy/onboard" element={<OnboardingWizard />} />
-                <Route path="platform/legacy/catalog" element={<CatalogPage />} />
-                <Route path="platform/legacy/audit" element={<AuditPage />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />

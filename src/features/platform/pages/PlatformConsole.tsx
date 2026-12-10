@@ -16,7 +16,7 @@ import {
   usePlatformDomains, usePlatformFunctions, usePlatformFleet,
   usePlatformInstitution, usePlatformInstitutions, usePlatformMatrix,
   usePlatformPersonas, usePlatformSupport, usePlatformSubscription,
-  usePlatformTemplates, usePlatformUsage, useCloseSupport, useCreateInstitution,
+  usePlatformTemplates, usePlatformUsage, useCloseSupport,
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile,
@@ -124,9 +124,6 @@ export default function PlatformConsole() {
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [confirm, setConfirm] = useState<{ action: string; reason: string } | null>(null)
-  const [onboardOpen, setOnboardOpen] = useState(false)
-  const [onboard, setOnboard] = useState({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' })
-  const [onboardError, setOnboardError] = useState('')
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query), 250)
@@ -166,7 +163,7 @@ export default function PlatformConsole() {
   const setDomain = useSetDomain(selected)
   const setPersonaPresence = useSetPersonaPresence(selected)
   const setCapabilityTemplate = useSetCapabilityTemplate(selected)
-  const createInstitution = useCreateInstitution()
+
   const openSupport = useOpenSupport()
   const closeSupport = useCloseSupport()
 
@@ -386,7 +383,7 @@ export default function PlatformConsole() {
                 </TableBody>
               </Table>
             </PanelState>
-            <Button variant="contained" size="small" sx={{ mt: 2 }} onClick={() => { setOnboard({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' }); setOnboardError(''); setOnboardOpen(true) }}>Add tenant</Button>
+            <Button variant="contained" size="small" sx={{ mt: 2 }} onClick={() => navigate('/dashboard/infrastructure/platform/setup')}>Add tenant (guided setup)</Button>
           </Box>
 
           <Box sx={{ flex: 2 }}>
@@ -898,40 +895,6 @@ export default function PlatformConsole() {
       )}
         </Box>
       </Box>
-
-      {/* ONBOARD DIALOG */}
-      <Dialog open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Onboard a tenant</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Field label="Institution name" value={onboard.name} onChange={(v) => setOnboard({
-              ...onboard, name: v,
-              slug: onboard.slug || v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32),
-            })} />
-            <Field label="URL slug" value={onboard.slug} onChange={(v) => setOnboard({ ...onboard, slug: v })} />
-            <Typography variant="caption">Hostname: {onboard.slug || 'slug'}.intelliattend.app</Typography>
-            <Field label="Timezone" value={onboard.timezone} onChange={(v) => setOnboard({ ...onboard, timezone: v })} />
-            <Field label="Plan" select value={onboard.plan} options={['campus_core', 'smart_campus', 'campus_enterprise']}
-              onChange={(v) => setOnboard({ ...onboard, plan: v })} />
-            {onboardError && <Alert severity="error">{onboardError}</Alert>}
-            <Alert severity="info">The tenant starts in Provisioning. Use its lifecycle actions to configure and activate it.</Alert>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOnboardOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={createInstitution.isPending} onClick={() => {
-            if (onboard.name.trim().length < 2) { setOnboardError('Name must be at least 2 characters.'); return }
-            if (!/^[a-z][a-z0-9-]{2,31}$/.test(onboard.slug)) { setOnboardError('Slug: lowercase letters, digits and hyphens, 3–32 chars, starting with a letter.'); return }
-            createInstitution.mutate(onboard, {
-              onSuccess: (res: any) => {
-                setOnboardOpen(false); ok('Tenant created — finish configuration through its lifecycle actions.')
-                if (res?.id) { setSelected(res.id); setDetailTab(0) }
-              },
-              onError: (e: any) => setOnboardError(e?.response?.data?.detail?.error_code ?? 'Could not create tenant'),
-            })
-          }}>Create tenant</Button>
-        </DialogActions>
-      </Dialog>
 
       {/* LIFECYCLE CONFIRM */}
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
