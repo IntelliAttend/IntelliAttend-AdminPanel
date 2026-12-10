@@ -11,7 +11,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { useEffect, useRef } from 'react'
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom'
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
@@ -74,8 +74,13 @@ import InfrastructureDashboard from '@features/infrastructure/pages/Infrastructu
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
 import AccessModulesPage from '@features/platform/pages/AccessModulesPage'
-import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
-import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
+// Legacy tenant manager retired: its capabilities (search, lifecycle
+// actions, per-tenant users) now live in Platform Console. Old URLs redirect
+// there with the tenant preselected so existing bookmarks keep working.
+const LegacyTenantRedirect = () => {
+  const { id } = useParams()
+  return <Navigate to={`/dashboard/infrastructure/platform?tenant=${id ?? ''}&tab=tenants`} replace />
+}
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -644,8 +649,8 @@ function App() {
                 <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="platform/storage"      element={<R2StorageScreen />} />
-                <Route path="platform/legacy/institutions" element={<InstitutionsPage />} />
-                <Route path="platform/legacy/institutions/:id" element={<InstitutionDetailPage />} />
+                <Route path="platform/legacy/institutions" element={<LegacyTenantRedirect />} />
+                <Route path="platform/legacy/institutions/:id" element={<LegacyTenantRedirect />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
