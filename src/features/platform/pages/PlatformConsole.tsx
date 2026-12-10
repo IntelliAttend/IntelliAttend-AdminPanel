@@ -22,6 +22,7 @@ import {
   useSetModule, useSetPersonaPresence,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
   useTenantRooms, useAssignBoardRoom, useSetBoardStatus, useSeedStarterKit,
+  useIssueBoardCommand, useBoardCommandHistory,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import apiClient from '@config/apiClient'
@@ -155,6 +156,12 @@ export default function PlatformConsole() {
   const assignBoardRoom = useAssignBoardRoom()
   const setBoardStatus = useSetBoardStatus()
   const assignRooms = useTenantRooms(assignBoard?.institution_id ?? null)
+  const issueBoardCommand = useIssueBoardCommand()
+  const [commandTarget, setCommandTarget] = useState<{ board: any; command: string } | null>(null)
+  const [commandDelay, setCommandDelay] = useState(60)
+  const [commandReason, setCommandReason] = useState('')
+  const [historyBoard, setHistoryBoard] = useState<any>(null)
+  const commandHistory = useBoardCommandHistory(historyBoard?.id ?? null)
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
@@ -1003,6 +1010,21 @@ export default function PlatformConsole() {
               })
               setFleetMenuAnchor(null)
             }}>{fleetBoard?.status === 'deactivated' ? 'Activate board' : 'Deactivate board'}</MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'restart' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Restart board…
+            </MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'shutdown' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Shut down board…
+            </MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'cancel_shutdown' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Cancel pending shutdown/restart
+            </MenuItem>
+            <MenuItem onClick={() => { setHistoryBoard(fleetBoard); setFleetMenuAnchor(null) }}>
+              Command history
+            </MenuItem>
           </Menu>
 
           <Dialog open={!!assignBoard} onClose={() => setAssignBoard(null)} fullWidth maxWidth="xs">
@@ -1057,6 +1079,79 @@ export default function PlatformConsole() {
                 )}>
                 Confirm {boardStatusTarget?.status === 'active' ? 'activate' : 'deactivate'}
               </Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!commandTarget} onClose={() => setCommandTarget(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {{ restart: 'Restart', shutdown: 'Shut down', cancel_shutdown: 'Cancel pending shutdown/restart' }[commandTarget?.command ?? ''] ?? 'Command'} board — {commandTarget?.board?.serial ?? commandTarget?.board?.board_id}?
+            </DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 0.5 }}>
+                <Alert severity="info">
+                  The command is recorded first, then delivered over the board&apos;s live connection.
+                  If the board is offline it stays queued and is delivered on reconnect.
+                </Alert>
+                <TextField select label="Countdown (seconds)" value={commandDelay}
+                  onChange={(e) => setCommandDelay(Number(e.target.value))}>
+                  {[30, 60, 120, 300].map((s) => <MenuItem key={s} value={s}>{s}s</MenuItem>)}
+                </TextField>
+                <TextField label="Reason (optional)" value={commandReason} multiline minRows={2}
+                  onChange={(e) => setCommandReason(e.target.value)} />
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setCommandTarget(null)}>Cancel</Button>
+              <Button variant="contained" color={commandTarget?.command === 'shutdown' ? 'error' : 'primary'}
+                disabled={issueBoardCommand.isPending}
+                onClick={() => commandTarget && issueBoardCommand.mutate(
+                  {
+                    profileId: commandTarget.board.id,
+                    command: commandTarget.command,
+                    delaySeconds: commandDelay,
+                    reason: commandReason,
+                  },
+                  {
+                    onSuccess: (out: any) => {
+                      ok(out.ws_delivered ? 'Command sent to the board.' : 'Board is offline — command queued for reconnect.')
+                      setCommandTarget(null)
+                    },
+                    onError: fail,
+                  },
+                )}>
+                Issue command
+              </Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!historyBoard} onClose={() => setHistoryBoard(null)} fullWidth maxWidth="sm">
+            <DialogTitle>Command history — {historyBoard?.serial ?? historyBoard?.board_id}</DialogTitle>
+            <DialogContent>
+              <PanelState loading={commandHistory.isLoading} error={commandHistory.error}
+                empty={!list(commandHistory.data?.items).length}
+                onRetry={() => commandHistory.refetch()}>
+                <Stack spacing={1}>
+                  {list(commandHistory.data?.items).map((c: any) => (
+                    <Box key={c.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.25 }}>
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                        <Typography variant="body2" fontWeight={600}>{human(c.command)}</Typography>
+                        <StatusChip status={c.status} />
+                        <Typography variant="caption" color="text.secondary">
+                          {when(c.created_at)} · countdown {c.delay_seconds}s{c.reason ? ` · ${c.reason}` : ''}
+                        </Typography>
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary">
+                        Issued by {c.issued_by || 'platform'}
+                        {c.delivered_at ? ` · delivered ${when(c.delivered_at)}` : ' · not yet delivered'}
+                        {c.ack_at ? ` · ${c.status} ${when(c.ack_at)}` : ''}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              </PanelState>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setHistoryBoard(null)}>Close</Button>
             </DialogActions>
           </Dialog>
         </Stack>

@@ -28,6 +28,9 @@ const ERROR_CODE_HINTS: Record<string, string> = {
   ROOM_TENANT_MISMATCH: 'That room belongs to a different tenant and cannot be assigned to this board.',
   ROOM_NOT_ACTIVE: 'That room is not active.',
   BOARD_STATUS_INVALID: 'Board status must be active or deactivated.',
+  BOARD_DEACTIVATED: 'This board is deactivated — activate it before issuing commands.',
+  BOARD_COMMAND_INVALID: 'Unsupported board command.',
+  BOARD_COMMAND_NOT_FOUND: 'That command no longer exists for this board.',
 }
 
 function humaniseFieldMessage(msg: string): string {

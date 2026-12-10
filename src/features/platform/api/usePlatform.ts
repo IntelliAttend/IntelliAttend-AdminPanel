@@ -361,6 +361,24 @@ export const useSetBoardStatus = () => {
   })
 }
 
+export const useIssueBoardCommand = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; command: string; delaySeconds: number; reason: string }>({
+    mutationFn: async ({ profileId, command, delaySeconds, reason }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/command`, {
+        command, delay_seconds: delaySeconds, reason,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet-commands'] }),
+  })
+}
+
+export const useBoardCommandHistory = (profileId: number | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'fleet-commands', profileId],
+    queryFn: async () => (await apiClient.get(`${BASE}/fleet/${profileId}/commands`)).data,
+    enabled: profileId !== null && profileId !== undefined,
+  })
+
 export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
   useQuery<any>({
     queryKey: ['platform', 'audit-rows', institutionId, limit],
