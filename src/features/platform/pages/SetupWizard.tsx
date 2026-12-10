@@ -131,9 +131,14 @@ export default function SetupWizard() {
     }
   }, [draft.data])
 
-  // Prefill from the live tenant so an update starts from what it actually has.
+  // Prefill from the live tenant so an update starts from what it actually
+  // has. This also covers the new-tenant flow: Save draft creates the
+  // institution (with its plan modules seeded), and the subscription that
+  // then loads seeds the wizard's module selection — without this the
+  // Subscription step shows 0 modules and publishing would disable the
+  // tenant's plan modules. A resumed draft's own choices always win.
   useEffect(() => {
-    if (!institutionId || draftId || prefilledFor === institutionId) return
+    if (!institutionId || prefilledFor === institutionId) return
     if (!subscription.data || !clients.data) return
     const enabledModules: string[] = (rows(subscription.data.modules) as any[])
       .filter((m) => m.enabled).map((m) => m.code)
@@ -143,16 +148,20 @@ export default function SetupWizard() {
     rows(clientFunctions.data).forEach((f: any) => {
       fnOverrides[`student_mobile/${f.code}`] = !!f.enabled
     })
+    const draftConfig = (draft.data?.config ?? {}) as Record<string, any>
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setConfig((prev) => ({
       ...prev,
-      modules: enabledModules.length ? enabledModules : prev.modules,
-      clients: Object.keys(enabledClients).length ? enabledClients : prev.clients,
-      functions: Object.keys(fnOverrides).length ? { ...prev.functions, ...fnOverrides } : prev.functions,
+      modules: !prev.modules?.length && !draftConfig.modules?.length && enabledModules.length
+        ? enabledModules : prev.modules,
+      clients: !Object.keys(prev.clients ?? {}).length && !Object.keys(draftConfig.clients ?? {}).length && Object.keys(enabledClients).length
+        ? enabledClients : prev.clients,
+      functions: !Object.keys(prev.functions ?? {}).length && !Object.keys(draftConfig.functions ?? {}).length && Object.keys(fnOverrides).length
+        ? { ...prev.functions, ...fnOverrides } : prev.functions,
     }))
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPrefilledFor(institutionId)
-  }, [institutionId, draftId, prefilledFor, subscription.data, clients.data, clientFunctions.data])
+  }, [institutionId, prefilledFor, subscription.data, clients.data, clientFunctions.data, draft.data])
 
   const setConfigValue = (key: string, value: unknown) =>
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -502,6 +511,11 @@ export default function SetupWizard() {
             <Box>
               <SectionTitle note="Modules set the ceiling; surfaces and functions decide what each panel shows.">Subscription & surfaces</SectionTitle>
               <Typography variant="caption" color="text.secondary">Modules</Typography>
+              {config.modules.length === 0 && (
+                <Typography variant="caption" color="warning.main" sx={{ display: 'block' }}>
+                  No modules selected — publishing would disable the tenant&apos;s plan modules. Select at least the essentials.
+                </Typography>
+              )}
               <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5} sx={{ mb: 2 }}>
                 {moduleRows.map((m: any) => {
                   const code = String(m.code ?? m.module_code ?? m.id)

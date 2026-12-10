@@ -15,6 +15,11 @@ describe('axis resolution', () => {
       .toBe('custom_axis')
   })
 
+  it('keeps super_admin on infra even with a legacy faculty claim', () => {
+    expect(resolveAxis('super_admin', { clearance_axis: 'faculty' })).toBe('infra')
+    expect(resolveAxis('super_admin', { clearance_axis: 'faculty' }, 'academic')).toBe('infra')
+  })
+
   it('falls back to the Firebase claim, then the role map', () => {
     expect(resolveAxis('admin', { clearance_axis: 'operational' })).toBe('operational')
     expect(resolveAxis('faculty', undefined)).toBe('faculty')
