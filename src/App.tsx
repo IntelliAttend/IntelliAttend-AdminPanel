@@ -210,7 +210,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
           logout()
           navigate('/login')
         }
@@ -229,7 +229,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
         logout()
         setLoading(false)
         setAuthReady(true)
-        if (locationRef.current !== '/login') navigate('/login')
+        if (locationRef.current !== '/login' && !locationRef.current.startsWith('/apply/')) navigate('/login')
         return
       }
       if (user) {
