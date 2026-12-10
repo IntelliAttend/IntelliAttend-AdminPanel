@@ -23,6 +23,7 @@ import {
   useTenantLifecycle, useTransition, useUpdatePlatformProfile,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
+import apiClient from '@config/apiClient'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
 import RolesScreen from './RolesScreen'
@@ -81,12 +82,8 @@ function PanelState({ loading, error, empty, onRetry, children, emptyTitle, empt
   return <>{children}</>
 }
 
-function downloadCsv(name: string, rows: any[]) {
-  if (!rows.length) return
-  const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
-  const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])).join(','))].join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
@@ -137,6 +134,7 @@ export default function PlatformConsole() {
   const [matrixTemplate, setMatrixTemplate] = useState('departmental')
   const [capabilitySearch, setCapabilitySearch] = useState('')
   const [fleetSearch, setFleetSearch] = useState('')
+  const [fleetPage, setFleetPage] = useState(0)
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
@@ -150,6 +148,19 @@ export default function PlatformConsole() {
   const fail = (e: unknown) => notify(apiErrorDetail(e, 'Request failed.'), 'error')
   const ok = (message: string) => notify(message)
 
+  // Full-trail CSV from the server export endpoint (not the 100-row screen
+  // fetch, which silently dropped evidence).
+  const downloadAuditExport = async (institutionId?: string) => {
+    try {
+      const resp = await apiClient.get('/api/v1/platform/audit/export', {
+        params: institutionId ? { institution_id: institutionId } : {},
+        responseType: 'blob',
+      })
+      saveBlob(resp.data as Blob, institutionId ? `tenant-audit-${institutionId}.csv` : 'platform-audit.csv')
+      ok('Audit export downloaded.')
+    } catch (e) { fail(e) }
+  }
+
   const dashboard = usePlatformDashboard()
   const institutions = usePlatformInstitutions(debouncedQuery, statusFilter)
   const detail = usePlatformInstitution(selected || null)
@@ -160,7 +171,6 @@ export default function PlatformConsole() {
   const fleet = usePlatformFleet()
   const support = usePlatformSupport()
   const auditRows = usePlatformAuditRows(selected)
-  const globalAuditRows = usePlatformAuditRows('', 100)
   const subscription = usePlatformSubscription(selected || null)
   const domains = usePlatformDomains(selected || null)
   const usage = usePlatformUsage(selected || null)
@@ -225,6 +235,12 @@ export default function PlatformConsole() {
 
   const filteredFleet = list(fleet.data).filter((b: any) =>
     !fleetSearch || `${b.name} ${b.board_id} ${b.institution_id}`.toLowerCase().includes(fleetSearch.toLowerCase()))
+  const FLEET_PAGE_SIZE = 25
+  const fleetPageCount = Math.max(1, Math.ceil(filteredFleet.length / FLEET_PAGE_SIZE))
+  const clampedFleetPage = Math.min(fleetPage, fleetPageCount - 1)
+  const fleetPageRows = filteredFleet.slice(
+    clampedFleetPage * FLEET_PAGE_SIZE, (clampedFleetPage + 1) * FLEET_PAGE_SIZE,
+  )
   const filteredAudit = list(auditRows.data).filter((a: any) =>
     !auditSearch || `${a.action} ${a.actor} ${detailText(a.detail)}`.toLowerCase().includes(auditSearch.toLowerCase()))
   const matrixEntries = Object.entries((matrix.data?.matrix ?? {}) as Record<string, any>)
@@ -647,7 +663,7 @@ export default function PlatformConsole() {
                       <Box mt={2}>
                         <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                           <TextField label="Find in audit" size="small" value={auditSearch} onChange={(e) => setAuditSearch(e.target.value)} fullWidth />
-                          <Button size="small" onClick={() => downloadCsv(`audit-${selected}.csv`, filteredAudit)}>Export CSV</Button>
+                          <Button size="small" onClick={() => void downloadAuditExport(selected)}>Export CSV</Button>
                         </Stack>
                         <PanelState loading={auditRows.isLoading} error={auditRows.error} empty={!filteredAudit.length} onRetry={() => auditRows.refetch()}>
                           <Table size={density === 'compact' ? 'small' : 'medium'}>
@@ -845,12 +861,12 @@ export default function PlatformConsole() {
               <Chip label={`${list(fleet.data).filter((b: any) => b.online).length} online of ${list(fleet.data).length}`}
                 color={list(fleet.data).some((b: any) => b.online) ? 'success' : 'default'} size="small" />
             </Stack>
-            <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => setFleetSearch(e.target.value)} sx={{ my: 2, width: 320 }} />
+            <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => { setFleetSearch(e.target.value); setFleetPage(0) }} sx={{ my: 2, width: 320 }} />
             <PanelState loading={fleet.isLoading} error={fleet.error} empty={!filteredFleet.length} onRetry={() => fleet.refetch()}>
               <Table size={density === 'compact' ? 'small' : 'medium'}>
                 <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
                 <TableBody>
-                  {filteredFleet.map((b: any) => (
+                  {fleetPageRows.map((b: any) => (
                     <TableRow key={b.id}>
                       <TableCell>{b.name}<br /><Typography variant="caption">{b.board_id}</Typography></TableCell>
                       <TableCell>{b.institution_id}</TableCell><TableCell>{b.app_version ?? '—'}</TableCell>
@@ -861,9 +877,16 @@ export default function PlatformConsole() {
                 </TableBody>
               </Table>
             </PanelState>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
+              <Typography variant="caption" color="text.secondary">
+                {filteredFleet.length} boards · page {clampedFleetPage + 1} of {fleetPageCount}
+              </Typography>
+              <Button size="small" disabled={clampedFleetPage <= 0} onClick={() => setFleetPage(clampedFleetPage - 1)}>Previous</Button>
+              <Button size="small" disabled={clampedFleetPage >= fleetPageCount - 1} onClick={() => setFleetPage(clampedFleetPage + 1)}>Next</Button>
+            </Stack>
           </CardContent></Card>
           <Stack direction="row" spacing={2}>
-            <Button variant="outlined" onClick={() => downloadCsv('platform-audit.csv', list(globalAuditRows.data))}>Export global audit</Button>
+            <Button variant="outlined" onClick={() => void downloadAuditExport()}>Export global audit</Button>
             <Button variant="outlined" onClick={() => { setTab(1); setDetailTab(4) }}>Open support sessions</Button>
           </Stack>
           <Alert severity="info">Release rollout and global maintenance mode are planned — backend not yet built.</Alert>
