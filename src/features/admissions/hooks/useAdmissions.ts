@@ -139,3 +139,132 @@ export const useEnrolAdmission = () => {
     },
   })
 }
+
+export interface SeatMatrixRow {
+  section_id: string
+  section_name: string
+  programme_id: string | null
+  programme_name: string | null
+  academic_year: string
+  capacity: number | null
+  enrolled: number
+  approved: number
+  available: number | null
+}
+
+export const useSeatMatrix = (academicYear?: string) =>
+  useQuery<SeatMatrixRow[]>({
+    queryKey: ['admin', 'seat-matrix', academicYear ?? ''],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/seat-matrix`, {
+        params: academicYear ? { academic_year: academicYear } : {},
+      })
+      return assertArray<SeatMatrixRow>((data as { items?: SeatMatrixRow[] })?.items, `${ENDPOINT}/seat-matrix`)
+    },
+  })
+
+export interface MeritRow {
+  rank: number
+  admission_id: string
+  application_no: string
+  student_name: string
+  previous_percentage: number | null
+  previous_school: string | null
+  programme_id: string | null
+  section_id: string | null
+  state: string
+  academic_year: string | null
+}
+
+export const useMeritList = (params?: { programme_id?: string; academic_year?: string; state?: string }) =>
+  useQuery<MeritRow[]>({
+    queryKey: ['admin', 'merit-list', params ?? {}],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/merit-list`, { params })
+      return assertArray<MeritRow>((data as { items?: MeritRow[] })?.items, `${ENDPOINT}/merit-list`)
+    },
+  })
+
+export interface ChecklistRequirement {
+  key: string
+  label: string
+  present: boolean
+  verified: boolean
+  document_id: string | null
+  verified_by: string | null
+}
+
+export interface AdmissionChecklist {
+  admission_id: string
+  required: ChecklistRequirement[]
+  complete: boolean
+}
+
+export const useAdmissionChecklist = (admissionId: string | undefined) =>
+  useQuery<AdmissionChecklist>({
+    queryKey: ['admin', 'admission-checklist', admissionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/checklist`)
+      return data as AdmissionChecklist
+    },
+    enabled: Boolean(admissionId),
+  })
+
+export const useVerifyDocument = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, documentId, verified }: {
+      admissionId: string
+      documentId: string
+      verified: boolean
+    }) => {
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/documents/${documentId}/verify`,
+        { verified },
+      )
+      return data
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-checklist', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+    },
+  })
+}
+
+/** Fetch the printable admission form HTML and open it for printing. */
+export async function printAdmissionForm(admissionId: string): Promise<void> {
+  const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/print`, { responseType: 'text' })
+  const w = window.open('', '_blank')
+  if (!w) throw new Error('Popup blocked — allow popups to print the admission form.')
+  w.document.write(String(data))
+  w.document.close()
+  w.focus()
+  w.print()
+}
+
+export interface PublicPortalInfo {
+  institution_id: string
+  institution_name: string
+  slug: string
+  programmes: Array<{ id: string; name: string }>
+  sections: Array<{ id: string; name: string; programme_id: string | null }>
+}
+
+export const usePublicPortalInfo = (slug: string | undefined) =>
+  useQuery<PublicPortalInfo>({
+    queryKey: ['public-portal', slug],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/public/${slug}`)
+      return data as PublicPortalInfo
+    },
+    enabled: Boolean(slug),
+    retry: false,
+  })
+
+export const usePublicApply = (slug: string) =>
+  useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/public/${slug}/apply`, payload)
+      return data as { admission_id: string; application_no: string; state: string; institution_name: string }
+    },
+  })

@@ -50,6 +50,8 @@ import {
   useAdmissionAction,
   useAdmissions,
   useEnrolAdmission,
+  useMeritList,
+  useSeatMatrix,
   type AdmissionAction,
   type AdmissionRow,
 } from '../hooks/useAdmissions'
@@ -107,6 +109,8 @@ export default function Admissions() {
   const [rollAssignments, setRollAssignments] = useState('')
 
   const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions()
+  const { data: seatMatrix = [] } = useSeatMatrix(academicYear || undefined)
+  const { data: meritList = [] } = useMeritList(academicYear ? { academic_year: academicYear } : undefined)
   const { data: feeStructures = [] } = useFeeStructures()
   const { data: sections = [] } = useSections()
   const allotSection = useAllotSection()
@@ -279,6 +283,54 @@ export default function Admissions() {
             </Button>
           </Stack>
         </Card>
+      </Reveal>
+
+      <Reveal delay={0.14}>
+        <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} sx={{ mb: 2 }} alignItems="flex-start">
+          <Card sx={{ p: 2, flex: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>Seat matrix</Typography>
+            {seatMatrix.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">No sections found for this year.</Typography>
+            ) : (
+              <Table size="small">
+                <TableHead><TableRow><th>Section</th><th>Programme</th><th>Capacity</th><th>Enrolled</th><th>Approved</th><th>Available</th></TableRow></TableHead>
+                <TableBody>
+                  {seatMatrix.map((r) => (
+                    <TableRow key={r.section_id}>
+                      <TableCell>{r.section_name}</TableCell>
+                      <TableCell>{r.programme_name ?? '—'}</TableCell>
+                      <TableCell>{r.capacity ?? 'Unlimited'}</TableCell>
+                      <TableCell>{r.enrolled}</TableCell>
+                      <TableCell>{r.approved}</TableCell>
+                      <TableCell>{r.available ?? '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+          <Card sx={{ p: 2, flex: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>Merit list (by previous percentage)</Typography>
+            {meritList.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">No scored applications yet.</Typography>
+            ) : (
+              <Table size="small">
+                <TableHead><TableRow><th>#</th><th>Student</th><th>Previous %</th><th>School</th><th>State</th></TableRow></TableHead>
+                <TableBody>
+                  {meritList.slice(0, 10).map((m) => (
+                    <TableRow key={m.admission_id}>
+                      <TableCell>{m.rank}</TableCell>
+                      <TableCell>{m.student_name}</TableCell>
+                      <TableCell>{m.previous_percentage ?? '—'}</TableCell>
+                      <TableCell>{m.previous_school ?? '—'}</TableCell>
+                      <TableCell>{STATE_LABELS[m.state] ?? m.state}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+        </Stack>
       </Reveal>
 
       <Reveal delay={0.14}>

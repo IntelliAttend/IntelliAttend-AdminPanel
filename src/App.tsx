@@ -23,6 +23,7 @@ import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
 import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
+import PublicApplyPage from '@features/admissions/pages/PublicApplyPage'
 import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
@@ -476,6 +477,7 @@ function App() {
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/apply/:slug" element={<PublicApplyPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />

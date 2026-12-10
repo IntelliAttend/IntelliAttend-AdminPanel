@@ -151,6 +151,8 @@ export interface StudentDocument {
   returned_by?: string | null
   signature_thumb_taken?: boolean
   attachment_url?: string | null
+  verified_at?: string | null
+  verified_by?: string | null
 }
 
 export interface StudentFamilyPhoto {
