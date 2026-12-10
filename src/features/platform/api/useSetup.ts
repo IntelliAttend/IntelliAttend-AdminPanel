@@ -90,3 +90,88 @@ export const useRevokeOperator = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['platform'] }),
   })
 }
+
+export interface GateIssueDto {
+  gate: string
+  code: string
+  field: string
+  message: string
+}
+
+export interface GateValidationDto {
+  valid: boolean
+  issues: GateIssueDto[]
+  has_pending_exceptions: boolean
+}
+
+export const useValidateGates = () =>
+  useMutation<GateValidationDto, unknown, {
+    gates: Record<string, unknown>
+    archetype: string
+    state: string
+    mode?: string
+    prior_locked_sha256?: string | null
+  }>({
+    mutationFn: async (body) => (await apiClient.post(`${BASE}/gates/validate`, body)).data,
+  })
+
+export const usePublishOnboarding = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, {
+    institution_id: string
+    gates: Record<string, unknown>
+    archetype: string
+    state: string
+    mode?: string
+    prior_locked_sha256?: string | null
+    reason: string
+  }>({
+    mutationFn: async (body) => (await apiClient.post(`${BASE}/onboarding/publish`, body)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['setup'] })
+      qc.invalidateQueries({ queryKey: ['platform'] })
+      qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
+export const useHandover = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, {
+    institution_id: string
+    operator_name: string
+    operator_email?: string | null
+    reason?: string
+  }>({
+    mutationFn: async (body) => (await apiClient.post(`${BASE}/handover`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform'] }),
+  })
+}
+
+export const useHandoverState = (institutionId: string | null) =>
+  useQuery<any>({
+    queryKey: ['setup', 'handover', institutionId],
+    queryFn: async () => (await apiClient.get(`${BASE}/handover/${institutionId}`)).data,
+    enabled: !!institutionId,
+    retry: false,
+  })
+
+export const useUploadOnboardingAsset = () =>
+  useMutation<{
+    storage_key: string
+    sha256: string
+    mime: string
+    size_bytes: number
+    doc_subtype: string | null
+  }, unknown, { institution_id: string; kind: string; doc_subtype?: string; file: File }>({
+    mutationFn: async ({ institution_id, kind, doc_subtype, file }) => {
+      const form = new FormData()
+      form.append('institution_id', institution_id)
+      form.append('kind', kind)
+      if (doc_subtype) form.append('doc_subtype', doc_subtype)
+      form.append('file', file)
+      return (await apiClient.post(`${BASE}/assets`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })).data
+    },
+  })

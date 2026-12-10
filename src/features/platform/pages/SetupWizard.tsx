@@ -20,9 +20,14 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
+  useTenantLifecycle, useTransition,
 } from '../api/usePlatform'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
+import GateSteps from '../components/GateSteps'
+import { DEFAULT_GATES } from '../components/gateDefaults'
 import {
-  useDraft, useDrafts, usePreviewSetup, useProvisionOperator, usePublishSetup,
+  useDraft, useDrafts, useHandover, usePreviewSetup, useProvisionOperator,
+  usePublishOnboarding, usePublishSetup, useValidateGates,
   useResetOperator, useRevokeOperator, useSaveDraft,
   type PersonaPreview,
 } from '../api/useSetup'
@@ -30,11 +35,15 @@ import {
 type Mode = 'new' | 'update' | 'subscription'
 
 const STEPS = [
-  'Mode', 'Identity', 'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
+  'Mode', 'Identity', 'Legal', 'Branding', 'DPDP', 'Financial', 'Comms', 'Governance',
+  'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
 ]
 
 const EMPTY_CONFIG = {
-  identity: {} as Record<string, unknown>,
+  // Defaults shown in the Mode step are display-only unless they are stored
+  // in the draft config. seed the ones the publish validator checks so a
+  // fresh wizard can actually be published without retyping them.
+  identity: { timezone: 'Asia/Kolkata', plan: 'campus_core', institution_type: 'k12' } as Record<string, unknown>,
   modules: [] as string[],
   clients: {} as Record<string, boolean>,
   functions: {} as Record<string, boolean>,
@@ -44,6 +53,7 @@ const EMPTY_CONFIG = {
   org_preset: '',
   root_admin_user_id: '',
   archetype: '',
+  gates: DEFAULT_GATES,
 }
 
 function SectionTitle({ children, note }: { children: React.ReactNode; note?: string }) {
@@ -71,6 +81,7 @@ export default function SetupWizard() {
   const [previewPersona, setPreviewPersona] = useState('student')
   const [preview, setPreview] = useState<PersonaPreview | null>(null)
   const [prefilledFor, setPrefilledFor] = useState('')
+  const [activation, setActivation] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null)
 
   const institutions = usePlatformInstitutions()
   const catalog = usePlatformCatalog()
@@ -83,9 +94,14 @@ export default function SetupWizard() {
   const subscription = usePlatformSubscription(institutionId || null)
   const draft = useDraft(draftId || null)
   const drafts = useDrafts(institutionId || undefined)
+  const lifecycle = useTenantLifecycle(institutionId || null)
+  const transition = useTransition(institutionId || 'pending')
 
   const saveDraft = useSaveDraft()
   const publish = usePublishSetup()
+  const validateGatesCall = useValidateGates()
+  const publishOnboardingCall = usePublishOnboarding()
+  const handoverCall = useHandover()
   const previewCall = usePreviewSetup()
   const provision = useProvisionOperator()
   const reset = useResetOperator()
@@ -182,10 +198,12 @@ export default function SetupWizard() {
   const validateIdentity = (): string | null => {
     const id = config.identity || {}
     if (!String(id.name || '').trim()) return 'Institution name is required.'
-    if (!String(id.slug || '').trim()) return 'Slug is required.'
+    if (!/^[a-z][a-z0-9-]{2,31}$/.test(String(id.slug || '').trim())) {
+      return 'Slug must be 3–32 lowercase letters, digits or hyphens, starting with a letter.'
+    }
     if (!String(id.timezone || '').trim()) return 'Timezone is required.'
     if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
     if (!String(id.address_line1 || '').trim()) return 'Address line 1 is required.'
     if (!String(id.city || '').trim()) return 'City is required.'
     if (!String(id.state || '').trim()) return 'State is required.'
@@ -207,6 +225,38 @@ export default function SetupWizard() {
       })
     } catch (e: any) {
       setNotice({ text: e?.response?.data?.detail?.message ?? 'Publish failed', tone: 'error' })
+    }
+  }
+
+  const runActivation = async () => {
+    setActivation(null)
+    try {
+      const report: any = (await lifecycle.refetch()).data
+      const blockers: string[] = report?.readiness?.blockers ?? []
+      if (blockers.length > 0) {
+        setActivation({
+          tone: 'warning',
+          text: `${report.readiness.summary ?? 'Readiness not met'}: ${blockers.join(', ')}`,
+        })
+        return
+      }
+      const state = String(report?.state ?? 'provisioning')
+      const actions = state === 'provisioning'
+        ? ['begin_configuration', 'begin_validation', 'activate']
+        : state === 'configuring'
+          ? ['begin_validation', 'activate']
+          : state === 'validating' ? ['activate'] : []
+      if (actions.length === 0) {
+        setActivation({ tone: 'success', text: `Tenant is ${state}.` })
+        return
+      }
+      for (const action of actions) {
+        await transition.mutateAsync({ action })
+      }
+      await lifecycle.refetch()
+      setActivation({ tone: 'success', text: 'Readiness passed — tenant is live.' })
+    } catch (e: unknown) {
+      setActivation({ tone: 'error', text: apiErrorDetail(e, 'Could not activate the tenant.') })
     }
   }
 
@@ -236,6 +286,66 @@ export default function SetupWizard() {
   const busy = saveDraft.isPending || publish.isPending || previewCall.isPending ||
     provision.isPending || createInstitution.isPending
 
+  const gates = config.gates ?? DEFAULT_GATES
+  const setGates = (next: any) => setConfigValue('gates', next)
+  const gateArchetype = String(config.archetype || '')
+  const gateState = String(config.identity?.state ?? 'Telangana')
+
+  const runGateValidate = async () => {
+    setNotice(null)
+    try {
+      const result = await validateGatesCall.mutateAsync({
+        gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null,
+      })
+      setNotice({
+        text: result.valid
+          ? `All five gates clear${result.has_pending_exceptions ? ' (with approved pending statutory exceptions)' : ''}.`
+          : `${result.issues.length} gate issue(s): ${result.issues.slice(0, 3).map((i: any) => i.message).join('; ')}`,
+        tone: result.valid ? 'success' : 'error',
+      })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Gate validation failed'), tone: 'error' })
+    }
+  }
+
+  const runOnboardingPublish = async () => {
+    setNotice(null)
+    try {
+      const result = await publishOnboardingCall.mutateAsync({
+        institution_id: institutionId, gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null, reason: 'Published from setup wizard',
+      })
+      setNotice({ text: `Onboarding snapshot v${result.version} locked (${result.payload_sha256.slice(0, 12)}…). Status: ${result.status}.`, tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Onboarding publish failed'), tone: 'error' })
+    }
+  }
+
+  const runHandover = async () => {
+    setNotice(null)
+    try {
+      const result = await handoverCall.mutateAsync({
+        institution_id: institutionId,
+        operator_name: gates.governance.academic_owner.name || 'Primary Admin',
+        operator_email: gates.governance.academic_owner.email || null,
+      })
+      if (result.already_handed_over) {
+        setNotice({ text: 'Already handed over — no new credentials issued.', tone: 'error' })
+        return
+      }
+      setCredential({
+        email: result.operator_email,
+        temporary_password: result.temporary_password,
+        institution_id: institutionId,
+        user_id: result.operator_user_id ?? '',
+      })
+      setNotice({ text: 'Credentials issued once. Store them now.', tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Handover failed'), tone: 'error' })
+    }
+  }
+
   return (
     <Box>
       <PageHeader
@@ -244,7 +354,7 @@ export default function SetupWizard() {
         subtitle="Stage a complete configuration, preview it as any persona, then publish it in one step."
         actions={
           <Stack direction="row" spacing={1}>
-            <Button variant="outlined" disabled={busy || !institutionId} onClick={persistDraft}>Save draft</Button>
+            <Button variant="outlined" disabled={busy || (mode !== 'new' && !institutionId)} onClick={persistDraft}>Save draft</Button>
             <Button variant="contained" disabled={busy} onClick={runPublish}>Publish</Button>
           </Stack>
         }
@@ -285,7 +395,9 @@ export default function SetupWizard() {
                   </TextField>
 
                   <TextField label="Slug" value={config.identity?.slug ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
+                    onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })}
+                    helperText="3–32 chars: lowercase letters, digits or hyphens; must start with a letter (e.g. trial-demo)."
+                    error={Boolean(config.identity?.slug) && !/^[a-z][a-z0-9-]{2,31}$/.test(String(config.identity?.slug))} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, timezone: e.target.value })} />
                   <TextField label="Contact email" value={config.identity?.contact_email ?? ''}
@@ -310,8 +422,6 @@ export default function SetupWizard() {
                   </TextField>
                   <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
-                  <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, capacity: e.target.value })} />
                   <TextField select label="Starting plan" value={config.identity?.plan ?? 'campus_core'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, plan: e.target.value })}>
                     {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => (
@@ -374,7 +484,21 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 2 && (
+          {step >= 2 && step <= 7 && (
+            <GateSteps step={step} gates={gates} setGates={setGates}
+              institutionId={institutionId} archetype={gateArchetype} stateName={gateState} />
+          )}
+          {step >= 2 && step <= 7 && (
+            <Stack direction="row" spacing={1}>
+              <Button variant="outlined" size="small" onClick={() => void runGateValidate()}
+                disabled={validateGatesCall.isPending}>Validate gates</Button>
+              <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
+                Gate results are advisory until publish locks the snapshot.
+              </Typography>
+            </Stack>
+          )}
+
+          {step === 8 && (
             <Box>
               <SectionTitle note="Modules set the ceiling; surfaces and functions decide what each panel shows.">Subscription & surfaces</SectionTitle>
               <Typography variant="caption" color="text.secondary">Modules</Typography>
@@ -446,7 +570,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 3 && (
+          {step === 9 && (
             <Box>
               <SectionTitle note="Structure and polity are seeded by presets; they never overwrite your edits.">Structure & time</SectionTitle>
               <Stack spacing={2} sx={{ maxWidth: 560 }}>
@@ -488,7 +612,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 4 && (
+          {step === 10 && (
             <Box>
               <SectionTitle note="One person can hold many responsibilities — like a principal who is also the examiner.">Operators & credentials</SectionTitle>
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ maxWidth: 860 }}>
@@ -518,7 +642,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 5 && (
+          {step === 11 && (
             <Box>
               <SectionTitle note="Server-generated from the draft using the same resolvers as /me/context.">Persona simulator</SectionTitle>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
@@ -557,7 +681,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 6 && (
+          {step === 12 && (
             <Box>
               <SectionTitle note="Publish writes to the authoritative tables in one transaction.">Review & publish</SectionTitle>
               <Stack spacing={1.5} sx={{ maxWidth: 640 }}>
@@ -573,13 +697,33 @@ export default function SetupWizard() {
                 <Button variant="contained" disabled={busy || !institutionId} onClick={runPublish}>
                   Publish configuration
                 </Button>
+                <Button variant="contained" color="secondary"
+                  disabled={busy || !institutionId || publishOnboardingCall.isPending}
+                  onClick={() => void runOnboardingPublish()}>
+                  Lock onboarding snapshot
+                </Button>
+                <Button variant="outlined"
+                  disabled={busy || !institutionId || handoverCall.isPending}
+                  onClick={() => void runHandover()}>
+                  Issue credentials (handover)
+                </Button>
+                <Divider sx={{ my: 1 }} />
+                <Typography variant="subtitle2">Readiness & go-live</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {lifecycle.data?.readiness?.summary ?? 'Load the tenant lifecycle to see readiness.'}
+                </Typography>
+                <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
+                  onClick={() => void runActivation()}>
+                  Run readiness & activate
+                </Button>
+                {activation && <Alert severity={activation.tone}>{activation.text}</Alert>}
               </Stack>
             </Box>
           )}
 
           <Divider />
           <Stack direction="row" justifyContent="space-between">
-            <Button disabled={step === 0} onClick={() => setStep((s) => s - 1)}>Back</Button>
+            <Button disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</Button>
             <Button disabled={step === STEPS.length - 1} onClick={() => setStep((s) => s + 1)}>Next</Button>
           </Stack>
         </Stack>

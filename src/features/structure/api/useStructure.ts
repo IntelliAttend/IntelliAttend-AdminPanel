@@ -28,7 +28,10 @@ export const useCreateCampus = () => {
       const { data } = await apiClient.post(CAMPUSES, body)
       return data as CampusItem
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+    },
   })
 }
 
@@ -70,6 +73,48 @@ export const useConfirmTerm = () => {
     mutationFn: async ({ id, starts_on, ends_on }: { id: string; starts_on: string; ends_on: string }) => {
       const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/confirm`, { starts_on, ends_on })
       return data as TermItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+export const useActivateTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/activate`)
+      return data as TermItem
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'terms'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'terms'] })
+    },
+  })
+}
+
+export interface ProgramItem {
+  id: string
+  code: string | null
+  name: string
+  department_id: string
+  duration_years: number
+}
+
+export const usePrograms = () =>
+  useQuery<ProgramItem[]>({
+    queryKey: ['admin', 'structure', 'programs'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ACADEMICS}/programs`)
+      return assertArray<ProgramItem>((data as { items?: ProgramItem[] })?.items, `${ACADEMICS}/programs`)
+    },
+  })
+
+export const useCreateProgram = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { id?: string; name: string; department_id: string; code?: string; duration_years?: number }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/programs`, body)
+      return data as ProgramItem
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
   })

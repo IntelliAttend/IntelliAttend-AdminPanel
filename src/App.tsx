@@ -22,6 +22,8 @@ import SetupWizard from '@features/platform/pages/SetupWizard'
 import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
+import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
+import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
@@ -468,6 +470,8 @@ function App() {
                 <Route path="access"                element={<Access />} />
                 <Route path="structure"             element={<Structure />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
+                <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
                 <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />
                 <Route path="workflow"              element={<WorkflowInbox />} />

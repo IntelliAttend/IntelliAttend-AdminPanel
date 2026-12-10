@@ -5,7 +5,7 @@ import path from 'path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const PROXY_TARGET = env.VITE_PROXY_TARGET || 'https://api.intelliattend.app'
+  const PROXY_TARGET = env.VITE_PROXY_TARGET || 'http://localhost:8001'
   const isLocal = PROXY_TARGET.startsWith('http://')
 
   return {

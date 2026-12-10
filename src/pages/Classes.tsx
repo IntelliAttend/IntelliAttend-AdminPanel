@@ -11,12 +11,25 @@ import {
 } from 'lucide-react'
 import {
   useSubjects, useTimetableSlots, useSections, useCreateSection, useDeleteSection,
-  useEnrollments,
+  useEnrollments, useCreateSubject, useDepartments as useDepartmentRecords,
+  type DepartmentRecord,
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { useTerminology } from '@hooks/useTerminology'
+import { useBatches, usePrograms, useTerms } from '@features/structure/api/useStructure'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+// FastAPI validation errors are arrays of {msg, loc}; rendering them directly
+// as a React child crashes the page. Keep the error surface textual.
+const errorText = (err: any, fallback: string): string => {
+  const detail = err?.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) return detail.map((d: any) => d?.msg ?? String(d)).join('; ')
+  if (detail && typeof detail === 'object') return detail.message ?? detail.error_code ?? fallback
+  return err?.message ?? fallback
+}
 
 const DEPT_COLORS: Record<string, { color: string; bg: string }> = {
   'CSE': { color: '#0d9488', bg: 'rgba(13, 148, 136, 0.12)' },
@@ -40,6 +53,10 @@ const Classes: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const navigate = useNavigate()
   const location = useLocation()
+  const t = useTerminology()
+  const { data: programs = [] } = usePrograms()
+  const { data: terms = [] } = useTerms()
+  const { data: batches = [] } = useBatches()
   const basePath = location.pathname.replace(/\/classes\/?$/, '')
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
@@ -52,12 +69,17 @@ const Classes: React.FC = () => {
   const { data: enrollments, isLoading: enrollmentsLoading } = useEnrollments()
   const createSection = useCreateSection()
   const deleteSection = useDeleteSection()
+  const createSubject = useCreateSubject()
+  const { data: departmentRecords = [] } = useDepartmentRecords()
 
   const [activeTab, setActiveTab] = useState(0)
   const [addSectionOpen, setAddSectionOpen] = useState(false)
   const [sectionName, setSectionName] = useState('')
   const [sectionYear, setSectionYear] = useState('2026-27')
-  const [sectionSemester, setSectionSemester] = useState('Fall')
+  const [sectionSemester, setSectionSemester] = useState('')
+  const [sectionProgram, setSectionProgram] = useState('')
+  const [sectionTerm, setSectionTerm] = useState('')
+  const [sectionBatch, setSectionBatch] = useState('')
   const [sectionError, setSectionError] = useState<string | null>(null)
 
   const [filterDept, setFilterDept] = useState<string>('All')
@@ -65,6 +87,14 @@ const Classes: React.FC = () => {
   const [filterDay, setFilterDay] = useState<string>('All')
   const [confirmDeleteSection, setConfirmDeleteSection] = useState<string | null>(null)
   const [subjectSearch, setSubjectSearch] = useState('')
+  const [addSubjectOpen, setAddSubjectOpen] = useState(false)
+  const [subjectCode, setSubjectCode] = useState('')
+  const [subjectName, setSubjectName] = useState('')
+  const [subjectCredits, setSubjectCredits] = useState('')
+  const [subjectDept, setSubjectDept] = useState('')
+  const [subjectShortName, setSubjectShortName] = useState('')
+  const [subjectRegulation, setSubjectRegulation] = useState('')
+  const [subjectError, setSubjectError] = useState<string | null>(null)
 
   const [sectionPage, setSectionPage] = useState(0)
   const [sectionRowsPerPage, setSectionRowsPerPage] = useState(20)
@@ -171,11 +201,38 @@ const Classes: React.FC = () => {
         name: sectionName.trim(),
         academic_year: sectionYear,
         semester: sectionSemester,
+        program_id: sectionProgram || undefined,
+        term_id: sectionTerm || undefined,
+        batch_id: sectionBatch ? Number(sectionBatch) : undefined,
       })
       setAddSectionOpen(false)
       setSectionName('')
     } catch (err: any) {
-      setSectionError(err?.response?.data?.detail || 'Failed to create section')
+      setSectionError(errorText(err, 'Failed to create section'))
+    }
+  }
+
+  const handleCreateSubject = async () => {
+    if (!subjectCode.trim() || !subjectName.trim()) return
+    setSubjectError(null)
+    try {
+      await createSubject.mutateAsync({
+        code: subjectCode.trim().toUpperCase(),
+        name: subjectName.trim(),
+        credits: subjectCredits ? Number(subjectCredits) : null,
+        department_id: subjectDept || undefined,
+        short_name: subjectShortName.trim() || undefined,
+        regulation_code: subjectRegulation.trim() || undefined,
+      })
+      setAddSubjectOpen(false)
+      setSubjectCode('')
+      setSubjectName('')
+      setSubjectCredits('')
+      setSubjectDept('')
+      setSubjectShortName('')
+      setSubjectRegulation('')
+    } catch (err: any) {
+      setSubjectError(errorText(err, 'Failed to create course'))
     }
   }
 
@@ -184,7 +241,7 @@ const Classes: React.FC = () => {
       await deleteSection.mutateAsync(id)
       setConfirmDeleteSection(null)
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to delete section')
+      alert(errorText(err, 'Failed to delete section'))
     }
   }
 
@@ -255,7 +312,7 @@ const Classes: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Academic Classes & Sections
+            {t.programs} &amp; {t.sections}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
             Manage departmental cohorts, course offerings, lecture timetables, and student enrollments.
@@ -334,7 +391,7 @@ const Classes: React.FC = () => {
           }}
         >
           <Tab label="Sections" icon={<Layers size={15} />} iconPosition="start" />
-          <Tab label="Subjects" icon={<BookOpen size={15} />} iconPosition="start" />
+          <Tab label={t.programs} icon={<BookOpen size={15} />} iconPosition="start" />
           <Tab label="Timetable" icon={<Clock size={15} />} iconPosition="start" />
           <Tab label="Enrollments" icon={<GraduationCap size={15} />} iconPosition="start" />
         </Tabs>
@@ -506,22 +563,19 @@ const Classes: React.FC = () => {
                   fullWidth required placeholder="e.g. CSE-A, ECE-1" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
                 <TextField label="Academic Year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)}
                   fullWidth placeholder="e.g. 2026-27" size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
-                    Semester
-                  </Typography>
-                  <Select
-                    value={sectionSemester}
-                    onChange={(e) => setSectionSemester(e.target.value)}
-                    fullWidth
-                    size="small"
-                    sx={{ borderRadius: 1.5, fontSize: '0.84rem' }}
-                  >
-                    <MenuItem value="Fall">Fall Semester</MenuItem>
-                    <MenuItem value="Spring">Spring Semester</MenuItem>
-                    <MenuItem value="Summer">Summer Term</MenuItem>
-                  </Select>
-                </Box>
+                <Select value={sectionProgram} onChange={(e) => setSectionProgram(e.target.value)} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No {t.program.toLowerCase()} assigned</MenuItem>
+                  {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </Select>
+                <Select value={sectionTerm} onChange={(e) => { setSectionTerm(e.target.value); const term = terms.find(x => x.id === e.target.value); if (term) setSectionSemester(term.semester); }} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No {t.term.toLowerCase()} assigned</MenuItem>
+                  {terms.map((term) => <MenuItem key={term.id} value={term.id}>{term.academic_year} {term.semester}</MenuItem>)}
+                </Select>
+                <Select value={sectionBatch} onChange={(e) => setSectionBatch(e.target.value)} fullWidth size="small" displayEmpty>
+                  <MenuItem value="">No intake batch</MenuItem>
+                  {batches.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
+                </Select>
+                <TextField label={t.term} value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} fullWidth size="small" helperText="Defaults from the selected term, editable" />
               </Stack>
             </DialogContent>
             <DialogActions sx={{ p: 2, px: 3 }}>
@@ -573,6 +627,15 @@ const Classes: React.FC = () => {
             <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
               {subjects?.length || 0} total
             </Typography>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Plus size={15} />}
+              onClick={() => setAddSubjectOpen(true)}
+              sx={{ flexShrink: 0, borderRadius: 2, fontSize: '0.78rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
+            >
+              Add Course
+            </Button>
           </Box>
 
           {/* Subject List */}
@@ -638,6 +701,51 @@ const Classes: React.FC = () => {
               </Box>
             )}
           </Card>
+
+          {/* Add Course Dialog */}
+          <Dialog
+            open={addSubjectOpen}
+            onClose={() => setAddSubjectOpen(false)}
+            maxWidth="sm"
+            fullWidth
+            PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
+          >
+            <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+              Add Course / Subject
+            </DialogTitle>
+            <DialogContent sx={{ px: 3 }}>
+              {subjectError && <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5, fontSize: '0.8rem' }}>{subjectError}</Alert>}
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <TextField label="Course code" value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}
+                  fullWidth required size="small" placeholder="e.g. CSE101" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField label="Course name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)}
+                  fullWidth required size="small" placeholder="e.g. Introduction to Programming" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField label="Credits" type="number" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)}
+                  fullWidth size="small" slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }} />
+                <TextField select label={`${t.department} / Wing`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}
+                  fullWidth size="small" helperText="Optional — links the course to a real tenant department">
+                  <MenuItem value="">None</MenuItem>
+                  {departmentRecords.map((d: DepartmentRecord) => (
+                    <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>
+                  ))}
+                </TextField>
+                <Stack direction="row" spacing={2}>
+                  <TextField label="Short name" value={subjectShortName} onChange={(e) => setSubjectShortName(e.target.value)}
+                    fullWidth size="small" placeholder="e.g. PPS" />
+                  <TextField label="Regulation code" value={subjectRegulation} onChange={(e) => setSubjectRegulation(e.target.value)}
+                    fullWidth size="small" placeholder="e.g. R22" />
+                </Stack>
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ p: 2, px: 3 }}>
+              <Button onClick={() => setAddSubjectOpen(false)} color="inherit" sx={{ fontWeight: 500, fontSize: '0.8rem' }}>Cancel</Button>
+              <Button onClick={handleCreateSubject} variant="contained"
+                disabled={!subjectCode.trim() || !subjectName.trim() || createSubject.isPending}
+                sx={{ fontWeight: 500, borderRadius: 2, px: 3, fontSize: '0.8rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
+                {createSubject.isPending ? 'Creating...' : 'Create Course'}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Box>
       )}
 

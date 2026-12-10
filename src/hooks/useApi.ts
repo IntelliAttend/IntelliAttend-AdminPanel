@@ -405,6 +405,59 @@ export const useSubjects = () =>
     staleTime: 300_000,
   });
 
+export interface CreateSubjectPayload {
+  code: string;
+  name: string;
+  department_id?: string | null;
+  credits?: number | null;
+  short_name?: string | null;
+  regulation_code?: string | null;
+}
+
+export const useCreateSubject = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CreateSubjectPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/subjects', payload);
+      return data as Record<string, unknown>;
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'subjects'] });
+      await qc.refetchQueries({ queryKey: ['admin', 'subjects'] });
+    },
+  });
+};
+
+export interface InstitutionSettingsSnapshot {
+  values: Record<string, unknown>;
+  locked_keys: string[];
+}
+
+export const useInstitutionSettings = () =>
+  useQuery<InstitutionSettingsSnapshot>({
+    queryKey: ['institution', 'settings'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/settings');
+      const body = data as { values?: Record<string, unknown>; locked_keys?: string[] };
+      return { values: body?.values ?? {}, locked_keys: body?.locked_keys ?? [] };
+    },
+    staleTime: 30_000,
+  });
+
+export const useUpdateInstitutionSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      const { data } = await apiClient.put('/api/v1/institution/settings', { values });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['institution', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'context'] });
+    },
+  });
+};
+
 export const useSettings = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],
@@ -1542,6 +1595,8 @@ export interface SectionRecord {
   id: string;
   name: string;
   program_id?: string;
+  term_id?: string;
+  batch_id?: number;
   academic_year: string;
   semester: string;
   student_count: number;
@@ -1617,7 +1672,7 @@ export const useSectionDetail = (sectionId: string | undefined) =>
 export const useCreateSection = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { name: string; program_id?: string; academic_year: string; semester: string }) => {
+    mutationFn: async (payload: { name: string; program_id?: string; term_id?: string; batch_id?: number; academic_year: string; semester: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/sections', payload);
       return data;
     },
@@ -1715,7 +1770,7 @@ export const useDepartments = () =>
 export const useCreateDepartment = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { id: string; name: string; code: string; institution_id?: string }) => {
+    mutationFn: async (payload: { id?: string; name: string; code: string; institution_id?: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/departments', payload);
       return data;
     },
@@ -1775,6 +1830,34 @@ export const useUpdateStudent = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useAllotSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ studentIds, sectionId }: { studentIds: string[]; sectionId: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-section', { student_ids: studentIds, section_id: sectionId });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'admissions'] });
+    },
+  });
+};
+
+export const useAllotRollNumbers = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (assignments: Array<{ student_id: string; roll_number: string }>) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-roll-numbers', { assignments });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'admissions'] });
     },
   });
 };
