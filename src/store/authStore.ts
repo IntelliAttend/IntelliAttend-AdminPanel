@@ -45,7 +45,10 @@ export type UserRole = AuthState['role']
 export const useAuthStore = create<AuthState>((set) => ({
   user: JSON.parse(localStorage.getItem('ia_admin_user') || 'null'),
   role: (localStorage.getItem('ia_admin_role') as AuthState['role']) || null,
-  token: localStorage.getItem('ia_admin_token') || null,
+  // Tokens are memory-only: the durable credential is the httpOnly
+  // ia_session cookie (set via POST /auth/session). The dev mock token is
+  // the sole exception so the dummy-Firebase bypass survives reloads.
+  token: null,
   // If there is a cached user in localStorage, start in loading=true so that
   // ProtectedRoute shows a spinner instead of immediately evaluating stale claims
   // before onIdTokenChanged has had a chance to confirm/refresh the session.
@@ -70,7 +73,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ role })
   },
   setToken: (token) => {
-    if (token) localStorage.setItem('ia_admin_token', token)
+    if (token === 'mock-token') localStorage.setItem('ia_admin_token', token)
     else localStorage.removeItem('ia_admin_token')
     set({ token })
   },
@@ -92,6 +95,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     // reset (signOut racing navigation), and AuthBootloader must not
     // silently resurrect a session the user just ended.
     sessionStorage.setItem('ia_explicit_logout', '1')
+    // Clear the httpOnly session cookie server-side too (best effort).
+    try {
+      const base = import.meta.env.VITE_API_BASE_URL ?? ''
+      void fetch(`${base}/api/v1/auth/session`, {
+        method: 'DELETE', credentials: 'include',
+        headers: { 'X-IA-Session': '1' },
+      }).catch(() => {})
+    } catch { /* logout must never throw */ }
     resetQueryCache()
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')

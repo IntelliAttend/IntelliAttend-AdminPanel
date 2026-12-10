@@ -182,6 +182,16 @@ const Login: React.FC = () => {
         // Permissions fetch failed — will be retried on next token refresh
       }
 
+      // Step 5c: Exchange the ID token for the httpOnly session cookie
+      // (best effort — in-memory Bearer remains the fallback credential).
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-IA-Session': '1' },
+          body: JSON.stringify({ id_token: idToken }),
+        })
+      } catch { /* cookie will be set by the bootloader on next token event */ }
+
       // Step 6: Redirect based on role
       if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
       else if (backendRole === 'faculty') navigate('/dashboard/faculty');

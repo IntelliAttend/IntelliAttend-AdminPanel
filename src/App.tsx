@@ -237,6 +237,13 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
+          // Exchange for the httpOnly session cookie (best effort — Bearer
+          // from memory remains as fallback while the cookie is set).
+          void fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json', 'X-IA-Session': '1' },
+            body: JSON.stringify({ id_token: tokenResult.token }),
+          }).catch(() => {})
 
           // Try to get role from Firebase claims first
           let role = (claims.role as string) || ''
