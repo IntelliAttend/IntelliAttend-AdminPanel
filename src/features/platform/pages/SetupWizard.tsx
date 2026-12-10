@@ -51,6 +51,7 @@ const ARCHETYPE_LABELS: Record<string, string> = {
 
 const BLOCKER_LABELS: Record<string, string> = {
   archetype: 'Choose the onboarding archetype (Structure step)',
+  time: 'Add academic terms (year calendar)',
   structure: 'Apply the organisation structure preset (tenant Overview → Organization)',
   people: 'Handover must issue at least one operator account (Publish step)',
   timetable: 'Save a timetable blueprint for the tenant',
@@ -84,7 +85,9 @@ const EMPTY_CONFIG = {
   template: 'departmental',
   org_preset: '',
   root_admin_user_id: '',
-  archetype: '',
+  // Matches the default institution_type (k12) so the archetype is never
+  // empty just because the operator left the default type untouched.
+  archetype: 'k12_school',
   gates: DEFAULT_GATES,
 }
 
@@ -112,7 +115,7 @@ export default function SetupWizard() {
   const [operatorScope, setOperatorScope] = useState('institution')
   const [previewPersona, setPreviewPersona] = useState('student')
   const [preview, setPreview] = useState<PersonaPreview | null>(null)
-  const [prefilledFor, setPrefilledFor] = useState('')
+
   const [activation, setActivation] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null)
   const [slugTouched, setSlugTouched] = useState(false)
   const [stepErrors, setStepErrors] = useState<{ step: number; errs: string[] }>({ step: -1, errs: [] })
@@ -161,12 +164,22 @@ export default function SetupWizard() {
     'principal', 'admin', 'hod', 'faculty', 'student', 'watchman',
   ]
 
-  // Load an existing draft when one is selected.
+  // Load an existing draft when one is selected. Sections the draft left
+  // empty keep whatever the live-tenant prefill already chose (modules,
+  // clients, functions) — replacing wholesale used to wipe the prefill
+  // whenever the draft fetch landed after the subscription fetch.
   useEffect(() => {
     if (draft.data) {
-      // Loading a resumed draft necessarily updates the wizard state.
+      const resumed = draft.data.config as Record<string, any>
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setConfig(draft.data.config)
+      setConfig((prev) => ({
+        ...prev,
+        ...resumed,
+        modules: resumed.modules?.length ? resumed.modules : prev.modules,
+        clients: Object.keys(resumed.clients ?? {}).length ? resumed.clients : prev.clients,
+        functions: Object.keys(resumed.functions ?? {}).length ? resumed.functions : prev.functions,
+        capabilities: Object.keys(resumed.capabilities ?? {}).length ? resumed.capabilities : prev.capabilities,
+      }))
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMode(draft.data.mode)
     }
@@ -179,7 +192,7 @@ export default function SetupWizard() {
   // Subscription step shows 0 modules and publishing would disable the
   // tenant's plan modules. A resumed draft's own choices always win.
   useEffect(() => {
-    if (!institutionId || prefilledFor === institutionId) return
+    if (!institutionId) return
     if (!subscription.data || !clients.data) return
     const enabledModules: string[] = (rows(subscription.data.modules) as any[])
       .filter((m) => m.enabled).map((m) => m.code)
@@ -200,9 +213,7 @@ export default function SetupWizard() {
       functions: !Object.keys(prev.functions ?? {}).length && !Object.keys(draftConfig.functions ?? {}).length && Object.keys(fnOverrides).length
         ? { ...prev.functions, ...fnOverrides } : prev.functions,
     }))
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPrefilledFor(institutionId)
-  }, [institutionId, prefilledFor, subscription.data, clients.data, clientFunctions.data, draft.data])
+  }, [institutionId, subscription.data, clients.data, clientFunctions.data, draft.data])
 
   const setConfigValue = (key: string, value: unknown) =>
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -296,8 +307,15 @@ export default function SetupWizard() {
         if (legal.gstin && !GSTIN_RE.test(String(legal.gstin).toUpperCase())) errs.push('GSTIN must be 15 characters like 36AAAPL1234C1Z5.')
         if (!String(legal.signatory?.name || '').trim()) errs.push('Signatory name is required.')
         if (!legal.signatory?.signature_asset?.sha256) errs.push('Upload the signatory signature image (save the draft first if uploads are disabled).')
-        if ((archetype === 'k12_school' || !archetype) && !String(legal.govt_codes?.board_name || '').trim()) {
-          errs.push('Affiliation board is required (Government codes).')
+        if (archetype === 'k12_school' || !archetype) {
+          const codeLabels: Array<[string, string]> = [
+            ['udise_plus', 'UDISE+ code'], ['board_name', 'Affiliation board'],
+            ['board_affiliation_no', 'Board affiliation number'], ['school_code', 'School code'],
+            ['state_recognition_no', 'State recognition number'],
+          ]
+          for (const [key, label] of codeLabels) {
+            if (!String(legal.govt_codes?.[key] || '').trim()) errs.push(`${label} is required (Government codes).`)
+          }
         }
         break
       }
@@ -520,7 +538,24 @@ export default function SetupWizard() {
       setLockedSnapshot(result.version)
       setNotice({ text: `Onboarding snapshot v${result.version} locked (${result.payload_sha256.slice(0, 12)}…). Status: ${result.status}. Next: issue credentials.`, tone: 'success' })
     } catch (e) {
-      setNotice({ text: apiErrorDetail(e, 'Onboarding publish failed.'), tone: 'error' })
+      const base = apiErrorDetail(e, 'Onboarding publish failed.')
+      // Name the exact gate issues instead of a generic refusal.
+      if (base.startsWith('The onboarding gates are not fully satisfied')) {
+        try {
+          const verdict = await validateGatesCall.mutateAsync({
+            gates, archetype: gateArchetype, state: gateState,
+            mode, prior_locked_sha256: null,
+          })
+          if (!verdict.valid) {
+            setNotice({
+              text: `Cannot lock yet — ${verdict.issues.map((i) => i.message).join('; ')}.`,
+              tone: 'error',
+            })
+            return
+          }
+        } catch { /* fall through to the mapped message */ }
+      }
+      setNotice({ text: base, tone: 'error' })
     }
   }
 
