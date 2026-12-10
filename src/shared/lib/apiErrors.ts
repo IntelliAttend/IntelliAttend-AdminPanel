@@ -55,6 +55,9 @@ export function apiErrorDetail(error: unknown, fallback: string): string {
     }
     return message
   }
+  if (data.error === 'service_unavailable') {
+    return 'The server is temporarily unavailable (a dependency failed) — please retry in a few seconds.'
+  }
   const detail = data.detail ?? data.message ?? data.error_code
   const code = typeof data.error_code === 'string'
     ? data.error_code
