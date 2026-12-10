@@ -4,8 +4,8 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip, Dialog,
+  DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, InputAdornment,
   Menu, MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
@@ -23,6 +23,8 @@ import {
   useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
   useTenantRooms, useAssignBoardRoom, useSetBoardStatus, useSeedStarterKit,
   useIssueBoardCommand, useBoardCommandHistory,
+  useFirmwareReleases, useStageFirmwareRelease, useActivateFirmwareRelease,
+  useSetFirmwareRollout, useRollbackFirmware,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import apiClient from '@config/apiClient'
@@ -162,6 +164,25 @@ export default function PlatformConsole() {
   const [commandReason, setCommandReason] = useState('')
   const [historyBoard, setHistoryBoard] = useState<any>(null)
   const commandHistory = useBoardCommandHistory(historyBoard?.id ?? null)
+  const firmware = useFirmwareReleases()
+  const stageFirmware = useStageFirmwareRelease()
+  const activateFirmware = useActivateFirmwareRelease()
+  const setFirmwareRollout = useSetFirmwareRollout()
+  const rollbackFirmware = useRollbackFirmware()
+  const [fwUploadOpen, setFwUploadOpen] = useState(false)
+  const [fwVersion, setFwVersion] = useState('')
+  const [fwFlutterVersion, setFwFlutterVersion] = useState('')
+  const [fwNotes, setFwNotes] = useState('')
+  const [fwForce, setFwForce] = useState(true)
+  const [fwRollout, setFwRollout] = useState(10)
+  const [fwFile, setFwFile] = useState<File | null>(null)
+  const [fwRamp, setFwRamp] = useState(10)
+  const [fwConfirm, setFwConfirm] = useState<{ release: any; action: 'activate' | 'rollback' } | null>(null)
+  const fwReleases: any[] = list(firmware.data?.items)
+  const fwActive = fwReleases.find((r: any) => r.status === 'active')
+  useEffect(() => {
+    if (fwActive) setFwRamp(fwActive.rollout_percentage)
+  }, [fwActive?.id, fwActive?.rollout_percentage]) // eslint-disable-line react-hooks/exhaustive-deps
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
@@ -991,6 +1012,134 @@ export default function PlatformConsole() {
               <Button size="small" disabled={clampedFleetPage >= fleetPageCount - 1} onClick={() => setFleetPage(clampedFleetPage + 1)}>Next</Button>
             </Stack>
           </CardContent></Card>
+
+          <Card><CardContent>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+              <Typography variant="h6">Firmware rollout</Typography>
+              <Button variant="contained" size="small" onClick={() => setFwUploadOpen(true)}>Upload release</Button>
+            </Stack>
+            <PanelState loading={firmware.isLoading} error={firmware.error} onRetry={() => firmware.refetch()}>
+              {fwActive ? (
+                <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
+                  <Chip size="small" color="success" label={`Active: v${fwActive.version} · ${fwActive.rollout_percentage}% rollout`} />
+                  <TextField select size="small" label="Rollout %" value={fwRamp}
+                    onChange={(e) => setFwRamp(Number(e.target.value))} sx={{ width: 140 }}>
+                    {[0, 10, 25, 50, 75, 100].map((p) => <MenuItem key={p} value={p}>{p}%</MenuItem>)}
+                  </TextField>
+                  <Button size="small" variant="outlined" disabled={setFirmwareRollout.isPending || fwRamp === fwActive.rollout_percentage}
+                    onClick={() => setFirmwareRollout.mutate(
+                      { releaseId: fwActive.id, rolloutPercentage: fwRamp },
+                      { onSuccess: () => ok(`Rollout set to ${fwRamp}%.`), onError: fail },
+                    )}>Apply rollout</Button>
+                  <Typography variant="caption" color="text.secondary">
+                    Ramp gradually — boards pull the manifest on their update check, cohorted by %.
+                  </Typography>
+                </Stack>
+              ) : (
+                <Alert severity="info" sx={{ mb: 2 }}>No active firmware release. Stage one, then activate it at a small percentage first.</Alert>
+              )}
+              {fwReleases.length === 0 ? (
+                <EmptyState title="No releases staged" message="Upload an installer to stage the first firmware release." icon="⬆" />
+              ) : (
+                <Table size="small">
+                  <TableHead><TableRow><th>Version</th><th>Status</th><th>Rollout</th><th>Notes</th><th>Staged</th><th /></TableRow></TableHead>
+                  <TableBody>
+                    {fwReleases.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{r.version}{r.flutter_version ? <Typography variant="caption" color="text.secondary"> ({r.flutter_version})</Typography> : null}</TableCell>
+                        <TableCell><StatusChip status={r.status} /></TableCell>
+                        <TableCell>{r.rollout_percentage}%</TableCell>
+                        <TableCell>{r.release_notes || '—'}</TableCell>
+                        <TableCell>{when(r.created_at)}</TableCell>
+                        <TableCell>
+                          <Stack direction="row" spacing={0.5}>
+                            {r.status !== 'active' && (
+                              <Button size="small" onClick={() => setFwConfirm({ release: r, action: 'activate' })}>Activate</Button>
+                            )}
+                            {r.status === 'active' && (
+                              <Button size="small" color="error" onClick={() => setFwConfirm({ release: r, action: 'rollback' })}>Roll back</Button>
+                            )}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </PanelState>
+          </CardContent></Card>
+
+          <Dialog open={fwUploadOpen} onClose={() => setFwUploadOpen(false)} fullWidth maxWidth="sm">
+            <DialogTitle>Stage firmware release</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 0.5 }}>
+                <Alert severity="info">
+                  Staging only stores the installer — boards see nothing until you activate the release at a chosen rollout %.
+                </Alert>
+                <TextField label="Version (e.g. 1.0.0.2)" value={fwVersion} onChange={(e) => setFwVersion(e.target.value)} />
+                <TextField label="Flutter version (optional, e.g. 1.0.0+2)" value={fwFlutterVersion} onChange={(e) => setFwFlutterVersion(e.target.value)} />
+                <TextField label="Release notes" value={fwNotes} multiline minRows={2} onChange={(e) => setFwNotes(e.target.value)} />
+                <TextField select label="Initial rollout %" value={fwRollout} onChange={(e) => setFwRollout(Number(e.target.value))}>
+                  {[0, 10, 25, 50, 75, 100].map((p) => <MenuItem key={p} value={p}>{p}%</MenuItem>)}
+                </TextField>
+                <FormControlLabel control={<Checkbox checked={fwForce} onChange={(e) => setFwForce(e.target.checked)} />} label="Force update" />
+                <Button variant="outlined" component="label">
+                  {fwFile ? fwFile.name : 'Choose installer (.exe)'}
+                  <input hidden type="file" accept=".exe" onChange={(e) => setFwFile(e.target.files?.[0] ?? null)} />
+                </Button>
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setFwUploadOpen(false)}>Cancel</Button>
+              <Button variant="contained" disabled={!fwVersion.trim() || !fwFile || stageFirmware.isPending}
+                onClick={() => {
+                  const form = new FormData()
+                  form.append('version', fwVersion.trim())
+                  form.append('flutter_version', fwFlutterVersion)
+                  form.append('release_notes', fwNotes)
+                  form.append('force', String(fwForce))
+                  form.append('rollout_percentage', String(fwRollout))
+                  form.append('file', fwFile as File)
+                  stageFirmware.mutate(form, {
+                    onSuccess: () => { ok('Release staged — activate it when ready.'); setFwUploadOpen(false); setFwFile(null) },
+                    onError: fail,
+                  })
+                }}>Stage release</Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!fwConfirm} onClose={() => setFwConfirm(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {fwConfirm?.action === 'rollback' ? 'Roll back firmware?' : `Activate v${fwConfirm?.release?.version}?`}
+            </DialogTitle>
+            <DialogContent>
+              <Alert severity={fwConfirm?.action === 'rollback' ? 'warning' : 'info'}>
+                {fwConfirm?.action === 'rollback'
+                  ? `Boards stop receiving v${fwConfirm?.release?.version} and return to the previous release (or the rollout halts at 0% if there is none).`
+                  : `Boards in the first ${fwConfirm?.release?.rollout_percentage}% of the rollout will offer v${fwConfirm?.release?.version} on their next update check. Ramp gradually after watching the fleet.`}
+              </Alert>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setFwConfirm(null)}>Cancel</Button>
+              {fwConfirm?.action === 'activate' ? (
+                <Button variant="contained" disabled={activateFirmware.isPending}
+                  onClick={() => activateFirmware.mutate(
+                    { releaseId: fwConfirm.release.id, rolloutPercentage: fwConfirm.release.rollout_percentage },
+                    { onSuccess: () => { ok('Firmware release activated.'); setFwConfirm(null) }, onError: fail },
+                  )}>Activate</Button>
+              ) : (
+                <Button variant="contained" color="error" disabled={rollbackFirmware.isPending}
+                  onClick={() => fwConfirm && rollbackFirmware.mutate(fwConfirm.release.id, {
+                    onSuccess: (out: any) => {
+                      ok(out.restored_version ? `Rolled back to v${out.restored_version}.` : 'Rollout halted at 0%.')
+                      setFwConfirm(null)
+                    },
+                    onError: fail,
+                  })}>Roll back</Button>
+              )}
+            </DialogActions>
+          </Dialog>
+
           <Stack direction="row" spacing={2}>
             <Button variant="outlined" onClick={() => void downloadAuditExport()}>Export global audit</Button>
             <Button variant="outlined" onClick={() => { setTab(1); setDetailTab(4) }}>Open support sessions</Button>
