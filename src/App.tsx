@@ -332,7 +332,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           console.error('Token resolution failed', error)
         }
       } else {
-        if (locationRef.current !== '/login') {
+        // Public routes (online application portal) stay reachable signed-out.
+        const isPublic = locationRef.current.startsWith('/apply/')
+        if (locationRef.current !== '/login' && !isPublic) {
           logout()
           navigate('/login')
         }
