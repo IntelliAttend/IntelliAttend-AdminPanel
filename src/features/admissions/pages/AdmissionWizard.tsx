@@ -489,7 +489,7 @@ export default function AdmissionWizard() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={40}>
+      <Reveal delay={0.04}>
         <Card sx={{ ...sectionCardSx, mb: 2 }}>
           <Stepper nonLinear activeStep={activeStep} alternativeLabel>
             {STEPS.map((step, index) => (
@@ -508,7 +508,7 @@ export default function AdmissionWizard() {
         </Card>
       </Reveal>
 
-      <Reveal delay={80}>
+      <Reveal delay={0.08}>
         <Card sx={sectionCardSx}>
           <Box sx={{ mb: 3 }}>
             <Typography variant="h6" fontWeight={700}>{STEPS[activeStep].label}</Typography>

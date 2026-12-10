@@ -200,7 +200,7 @@ export default function Fees() {
       </Card>
 
       {tab === 0 && (<>
-      <Reveal delay={40}>
+      <Reveal delay={0.04}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
           <TextField
             label="Academic year"
@@ -214,7 +214,7 @@ export default function Fees() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={60}>
+      <Reveal delay={0.06}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
           <Card sx={{ flex: '1 1 180px', p: 2 }}>
             <Stack direction="row" spacing={1} alignItems="center">
@@ -252,7 +252,7 @@ export default function Fees() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <TextField
           size="small"
           placeholder="Search by student id"
@@ -269,7 +269,7 @@ export default function Fees() {
         />
       </Reveal>
 
-      <Reveal delay={140}>
+      <Reveal delay={0.14}>
         <Card sx={{ mb: 3 }}>
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
             <Typography variant="body2" color="text.secondary">Total: {duesTotal} -� Showing {dues.length}</Typography>
@@ -381,7 +381,7 @@ export default function Fees() {
 
       {/* the ledger for the selected student */}
       {selected && (
-        <Reveal delay={180}>
+        <Reveal delay={0.18}>
           <Card sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
               Ledger -� {selected}

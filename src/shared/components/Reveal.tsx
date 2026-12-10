@@ -1,5 +1,8 @@
 import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, ElementType, ReactNode } from 'react'
+
+import { normalizeRevealDelay } from '@shared/lib/revealDelay'
 
 // Static motion wrappers for the HTML tags Reveal can render as. Created once
 // at module scope — never during render (react-hooks/static-components).
@@ -55,14 +58,26 @@ export function Reveal({
 }: RevealProps) {
   const MotionTag =
     (typeof as === 'string' && MOTION_TAGS[as]) || motion.div
+  const delaySec = normalizeRevealDelay(delay)
+
+  // Safety net: content must never stay invisible because the mount
+  // animation stalled (background tab throttling rAF, motion hiccup).
+  // After the entrance should have finished, force the final state.
+  const [forceVisible, setForceVisible] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setForceVisible(true), (delaySec + duration) * 1000 + 400)
+    return () => clearTimeout(t)
+  }, [delaySec, duration])
 
   return (
     <MotionTag
       className={className}
       style={style}
       initial={{ opacity: 0, y, filter: `blur(${blur}px)` }}
-      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-      transition={{ duration, delay, ease: 'easeOut' }}
+      animate={forceVisible
+        ? { opacity: 1, y: 0, filter: 'blur(0px)' }
+        : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+      transition={{ duration, delay: delaySec, ease: 'easeOut' }}
     >
       {children}
     </MotionTag>
