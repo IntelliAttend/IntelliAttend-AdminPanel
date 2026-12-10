@@ -321,6 +321,7 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
               </div>
               <PasswordInput
                 name="password"
+                aria-label="Password"
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"

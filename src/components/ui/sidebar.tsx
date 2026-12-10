@@ -96,6 +96,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                         <div key={index}>
                         <Link
                           to={route.path}
+                          aria-label={route.text}
+                          title={route.text}
                           className={cn(
                             "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
                             isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
@@ -129,6 +131,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                   return (
                     <Link
                       to={bottomNavPath}
+                      aria-label={isProfileAxis ? 'Profile' : 'Settings'}
+                      title={isProfileAxis ? 'Profile' : 'Settings'}
                       className={cn(
                         "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
                         isDark ? "hover:bg-white/5" : "hover:bg-gray-100",

@@ -9,7 +9,8 @@ import {
   MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useArchetype, useLifecycleMachine, useOpenSupport, usePlatformAuditRows,
   usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
@@ -105,9 +106,24 @@ function Field({ label, value, onChange, type = 'text', select, options }: {
 
 export default function PlatformConsole() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState(0)
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable')
-  const [selected, setSelected] = useState('')
+  // Tenant context lives in the URL (?tenant=) so reloads, section switches
+  // and shared links keep the same tenant instead of silently resetting.
+  const [selected, setSelected] = useState(() => searchParams.get('tenant') ?? '')
+  useEffect(() => {
+    const fromUrl = searchParams.get('tenant') ?? ''
+    if (fromUrl !== selected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelected(fromUrl)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+  const selectTenant = (id: string) => {
+    setSelected(id)
+    setSearchParams(id ? { tenant: id } : {}, { replace: true })
+  }
   const [detailTab, setDetailTab] = useState(0)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -123,7 +139,7 @@ export default function PlatformConsole() {
   const [fleetSearch, setFleetSearch] = useState('')
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
-  const [confirm, setConfirm] = useState<{ action: string; reason: string } | null>(null)
+  const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query), 250)
@@ -131,7 +147,7 @@ export default function PlatformConsole() {
   }, [query])
 
   const notify = (message: string, severity: 'success' | 'error' = 'success') => setToast({ message, severity })
-  const fail = (e: any) => notify(e?.response?.data?.detail?.error_code || e?.message || 'Request failed', 'error')
+  const fail = (e: unknown) => notify(apiErrorDetail(e, 'Request failed.'), 'error')
   const ok = (message: string) => notify(message)
 
   const dashboard = usePlatformDashboard()
@@ -189,7 +205,8 @@ export default function PlatformConsole() {
     updateProfile.mutate(payload, { onSuccess: () => { setForm({}); ok('Institution identity saved.') }, onError: fail })
   }
 
-  const doTransition = (action: string) => setConfirm({ action, reason: '' })
+  const doTransition = (action: string, requiresReason = false, label?: string) =>
+    setConfirm({ action, reason: '', requiresReason, label })
   const submitTransition = () => {
     if (!confirm) return
     transition.mutate(
@@ -373,7 +390,7 @@ export default function PlatformConsole() {
                 <TableBody>
                   {list(institutions.data).map((i: any) => (
                     <TableRow key={i.id} hover selected={selected === i.id}
-                      onClick={() => { setSelected(i.id); setForm({}); setDetailTab(0); setSupportInfo(null) }}>
+                      onClick={() => { selectTenant(i.id); setForm({}); setDetailTab(0); setSupportInfo(null) }}>
                       <TableCell>{i.name}<br /><Typography variant="caption">{i.address}</Typography></TableCell>
                       <TableCell>{human(i.plan_code)}</TableCell>
                       <TableCell><Chip size="small" label={human(i.status)} color={STATUS_COLORS[i.status] ?? 'default'} /></TableCell>
@@ -397,11 +414,14 @@ export default function PlatformConsole() {
                         <Typography variant="caption">Plan: {human(subscription.data?.plan_code)} · State: {human(lifecycle.data?.state ?? inst?.status)}</Typography>
                       </div>
                       <Stack direction="row" spacing={1} flexWrap="wrap">
-                        {list(lifecycle.data?.next_actions ?? []).map((a: any) => {
+                        {list(lifecycle.data?.legal_actions ?? lifecycle.data?.next_actions ?? []).map((a: any) => {
                           const code = String(typeof a === 'string' ? a : a?.action ?? a?.code ?? a ?? '')
                           if (!code || code === 'undefined' || code === 'null') return null
+                          const blockers: string[] = lifecycle.data?.readiness?.blockers ?? []
+                          const readinessBlocked = Boolean(a?.requires_readiness) && blockers.length > 0
                           return <Button key={code} size="small" color={code.includes('archive') || code.includes('suspend') ? 'error' : 'primary'}
-                            onClick={() => doTransition(code)}>{human(code)}</Button>
+                            title={readinessBlocked ? `Blocked: ${blockers.join(', ')}` : undefined}
+                            onClick={() => doTransition(code, Boolean(a?.requires_reason), a?.label)}>{a?.label ?? human(code)}</Button>
                         })}
                       </Stack>
                     </Stack>
@@ -898,14 +918,26 @@ export default function PlatformConsole() {
 
       {/* LIFECYCLE CONFIRM */}
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{human(confirm?.action ?? '')}?</DialogTitle>
+        <DialogTitle>{confirm?.label ?? human(confirm?.action ?? '')}?</DialogTitle>
         <DialogContent>
-          <TextField label="Reason (recommended)" value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
+          {confirm?.action?.includes('suspend') && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              All users of this tenant will immediately lose access. Data is preserved and can be reactivated.
+            </Alert>
+          )}
+          {confirm?.action?.includes('archive') && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              The tenant becomes read-only and disappears from the active list. It can be restored later.
+            </Alert>
+          )}
+          <TextField label={confirm?.requiresReason ? 'Reason (required)' : 'Reason (optional)'} value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
             onChange={(e) => setConfirm(confirm ? { ...confirm, reason: e.target.value } : null)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button variant="contained" disabled={transition.isPending} onClick={submitTransition}>Confirm</Button>
+          <Button variant="contained" color={confirm?.action?.includes('suspend') || confirm?.action?.includes('archive') ? 'error' : 'primary'}
+            disabled={transition.isPending || (confirm?.requiresReason === true && !confirm.reason.trim())}
+            onClick={submitTransition}>Confirm {confirm?.label ?? human(confirm?.action ?? '')}</Button>
         </DialogActions>
       </Dialog>
 

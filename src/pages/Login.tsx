@@ -135,6 +135,7 @@ const Login: React.FC = () => {
       }
 
       // Step 5: Synchronize local state
+      sessionStorage.removeItem('ia_explicit_logout');
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);

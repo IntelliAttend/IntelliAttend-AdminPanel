@@ -14,7 +14,7 @@ export const DEFAULT_GATES: any = {
   },
   compliance: {
     msa_ref: null, order_form_ref: null, dpa_ref: null,
-    dpa_accepted: false, dpa_signatory: '', dpa_accepted_at: '',
+    dpa_accepted: false, dpa_signatory: '', dpa_accepted_at: null,
     grievance_officer: { name: '', email: '', phone: '', address: '', sla_days: 90 },
     breach_escalation: null,
     notices_by_lang: { en: { version: 'v1', body_text: '' }, te: { version: 'v1', body_text: '' } },
@@ -23,7 +23,7 @@ export const DEFAULT_GATES: any = {
   financial: {
     firms: [
       { code: 'TUITION', name: 'Tuition Trust', taxable: false, gstin: null, bank_ref: null, gateway_ref: null },
-      { code: 'OTHER', name: '', taxable: true, gstin: '', bank_ref: null, gateway_ref: null },
+      { code: 'OTHER', name: '', taxable: true, gstin: null, bank_ref: null, gateway_ref: null },
     ],
     default_gstin: '',
     counters: [
@@ -47,6 +47,6 @@ export const DEFAULT_GATES: any = {
   governance: {
     academic_owner: { name: '', email: '' },
     accounts_owner: { name: '', email: '' },
-    single_owner_attested: false, attested_by: '', attested_at: '',
+    single_owner_attested: false, attested_by: '', attested_at: null,
   },
 }
