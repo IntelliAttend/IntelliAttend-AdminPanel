@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Box, Button, Card, Snackbar, Tab, Tabs, Typography } from '@mui/material'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useAdmission, useCreateAdmission, useUpdateAdmission } from '../hooks/useAdmissions'
+import { printAdmissionForm, useAdmission, useCreateAdmission, useUpdateAdmission } from '../hooks/useAdmissions'
 import type { AdmissionCreatePayload } from '../types'
 import AdmissionInfoTab from '../components/AdmissionInfoTab'
 import AdditionalInfoTab from '../components/AdditionalInfoTab'
@@ -208,8 +208,13 @@ export default function AdmissionEntryPage() {
         )}
       </Card>
 
-      <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-start' }}>
+      <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button variant="text" onClick={() => navigate('/dashboard/academic/admissions')}>Back to admissions</Button>
+        <Button variant="outlined" disabled={!serverId}
+          onClick={() => serverId && printAdmissionForm(serverId).catch((e: any) =>
+            setSnack({ severity: 'error', message: String(e?.response?.data?.detail ?? e?.message ?? 'Print failed') }))}>
+          Print admission form
+        </Button>
       </Box>
       <Snackbar open={!!snack} autoHideDuration={4000} onClose={() => setSnack(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         <Alert severity={snack?.severity ?? 'info'} onClose={() => setSnack(null)} variant="filled" sx={{ width: '100%' }}>

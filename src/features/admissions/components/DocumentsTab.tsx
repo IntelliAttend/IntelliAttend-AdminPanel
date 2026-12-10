@@ -1,6 +1,7 @@
-import { Alert, Box, Button, Card, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import apiClient from '@config/apiClient'
+import { useAdmissionChecklist, useVerifyDocument } from '../hooks/useAdmissions'
 import type { StudentDocument } from '../types'
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   saving: boolean
 }
 
-const DOC_TYPES = ['Fee Particulars', 'Student Aadhaar', 'Mother Aadhaar', 'Father Aadhaar', 'Others']
+const DOC_TYPES = ['Birth Certificate', 'Transfer Certificate', 'Student Aadhaar', 'Passport Photo', 'Previous Report Card', 'Fee Particulars', 'Mother Aadhaar', 'Father Aadhaar', 'Others']
 
 const EMPTY: StudentDocument = {
   received_on: null, document_title: '', doc_type: '', received_by: '', doc_location: '',
@@ -20,6 +21,8 @@ const EMPTY: StudentDocument = {
 }
 
 export default function DocumentsTab({ admissionId, value, onChange, onSave, saving }: Props) {
+  const checklist = useAdmissionChecklist(admissionId)
+  const verifyDocument = useVerifyDocument()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<StudentDocument>(EMPTY)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
@@ -72,6 +75,38 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>Documents</Typography>
+
+      {admissionId && checklist.data && (
+        <Card variant="outlined" sx={{ p: 2, mb: 3 }}>
+          <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+            <Typography variant="subtitle2" fontWeight={700}>Mandatory document checklist</Typography>
+            <Chip size="small" color={checklist.data.complete ? 'success' : 'warning'}
+              label={checklist.data.complete ? 'Complete — approval unlocked' : 'Incomplete — approval blocked'} />
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+            Reflects saved documents. Approval requires every mandatory document present and verified.
+          </Typography>
+          <Stack spacing={0.75}>
+            {checklist.data.required.map((req) => (
+              <Stack key={req.key} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                <Typography variant="body2" sx={{ minWidth: 180 }}>{req.label}</Typography>
+                <Chip size="small" color={req.present ? 'success' : 'default'} label={req.present ? 'Present' : 'Missing'} />
+                <Chip size="small" color={req.verified ? 'success' : 'warning'} label={req.verified ? `Verified${req.verified_by ? ` by ${req.verified_by}` : ''}` : 'Not verified'} />
+                <Box sx={{ flex: 1 }} />
+                {req.present && req.document_id && (
+                  <Button size="small" variant="outlined" disabled={verifyDocument.isPending}
+                    onClick={() => verifyDocument.mutate(
+                      { admissionId: admissionId as string, documentId: req.document_id as string, verified: !req.verified },
+                      { onError: (e: any) => setError(String(e?.response?.data?.detail ?? 'Verify failed')) },
+                    )}>
+                    {req.verified ? 'Unverify' : 'Verify'}
+                  </Button>
+                )}
+              </Stack>
+            ))}
+          </Stack>
+        </Card>
+      )}
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>

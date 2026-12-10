@@ -23,6 +23,7 @@ import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
 import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
+import PublicApplyPage from '@features/admissions/pages/PublicApplyPage'
 import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
@@ -209,7 +210,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
           logout()
           navigate('/login')
         }
@@ -228,7 +229,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
         logout()
         setLoading(false)
         setAuthReady(true)
-        if (locationRef.current !== '/login') navigate('/login')
+        if (locationRef.current !== '/login' && !locationRef.current.startsWith('/apply/')) navigate('/login')
         return
       }
       if (user) {
@@ -331,7 +332,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           console.error('Token resolution failed', error)
         }
       } else {
-        if (locationRef.current !== '/login') {
+        // Public routes (online application portal) stay reachable signed-out.
+        const isPublic = locationRef.current.startsWith('/apply/')
+        if (locationRef.current !== '/login' && !isPublic) {
           logout()
           navigate('/login')
         }
@@ -476,6 +479,7 @@ function App() {
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/apply/:slug" element={<PublicApplyPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
