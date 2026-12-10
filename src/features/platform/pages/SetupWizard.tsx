@@ -20,10 +20,11 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
-  useTenantLifecycle, useTransition,
+  useTenantLifecycle, useTransition, useSeedStarterKit,
 } from '../api/usePlatform'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import GateSteps from '../components/GateSteps'
+import ReadinessPanel from '../components/ReadinessPanel'
 import { DEFAULT_GATES } from '../components/gateDefaults'
 import {
   useDraft, useDrafts, useHandover, useHandoverState, usePreviewSetup, useProvisionOperator,
@@ -47,16 +48,6 @@ const TYPE_TO_ARCHETYPE: Record<string, string> = {
 const ARCHETYPE_LABELS: Record<string, string> = {
   k12_school: 'K-12 School', engineering_college: 'Engineering College',
   university: 'University', coaching_center: 'Coaching Centre',
-}
-
-const BLOCKER_LABELS: Record<string, string> = {
-  archetype: 'Choose the onboarding archetype (Structure step)',
-  time: 'Add academic terms (year calendar)',
-  structure: 'Apply the organisation structure preset (tenant Overview → Organization)',
-  people: 'Handover must issue at least one operator account (Publish step)',
-  timetable: 'Save a timetable blueprint for the tenant',
-  smoke: 'Run the board smoke check',
-  storage: 'Configure object storage for uploads (System status)',
 }
 
 const MODE_DESCRIPTIONS: Record<Mode, string> = {
@@ -137,6 +128,7 @@ export default function SetupWizard() {
   const drafts = useDrafts(institutionId || undefined)
   const lifecycle = useTenantLifecycle(institutionId || null)
   const transition = useTransition(institutionId || 'pending')
+  const seedStarterKit = useSeedStarterKit()
   const handoverState = useHandoverState(institutionId || null)
   const [handoverDone, setHandoverDone] = useState(false)
   const handedOver = Boolean(handoverState.data?.handed_over) || handoverDone
@@ -1003,16 +995,14 @@ export default function SetupWizard() {
                 </Typography>
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2">4 · Readiness & go-live</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {lifecycle.data?.readiness?.summary ?? 'Load the tenant lifecycle to see readiness.'}
-                </Typography>
-                {((lifecycle.data?.readiness?.blockers ?? []) as string[]).length > 0 && (
-                  <Stack spacing={0.5}>
-                    {((lifecycle.data?.readiness?.blockers ?? []) as string[]).map((b) => (
-                      <Typography key={b} variant="body2">❌ {BLOCKER_LABELS[b] ?? b}</Typography>
-                    ))}
-                  </Stack>
-                )}
+                <ReadinessPanel
+                  lifecycle={lifecycle.data?.readiness}
+                  seeding={seedStarterKit.isPending}
+                  onSeed={() => seedStarterKit.mutate(institutionId, {
+                    onSuccess: () => setNotice({ text: 'Starter structure seeded — readiness updated.', tone: 'success' }),
+                    onError: (e) => setNotice({ text: apiErrorDetail(e, 'Seeding the starter structure failed.'), tone: 'error' }),
+                  })}
+                />
                 <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
                   onClick={() => void runActivation()}>
                   Run readiness & activate
