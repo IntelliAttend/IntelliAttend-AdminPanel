@@ -97,6 +97,11 @@ const Login: React.FC = () => {
         return;
       }
 
+      // A fresh sign-in attempt supersedes any earlier explicit sign-out:
+      // clear the marker BEFORE Firebase fires onIdTokenChanged, or the
+      // bootloader would immediately sign this new session back out.
+      sessionStorage.removeItem('ia_explicit_logout');
+
       // Step 1: Authenticate with Firebase Auth
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
 
