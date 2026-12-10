@@ -379,6 +379,54 @@ export const useBoardCommandHistory = (profileId: number | null) =>
     enabled: profileId !== null && profileId !== undefined,
   })
 
+export const useFirmwareReleases = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'firmware'],
+    queryFn: async () => (await apiClient.get(`${BASE}/firmware/releases`)).data,
+  })
+
+export const useStageFirmwareRelease = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, FormData>({
+    mutationFn: async (form) =>
+      (await apiClient.post(`${BASE}/firmware/releases`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useActivateFirmwareRelease = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { releaseId: string; rolloutPercentage: number }>({
+    mutationFn: async ({ releaseId, rolloutPercentage }) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/activate`, {
+        rollout_percentage: rolloutPercentage,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useSetFirmwareRollout = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { releaseId: string; rolloutPercentage: number }>({
+    mutationFn: async ({ releaseId, rolloutPercentage }) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/rollout`, {
+        rollout_percentage: rolloutPercentage,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useRollbackFirmware = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (releaseId) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/rollback`, {})).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
 export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
   useQuery<any>({
     queryKey: ['platform', 'audit-rows', institutionId, limit],
