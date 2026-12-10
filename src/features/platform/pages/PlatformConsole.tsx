@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
   MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
@@ -20,7 +20,7 @@ import {
   usePlatformTemplates, usePlatformUsage, useCloseSupport,
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
-  useTenantLifecycle, useTransition, useUpdatePlatformProfile,
+  useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
@@ -107,7 +107,7 @@ function Field({ label, value, onChange, type = 'text', select, options }: {
 export default function PlatformConsole() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(() => (searchParams.get('tab') === 'tenants' ? 1 : 0))
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable')
   // Tenant context lives in the URL (?tenant=) so reloads, section switches
   // and shared links keep the same tenant instead of silently resetting.
@@ -152,6 +152,8 @@ export default function PlatformConsole() {
 
   const dashboard = usePlatformDashboard()
   const institutions = usePlatformInstitutions(debouncedQuery, statusFilter)
+  const institutionsAll = usePlatformInstitutions()
+  const tenantUsers = usePlatformUsers(selected || null)
   const detail = usePlatformInstitution(selected || null)
   const lifecycle = useTenantLifecycle(selected || null)
   const machine = useLifecycleMachine()
@@ -238,7 +240,7 @@ export default function PlatformConsole() {
   const sections = [
     { label: 'Overview', icon: '◫', note: 'Fleet health' },
     { label: 'Tenants', icon: '▤', note: 'Institutions' },
-    { label: 'Plans & Billing', icon: '◈', note: 'Entitlements' },
+    { label: 'Plans & Entitlements', icon: '◈', note: 'Modules & quotas' },
     { label: 'Security & Access', icon: '◇', note: 'Capabilities' },
     { label: 'Network & Domains', icon: '◎', note: 'Hostnames' },
     { label: 'Operations', icon: '⌁', note: 'Fleet & audit' },
@@ -254,7 +256,20 @@ export default function PlatformConsole() {
         title="Platform Console"
         subtitle="Configure tenants, entitlements, authority and platform health from one control plane."
         actions={
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Autocomplete
+              size="small"
+              sx={{ width: 260 }}
+              options={list(institutionsAll.data)}
+              getOptionLabel={(o: any) => `${o.name} (${o.slug ?? o.id})`}
+              isOptionEqualToValue={(o: any, v: any) => String(o.id) === String(v?.id)}
+              value={list(institutionsAll.data).find((i: any) => String(i.id) === selected) ?? null}
+              onChange={(_, option: any) => {
+                if (!option) return
+                selectTenant(option.id); setForm({}); setDetailTab(0); setSupportInfo(null); setTab(1)
+              }}
+              renderInput={(params) => <TextField {...params} label="Tenant context" placeholder="Search tenants…" />}
+            />
             <Button variant="contained" size="small"
               onClick={() => navigate(selected
                 ? `/dashboard/infrastructure/platform/setup?mode=update&institution=${selected}`
@@ -272,6 +287,13 @@ export default function PlatformConsole() {
           </Stack>
         }
       />
+
+      {selected && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Tenant context: <strong>{list(institutionsAll.data).find((i: any) => String(i.id) === selected)?.name ?? selected}</strong>
+          {' '}({selected}) — the sections below (Access, Domains, Organization, Groups…) apply to this tenant.
+        </Alert>
+      )}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '210px minmax(0,1fr)' }, gap: 2.5 }}>
         <Box
@@ -436,7 +458,7 @@ export default function PlatformConsole() {
 
                     <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
                       <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
-                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" />
+                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" /><Tab label="Users" />
                     </Tabs>
 
                     {/* 2a. OVERVIEW */}
@@ -751,6 +773,38 @@ export default function PlatformConsole() {
                               )
                             })}
                           </Stack>
+                        </Box>
+                      </PanelState>
+                    )}
+
+                    {/* 2h. USERS — people in this tenant (parity with the retired legacy detail page) */}
+                    {detailTab === 7 && (
+                      <PanelState loading={tenantUsers.isLoading} error={tenantUsers.error} onRetry={() => tenantUsers.refetch()}>
+                        <Box mt={2}>
+                          <Typography variant="subtitle2" gutterBottom>
+                            People in {tenantName} ({list(tenantUsers.data).length})
+                          </Typography>
+                          {list(tenantUsers.data).length === 0 ? (
+                            <EmptyState title="No people yet" message="Accounts appear here after handover or operator provisioning." icon="👤" />
+                          ) : (
+                            <Table size="small">
+                              <TableHead>
+                                <TableRow>
+                                  <th>Name</th><th>Email</th><th>Role</th><th>Status</th>
+                                </TableRow>
+                              </TableHead>
+                              <TableBody>
+                                {list(tenantUsers.data).map((u: any) => (
+                                  <TableRow key={u.id}>
+                                    <TableCell>{u.name || '—'}</TableCell>
+                                    <TableCell>{u.email}</TableCell>
+                                    <TableCell>{human(u.role)}</TableCell>
+                                    <TableCell><StatusChip status={u.status ?? 'active'} /></TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          )}
                         </Box>
                       </PanelState>
                     )}
