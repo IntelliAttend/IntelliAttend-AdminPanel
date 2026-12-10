@@ -33,6 +33,7 @@ import OrgStructureScreen from './OrgStructureScreen'
 import ReadinessPanel from '../components/ReadinessPanel'
 import RolesScreen from './RolesScreen'
 import GroupsTokensScreen from './GroupsTokensScreen'
+import AutomationsScreen from './AutomationsScreen'
 import PlanEditorScreen from './PlanEditorScreen'
 
 const list = (data: any): any[] =>
@@ -312,6 +313,7 @@ export default function PlatformConsole() {
     { label: 'Organization', icon: '⑂', note: 'Authority' },
   { label: 'Roles & Authority', icon: '◈', note: 'Custom roles' },
   { label: 'Groups & Tokens', icon: '⌘', note: 'Policies & integrations' },
+  { label: 'Automations', icon: '▶', note: 'Rules & schedules' },
   ]
 
   return (
@@ -1347,6 +1349,19 @@ export default function PlatformConsole() {
           />
         ) : (
           <GroupsTokensScreen institutionId={selected} notify={ok} fail={fail} />
+        )
+      )}
+
+      {/* 10. AUTOMATIONS */}
+      {tab === 9 && (
+        !selected ? (
+          <EmptyState
+            title="Select a tenant first"
+            message="Choose an institution to oversee its automations."
+            icon="▶"
+          />
+        ) : (
+          <AutomationsScreen institutionId={selected} tenantName={tenantName} notify={ok} fail={fail} />
         )
       )}
         </Box>

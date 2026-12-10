@@ -427,6 +427,37 @@ export const useRollbackFirmware = () => {
   })
 }
 
+export const useTenantAutomations = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'automations', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/automations`)).data,
+    enabled: !!id,
+  })
+
+export const useSetCalendarActionEnabled = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { institutionId: string; actionId: number; enabled: boolean }>({
+    mutationFn: async ({ institutionId, actionId, enabled }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/calendar/${actionId}/enabled`, { enabled })).data,
+    onSuccess: (_out, vars) => qc.invalidateQueries({ queryKey: ['platform', 'automations', vars.institutionId] }),
+  })
+}
+
+export const useCancelMediaPush = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { institutionId: string; sessionId: string }>({
+    mutationFn: async ({ institutionId, sessionId }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/media/${sessionId}/cancel`, {})).data,
+    onSuccess: (_out, vars) => qc.invalidateQueries({ queryKey: ['platform', 'automations', vars.institutionId] }),
+  })
+}
+
+export const useTestAutomation = () =>
+  useMutation<any, unknown, { institutionId: string; kind: string; itemId: string }>({
+    mutationFn: async ({ institutionId, kind, itemId }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/test`, { kind, item_id: itemId })).data,
+  })
+
 export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
   useQuery<any>({
     queryKey: ['platform', 'audit-rows', institutionId, limit],
