@@ -458,6 +458,40 @@ export const useUpdateInstitutionSettings = () => {
   });
 };
 
+export interface SetupFlowStep {
+  key: string
+  label: string
+  detail: string
+  href: string
+  control: 'settings' | 'link'
+  done: boolean
+  count: number | null
+  locked: boolean
+  source: string
+}
+
+export const useSetupFlow = () =>
+  useQuery<{
+    institution_type: string
+    steps: SetupFlowStep[]
+    completed: number
+    total: number
+    ready: boolean
+  }>({
+    queryKey: ['institution', 'setup-flow'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/setup-flow')
+      return data as {
+        institution_type: string
+        steps: SetupFlowStep[]
+        completed: number
+        total: number
+        ready: boolean
+      }
+    },
+    staleTime: 30_000,
+  })
+
 export const useUpdateInstitutionIdentity = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -473,6 +507,7 @@ export const useUpdateInstitutionIdentity = () => {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['institution', 'settings'] })
       await qc.invalidateQueries({ queryKey: ['institution', 'onboarding-summary'] })
+      await qc.invalidateQueries({ queryKey: ['institution', 'setup-flow'] })
       await qc.invalidateQueries({ queryKey: ['admin', 'settings'] })
       await qc.invalidateQueries({ queryKey: ['me', 'context'] })
     },
@@ -513,6 +548,7 @@ export const useUpdateSettings = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['institution', 'setup-flow'] });
     },
   });
 };

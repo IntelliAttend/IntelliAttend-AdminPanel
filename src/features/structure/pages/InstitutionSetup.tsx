@@ -15,7 +15,7 @@ import {
 import { CheckCircle2, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { InlineLoader, PageHeader, Panel } from '@features/platform/ui'
-import { useOnboardingSummary, useSettings, useUpdateInstitutionIdentity, useUpdateSettings } from '@hooks/useApi'
+import { useOnboardingSummary, useSettings, useSetupFlow, useUpdateInstitutionIdentity, useUpdateSettings, type SetupFlowStep } from '@hooks/useApi'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
@@ -103,6 +103,7 @@ export default function InstitutionSetup() {
   // ── Customizations (typed institution settings, grouped by concern) ──
   const { data: settingsData } = useSettings()
   const { data: onboarding } = useOnboardingSummary()
+  const { data: flow, isLoading: flowLoading, refetch: refetchFlow } = useSetupFlow()
   const updateSettings = useUpdateSettings()
   const updateIdentity = useUpdateInstitutionIdentity()
   const [chosenType, setChosenType] = useState('k12')
@@ -250,16 +251,14 @@ export default function InstitutionSetup() {
   }
 
   const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  const setupSteps = [
-    { n: 1, label: 'Institution type & kind', done: Boolean(chosenType && chosenSubtype), target: 'setup-step-1' },
-    { n: 2, label: 'Levels you serve (UDISE / AISHE)', done: institutionBands.length > 0, target: 'identity-levels' },
-    { n: 3, label: 'Blocks, campuses & departments', done: byKey.campus.count > 0 && blocks.length > 0, target: 'infra-blocks' },
-    { n: 4, label: `${byKey.course.label} & sections`, done: byKey.course.count > 0 && byKey.section.count > 0, target: 'infra-blocks' },
-    { n: 5, label: 'Terms & intake batches', done: byKey.term.count > 0 && byKey.batch.count > 0, target: 'infra-blocks' },
-    { n: 6, label: 'Subjects & faculty', done: byKey.subject.count > 0 && byKey.faculty.count > 0, target: 'infra-blocks' },
-    { n: 7, label: 'Admission rules, services & numbering', done: admissionTypes.length > 0 && services.length > 0, target: 'setup-step-admissions' },
-    { n: 8, label: 'Fee structures & discount rules', done: byKey.fee.count > 0, target: 'infra-blocks' },
-  ]
+  const openStep = (step: SetupFlowStep) => {
+    const [path, hash] = step.href.split('#')
+    if (hash && path === '/dashboard/academic/settings') {
+      jumpTo(hash)
+      return
+    }
+    navigate(path)
+  }
 
   return (
     <Box>
@@ -280,18 +279,27 @@ export default function InstitutionSetup() {
 
       <Box sx={{ mt: 2 }} id="setup-step-1">
         <Panel
-          title="Your setup — 8 steps"
-          subtitle="You provide the software's configuration yourself. Your super admin only provisioned the tenant; everything below is yours to decide and save."
+          title={`Your setup — ${flow?.total ?? 0} steps · ${flow?.completed ?? 0} done`}
+          subtitle={`The steps below are generated from your saved institution type (${TYPE_LABELS[flow?.institution_type || ''] || flow?.institution_type || 'not set'}). Each one unlocks the next only when real data has been saved. Your super admin only provisioned the tenant.`}
+          actions={<Button size="small" variant="outlined" onClick={() => void refetchFlow()}>Refresh steps</Button>}
         >
+          {flowLoading && <InlineLoader label="Reading your setup progress…" />}
           <Grid container spacing={1}>
-            {setupSteps.map((s) => (
-              <Grid key={s.n} size={{ xs: 12, sm: 6, md: 3 }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', height: '100%' }}>
-                  <Box sx={{ width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: s.done ? 'success.light' : 'warning.light', color: s.done ? 'success.contrastText' : 'warning.contrastText', flexShrink: 0 }}>
-                    <Typography variant="caption" fontWeight={700}>{s.n}</Typography>
+            {(flow?.steps ?? []).map((s, i) => (
+              <Grid key={s.key} size={{ xs: 12, sm: 6, md: 3 }}>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', height: '100%', opacity: s.locked ? 0.6 : 1 }}>
+                  <Box sx={{ width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: s.done ? 'success.light' : s.locked ? 'action.disabledBackground' : 'warning.light', color: s.done ? 'success.contrastText' : 'text.secondary', flexShrink: 0 }}>
+                    <Typography variant="caption" fontWeight={700}>{i + 1}</Typography>
                   </Box>
-                  <Typography variant="body2" sx={{ flex: 1 }}>{s.label}</Typography>
-                  <Button size="small" variant="text" onClick={() => jumpTo(s.target)}>{s.done ? 'Review' : 'Set up'}</Button>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2" fontWeight={600}>{s.label}</Typography>
+                    <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                      {s.done ? (s.count != null ? `${s.count} set up` : 'Done') : s.locked ? 'Complete the previous step first' : s.detail}
+                    </Typography>
+                  </Box>
+                  <Button size="small" variant="text" disabled={s.locked} title={s.detail} onClick={() => openStep(s)}>
+                    {s.done ? 'Review' : s.locked ? 'Locked' : 'Set up'}
+                  </Button>
                 </Stack>
               </Grid>
             ))}
@@ -386,9 +394,15 @@ export default function InstitutionSetup() {
               )}
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>Levels this institution serves</Typography>
+              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>
+                {chosenType === 'k12' ? 'School categories you serve' : chosenType === 'coaching' ? 'Programmes you run' : 'Programme levels you run'}
+              </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                A pre-primary-only school, a 6–10 school, an 11–12 school and a composite K–12 school are different institutions. Pick all that apply — these seed your class ranges, language and defaults.
+                {chosenType === 'k12'
+                  ? 'UDISE+ categories define exact class ranges. A pre-primary-only school, a 6–10 school, an 11–12 school and a composite K–12 school are different institutions. Pick all that apply.'
+                  : chosenType === 'coaching'
+                    ? 'Pick the exam/course families this centre actually runs. Your batches, test series and fee plans are built from these.'
+                    : 'AISHE levels define what this institution may offer. Pick the levels you actually run — Diploma, UG, PG, Integrated or doctoral — and the College/University structure follows.'}
               </Typography>
               <FormGroup sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
                 {(BAND_OPTIONS_BY_TYPE[String(identity.institution_type ?? '')] || []).map((code) => (
