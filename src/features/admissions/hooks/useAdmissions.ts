@@ -25,6 +25,7 @@ export const useAdmissions = (params?: {
   state?: string
   campus_id?: string
   section_id?: string
+  academic_year?: string
   search?: string
   limit?: number
   offset?: number

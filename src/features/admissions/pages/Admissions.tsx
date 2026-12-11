@@ -193,7 +193,10 @@ export default function Admissions() {
   const [allotStudentIds, setAllotStudentIds] = useState('')
   const [rollAssignments, setRollAssignments] = useState('')
 
-  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions()
+  const [yearFilter, setYearFilter] = useState('')
+  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions(
+    yearFilter ? { academic_year: yearFilter } : undefined,
+  )
   const { data: feeStructures = [] } = useFeeStructures()
   const { data: sections = [] } = useSections()
   const { data: terms = [] } = useTerms()
@@ -230,10 +233,11 @@ export default function Admissions() {
   const inProgressCount =
     (counts.draft ?? 0) + (counts.registered ?? 0) + (counts.fee_agreed ?? 0) + (counts.fee_selected ?? 0)
 
-  const hasFilters = Boolean(search.trim() || stateFilter)
+  const hasFilters = Boolean(search.trim() || stateFilter || yearFilter)
   const clearFilters = () => {
     setSearch('')
     setStateFilter('')
+    setYearFilter('')
   }
 
   const parsedStudentIds = allotStudentIds.split(',').map((s) => s.trim()).filter(Boolean)
@@ -399,6 +403,19 @@ export default function Admissions() {
             <TextField
               select
               size="small"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              sx={{ minWidth: { xs: '100%', sm: 170 } }}
+              slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } }, select: { displayEmpty: true } }}
+            >
+              <MenuItem value="">All Years</MenuItem>
+              {termYears.map((y) => (
+                <MenuItem key={y} value={y}>{y}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value)}
               sx={{ minWidth: { xs: '100%', sm: 180 } }}
@@ -431,11 +448,11 @@ export default function Admissions() {
           <TableContainer sx={{ overflowX: 'auto' }}>
             <Table size="small" sx={{ minWidth: 720, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
               <colgroup>
-                <col style={{ width: 140 }} />
+                <col style={{ width: 127 }} />
                 <col style={{ width: 90 }} />
                 <col style={{ width: 100 }} />
                 <col style={{ width: 60 }} />
-                <col style={{ width: 85 }} />
+                <col style={{ width: 98 }} />
                 <col style={{ width: 165 }} />
                 <col style={{ width: 160 }} />
               </colgroup>
