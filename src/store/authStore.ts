@@ -46,8 +46,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: JSON.parse(localStorage.getItem('ia_admin_user') || 'null'),
   role: (localStorage.getItem('ia_admin_role') as AuthState['role']) || null,
   // Tokens are memory-only: the durable credential is the httpOnly
-  // ia_session cookie (set via POST /auth/session). The dev mock token is
-  // the sole exception so the dummy-Firebase bypass survives reloads.
+  // ia_session cookie (set via POST /auth/session).
   token: null,
   // If there is a cached user in localStorage, start in loading=true so that
   // ProtectedRoute shows a spinner instead of immediately evaluating stale claims
@@ -73,8 +72,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ role })
   },
   setToken: (token) => {
-    if (token === 'mock-token') localStorage.setItem('ia_admin_token', token)
-    else localStorage.removeItem('ia_admin_token')
+    localStorage.removeItem('ia_admin_token')
     set({ token })
   },
   setLoading: (loading) => set({ loading }),

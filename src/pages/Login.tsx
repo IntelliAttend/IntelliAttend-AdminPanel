@@ -49,53 +49,6 @@ const Login: React.FC = () => {
     const password = (formData.get('password') as string) || '';
 
     try {
-      // DEV BYPASS
-      if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
-        let mockRole = 'admin';
-        if (email.includes('faculty')) mockRole = 'faculty';
-        else if (email.includes('student')) mockRole = 'student';
-        else if (email.includes('hod')) mockRole = 'hod';
-        else if (email.includes('principal')) mockRole = 'principal';
-        else if (email.includes('super')) mockRole = 'super_admin';
-
-        const mockUser = { uid: 'mock-user', email } as any;
-        setUser(mockUser);
-        setToken('mock-token');
-        setRole(mockRole as any);
-        setClaims({ role: mockRole });
-        setPermissions([
-          'tenant:view', 'tenant:create', 'tenant:update',
-          'config:view', 'config:update',
-          'audit:view',
-          'department:view', 'department:create', 'department:update',
-          'user:view', 'user:create', 'user:update', 'user:delete',
-          'student:view', 'student:create', 'student:update',
-          'faculty:view', 'faculty:create', 'faculty:update',
-          'room:provision', 'room:lock', 'room:view',
-          'course:create', 'course:view',
-          'curriculum:view', 'curriculum:update',
-          'session:create', 'session:view',
-          'attendance:override', 'attendance:view',
-          'report:view', 'report:department', 'report:institution',
-          'notification:send', 'notification:view',
-          'gatepass:issue',
-          'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-          'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-          'leave:approve', 'leave:view',
-          'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
-          'fee:view', 'fee:manage', 'fee:collect',
-        ]);
-
-        if (mockRole === 'faculty') navigate('/dashboard/faculty');
-        else if (mockRole === 'student') navigate('/dashboard/student');
-        else if (mockRole === 'hod') navigate('/dashboard/hod');
-        else if (mockRole === 'principal') navigate('/dashboard/oversight');
-        else if (mockRole === 'super_admin') navigate('/dashboard/infrastructure');
-        else navigate('/dashboard/academic');
-
-        setLoading(false);
-        return;
-      }
 
       // A fresh sign-in attempt supersedes any earlier explicit sign-out:
       // clear the marker BEFORE Firebase fires onIdTokenChanged, or the

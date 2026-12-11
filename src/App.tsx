@@ -169,54 +169,6 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     setLoading(true)
 
-    // DEV BYPASS
-    if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
-      setTimeout(() => {
-        setLoading(false)
-        setAuthReady(true)
-        // Set mock permissions for dev bypass
-        const existingPerms = JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]')
-        if (existingPerms.length === 0) {
-          setPermissions([
-            'tenant:view', 'tenant:create', 'tenant:update',
-            'config:view', 'config:update',
-            'audit:view',
-            'department:view', 'department:create', 'department:update',
-            'user:view', 'user:create', 'user:update', 'user:delete',
-            'student:view', 'student:create', 'student:update',
-            'faculty:view', 'faculty:create', 'faculty:update',
-            'room:provision', 'room:lock', 'room:view',
-            'course:create', 'course:view',
-            'curriculum:view', 'curriculum:update',
-            'session:create', 'session:view',
-            'attendance:override', 'attendance:view',
-            'report:view', 'report:department', 'report:institution',
-            'notification:send', 'notification:view',
-            'gatepass:issue',
-            'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-            'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-            'leave:approve', 'leave:view',
-            'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
-            'fee:view', 'fee:manage', 'fee:collect',
-            'refund:submit', 'refund:approve', 'refund:pay',
-            'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
-            'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
-            'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
-            'exam:conduct', 'exam:evaluate', 'exam:publish',
-            'academic:view', 'academic:manage',
-            'discipline:view', 'discipline:manage',
-            'integration:view', 'integration:manage',
-            'report:manage', 'report:export',
-            'workflow:view', 'workflow:act', 'workflow:admin',
-          ])
-        }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
-          logout()
-          navigate('/login')
-        }
-      }, 100)
-      return;
-    }
 
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       // Explicit sign-out wins over session restore: if the user just ended
