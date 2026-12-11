@@ -24,6 +24,9 @@ export interface SidebarRoute {
   text: string;
   icon: React.ReactNode;
   path: string;
+  /** Category batch: consecutive routes sharing a group render together
+   *  under one label with a left edge line. */
+  group?: string;
 }
 
 export interface SessionNavBarProps {
@@ -46,6 +49,15 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   const pathname = location.pathname;
   const { mode } = useThemeMode();
   const isDark = mode === 'dark';
+
+  // Consecutive routes sharing a group form one batch (label + edge line).
+  const groups: { label: string; items: SidebarRoute[] }[] = [];
+  for (const route of routes) {
+    const label = route.group ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(route);
+    else groups.push({ label, items: [route] });
+  }
   
   if (hidden) {
     return null;
@@ -89,35 +101,45 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               <div className="flex grow flex-col gap-4">
                 <ScrollArea className="h-16 grow p-2">
                   <div className={cn("flex w-full flex-col gap-1")}>
-                    {routes.map((route, index) => {
-                      // Only highlight if the pathname matches exactly, or starts with it (basic logic)
-                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
-                      return (
-                        <div key={index}>
-                        <Link
-                          to={route.path}
-                          aria-label={route.text}
-                          title={route.text}
-                          className={cn(
-                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
-                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                            isActive 
-                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                              : (isDark ? "text-gray-400" : "text-gray-700")
-                          )}
-                        >
-                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                            {route.icon}
+                    {groups.map((group) => (
+                      <div key={group.label || "ungrouped"} className="flex flex-col gap-1">
+                        {group.label && !isCollapsed && (
+                          <div className={cn("px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider", isDark ? "text-teal-300/70" : "text-teal-700/70")}>
+                            {group.label}
                           </div>
-                          <li>
-                            {!isCollapsed && (
-                              <p className="ml-3 text-sm font-medium">{route.text}</p>
-                            )}
-                          </li>
-                        </Link>
+                        )}
+                        <div className={cn("flex flex-col gap-1", group.label && "ml-2 border-l-2 pl-1.5", group.label && (isDark ? "border-[#1F3D38]" : "border-teal-200"))}>
+                          {group.items.map((route) => {
+                            // Only highlight if the pathname matches exactly, or starts with it (basic logic)
+                            const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                            return (
+                              <Link
+                                key={route.path}
+                                to={route.path}
+                                aria-label={route.text}
+                                title={route.text}
+                                className={cn(
+                                  "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                  isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                                  isActive
+                                    ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                                    : (isDark ? "text-gray-400" : "text-gray-700")
+                                )}
+                              >
+                                <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                  {route.icon}
+                                </div>
+                                <li>
+                                  {!isCollapsed && (
+                                    <p className="ml-3 text-sm font-medium">{route.text}</p>
+                                  )}
+                                </li>
+                              </Link>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+                      </div>
+                    ))}
                   </div>
                 </ScrollArea>
               </div>

@@ -15,12 +15,15 @@ import { EmptyState, ErrorState, InlineLoader, PageHeader, Panel } from '@featur
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useTerminology } from '@hooks/useTerminology'
 import {
-  useCreateDepartment, useDeleteDepartment, useDepartments, useUpdateDepartment,
+  useCreateDepartment, useCreateSection, useCreateSubject, useDeleteDepartment,
+  useDeleteSection, useDepartments, useSections, useUpdateDepartment,
   type DepartmentRecord,
 } from '@hooks/useApi'
+import { useSubjects } from '../../classes/hooks/useSubjects'
 import {
   useActivateTerm, useBatches, useCampuses, useConfirmTerm, useCreateBatch,
-  useCreateCampus, useCreateProgram, useCreateTerm, usePrograms, useTerms,
+  useCreateCampus, useCreateProgram, useCreateTerm, useDeactivateCampus,
+  useDeleteBatch, useDeleteProgram, useDeleteSubject, useDeleteTerm, usePrograms, useTerms,
 } from '../api/useStructure'
 
 const when = (v: string | null) => {
@@ -32,7 +35,8 @@ const when = (v: string | null) => {
 export default function Structure() {
   const t = useTerminology()
   const [tab, setTab] = useState(0)
-  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'department' | 'departmentEdit' | 'confirm' | null>(null)
+  const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'department' | 'departmentEdit' | 'section' | 'subject' | 'confirm' | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ kind: 'campus' | 'term' | 'department' | 'program' | 'batch' | 'section' | 'subject'; id: string; label: string } | null>(null)
   const [error, setError] = useState('')
   const [confirmId, setConfirmId] = useState('')
   const [confirmStart, setConfirmStart] = useState('')
@@ -55,6 +59,15 @@ export default function Structure() {
   const [deptCode, setDeptCode] = useState('')
   const [deptName, setDeptName] = useState('')
   const [deptEditId, setDeptEditId] = useState('')
+  const [sectionName, setSectionName] = useState('')
+  const [sectionProgram, setSectionProgram] = useState('')
+  const [sectionTerm, setSectionTerm] = useState('')
+  const [sectionYear, setSectionYear] = useState('2026-27')
+  const [sectionSemester, setSectionSemester] = useState('I-Sem')
+  const [subjectCode, setSubjectCode] = useState('')
+  const [subjectName, setSubjectName] = useState('')
+  const [subjectDept, setSubjectDept] = useState('')
+  const [subjectCredits, setSubjectCredits] = useState('')
 
   const campuses = useCampuses()
   const terms = useTerms()
@@ -70,6 +83,16 @@ export default function Structure() {
   const createDepartment = useCreateDepartment()
   const updateDepartment = useUpdateDepartment()
   const deleteDepartment = useDeleteDepartment()
+  const sections = useSections()
+  const createSection = useCreateSection()
+  const deleteSection = useDeleteSection()
+  const { subjects, loading: subjectsLoading } = useSubjects()
+  const createSubject = useCreateSubject()
+  const deleteSubject = useDeleteSubject()
+  const deleteProgram = useDeleteProgram()
+  const deleteTerm = useDeleteTerm()
+  const deleteBatch = useDeleteBatch()
+  const deactivateCampus = useDeactivateCampus()
 
   const submit = async () => {
     setError('')
@@ -104,6 +127,22 @@ export default function Structure() {
           await updateDepartment.mutateAsync({ id: deptEditId, code: deptCode, name: deptName })
         }
         setDeptCode(''); setDeptName(''); setDeptEditId('')
+      } else if (dialog === 'section') {
+        await createSection.mutateAsync({
+          name: sectionName,
+          program_id: sectionProgram || undefined,
+          term_id: sectionTerm || undefined,
+          academic_year: sectionYear,
+          semester: sectionSemester,
+        })
+        setSectionName('')
+      } else if (dialog === 'subject') {
+        await createSubject.mutateAsync({
+          code: subjectCode, name: subjectName,
+          department_id: subjectDept || null,
+          credits: subjectCredits ? Number(subjectCredits) : undefined,
+        })
+        setSubjectCode(''); setSubjectName(''); setSubjectCredits('')
       }
       setDialog(null)
     } catch (e) {
@@ -120,33 +159,48 @@ export default function Structure() {
     }
   }
 
-  const handleDeleteDepartment = async (id: string) => {
+  /** Nothing is deleted silently: every removal asks first (in-use rows
+   *  are refused server-side with a readable reason). */
+  const executeDelete = async () => {
+    if (!pendingDelete) return
     setError('')
     try {
-      await deleteDepartment.mutateAsync(id)
+      if (pendingDelete.kind === 'campus') await deactivateCampus.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'term') await deleteTerm.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'department') await deleteDepartment.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'program') await deleteProgram.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'batch') await deleteBatch.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'section') await deleteSection.mutateAsync(pendingDelete.id)
+      else if (pendingDelete.kind === 'subject') await deleteSubject.mutateAsync(pendingDelete.id)
+      setPendingDelete(null)
     } catch (e) {
-      setError(apiErrorDetail(e, 'Could not delete the department.'))
+      setError(apiErrorDetail(e, 'Could not delete.'))
+      setPendingDelete(null)
     }
   }
 
   const busy = createCampus.isPending || createTerm.isPending || createBatch.isPending
     || confirmTerm.isPending || createDepartment.isPending || updateDepartment.isPending
-    || deleteDepartment.isPending
+    || deleteDepartment.isPending || createSection.isPending || createSubject.isPending
+    || deleteSection.isPending || deleteSubject.isPending || deleteProgram.isPending
+    || deleteTerm.isPending || deleteBatch.isPending || deactivateCampus.isPending
 
   return (
     <Box>
       <PageHeader
         title="Institution Structure"
-        subtitle="Campuses, academic terms and intake cohorts. Institution is the tenant; these are the parts inside it."
+        subtitle="The full setup inside your institution: campuses, terms, departments, courses, sections, subjects and intake batches. Nothing is deleted silently — removals ask first, in-use records are refused."
         breadcrumb="Academic / Structure"
         actions={
           <Button variant="contained" onClick={() => {
             setError('')
             if (tab === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
             if (tab === 3) setProgramDept(departments.data?.[0]?.id ?? '')
-            setDialog(tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? 'department' : tab === 3 ? 'program' : 'batch')
+            if (tab === 5) setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+            if (tab === 6) setSubjectDept(departments.data?.[0]?.id ?? '')
+            setDialog((['campus', 'term', 'department', 'program', 'batch', 'section', 'subject'] as const)[tab])
           }}>
-            Add {tab === 0 ? 'campus' : tab === 1 ? 'term' : tab === 2 ? t.department.toLowerCase() : tab === 3 ? t.program.toLowerCase() : 'batch'}
+            Add {['campus', 'term', t.department.toLowerCase(), t.program.toLowerCase(), 'batch', 'section', 'subject'][tab]}
           </Button>
         }
       />
@@ -159,6 +213,8 @@ export default function Structure() {
         <Tab label={`${t.departments ?? 'Departments'} (${departments.data?.length ?? 0})`} />
         <Tab label={`${t.programs} (${programs.data?.length ?? 0})`} />
         <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
+        <Tab label={`Sections (${sections.data?.length ?? 0})`} />
+        <Tab label={`Subjects (${subjects.length})`} />
       </Tabs>
 
       {tab === 0 && (
@@ -170,13 +226,20 @@ export default function Structure() {
           )}
           {(campuses.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Status</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {campuses.data?.map((c) => (
                   <TableRow key={c.id} hover>
                     <TableCell>{c.code}</TableCell>
                     <TableCell>{c.name}</TableCell>
                     <TableCell><Chip size="small" label={c.is_active ? 'Active' : 'Disabled'} color={c.is_active ? 'success' : 'default'} variant="outlined" /></TableCell>
+                    <TableCell align="right">
+                      {c.is_active && (
+                        <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'campus', id: c.id, label: c.name })}>
+                          Deactivate
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -225,6 +288,10 @@ export default function Structure() {
                         </Button>
                       )}
                       {t.status === 'active' && <Chip size="small" color="success" label="Active" variant="outlined" />}
+                      <Button size="small" color="error" disabled={busy} sx={{ ml: 1 }}
+                        onClick={() => setPendingDelete({ kind: 'term', id: t.id, label: `${t.academic_year} · ${t.semester}` })}>
+                        Delete
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -254,7 +321,7 @@ export default function Structure() {
                       <Button size="small" onClick={() => {
                         setDeptEditId(d.id); setDeptCode(d.code); setDeptName(d.name); setError(''); setDialog('departmentEdit')
                       }}>Edit</Button>
-                      <Button size="small" color="error" disabled={busy} onClick={() => void handleDeleteDepartment(d.id)}>Delete</Button>
+                      <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'department', id: d.id, label: d.name })}>Delete</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -273,10 +340,18 @@ export default function Structure() {
           )}
           {(programs.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Years</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Years</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {programs.data?.map((p) => (
-                  <TableRow key={p.id}><TableCell>{p.code || p.id}</TableCell><TableCell>{p.name}</TableCell><TableCell>{p.department_id}</TableCell><TableCell>{p.duration_years}</TableCell></TableRow>
+                  <TableRow key={p.id} hover>
+                    <TableCell>{p.code || p.id}</TableCell>
+                    <TableCell>{p.name}</TableCell>
+                    <TableCell>{departments.data?.find((d: DepartmentRecord) => d.id === p.department_id)?.name ?? p.department_id}</TableCell>
+                    <TableCell>{p.duration_years}</TableCell>
+                    <TableCell align="right">
+                      <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'program', id: p.id, label: p.name })}>Delete</Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
               </TableBody>
             </Table>
@@ -293,7 +368,7 @@ export default function Structure() {
           )}
           {(batches.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Admission year</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Admission year</TableCell><TableCell>Status</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {batches.data?.map((b) => (
                   <TableRow key={b.id} hover>
@@ -301,6 +376,68 @@ export default function Structure() {
                     <TableCell>{b.name}</TableCell>
                     <TableCell>{b.admission_year}</TableCell>
                     <TableCell><Chip size="small" label={b.is_active ? 'Active' : 'Inactive'} variant="outlined" /></TableCell>
+                    <TableCell align="right">
+                      <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'batch', id: String(b.id), label: b.code })}>Delete</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 5 && (
+        <Panel title="Sections (class groups)" subtitle="Class groups students are placed into, with their course and term">
+          {sections.isPending && <InlineLoader label="Loading sections…" />}
+          {sections.isError && <ErrorState message="Could not load sections." onRetry={() => void sections.refetch()} />}
+          {sections.isSuccess && (sections.data?.length ?? 0) === 0 && (
+            <EmptyState title="No sections yet" message="Create the first class group under a course — admissions place students into sections." />
+          )}
+          {(sections.data?.length ?? 0) > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Section</TableCell><TableCell>Course</TableCell><TableCell>Term</TableCell><TableCell>Year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableBody>
+                {sections.data?.map((s) => {
+                  const prog = programs.data?.find((p) => p.id === s.program_id)
+                  const term = terms.data?.find((tm) => tm.id === s.term_id)
+                  return (
+                    <TableRow key={s.id} hover>
+                      <TableCell>{s.name}</TableCell>
+                      <TableCell>{prog?.name ?? s.program_id ?? '—'}</TableCell>
+                      <TableCell>{term ? `${term.academic_year} · ${term.semester}` : (s.term_id ?? '—')}</TableCell>
+                      <TableCell>{s.academic_year} · {s.semester}</TableCell>
+                      <TableCell>{s.student_count}</TableCell>
+                      <TableCell align="right">
+                        <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'section', id: s.id, label: s.name })}>Delete</Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      {tab === 6 && (
+        <Panel title="Subjects (curriculum)" subtitle="The curriculum taught under your courses — subjects belong to departments">
+          {subjectsLoading && <InlineLoader label="Loading subjects…" />}
+          {!subjectsLoading && subjects.length === 0 && (
+            <EmptyState title="No subjects yet" message="Add the first subject to the curriculum. Enrolled students are taught these." />
+          )}
+          {subjects.length > 0 && (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>Department</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableBody>
+                {subjects.map((s) => (
+                  <TableRow key={s.id} hover>
+                    <TableCell>{s.subject_code}</TableCell>
+                    <TableCell>{s.subject_name}</TableCell>
+                    <TableCell>{s.department ?? '—'}</TableCell>
+                    <TableCell align="right">
+                      <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'subject', id: s.subject_code, label: `${s.subject_code} — ${s.subject_name}` })}>Delete</Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -376,11 +513,58 @@ export default function Structure() {
                 <TextField fullWidth label="Admission year" type="number" value={batchYear} onChange={(e) => setBatchYear(e.target.value)} />
               </>
             )}
+            {dialog === 'section' && (
+              <>
+                <TextField fullWidth label="Section name" value={sectionName} onChange={(e) => setSectionName(e.target.value)} placeholder="e.g. CSE-A" />
+                <TextField select fullWidth label={`${t.program} (course)`} value={sectionProgram} onChange={(e) => setSectionProgram(e.target.value)}>
+                  <MenuItem value="">No course yet</MenuItem>
+                  {programs.data?.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label="Term" value={sectionTerm} onChange={(e) => setSectionTerm(e.target.value)}>
+                  <MenuItem value="">No term yet</MenuItem>
+                  {terms.data?.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.academic_year} · {tm.semester}</MenuItem>)}
+                </TextField>
+                <Stack direction="row" spacing={2}>
+                  <TextField fullWidth label="Academic year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)} />
+                  <TextField fullWidth label="Semester" value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} />
+                </Stack>
+              </>
+            )}
+            {dialog === 'subject' && (
+              <>
+                <TextField fullWidth label="Subject code" value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)} placeholder="e.g. CS101" />
+                <TextField fullWidth label="Subject name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
+                <TextField select fullWidth label={`${t.department} / Wing (optional)`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}>
+                  <MenuItem value="">No department</MenuItem>
+                  {departments.data?.map((d: DepartmentRecord) => <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>)}
+                </TextField>
+                <TextField fullWidth type="number" label="Credits (optional)" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)} />
+              </>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog(null)}>Cancel</Button>
           <Button variant="contained" onClick={() => void submit()} disabled={busy}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{pendingDelete?.kind === 'campus' ? 'Deactivate campus?' : 'Delete?'}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            {pendingDelete?.kind === 'campus' ? (
+              <>Deactivate <strong>{pendingDelete.label}</strong>? Campuses are never hard-deleted — existing records keep pointing at it; it just stops being offered for new setup.</>
+            ) : (
+              <>Delete <strong>{pendingDelete?.label}</strong>? This cannot be undone. If records still use it, the server will refuse with a reason.</>
+            )}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingDelete(null)}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={() => void executeDelete()} disabled={busy}>
+            {pendingDelete?.kind === 'campus' ? 'Deactivate' : 'Delete'}
+          </Button>
         </DialogActions>
       </Dialog>
     </Box>
