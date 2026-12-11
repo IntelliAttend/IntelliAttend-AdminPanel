@@ -756,7 +756,7 @@ export default function AdmissionWizard() {
           <Card sx={{ ...sectionCardSx, mb: 2, borderColor: setupIncomplete ? 'warning.main' : 'divider' }}>
             <Stack spacing={1.5}>
               <Box>
-                <Typography variant="subtitle1" fontWeight={700}>Institution setup before admissions</Typography>
+                <Typography variant="subtitle1" fontWeight={700}>Institution Settings before admissions</Typography>
                 <Typography variant="body2" color="text.secondary">
                   An admission places a student into your campus, course and section — set those up first, in this order, so the record validates. Subjects come after enrolment, when classes begin.
                 </Typography>
@@ -1012,7 +1012,7 @@ export default function AdmissionWizard() {
                         <MenuItem value="" disabled>Select service</MenuItem>
                         {admissionServices.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                       </Select>
-                      <FormHelperText>Day scholar, residential, transport… — set in Institution Setup; drives the fee step</FormHelperText>
+                      <FormHelperText>Day scholar, residential, transport… — set in Institution Settings; drives the fee step</FormHelperText>
                     </FormControl>
                   </F>
                   <F sm={3}>
@@ -1213,7 +1213,7 @@ export default function AdmissionWizard() {
             <Stack spacing={2}>
               <Alert severity={canCreate && !setupIncomplete ? 'success' : 'warning'} variant="outlined">
                 {setupIncomplete
-                  ? 'Institution setup is incomplete — add the missing campus, course or section above before saving.'
+                  ? 'Institution Settings is incomplete — add the missing campus, course or section above before saving.'
                   : canCreate
                     ? 'Required information is present. You can save this admission draft now.'
                     : 'Student name is required before the draft can be created.'}

@@ -496,7 +496,8 @@ function App() {
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
-                <Route path="setup"                 element={<InstitutionSetup />} />
+                <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
+                <Route path="settings"              element={<InstitutionSetup />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />

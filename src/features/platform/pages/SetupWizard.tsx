@@ -358,9 +358,14 @@ export default function SetupWizard() {
         if (!gov.attested_at) errs.push('Pick the attestation date.')
         break
       }
-      case 9:
+      case 9: {
         if (!archetype) errs.push('Choose the onboarding archetype.')
+        const expected = TYPE_TO_ARCHETYPE[String(id.institution_type || '')]
+        if (archetype && expected && archetype !== expected) {
+          errs.push(`Archetype ${ARCHETYPE_LABELS[archetype] || archetype} does not match the institution type chosen in Step 1. Change the type there, or pick a matching archetype.`)
+        }
         break
+      }
       default:
         break
     }

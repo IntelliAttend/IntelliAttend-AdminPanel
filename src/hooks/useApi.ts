@@ -458,6 +458,16 @@ export const useUpdateInstitutionSettings = () => {
   });
 };
 
+export const useOnboardingSummary = () =>
+  useQuery<Record<string, unknown>>({
+    queryKey: ['institution', 'onboarding-summary'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/onboarding-summary')
+      return data as Record<string, unknown>
+    },
+    staleTime: 5 * 60_000,
+  })
+
 export const useSettings = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],

@@ -9,13 +9,13 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Chip, FormControl, Grid, InputLabel, LinearProgress, MenuItem,
+  Alert, Box, Button, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Grid, InputLabel, LinearProgress, MenuItem,
   Select, Stack, Switch, TextField, Typography,
 } from '@mui/material'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { InlineLoader, PageHeader, Panel } from '@features/platform/ui'
-import { useSettings, useUpdateSettings } from '@hooks/useApi'
+import { useOnboardingSummary, useSettings, useUpdateSettings } from '@hooks/useApi'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
@@ -30,6 +30,31 @@ const STANDARD_ADMISSION_TYPES: { name: string; desc: string }[] = [
   { name: 'Spot Admission', desc: 'Leftover-seat admission, only where the competent authority permits it' },
 ]
 const FALLBACK_ADMISSION_TYPES = ['Regular', 'Transfer / Migration', 'Re-admission']
+const BAND_LABELS: Record<string, string> = {
+  pre_primary: 'Early years / pre-primary', primary: 'Primary (1–5)',
+  middle: 'Middle (6–8)', secondary: 'Secondary (9–10)',
+  senior_secondary: 'Senior secondary (11–12)', secondary_6_10: 'Classes 6–10',
+  composite_k12: 'Composite K–12', diploma: 'Diploma / polytechnic',
+  undergraduate: 'Undergraduate', postgraduate: 'Postgraduate',
+  university_with_colleges: 'University with affiliated colleges',
+  school_coaching: 'School coaching', competitive_exam: 'Competitive exams',
+  professional_certification: 'Professional certification', skill_training: 'Skill training',
+}
+const TYPE_LABELS: Record<string, string> = {
+  k12: 'School', college: 'College', university: 'University', coaching: 'Coaching centre',
+}
+const ARCHETYPE_LABELS: Record<string, string> = {
+  k12_school: 'School preset', engineering_college: 'Engineering college preset',
+  university: 'University preset', coaching_center: 'Coaching preset',
+}
+/** The institution chooses which levels it actually serves — the super admin
+ * only provisions the broad type. Same vocabulary as the backend band keys. */
+const BAND_OPTIONS_BY_TYPE: Record<string, string[]> = {
+  k12: ['pre_primary', 'primary', 'middle', 'secondary', 'senior_secondary', 'secondary_6_10', 'composite_k12'],
+  college: ['diploma', 'undergraduate', 'postgraduate'],
+  university: ['undergraduate', 'postgraduate', 'university_with_colleges'],
+  coaching: ['school_coaching', 'competitive_exam', 'professional_certification', 'skill_training'],
+}
 const WEEK_DAYS = [
   { code: 'mon', label: 'Mon' }, { code: 'tue', label: 'Tue' }, { code: 'wed', label: 'Wed' },
   { code: 'thu', label: 'Thu' }, { code: 'fri', label: 'Fri' }, { code: 'sat', label: 'Sat' }, { code: 'sun', label: 'Sun' },
@@ -45,6 +70,7 @@ export default function InstitutionSetup() {
 
   // ── Customizations (typed institution settings, grouped by concern) ──
   const { data: settingsData } = useSettings()
+  const { data: onboarding } = useOnboardingSummary()
   const updateSettings = useUpdateSettings()
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [draftReady, setDraftReady] = useState(false)
@@ -53,8 +79,24 @@ export default function InstitutionSetup() {
   const [admissionTypes, setAdmissionTypes] = useState<string[]>(FALLBACK_ADMISSION_TYPES)
   const [newAdmissionType, setNewAdmissionType] = useState('')
   const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
+  const [institutionBands, setInstitutionBands] = useState<string[]>([])
+  const [blocks, setBlocks] = useState<string[]>([])
+  const [newBlock, setNewBlock] = useState('')
   const [customNotice, setCustomNotice] = useState<string | null>(null)
   const [customError, setCustomError] = useState<string | null>(null)
+
+  const identity = (onboarding ?? {}) as Record<string, any>
+  const archetype = typeof settingsData?.tenant_archetype === 'string' ? settingsData.tenant_archetype : ''
+  const codes = (identity.govt_codes ?? {}) as Record<string, any>
+  const pending = Array.isArray(identity.pending_exceptions) ? identity.pending_exceptions as Record<string, any>[] : []
+  const statutoryPairs: [string, string | null][] =
+    archetype === 'k12_school'
+      ? [['UDISE+', codes.udise_plus], ['Board', codes.board_name], ['Board affiliation', codes.board_affiliation_no], ['School code', codes.school_code], ['State recognition', codes.state_recognition_no]]
+      : archetype === 'engineering_college' || archetype === 'university'
+        ? [['AISHE', codes.aishe_code], ['Regulator', codes.regulatory_body], ['Approval ID', codes.regulatory_approval_id], ['Affiliating university', codes.affiliating_university_code]]
+        : archetype === 'coaching_center'
+          ? [['Registration authority', identity.registration_authority], ['Registration no.', identity.registration_no]]
+          : []
 
   useEffect(() => {
     if (!settingsData || draftReady) return
@@ -71,6 +113,7 @@ export default function InstitutionSetup() {
       academic_year_label: str('academic_year_label', ''),
       student_email_domain: str('student_email_domain', ''),
       tenant_archetype: str('tenant_archetype', ''),
+      progression_rule: str('progression_rule', String(identity.progression_rule || 'annual_grade')),
       capability_template: str('capability_template', 'departmental'),
       tenant_exit_retention_days: String(typeof s.tenant_exit_retention_days === 'number' ? s.tenant_exit_retention_days : 90),
     })
@@ -86,6 +129,14 @@ export default function InstitutionSetup() {
       ? (s.working_days as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     if (wd.length) setWorkingDays(wd)
+    const bands = Array.isArray(s.institution_bands)
+      ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    setInstitutionBands(bands)
+    const bl = Array.isArray(s.infrastructure_blocks)
+      ? (s.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    setBlocks(bl)
     setDraftReady(true)
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [settingsData, draftReady])
@@ -136,12 +187,22 @@ export default function InstitutionSetup() {
   const toggleDay = (code: string) =>
     setWorkingDays((prev) => (prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code]))
 
+  const toggleBand = (code: string, on: boolean) =>
+    setInstitutionBands((prev) => (on ? (prev.includes(code) ? prev : [...prev, code]) : prev.filter((b) => b !== code)))
+
+  const addBlock = () => {
+    const name = newBlock.trim()
+    if (!name || blocks.includes(name)) return
+    setBlocks([...blocks, name])
+    setNewBlock('')
+  }
+
   return (
     <Box>
       <PageHeader
-        title="Institution setup"
-        subtitle="Complete these steps in order — admissions, fees, classes and teaching all build on them. Each step opens the exact screen; come back here and this list updates."
-        breadcrumb="Academic / Institution setup"
+        title="Institution Settings"
+        subtitle="Everything this institution is and how it runs: identity, language, numbering, admissions and fee rules. Set by your super admin at onboarding, customised here where you are allowed."
+        breadcrumb="Academic / Institution Settings"
         actions={
           <Button
             variant="contained"
@@ -152,6 +213,111 @@ export default function InstitutionSetup() {
           </Button>
         }
       />
+
+      <Box sx={{ mt: 2 }}>
+        <Panel
+          title="Identity & levels you serve"
+          subtitle="Your super admin provisioned the institution and locked the legal facts at onboarding. Everything here is yours to set for your own institution."
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                <Chip size="small" color="primary" variant="outlined" label={TYPE_LABELS[String(identity.institution_type ?? '')] || String(identity.institution_type ?? 'Not set')} />
+                <Chip size="small" variant="outlined" label={ARCHETYPE_LABELS[archetype] || (archetype || 'No archetype — identity incomplete')} />
+              </Stack>
+              <Typography variant="body2" fontWeight={700}>{String(identity.display_name || identity.name || '—')}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Legal name: {String(identity.legal_name || '—')}
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
+                <FormControl size="small" sx={{ minWidth: 200 }}>
+                  <InputLabel>Progression rule</InputLabel>
+                  <Select label="Progression rule" value={draft.progression_rule || 'annual_grade'} onChange={(e) => setField('progression_rule', e.target.value)}>
+                    <MenuItem value="annual_grade">Annual grade (classes)</MenuItem>
+                    <MenuItem value="credit_based">Credit / semester based</MenuItem>
+                  </Select>
+                </FormControl>
+                <Button size="small" variant="outlined" disabled={updateSettings.isPending} onClick={() => void saveGroup({ progression_rule: draft.progression_rule }, 'Progression rule')}>Save</Button>
+              </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                Legal facts, statutory codes and contracts were locked at onboarding and are shown read-only below.
+              </Typography>
+              {statutoryPairs.length > 0 && (
+                <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                  {statutoryPairs.filter(([, value]) => Boolean(value)).map(([label, value]) => (
+                    <Chip key={label} size="small" variant="outlined" label={`${label}: ${value}`} />
+                  ))}
+                </Box>
+              )}
+              {pending.length > 0 && (
+                <Alert severity="warning" variant="outlined" sx={{ mt: 1.5, py: 0 }}>
+                  {pending.length} statutory code(s) still pending: {pending.map((p) => `${p.field} (expected by ${p.expected_by})`).join(', ')}
+                </Alert>
+              )}
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>Levels this institution serves</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                A pre-primary-only school, a 6–10 school, an 11–12 school and a composite K–12 school are different institutions. Pick all that apply — these seed your class ranges, language and defaults.
+              </Typography>
+              <FormGroup sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+                {(BAND_OPTIONS_BY_TYPE[String(identity.institution_type ?? '')] || []).map((code) => (
+                  <FormControlLabel
+                    key={code}
+                    control={<Checkbox size="small" checked={institutionBands.includes(code)} onChange={(e) => toggleBand(code, e.target.checked)} />}
+                    label={<Typography variant="body2">{BAND_LABELS[code] || code}</Typography>}
+                  />
+                ))}
+              </FormGroup>
+              <Button
+                sx={{ mt: 1 }}
+                size="small"
+                variant="contained"
+                disabled={updateSettings.isPending || institutionBands.length === 0}
+                onClick={() => void saveGroup({ institution_bands: institutionBands }, 'Institution levels')}
+              >
+                Save levels
+              </Button>
+            </Grid>
+          </Grid>
+        </Panel>
+      </Box>
+
+      <Box sx={{ mt: 2 }}>
+        <Panel
+          title="Blocks & departments"
+          subtitle="Your own infrastructure and the departments that own courses. Counts below come from what you have actually set up; name your blocks here and save them for your institution."
+        >
+          <Stack spacing={1.5}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              {blocks.map((name) => (
+                <Chip key={name} size="small" color="primary" variant="outlined" label={name} onDelete={() => setBlocks(blocks.filter((b) => b !== name))} />
+              ))}
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="flex-start">
+              <TextField
+                size="small"
+                label="Block / building / hostel name"
+                value={newBlock}
+                onChange={(e) => setNewBlock(e.target.value)}
+                placeholder="e.g. Main Block, Girls' Hostel"
+                helperText="Local to your institution — no super-admin action needed"
+                sx={{ maxWidth: 320 }}
+              />
+              <Button variant="outlined" startIcon={<Plus size={15} />} disabled={!newBlock.trim()} onClick={addBlock}>Add</Button>
+            </Stack>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+              <Button size="small" variant="contained" disabled={updateSettings.isPending} onClick={() => void saveGroup({ infrastructure_blocks: blocks }, 'Infrastructure blocks')}>
+                Save blocks
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => navigate(byKey.campus.href)}>Campuses: {byKey.campus.count}</Button>
+              <Button size="small" variant="outlined" onClick={() => navigate(byKey.department.href)}>{byKey.department.label}s: {byKey.department.count}</Button>
+              <Button size="small" variant="outlined" onClick={() => navigate(byKey.course.href)}>Courses: {byKey.course.count}</Button>
+              <Button size="small" variant="outlined" onClick={() => navigate(byKey.section.href)}>Sections: {byKey.section.count}</Button>
+            </Stack>
+          </Stack>
+        </Panel>
+      </Box>
 
       {loading ? (
         <InlineLoader label="Checking your institution setup…" />
