@@ -30,6 +30,7 @@ import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../
 import apiClient from '@config/apiClient'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
+import CommunicationSettingsPanel from '../components/CommunicationSettingsPanel'
 import ReadinessPanel from '../components/ReadinessPanel'
 import RolesScreen from './RolesScreen'
 import GroupsTokensScreen from './GroupsTokensScreen'
@@ -525,7 +526,7 @@ export default function PlatformConsole() {
 
                     <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
                       <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
-                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" /><Tab label="Users" />
+                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" /><Tab label="Users" /><Tab label="Communication" />
                     </Tabs>
 
                     {/* 2a. OVERVIEW */}
@@ -882,6 +883,22 @@ export default function PlatformConsole() {
                               </TableBody>
                             </Table>
                           )}
+                        </Box>
+                      </PanelState>
+                    )}
+
+                    {/* 2i. COMMUNICATION — super-admin allowance for this tenant */}
+                    {detailTab === 8 && (
+                      <PanelState loading={false} error={null}>
+                        <Box mt={2}>
+                          <Typography variant="subtitle2" gutterBottom>
+                            Communication allowance — {tenantName}
+                          </Typography>
+                          <CommunicationSettingsPanel
+                            institutionId={selected}
+                            notify={ok}
+                            fail={fail}
+                          />
                         </Box>
                       </PanelState>
                     )}

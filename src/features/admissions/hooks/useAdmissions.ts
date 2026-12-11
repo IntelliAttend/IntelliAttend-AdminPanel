@@ -274,7 +274,7 @@ export const useSendGuardianOtp = () =>
   useMutation({
     mutationFn: async (phone: string) => {
       const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/send`, { phone })
-      return data as { sent: boolean; masked_phone: string; expires_in_seconds: number; dev_code?: string | null }
+      return data as { sent: boolean; channel?: string | null; masked_phone: string; expires_in_seconds: number; dev_code?: string | null }
     },
   })
 

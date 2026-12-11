@@ -10,12 +10,14 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   Stack,
   Switch,
   Table,
@@ -36,18 +38,30 @@ import {
   useAddDnd,
   useCampaignReport,
   useChannels,
+  useCommunicationStatus,
   useDndNumbers,
+  useSendEmail,
   useSendSms,
   useSendWhatsapp,
   useSetChannel,
   useWhatsappStatus,
+  useWhatsappTemplates,
 } from '../hooks/useMessaging'
+
+const CHANNEL_LABELS: Record<string, string> = {
+  whatsapp: 'WhatsApp',
+  sms: 'SMS',
+  email: 'Email',
+  app: 'App push',
+}
 
 export default function Messaging() {
   const [dndOpen, setDndOpen] = useState(false)
   const [sendOpen, setSendOpen] = useState(false)
   const [campaignId, setCampaignId] = useState('')
-  const [sendChannel, setSendChannel] = useState<'sms' | 'whatsapp'>('sms')
+  const [sendChannel, setSendChannel] = useState<'sms' | 'whatsapp' | 'email'>('sms')
+  const [fallbackSms, setFallbackSms] = useState(false)
+  const [subject, setSubject] = useState('')
   const [phone, setPhone] = useState('')
   const [reason, setReason] = useState('')
   const [body, setBody] = useState('')
@@ -60,9 +74,26 @@ export default function Messaging() {
   const { data: campaign } = useCampaignReport(campaignId.trim() || undefined)
   const { data: channels = [] } = useChannels()
   const { data: whatsappStatus } = useWhatsappStatus()
+  const { data: whatsappTemplates = [] } = useWhatsappTemplates()
+  const { data: commStatus } = useCommunicationStatus()
   const addDnd = useAddDnd()
   const sendSms = useSendSms()
   const sendWhatsapp = useSendWhatsapp()
+  const sendEmail = useSendEmail()
+
+  const channelBlocked = (name: string): boolean => {
+    const c = commStatus?.channels?.[name]
+    if (!c) return false
+    return !c.enabled || (c.limit != null && c.used_this_month >= c.limit)
+  }
+
+  const refusalMessage = (e: unknown, fallback: string): string => {
+    const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data
+      ?.detail
+    if (typeof detail === 'string') return detail
+    const msg = (detail as { message?: unknown } | undefined)?.message
+    return typeof msg === 'string' ? msg : fallback
+  }
   const setChannel = useSetChannel()
 
   const channelEvents = [...new Set(channels.map((c) => c.event))]
@@ -110,6 +141,7 @@ export default function Messaging() {
         const result = await sendWhatsapp.mutateAsync({
           phone: phone.trim(),
           body: body.trim(),
+          fallback_to_sms: fallbackSms,
         })
         const messages: Record<string, { text: string; severity: 'success' | 'error' | 'info' }> = {
           sent: { text: 'WhatsApp message sent.', severity: 'success' },
@@ -126,15 +158,39 @@ export default function Messaging() {
             severity: 'error',
           },
         }
-        const m = messages[result.status] ?? { text: `Message ${result.status}.`, severity: 'success' as const }
+        const m =
+          result.status === 'sent' && result.channel === 'sms'
+            ? { text: 'WhatsApp unavailable — sent by SMS instead.', severity: 'info' as const }
+            : messages[result.status] ?? { text: `Message ${result.status}.`, severity: 'success' as const }
         setSnack({ message: m.text, severity: m.severity })
         setSendOpen(false)
         setBody('')
       } catch (e: unknown) {
-        const msg =
-          (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'That was refused.'
-        setSnack({ message: msg, severity: 'error' })
+        setSnack({ message: refusalMessage(e, 'That was refused.'), severity: 'error' })
+      }
+      return
+    }
+    if (sendChannel === 'email') {
+      if (!subject.trim()) {
+        setSnack({ message: 'An email subject is required.', severity: 'error' })
+        return
+      }
+      try {
+        const result = await sendEmail.mutateAsync({
+          recipient: phone.trim(),
+          subject: subject.trim(),
+          body: body.trim(),
+          campaign_id: campaignId.trim() || null,
+        })
+        setSnack({
+          message: `Email ${result.status}.`,
+          severity: result.status === 'sent' ? 'success' : 'error',
+        })
+        setSendOpen(false)
+        setBody('')
+        setSubject('')
+      } catch (e: unknown) {
+        setSnack({ message: refusalMessage(e, 'That was refused.'), severity: 'error' })
       }
       return
     }
@@ -158,11 +214,12 @@ export default function Messaging() {
     <Box sx={{ p: 3, maxWidth: 1100, mx: 'auto' }}>
       <Reveal>
         <Typography variant="h5" fontWeight={700} sx={{ mb: 0.5 }}>
-          Messaging
+          Communication
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          WhatsApp and SMS from one place. SMS attempts are logged, so a campaign can
-          report what actually happened.
+          WhatsApp, SMS, email and app push from one place, within the allowance your
+          platform administrator set. Every attempt is logged, so a campaign can report
+          what actually happened.
         </Typography>
       </Reveal>
 
@@ -250,7 +307,108 @@ export default function Messaging() {
         </Card>
       </Reveal>
 
+      <Reveal delay={0.12}>
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ p: 2 }}>
+            <Typography variant="subtitle1" fontWeight={700}>
+              Platform allowance
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Channels and monthly quotas set by your platform administrator. Sends stop
+              when a quota is used up. SMS currently uses the logged gateway (recorded,
+              not delivered) until a provider is connected.
+            </Typography>
+          </Box>
+          {commStatus ? (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Channel</TableCell>
+                    <TableCell align="center">State</TableCell>
+                    <TableCell>Used this month</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {Object.entries(commStatus.channels).map(([name, c]) => (
+                    <TableRow key={name}>
+                      <TableCell>{CHANNEL_LABELS[name] ?? name}</TableCell>
+                      <TableCell align="center">
+                        <Chip
+                          size="small"
+                          color={!c.enabled ? 'error' : channelBlocked(name) ? 'warning' : 'success'}
+                          label={!c.enabled ? 'Off (platform)' : channelBlocked(name) ? 'Quota used up' : 'On'}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {c.quota_resource
+                          ? `${c.used_this_month} / ${c.limit ?? 'unlimited'}`
+                          : 'not metered'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
+            <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 2 }}>
+              Checking channel allowance…
+            </Typography>
+          )}
+        </Card>
+      </Reveal>
+
       <Reveal delay={0.13}>
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ p: 2 }}>
+            <Typography variant="subtitle1" fontWeight={700}>
+              WhatsApp templates
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Pre-built messages by Meta category. Draft = pending Meta approval; sent as
+              rendered text via the gateway for now.
+            </Typography>
+          </Box>
+          {whatsappTemplates.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 2 }}>
+              No templates available.
+            </Typography>
+          ) : (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Template</TableCell>
+                    <TableCell align="center">Category</TableCell>
+                    <TableCell>Variables</TableCell>
+                    <TableCell align="center">Status</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {whatsappTemplates.map((t) => (
+                    <TableRow key={t.key}>
+                      <TableCell>{t.name}</TableCell>
+                      <TableCell align="center">
+                        <Chip
+                          size="small"
+                          color={t.category === 'authentication' ? 'warning' : 'info'}
+                          label={t.category}
+                        />
+                      </TableCell>
+                      <TableCell>{t.variables.join(', ')}</TableCell>
+                      <TableCell align="center">
+                        <Chip size="small" variant="outlined" label={t.status} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Card>
+      </Reveal>
+
+      <Reveal delay={0.14}>
         <Card sx={{ mb: 3 }}>
           <Box sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700}>
@@ -386,24 +544,57 @@ export default function Messaging() {
               size="small"
               aria-label="Message channel"
               value={sendChannel}
-              onChange={(_, value: 'sms' | 'whatsapp' | null) => {
+              onChange={(_, value: 'sms' | 'whatsapp' | 'email' | null) => {
                 if (value) setSendChannel(value)
               }}
             >
-              <ToggleButton value="sms" aria-label="Send via SMS">
+              <ToggleButton value="sms" aria-label="Send via SMS" disabled={channelBlocked('sms')}>
                 SMS
               </ToggleButton>
-              <ToggleButton value="whatsapp" aria-label="Send via WhatsApp">
+              <ToggleButton
+                value="whatsapp"
+                aria-label="Send via WhatsApp"
+                disabled={channelBlocked('whatsapp')}
+              >
                 WhatsApp
               </ToggleButton>
+              <ToggleButton
+                value="email"
+                aria-label="Send via email"
+                disabled={channelBlocked('email')}
+              >
+                Email
+              </ToggleButton>
             </ToggleButtonGroup>
+            {sendChannel === 'whatsapp' && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={fallbackSms}
+                    onChange={(e) => setFallbackSms(e.target.checked)}
+                    aria-label="Fall back to SMS if WhatsApp fails"
+                  />
+                }
+                label="Fall back to SMS if WhatsApp fails"
+              />
+            )}
             <TextField
-              label="Phone number"
+              label={sendChannel === 'email' ? 'Email address' : 'Phone number'}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               size="small"
               required
             />
+            {sendChannel === 'email' && (
+              <TextField
+                label="Subject"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                size="small"
+                required
+              />
+            )}
             <TextField
               label="Message"
               value={body}
@@ -420,7 +611,7 @@ export default function Messaging() {
           <Button
             variant="contained"
             onClick={submitSend}
-            disabled={sendSms.isPending || sendWhatsapp.isPending}
+            disabled={sendSms.isPending || sendWhatsapp.isPending || sendEmail.isPending}
           >
             Send
           </Button>

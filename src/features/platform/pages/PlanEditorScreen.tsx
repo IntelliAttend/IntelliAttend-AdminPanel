@@ -24,6 +24,9 @@ const QUOTAS = [
   { code: 'staff_seats', label: 'Staff seats' },
   { code: 'student_records', label: 'Student records' },
   { code: 'branches', label: 'Branches' },
+  { code: 'whatsapp_messages', label: 'WhatsApp messages / month' },
+  { code: 'sms_messages', label: 'SMS messages / month' },
+  { code: 'email_messages', label: 'Email messages / month' },
 ]
 
 function PlanCard({

@@ -205,6 +205,47 @@ export function usePersonaMatrix(id: string) {
   });
 }
 
+export interface CommunicationChannelStatus {
+  enabled: boolean;
+  quota_resource: string | null;
+  limit: number | null;
+  used_this_month: number;
+}
+
+export interface CommunicationSettingsResponse {
+  channels: Record<string, CommunicationChannelStatus>;
+  settings: {
+    channels: Record<string, boolean>;
+    quotas: Record<string, number | null>;
+  };
+}
+
+export function useCommunicationSettings(id: string) {
+  return useQuery<CommunicationSettingsResponse>({
+    queryKey: ['platform', 'communication-settings', id],
+    queryFn: async () => (await apiClient.get(`/api/v1/platform/institutions/${id}/communication-settings`)).data,
+    enabled: !!id,
+  });
+}
+
+export function useSetCommunicationSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: {
+      id: string;
+      channels: Record<string, boolean>;
+      quotas: Record<string, number | null>;
+    }) =>
+      (await apiClient.post(`/api/v1/platform/institutions/${v.id}/communication-settings`, {
+        channels: v.channels,
+        quotas: v.quotas,
+      })).data,
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['platform', 'communication-settings', v.id] });
+    },
+  });
+}
+
 export function useSetCapability() {
   const qc = useQueryClient();
   return useMutation({

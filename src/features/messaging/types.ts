@@ -39,5 +39,33 @@ export interface WhatsappStatus {
 
 export interface WhatsappResult {
   status: string
+  channel?: string | null
   phone?: string
+}
+
+export interface EmailResult {
+  id: string | null
+  status: string
+  recipient: string
+}
+
+export interface CommunicationChannelStatus {
+  enabled: boolean
+  quota_resource: string | null
+  limit: number | null
+  used_this_month: number
+}
+
+export interface CommunicationStatus {
+  channels: Record<string, CommunicationChannelStatus>
+  gateways?: Record<string, string>
+}
+
+export interface WhatsappTemplate {
+  key: string
+  name: string
+  category: string
+  variables: string[]
+  body: string
+  status: string
 }

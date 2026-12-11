@@ -12,10 +12,13 @@ import { assertArray, assertShape } from '@shared/lib/responseGuards'
 import type {
   CampaignReport,
   ChannelConfig,
+  CommunicationStatus,
   DndNumber,
+  EmailResult,
   SmsResult,
   WhatsappResult,
   WhatsappStatus,
+  WhatsappTemplate,
 } from '../types'
 
 const MESSAGING = '/api/v1/messaging'
@@ -80,6 +83,33 @@ export const useSetChannel = () => {
   })
 }
 
+export const useCommunicationStatus = () =>
+  useQuery<CommunicationStatus>({
+    queryKey: ['admin', 'messaging', 'communication-status'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${MESSAGING}/status`)
+      return assertShape<CommunicationStatus>(data, ['channels'], `${MESSAGING}/status`)
+    },
+  })
+
+export const useSendEmail = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      recipient: string
+      subject: string
+      body: string
+      event?: string | null
+      campaign_id?: string | null
+      recipient_user_id?: string | null
+    }) => {
+      const { data } = await apiClient.post(`${MESSAGING}/email`, payload)
+      return data as EmailResult
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'messaging'] }),
+  })
+}
+
 export const useWhatsappStatus = () =>
   useQuery<WhatsappStatus>({
     queryKey: ['admin', 'messaging', 'whatsapp-status'],
@@ -92,13 +122,22 @@ export const useWhatsappStatus = () =>
 export const useSendWhatsapp = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { phone: string; body: string }) => {
+    mutationFn: async (payload: { phone: string; body: string; fallback_to_sms?: boolean }) => {
       const { data } = await apiClient.post(`${WHATSAPP}/send-text`, payload)
       return data as WhatsappResult
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'messaging'] }),
   })
 }
+
+export const useWhatsappTemplates = () =>
+  useQuery<WhatsappTemplate[]>({
+    queryKey: ['admin', 'messaging', 'whatsapp-templates'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${WHATSAPP}/templates`)
+      return assertArray<WhatsappTemplate>(data, `${WHATSAPP}/templates`)
+    },
+  })
 
 export const useCampaignReport = (campaignId: string | undefined) =>
   useQuery<CampaignReport>({

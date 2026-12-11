@@ -486,10 +486,16 @@ export default function AdmissionWizard() {
 
   const handleSendOtp = async () => {
     try {
-      await sendOtp.mutateAsync(form.guardian_phone.trim())
+      const res = await sendOtp.mutateAsync(form.guardian_phone.trim())
       setOtpSent(true)
       setResendIn(30)
-      setSnack({ message: `Verification code sent to ${form.guardian_phone.trim()} on WhatsApp.`, severity: 'success' })
+      setSnack({
+        message:
+          res.channel === 'sms'
+            ? `WhatsApp unavailable — verification code sent to ${form.guardian_phone.trim()} by SMS.`
+            : `Verification code sent to ${form.guardian_phone.trim()} on WhatsApp.`,
+        severity: 'success',
+      })
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not send the code.'), severity: 'error' })
     }

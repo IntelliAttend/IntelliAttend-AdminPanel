@@ -12,7 +12,7 @@ const FEATURES: Array<{ code: string; label: string; route: string; description:
   { code: 'exams', label: 'Examinations', route: '/dashboard/academic/exams', description: 'Exam calendar and results' },
   { code: 'smartboards', label: 'SmartBoards', route: '/dashboard/academic/smartboards', description: 'Classroom board profiles' },
   { code: 'notifications', label: 'Notifications', route: '/dashboard/academic/notifications', description: 'Notifications and preferences' },
-  { code: 'messaging', label: 'Messaging', route: '/dashboard/academic/messaging', description: 'Messaging' },
+  { code: 'messaging', label: 'Communication', route: '/dashboard/academic/messaging', description: 'WhatsApp, SMS, email and app push' },
   { code: 'resources', label: 'Resources', route: '/dashboard/academic/resources', description: 'Resource library' },
   { code: 'transport', label: 'Transport', route: '/dashboard/academic/transport', description: 'Bus devices, trips, boardings' },
   { code: 'leave', label: 'Leave approvals', route: '/dashboard/academic/leave', description: 'Leave requests and approvals' },
