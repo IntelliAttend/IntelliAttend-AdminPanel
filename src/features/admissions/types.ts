@@ -204,6 +204,9 @@ export interface AdmissionRow {
   campaign: string | null
   remarks: string | null
   created_at: string | null
+  onboarding_progress?: number | null
+  onboarding_tabs?: Record<string, boolean> | null
+  deleted_at?: string | null
 }
 
 export interface AdmissionDetail extends AdmissionRow {
