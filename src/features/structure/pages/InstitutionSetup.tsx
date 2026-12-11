@@ -22,6 +22,14 @@ import NumberingAdmin from '../components/NumberingAdmin'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DEFAULT_SERVICES = ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
+const STANDARD_ADMISSION_TYPES: { name: string; desc: string }[] = [
+  { name: 'Regular', desc: 'First-time entry into Class 1 / the first year of a course' },
+  { name: 'Lateral Entry', desc: 'Direct entry into the 2nd year on a diploma or prior credits' },
+  { name: 'Transfer / Migration', desc: 'Student moving in from another school or institution' },
+  { name: 'Re-admission', desc: 'Returning to this institution after a break in study' },
+  { name: 'Spot Admission', desc: 'Leftover-seat admission, only where the competent authority permits it' },
+]
+const FALLBACK_ADMISSION_TYPES = ['Regular', 'Transfer / Migration', 'Re-admission']
 const WEEK_DAYS = [
   { code: 'mon', label: 'Mon' }, { code: 'tue', label: 'Tue' }, { code: 'wed', label: 'Wed' },
   { code: 'thu', label: 'Thu' }, { code: 'fri', label: 'Fri' }, { code: 'sat', label: 'Sat' }, { code: 'sun', label: 'Sun' },
@@ -42,6 +50,8 @@ export default function InstitutionSetup() {
   const [draftReady, setDraftReady] = useState(false)
   const [services, setServices] = useState<string[]>(DEFAULT_SERVICES)
   const [newService, setNewService] = useState('')
+  const [admissionTypes, setAdmissionTypes] = useState<string[]>(FALLBACK_ADMISSION_TYPES)
+  const [newAdmissionType, setNewAdmissionType] = useState('')
   const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
   const [customNotice, setCustomNotice] = useState<string | null>(null)
   const [customError, setCustomError] = useState<string | null>(null)
@@ -68,6 +78,10 @@ export default function InstitutionSetup() {
       ? (s.admission_services as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     if (svc.length) setServices(svc)
+    const at = Array.isArray(s.admission_types)
+      ? (s.admission_types as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    if (at.length) setAdmissionTypes(at)
     const wd = Array.isArray(s.working_days)
       ? (s.working_days as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
@@ -97,6 +111,26 @@ export default function InstitutionSetup() {
     if (!name || services.includes(name)) return
     setServices([...services, name])
     setNewService('')
+  }
+
+  // "Regular" (first-time entry) is always offered — it cannot be toggled
+  // off, here or by the backend validator.
+  const toggleAdmissionType = (name: string, on: boolean) => {
+    if (name === 'Regular') return
+    setAdmissionTypes((prev) => (on ? (prev.includes(name) ? prev : [...prev, name]) : prev.filter((x) => x !== name)))
+  }
+
+  const addAdmissionType = () => {
+    const name = newAdmissionType.trim()
+    if (!name || admissionTypes.includes(name)) return
+    setAdmissionTypes([...admissionTypes, name])
+    setNewAdmissionType('')
+  }
+
+  const orderedAdmissionTypes = () => {
+    const standards = STANDARD_ADMISSION_TYPES.map((t) => t.name).filter((n) => admissionTypes.includes(n))
+    const customs = admissionTypes.filter((n) => !STANDARD_ADMISSION_TYPES.some((t) => t.name === n))
+    return [...standards, ...customs]
   }
 
   const toggleDay = (code: string) =>
@@ -234,6 +268,61 @@ export default function InstitutionSetup() {
               >
                 Save numbering settings
               </Button>
+            </Panel>
+          </Box>
+
+          <Box sx={{ mt: 2 }}>
+            <Panel
+              title="Admission types"
+              subtitle="How students enter your institution. Only enabled types appear in the admission form — the list is seeded for your institution type (schools and colleges differ), and 'Regular' is always offered. Admission staff cannot pick or type a type you have not enabled here."
+            >
+              <Stack spacing={1.5}>
+                {STANDARD_ADMISSION_TYPES.map((t) => (
+                  <Stack key={t.name} direction="row" alignItems="center" spacing={1.5}>
+                    <Switch
+                      checked={admissionTypes.includes(t.name)}
+                      disabled={t.name === 'Regular'}
+                      onChange={(_, on) => toggleAdmissionType(t.name, on)}
+                      size="small"
+                    />
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>{t.name}</Typography>
+                      <Typography variant="caption" color="text.secondary">{t.desc}</Typography>
+                    </Box>
+                  </Stack>
+                ))}
+                {admissionTypes.filter((n) => !STANDARD_ADMISSION_TYPES.some((t) => t.name === n)).map((name) => (
+                  <Box key={name}>
+                    <Chip label={name} onDelete={() => toggleAdmissionType(name, false)} size="small" />
+                  </Box>
+                ))}
+                <Stack direction="row" spacing={1} alignItems="flex-start">
+                  <TextField
+                    size="small"
+                    label="Custom admission type"
+                    value={newAdmissionType}
+                    onChange={(e) => setNewAdmissionType(e.target.value)}
+                    placeholder="e.g. Mid-session Admission"
+                    helperText="Max 30 characters — appears in the admission form as-is"
+                    sx={{ maxWidth: 320 }}
+                  />
+                  <Button variant="outlined" startIcon={<Plus size={15} />} disabled={!newAdmissionType.trim() || newAdmissionType.trim().length > 30} onClick={addAdmissionType}>
+                    Add
+                  </Button>
+                </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  Removing a type does not change admissions already recorded with it.
+                </Typography>
+                <Box>
+                  <Button
+                    variant="contained"
+                    disabled={updateSettings.isPending || admissionTypes.length === 0 || !admissionTypes.includes('Regular')}
+                    onClick={() => void saveGroup({ admission_types: orderedAdmissionTypes() }, 'Admission types')}
+                  >
+                    Save admission types
+                  </Button>
+                </Box>
+              </Stack>
             </Panel>
           </Box>
 

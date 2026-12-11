@@ -61,7 +61,7 @@ export default function StructureManager() {
             <MenuItem value="">All campuses</MenuItem>
             {campuses.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </Select>
-          <TextField size="small" label="Lines head:amount,..." value={form.lines} onChange={e => setForm({ ...form, lines: e.target.value })} sx={{ minWidth: 280 }} />
+          <TextField size="small" label="Lines head:amount,..." value={form.lines} onChange={e => setForm({ ...form, lines: e.target.value })} helperText="Negative amount on a head = discount line" sx={{ minWidth: 280 }} />
           <Button variant="contained" onClick={onCreate} disabled={createStructure.isPending}>Create</Button>
         </Stack>
       </Card>
@@ -70,7 +70,7 @@ export default function StructureManager() {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} flexWrap="wrap">
           <TextField size="small" label="Structure ID" value={revise.structureId} onChange={e => setRevise({ ...revise, structureId: e.target.value })} />
           <TextField size="small" label="New name (optional)" value={revise.name} onChange={e => setRevise({ ...revise, name: e.target.value })} />
-          <TextField size="small" label="Lines head:amount,..." value={revise.lines} onChange={e => setRevise({ ...revise, lines: e.target.value })} sx={{ minWidth: 280 }} />
+          <TextField size="small" label="Lines head:amount,..." value={revise.lines} onChange={e => setRevise({ ...revise, lines: e.target.value })} helperText="Negative amount on a head = discount line" sx={{ minWidth: 280 }} />
           <Button variant="contained" onClick={onRevise} disabled={reviseStructure.isPending}>Revise</Button>
         </Stack>
       </Card>

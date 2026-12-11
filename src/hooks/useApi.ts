@@ -462,8 +462,12 @@ export const useSettings = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['admin', 'settings'],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/settings');
-      return data;
+      // The authoritative typed-settings endpoint (the old v2 stub
+      // returned {} and wrote nothing). Response is { values, locked_keys };
+      // callers consume the flat values record.
+      const { data } = await apiClient.get('/api/v1/institution/settings');
+      const values = (data as { values?: Record<string, unknown> })?.values;
+      return values ?? data;
     },
     staleTime: 60_000,
   });
@@ -472,8 +476,9 @@ export const useUpdateSettings = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (settings: Record<string, unknown>) => {
-      const { data } = await apiClient.put('/api/v2/admin/settings', settings);
-      return data;
+      const { data } = await apiClient.put('/api/v1/institution/settings', { values: settings });
+      const values = (data as { values?: Record<string, unknown> })?.values;
+      return values ?? data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });

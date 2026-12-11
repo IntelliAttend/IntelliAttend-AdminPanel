@@ -367,6 +367,31 @@ export default function AdmissionWizard() {
     const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
     return list.length > 0 ? list : ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
   }, [settings])
+  // Admission types come from Institution Setup (admission_types setting,
+  // seeded per institution archetype by the backend until saved). The
+  // fallback mirrors the backend's school seed and only applies while the
+  // settings call is in flight.
+  const admissionTypes = useMemo(() => {
+    const v = settings?.admission_types
+    const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
+    return list.length > 0 ? list : ['Regular', 'Transfer / Migration', 'Re-admission']
+  }, [settings])
+  // Academic year: default to the current fiscal year and never offer a
+  // past year. Mirrors the backend floor (current_academic_year); when no
+  // configured year is current/future yet, fall back to all configured
+  // years so a misconfigured tenant can still admit.
+  const fiscalCurrentYear = useMemo(() => {
+    const startMonth = typeof settings?.fiscal_year_start_month === 'number'
+      ? settings.fiscal_year_start_month
+      : 7
+    const now = new Date()
+    const startYear = now.getMonth() + 1 >= startMonth ? now.getFullYear() : now.getFullYear() - 1
+    return `${startYear}-${String(startYear + 1).slice(2)}`
+  }, [settings])
+  const allowedYears = useMemo(() => {
+    const allowed = termYears.filter((y) => y >= fiscalCurrentYear)
+    return allowed.length > 0 ? allowed : termYears
+  }, [termYears, fiscalCurrentYear])
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
@@ -474,10 +499,16 @@ export default function AdmissionWizard() {
   // placement was blind free-text and records failed validation server-side.
   // Subjects are needed to teach enrolled students, so they guide rather
   // than gate admission. Editing an existing draft is never gated.
-  const courseFeeStructures = feeStructures.filter(
-    (s) => !s.programme_id || !form.programme_id || s.programme_id === form.programme_id,
+  // Fee structures offered for this admission: the ones Fees configured
+  // for the selected course/campus/year (null fields are institution-wide
+  // and always apply). No silent fallback to every structure — when none
+  // match, the Fee step says so and points at Fees setup.
+  const applicableFeeStructures = feeStructures.filter(
+    (s) =>
+      (!s.programme_id || !form.programme_id || s.programme_id === form.programme_id) &&
+      (!s.campus_id || !form.campus_id || s.campus_id === form.campus_id) &&
+      (!s.academic_year || !form.academic_year || s.academic_year === form.academic_year),
   )
-  const applicableFeeStructures = courseFeeStructures.length > 0 ? courseFeeStructures : feeStructures
   const selectedFeeStructure = feeStructures.find((s) => s.id === form.fee_structure_id)
 
   const setupSteps = [
@@ -572,18 +603,76 @@ export default function AdmissionWizard() {
   // information is the onboarding source and the fee-collection contact.
   const identityLocked = phoneLocked
 
+  // Per-course placement options. A course with no sections configured
+  // in Structure simply has no Section field; the same conditional rule
+  // applies to intake batches. Batches with no programme are
+  // institution-wide and always offered.
+  const sectionsForProgramme = form.programme_id
+    ? sections.filter((s) => s.program_id === form.programme_id)
+    : []
+  const batchesForProgramme = batches.filter(
+    (b) => !b.program_id || !form.programme_id || b.program_id === form.programme_id,
+  )
+  const showSection = Boolean(form.programme_id) && sectionsForProgramme.length > 0
+  const showBatch = Boolean(form.programme_id) && batchesForProgramme.length > 0
+
+  // Default the academic year to the current fiscal year (forward-only:
+  // past years are never offered, matching the backend floor).
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time default when the allowed-years list arrives */
+    if (!form.academic_year && allowedYears.length > 0) {
+      setField('academic_year', allowedYears.includes(fiscalCurrentYear) ? fiscalCurrentYear : allowedYears[0])
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [form.academic_year, allowedYears, fiscalCurrentYear, setField])
+
+  // Clear stale placement when the course changes (or on restore): a
+  // section/batch that does not belong to the selected course must never
+  // ride along into the payload.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- stale placement cleanup on course change */
+    if (form.programme_id && form.section_id && sections.length > 0 && !sections.some((s) => s.id === form.section_id && s.program_id === form.programme_id)) {
+      setField('section_id', '')
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [form.programme_id, form.section_id, sections, setField])
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- stale placement cleanup on course change */
+    if (form.programme_id && form.batch_id) {
+      const batch = batches.find((b) => String(b.id) === form.batch_id)
+      if (batch?.program_id && batch.program_id !== form.programme_id) {
+        setField('batch_id', '')
+        setField('batch_year', '')
+      }
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [form.programme_id, form.batch_id, batches, setField])
+
+  // The Academic step's must-intake list: every field is a dropdown fed
+  // by Institution Setup/Structure, and all of them are required before
+  // the operator can move on. Section/batch are required only when the
+  // selected course actually has them configured.
+  const academicMissing: string[] = []
+  if (!allowedYears.includes(form.academic_year)) academicMissing.push('academic year')
+  if (!admissionTypes.includes(form.admission_type)) academicMissing.push('admission type')
+  if (!form.category) academicMissing.push('admission service')
+  if (!form.campus_id) academicMissing.push('campus')
+  if (!form.programme_id) academicMissing.push(t.program)
+  if (showSection && !form.section_id) academicMissing.push('section')
+  if (showBatch && !form.batch_id) academicMissing.push('intake batch')
+
   // Step sequencing: each step unlocks only when the previous one is
   // complete — Guardian needs a valid Student, Fee needs the Academic
   // context (course) it is priced from, Review comes last.
   const stepValid = (key: StepKey): boolean => {
     if (key === 'student') return !errors.first_name && !errors.last_name
     if (key === 'guardian') return !errors.guardian_phone
-    if (key === 'academic') return Boolean(form.programme_id)
-    if (key === 'fee') return feeStructures.length === 0 || Boolean(form.fee_structure_id)
+    if (key === 'academic') return academicMissing.length === 0
+    if (key === 'fee') return applicableFeeStructures.length === 0 || Boolean(form.fee_structure_id)
     return true
   }
-  const maxReachableStep = Math.max(0, STEPS.findIndex((s) => !stepValid(s.key)))
-  const reachableStep = maxReachableStep === -1 ? STEPS.length - 1 : maxReachableStep
+  const firstInvalidStep = STEPS.findIndex((s) => !stepValid(s.key))
+  const reachableStep = firstInvalidStep === -1 ? STEPS.length - 1 : firstInvalidStep
 
   useEffect(() => {
     if (activeStep > reachableStep) {
@@ -594,7 +683,12 @@ export default function AdmissionWizard() {
 
   const handleNext = () => {
     if (!stepValid(STEPS[activeStep].key)) {
-      setSnack({ message: 'Complete this step before continuing.', severity: 'error' })
+      setSnack({
+        message: STEPS[activeStep].key === 'academic'
+          ? `Complete the Academic step first: ${academicMissing.join(', ')}.`
+          : 'Complete this step before continuing.',
+        severity: 'error',
+      })
       return
     }
     setActiveStep((s) => Math.min(s + 1, STEPS.length - 1))
@@ -891,64 +985,119 @@ export default function AdmissionWizard() {
           {STEPS[activeStep].key === 'academic' && (
             <Stack spacing={3}>
               <Box>
-                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Admission placement</Typography>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>1 · Admission placement</Typography>
                 <FieldRow>
                   <F sm={3}>
-                    <FormControl fullWidth>
-                      <InputLabel>Category</InputLabel>
-                      <Select label="Category" value={form.category} onChange={(e) => setField('category', e.target.value)}>
-                        <MenuItem value="">Select category</MenuItem>
+                    <FormControl fullWidth required>
+                      <InputLabel shrink>Academic year</InputLabel>
+                      <Select displayEmpty label="Academic year" value={allowedYears.includes(form.academic_year) ? form.academic_year : ''} onChange={(e) => setField('academic_year', e.target.value)}>
+                        <MenuItem value="" disabled>Select academic year</MenuItem>
+                        {allowedYears.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth required>
+                      <InputLabel shrink>Admission type</InputLabel>
+                      <Select displayEmpty label="Admission type" value={admissionTypes.includes(form.admission_type) ? form.admission_type : ''} onChange={(e) => setField('admission_type', e.target.value)}>
+                        <MenuItem value="" disabled>Select admission type</MenuItem>
+                        {admissionTypes.map((ty) => <MenuItem key={ty} value={ty}>{ty}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth required>
+                      <InputLabel shrink>Admission service</InputLabel>
+                      <Select displayEmpty label="Admission service" value={form.category} onChange={(e) => setField('category', e.target.value)}>
+                        <MenuItem value="" disabled>Select service</MenuItem>
                         {admissionServices.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                       </Select>
+                      <FormHelperText>Day scholar, residential, transport… — set in Institution Setup; drives the fee step</FormHelperText>
                     </FormControl>
                   </F>
                   <F sm={3}>
-                    <FormControl fullWidth>
-                      <InputLabel>Academic year</InputLabel>
-                      <Select label="Academic year" value={form.academic_year} onChange={(e) => setField('academic_year', e.target.value)}>
-                        <MenuItem value="">Not assigned</MenuItem>
-                        {termYears.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
-                      </Select>
-                    </FormControl>
-                  </F>
-                  <F sm={3}><TextField label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)} fullWidth placeholder="Regular / Lateral / ..." /></F>
-                  <F sm={3}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel>Campus</InputLabel>
-                      <Select label="Campus" value={form.campus_id || ''} onChange={(e) => setField('campus_id', e.target.value)}>
-                        <MenuItem value="">Not assigned</MenuItem>
+                    <FormControl fullWidth required>
+                      <InputLabel shrink>Campus</InputLabel>
+                      <Select displayEmpty label="Campus" value={form.campus_id || ''} onChange={(e) => setField('campus_id', e.target.value)}>
+                        <MenuItem value="" disabled>Select campus</MenuItem>
                         {campuses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name || c.code || c.id}</MenuItem>)}
                       </Select>
                     </FormControl>
                   </F>
+                </FieldRow>
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>2 · Intake & section</Typography>
+                <FieldRow>
                   <F sm={3}>
-                    <Select label={`${t.program} ID`} value={form.programme_id || ''} onChange={(e) => {
-                      const programmeId = e.target.value
-                      setField('programme_id', programmeId)
-                      if (form.section_id && !sections.some((s) => s.id === form.section_id && (!programmeId || s.program_id === programmeId))) {
-                        setField('section_id', '')
-                      }
-                    }} fullWidth size="small">
-                      <MenuItem value="">Not assigned</MenuItem>
-                      {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
-                    </Select>
-                  </F>
-                  <F sm={3}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel>Section</InputLabel>
-                      <Select label="Section" value={form.section_id || ''} onChange={(e) => setField('section_id', e.target.value)}>
-                        <MenuItem value="">Not assigned</MenuItem>
-                        {sections.filter((s) => !form.programme_id || s.program_id === form.programme_id).map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+                    <FormControl fullWidth required>
+                      <InputLabel shrink>{`${t.program} (course)`}</InputLabel>
+                      <Select displayEmpty label={`${t.program} (course)`} value={form.programme_id || ''} onChange={(e) => {
+                        const programmeId = e.target.value
+                        setField('programme_id', programmeId)
+                        if (form.section_id && !sections.some((s) => s.id === form.section_id && s.program_id === programmeId)) {
+                          setField('section_id', '')
+                        }
+                      }}>
+                        <MenuItem value="" disabled>{`Select ${t.program}`}</MenuItem>
+                        {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                       </Select>
                     </FormControl>
                   </F>
-                  <F sm={3}>
-                    <Select label="Intake batch" value={form.batch_id || ''} onChange={(e) => setField('batch_id', e.target.value)} fullWidth size="small">
-                      <MenuItem value="">Not assigned</MenuItem>
-                      {batches.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
-                    </Select>
-                  </F>
-                  <F sm={3}><TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setField('batch_year', e.target.value)} fullWidth /></F>
+                  {showSection && (
+                    <F sm={3}>
+                      <FormControl fullWidth required>
+                        <InputLabel shrink>Section</InputLabel>
+                        <Select displayEmpty label="Section" value={form.section_id || ''} onChange={(e) => setField('section_id', e.target.value)}>
+                          <MenuItem value="" disabled>Select section</MenuItem>
+                          {sectionsForProgramme.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+                        </Select>
+                      </FormControl>
+                    </F>
+                  )}
+                  {showBatch && (
+                    <>
+                      <F sm={3}>
+                        <FormControl fullWidth required>
+                          <InputLabel shrink>Intake batch</InputLabel>
+                          <Select displayEmpty label="Intake batch" value={form.batch_id || ''} onChange={(e) => {
+                            const batchId = e.target.value
+                            setField('batch_id', batchId)
+                            const batch = batchesForProgramme.find((b) => String(b.id) === batchId)
+                            if (batch) setField('batch_year', String(batch.admission_year))
+                          }}>
+                            <MenuItem value="" disabled>Select intake batch</MenuItem>
+                            {batchesForProgramme.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
+                          </Select>
+                        </FormControl>
+                      </F>
+                      <F sm={3}>
+                        <TextField
+                          label="Batch year"
+                          type="number"
+                          value={form.batch_year}
+                          onChange={(e) => setField('batch_year', e.target.value)}
+                          fullWidth
+                          disabled={Boolean(form.batch_id)}
+                          helperText={form.batch_id ? 'Derived from the intake batch' : undefined}
+                        />
+                      </F>
+                    </>
+                  )}
+                  {!form.programme_id && (
+                    <F sm={12}>
+                      <Typography variant="caption" color="text.secondary">
+                        Choose a course above — its sections and intake batches appear here.
+                      </Typography>
+                    </F>
+                  )}
+                  {Boolean(form.programme_id) && !showSection && !showBatch && (
+                    <F sm={12}>
+                      <Typography variant="caption" color="text.secondary">
+                        No sections or intake batches are configured for this course in Structure setup — nothing to choose here.
+                      </Typography>
+                    </F>
+                  )}
                 </FieldRow>
               </Box>
               <Divider />
@@ -977,6 +1126,14 @@ export default function AdmissionWizard() {
                   >
                     No fee structures configured yet. Create one in Fees first — admissions need a fee structure to agree fees.
                   </Alert>
+                ) : applicableFeeStructures.length === 0 ? (
+                  <Alert
+                    severity="warning"
+                    variant="outlined"
+                    action={<Button size="small" onClick={() => navigate('/dashboard/academic/fees')}>Set up fees</Button>}
+                  >
+                    No fee structure is configured for the selected course, campus and academic year yet. Create one in Fees for this combination first.
+                  </Alert>
                 ) : (
                   <>
                     <FormControl fullWidth size="small">
@@ -987,16 +1144,45 @@ export default function AdmissionWizard() {
                         ))}
                       </Select>
                       <FormHelperText>
-                        {form.programme_id ? 'Structures for the selected course (or all courses).' : 'Pick a structure — course-specific ones appear after choosing a course.'} Final agreement happens after Submit, from the admissions list.
+                        {form.programme_id
+                          ? `Structures configured in Fees for the selected course, campus and academic year. Service chosen in the Academic step: ${form.category || '—'}.`
+                          : 'Pick a structure — course-specific ones appear after choosing a course in the Academic step.'} Final agreement happens after Submit, from the admissions list.
                       </FormHelperText>
                     </FormControl>
                     {selectedFeeStructure && (
                       <Card variant="outlined" sx={{ p: 2, mt: 2 }}>
                         <Stack spacing={0.75}>
                           <Typography variant="body2"><strong>{selectedFeeStructure.name}</strong> ({selectedFeeStructure.code})</Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Total ₹{selectedFeeStructure.total.toLocaleString()}
+                          {form.category && (
+                            <Typography variant="body2" color="text.secondary">
+                              Admission service: {form.category}
+                            </Typography>
+                          )}
+                          {selectedFeeStructure.lines && selectedFeeStructure.lines.length > 0 ? (
+                            <Stack spacing={0.25}>
+                              {selectedFeeStructure.lines.map((line) => (
+                                <Typography key={line.head_id} variant="body2" color={line.amount < 0 ? 'success.main' : 'text.secondary'}>
+                                  {line.head_name || 'Fee head'}: {line.amount < 0 ? `−₹${Math.abs(line.amount).toLocaleString()}` : `₹${line.amount.toLocaleString()}`}
+                                </Typography>
+                              ))}
+                              {(selectedFeeStructure.discount_total ?? 0) < 0 && (
+                                <>
+                                  <Typography variant="body2" color="text.secondary">
+                                    Subtotal: ₹{(selectedFeeStructure.subtotal ?? selectedFeeStructure.total).toLocaleString()}
+                                  </Typography>
+                                  <Typography variant="body2" fontWeight={700} color="success.main">
+                                    Discount: −₹{Math.abs(selectedFeeStructure.discount_total ?? 0).toLocaleString()}
+                                  </Typography>
+                                </>
+                              )}
+                            </Stack>
+                          ) : null}
+                          <Typography variant="body2" fontWeight={700}>
+                            Total payable: ₹{selectedFeeStructure.total.toLocaleString()}
                             {selectedFeeStructure.line_count != null ? ` · ${selectedFeeStructure.line_count} line item(s)` : ''}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            Discounts and concessions are configured in Fees — this step only displays what the structure contains.
                           </Typography>
                           {(selectedFeeStructure.academic_year || selectedFeeStructure.effective_from) && (
                             <Typography variant="caption" color="text.secondary">
@@ -1045,7 +1231,7 @@ export default function AdmissionWizard() {
                     programs.find((p) => p.id === form.programme_id)?.name || form.programme_id,
                     sections.find((s) => s.id === form.section_id)?.name || form.section_id,
                   ].filter(Boolean).join(' · ') || '—'],
-                  ['Category', form.category || '—'],
+                  ['Admission service', form.category || '—'],
                   ['Fee structure', selectedFeeStructure ? `${selectedFeeStructure.name} (₹${selectedFeeStructure.total.toLocaleString()})` : 'Not selected'],
                   ['Previous education', [form.previous_school, form.previous_class, form.previous_board].filter(Boolean).join(' · ') || '—'],
                   ['Source', [form.source, form.campaign, form.counsellor].filter(Boolean).join(' · ') || '—'],

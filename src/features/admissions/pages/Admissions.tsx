@@ -12,7 +12,7 @@
  * the fold; niche bulk operations stay one click away.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Accordion,
   AccordionDetails,
@@ -178,6 +178,11 @@ export default function Admissions() {
   const navigate = useNavigate()
 
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
   const [stateFilter, setStateFilter] = useState<string>('')
   const [dialog, setDialog] = useState<ActionDialogState>(EMPTY_DIALOG)
   const [comment, setComment] = useState('')
@@ -194,7 +199,14 @@ export default function Admissions() {
   const [rollAssignments, setRollAssignments] = useState('')
 
   const [yearFilter, setYearFilter] = useState('')
-  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions(
+  // Search runs server-side (debounced) over every collected detail, so it
+  // finds admissions beyond the first loaded page. The counts query stays
+  // unsearched so the stat pills always show institution totals.
+  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions({
+    ...(yearFilter ? { academic_year: yearFilter } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+  })
+  const { data: countsAdmissions = admissions } = useAdmissions(
     yearFilter ? { academic_year: yearFilter } : undefined,
   )
   const { data: feeStructures = [] } = useFeeStructures()
@@ -210,25 +222,16 @@ export default function Admissions() {
     [terms],
   )
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return admissions.filter((a) => {
-      if (stateFilter && a.state !== stateFilter) return false
-      if (!term) return true
-      return (
-        a.student_name?.toLowerCase().includes(term) ||
-        a.application_no?.toLowerCase().includes(term) ||
-        (a.admission_no ?? '').toLowerCase().includes(term) ||
-        (a.guardian_phone ?? '').includes(term)
-      )
-    })
-  }, [admissions, search, stateFilter])
+  const filtered = useMemo(
+    () => admissions.filter((a) => !stateFilter || a.state === stateFilter),
+    [admissions, stateFilter],
+  )
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {}
-    for (const a of admissions) out[a.state] = (out[a.state] ?? 0) + 1
+    for (const a of countsAdmissions) out[a.state] = (out[a.state] ?? 0) + 1
     return out
-  }, [admissions])
+  }, [countsAdmissions])
 
   const inProgressCount =
     (counts.draft ?? 0) + (counts.registered ?? 0) + (counts.fee_agreed ?? 0) + (counts.fee_selected ?? 0)
@@ -361,7 +364,7 @@ export default function Admissions() {
 
       <Reveal delay={0.02}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-          <StatPill icon={<Users size={18} />} label="Total Applications" value={admissions.length} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} plainValue />
+          <StatPill icon={<Users size={18} />} label="Total Applications" value={countsAdmissions.length} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} plainValue />
           <StatPill icon={<Clock size={18} />} label="In Progress" value={inProgressCount} color="#f59e0b" border={border} headerBg={headerBg} isDark={isDark} />
           <StatPill icon={<CheckCircle2 size={18} />} label="Enrolled" value={counts.student ?? 0} color="#10b981" border={border} headerBg={headerBg} isDark={isDark} />
         </Box>
@@ -373,7 +376,7 @@ export default function Admissions() {
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
             <TextField
               size="small"
-              placeholder="Search by student name, application or admission number..."
+              placeholder="Search by student, guardian, phone, email, city, application or admission number..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 280 } }}
@@ -431,13 +434,18 @@ export default function Admissions() {
                 select: { displayEmpty: true },
               }}
             >
-              <MenuItem value="">All States ({admissions.length})</MenuItem>
+              <MenuItem value="">All States ({countsAdmissions.length})</MenuItem>
               {Object.entries(STATE_LABELS).map(([value, label]) => (
                 <MenuItem key={value} value={value}>
                   {label} ({counts[value] ?? 0})
                 </MenuItem>
               ))}
             </TextField>
+            {debouncedSearch && (
+              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                {filtered.length} result{filtered.length === 1 ? '' : 's'} for “{debouncedSearch}”
+              </Typography>
+            )}
           </Box>
         </Card>
       </Reveal>
@@ -445,15 +453,22 @@ export default function Admissions() {
       {/* The list — the primary work on this screen */}
       <Reveal delay={0.08}>
         <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', mb: 2 }}>
-          <TableContainer sx={{ overflowX: 'auto' }}>
+          <TableContainer
+            sx={{
+              overflowX: 'auto',
+              overflowY: 'auto',
+              maxHeight: 'calc(100vh - 380px)',
+              '& .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 1, backgroundColor: headerBg },
+            }}
+          >
             <Table size="small" sx={{ minWidth: 720, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
               <colgroup>
-                <col style={{ width: 127 }} />
+                <col style={{ width: 118 }} />
                 <col style={{ width: 90 }} />
                 <col style={{ width: 100 }} />
                 <col style={{ width: 60 }} />
-                <col style={{ width: 98 }} />
-                <col style={{ width: 165 }} />
+                <col style={{ width: 112 }} />
+                <col style={{ width: 160 }} />
                 <col style={{ width: 160 }} />
               </colgroup>
               <TableHead sx={{ bgcolor: headerBg }}>

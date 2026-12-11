@@ -40,7 +40,10 @@ export interface FeeStructure {
   superseded_by_id?: string | null
   currency_code?: string | null
   total: number
+  subtotal?: number | null
+  discount_total?: number | null
   line_count?: number
+  lines?: { head_id: string; head_name?: string | null; amount: number }[] | null
 }
 
 export interface FeeAgreement {
