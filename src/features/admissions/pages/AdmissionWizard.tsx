@@ -37,30 +37,40 @@ import {
   ArrowRight,
   CheckCircle2,
   FilePlus2,
+  Hash,
   Save,
   SkipForward,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useSections } from '@hooks/useApi'
+import { useSections, useSettings } from '@hooks/useApi'
 import { useSubjects } from '../../classes/hooks/useSubjects'
 import { useFeeStructures } from '../../fees/hooks/useFees'
-import { useBatches, useCampuses, usePrograms } from '../../structure/api/useStructure'
+import { useBatches, useCampuses, usePrograms, useTerms } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
+import DateField from '@shared/components/DateField'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmission,
   useCreateAdmission,
+  printAdmissionForm,
   useSendGuardianOtp,
   useUpdateAdmission,
   useVerifyGuardianOtp,
   type AdmissionCreatePayload,
 } from '../hooks/useAdmissions'
 
-type StepKey = 'student' | 'guardian' | 'academic' | 'background' | 'review'
+type StepKey = 'student' | 'guardian' | 'academic' | 'fee' | 'review'
 
 interface WizardForm {
   student_name: string
+  first_name: string
+  middle_name: string
+  last_name: string
+  admission_date: string
+  category: string
+  academic_year: string
+  fee_structure_id: string
   dob: string
   gender: string
   blood_group: string
@@ -102,6 +112,13 @@ interface WizardForm {
 
 const EMPTY_FORM: WizardForm = {
   student_name: '',
+  first_name: '',
+  middle_name: '',
+  last_name: '',
+  admission_date: new Date().toISOString().slice(0, 10),
+  category: '',
+  academic_year: '',
+  fee_structure_id: '',
   dob: '',
   gender: '',
   blood_group: '',
@@ -148,7 +165,7 @@ const STEPS: { key: StepKey; label: string; description: string; optional?: bool
   { key: 'student', label: 'Student', description: 'Identity and basic details' },
   { key: 'guardian', label: 'Guardian & Contact', description: 'Responsible person and address' },
   { key: 'academic', label: 'Academic Context', description: 'Programme, placement and previous education' },
-  { key: 'background', label: 'Background & Medical', description: 'Source, health notes and remarks', optional: true },
+  { key: 'fee', label: 'Fee', description: 'Fee structure for this admission' },
   { key: 'review', label: 'Review', description: 'Confirm and save the admission draft' },
 ]
 
@@ -202,7 +219,11 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     return n == null ? null : Math.trunc(n)
   }
   return {
-    student_name: form.student_name.trim(),
+    student_name: form.student_name.trim() || [form.first_name, form.middle_name, form.last_name].filter((p) => p.trim()).join(' '),
+    first_name: trim(form.first_name),
+    middle_name: trim(form.middle_name),
+    last_name: trim(form.last_name),
+    admission_date: trim(form.admission_date),
     dob: trim(form.dob),
     gender: trim(form.gender),
     guardian_name: trim(form.guardian_name),
@@ -224,6 +245,9 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
       ...(form.performance_name.trim() ? [{ kind: 'performance', name: form.performance_name.trim(), phone: trim(form.performance_phone) }] : []),
     ] as NonNullable<AdmissionCreatePayload['contacts']>,
     admission_type: trim(form.admission_type),
+    category: trim(form.category),
+    academic_year: trim(form.academic_year),
+    fee_structure_id: trim(form.fee_structure_id),
     previous_school: trim(form.previous_school),
     previous_class: trim(form.previous_class),
     previous_board: trim(form.previous_board),
@@ -248,6 +272,13 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
   }
   return {
     student_name: str('student_name'),
+    first_name: str('first_name'),
+    middle_name: str('middle_name'),
+    last_name: str('last_name'),
+    admission_date: str('admission_date'),
+    category: str('category'),
+    academic_year: str('academic_year'),
+    fee_structure_id: str('fee_structure_id'),
     dob: str('dob'),
     gender: str('gender'),
     blood_group: str('blood_group'),
@@ -324,6 +355,17 @@ export default function AdmissionWizard() {
   const { data: sections = [], isLoading: sectionsLoading } = useSections()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { data: feeStructures = [], isLoading: feesLoading } = useFeeStructures()
+  const { data: terms = [] } = useTerms()
+  const { data: settings } = useSettings()
+  const termYears = useMemo(
+    () => Array.from(new Set(terms.map((tm) => tm.academic_year).filter(Boolean))).sort().reverse(),
+    [terms],
+  )
+  const admissionServices = useMemo(() => {
+    const v = settings?.admission_services
+    const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
+    return list.length > 0 ? list : ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
+  }, [settings])
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
@@ -405,7 +447,9 @@ export default function AdmissionWizard() {
 
   const errors = useMemo(() => {
     const e: Partial<Record<keyof WizardForm, string>> = {}
-    if (!form.student_name.trim()) e.student_name = 'Student name is required'
+    if (!form.first_name.trim()) e.first_name = 'First name is required'
+    if (!form.last_name.trim()) e.last_name = 'Last name is required'
+    if (!form.student_name.trim() && !form.first_name.trim() && !form.last_name.trim()) e.student_name = 'Student name is required'
     if (form.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim())) {
       e.guardian_email = 'Enter a valid email'
     }
@@ -422,13 +466,18 @@ export default function AdmissionWizard() {
     return e
   }, [form])
 
-  const canCreate = form.student_name.trim().length > 0
+  const canCreate = form.student_name.trim().length > 0 || (form.first_name.trim().length > 0 && form.last_name.trim().length > 0)
 
   // Institution setup must exist before a new admission can be placed: a
   // campus, courses (programmes) and sections (class groups). Without them
   // placement was blind free-text and records failed validation server-side.
   // Subjects are needed to teach enrolled students, so they guide rather
   // than gate admission. Editing an existing draft is never gated.
+  const applicableFeeStructures = feeStructures.filter(
+    (s) => !s.programme_id || !form.programme_id || s.programme_id === form.programme_id,
+  )
+  const selectedFeeStructure = feeStructures.find((s) => s.id === form.fee_structure_id)
+
   const setupSteps = [
     { key: 'campus', label: 'Campus', detail: 'Site(s) your institution operates from', count: campuses.length, href: '/dashboard/academic/structure', required: true },
     { key: 'programme', label: `${t.program} (course)`, detail: 'Courses you offer, grouped under departments', count: programs.length, href: '/dashboard/academic/structure', required: true },
@@ -537,7 +586,7 @@ export default function AdmissionWizard() {
 
 
   const stepHasIssue = (key: StepKey) => {
-    if (key === 'student') return Boolean(errors.student_name)
+    if (key === 'student') return Boolean(errors.first_name || errors.last_name)
     if (key === 'guardian') return Boolean(errors.guardian_email || errors.guardian_phone || errors.pincode)
     if (key === 'academic') return Boolean(errors.previous_percentage) || setupIncomplete
     return false
@@ -576,7 +625,7 @@ export default function AdmissionWizard() {
         </Stack>
       </Reveal>
 
-      {!isEdit && (
+      {!isEdit && (!setupSettled || setupIncomplete) && (
         <Reveal delay={0.02}>
           <Card sx={{ ...sectionCardSx, mb: 2, borderColor: setupIncomplete ? 'warning.main' : 'divider' }}>
             <Stack spacing={1.5}>
@@ -642,15 +691,17 @@ export default function AdmissionWizard() {
               {activeStep === 0 && 'Enter the student\'s name and basic details.'}
               {activeStep === 1 && 'Enter guardian and address details. All fields are optional; use "Next" or "Skip step".'}
               {activeStep === 2 && 'Set admission placement and previous education. Use "Next" to continue.'}
-              {activeStep === 3 && 'Optional: medical notes, source and remarks. You can skip this step.'}
+              {activeStep === 3 && 'Pick the fee structure for this admission. Medical and other details are completed after creation.'}
               {activeStep === 4 && 'Review the summary and click "Create admission draft" to save.'}
             </Typography>
           </Box>
 
           {STEPS[activeStep].key === 'student' && (
             <FieldRow>
-              <F sm={6}><TextField label="Student name" value={form.student_name} onChange={(e) => setField('student_name', e.target.value)} fullWidth required error={Boolean(errors.student_name)} helperText={errors.student_name || 'Legal/full name as per records'} /></F>
-              <F sm={3}><TextField label="Date of birth" type="date" value={form.dob} onChange={(e) => setField('dob', e.target.value)} fullWidth InputLabelProps={{ shrink: true }} /></F>
+              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
+              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth /></F>
+              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
+              <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} /></F>
               <F sm={3}>
                 <FormControl fullWidth>
                   <InputLabel>Gender</InputLabel>
@@ -662,7 +713,22 @@ export default function AdmissionWizard() {
                   </Select>
                 </FormControl>
               </F>
-
+              <F sm={3}>
+                <FormControl fullWidth>
+                  <InputLabel>Blood group</InputLabel>
+                  <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
+                    <MenuItem value="">Not specified</MenuItem>
+                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={3}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} helperText="Date admission is taken" /></F>
+              <F sm={12}>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Chip icon={<Hash size={13} />} label={existing?.application_no ? `Application ${existing.application_no}` : 'Application number generated on save'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
+                  <Chip icon={<Hash size={13} />} label={existing?.admission_no ? `Admission ${existing.admission_no}` : 'Admission number on enrolment'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
+                </Stack>
+              </F>
             </FieldRow>
           )}
 
@@ -783,6 +849,24 @@ export default function AdmissionWizard() {
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Admission placement</Typography>
                 <FieldRow>
+                  <F sm={3}>
+                    <FormControl fullWidth>
+                      <InputLabel>Category</InputLabel>
+                      <Select label="Category" value={form.category} onChange={(e) => setField('category', e.target.value)}>
+                        <MenuItem value="">Select category</MenuItem>
+                        {admissionServices.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth>
+                      <InputLabel>Academic year</InputLabel>
+                      <Select label="Academic year" value={form.academic_year} onChange={(e) => setField('academic_year', e.target.value)}>
+                        <MenuItem value="">Not assigned</MenuItem>
+                        {termYears.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
                   <F sm={3}><TextField label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)} fullWidth placeholder="Regular / Lateral / ..." /></F>
                   <F sm={3}>
                     <FormControl fullWidth size="small">
@@ -837,20 +921,53 @@ export default function AdmissionWizard() {
             </Stack>
           )}
 
-          {STEPS[activeStep].key === 'background' && (
+          {STEPS[activeStep].key === 'fee' && (
             <Stack spacing={3}>
               <Box>
-                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Medical</Typography>
-                <FieldRow>
-                  <F sm={4}><TextField label="Allergies" value={form.allergies} onChange={(e) => setField('allergies', e.target.value)} fullWidth /></F>
-                  <F sm={4}><TextField label="Chronic conditions" value={form.chronic_conditions} onChange={(e) => setField('chronic_conditions', e.target.value)} fullWidth /></F>
-                  <F sm={4}><TextField label="Medication" value={form.medication} onChange={(e) => setField('medication', e.target.value)} fullWidth /></F>
-                  <F sm={12}><TextField label="Medical notes" value={form.medical_notes} onChange={(e) => setField('medical_notes', e.target.value)} fullWidth multiline minRows={2} /></F>
-                </FieldRow>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Fee structure</Typography>
+                {feeStructures.length === 0 ? (
+                  <Alert
+                    severity="warning"
+                    variant="outlined"
+                    action={<Button size="small" onClick={() => navigate('/dashboard/academic/fees')}>Set up fees</Button>}
+                  >
+                    No fee structures configured yet. Create one in Fees first — admissions need a fee structure to agree fees.
+                  </Alert>
+                ) : (
+                  <>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Fee structure</InputLabel>
+                      <Select label="Fee structure" value={form.fee_structure_id} onChange={(e) => setField('fee_structure_id', e.target.value)}>
+                        {applicableFeeStructures.map((s) => (
+                          <MenuItem key={s.id} value={s.id}>{s.name} ({s.code}) · ₹{s.total.toLocaleString()}</MenuItem>
+                        ))}
+                      </Select>
+                      <FormHelperText>
+                        {form.programme_id ? 'Structures for the selected course (or all courses).' : 'Pick a structure — course-specific ones appear after choosing a course.'} Final agreement happens after Submit, from the admissions list.
+                      </FormHelperText>
+                    </FormControl>
+                    {selectedFeeStructure && (
+                      <Card variant="outlined" sx={{ p: 2, mt: 2 }}>
+                        <Stack spacing={0.75}>
+                          <Typography variant="body2"><strong>{selectedFeeStructure.name}</strong> ({selectedFeeStructure.code})</Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            Total ₹{selectedFeeStructure.total.toLocaleString()}
+                            {selectedFeeStructure.line_count != null ? ` · ${selectedFeeStructure.line_count} line item(s)` : ''}
+                          </Typography>
+                          {(selectedFeeStructure.academic_year || selectedFeeStructure.effective_from) && (
+                            <Typography variant="caption" color="text.secondary">
+                              {[selectedFeeStructure.academic_year, selectedFeeStructure.effective_from ? `from ${selectedFeeStructure.effective_from}` : null].filter(Boolean).join(' · ')}
+                            </Typography>
+                          )}
+                        </Stack>
+                      </Card>
+                    )}
+                  </>
+                )}
               </Box>
               <Divider />
               <Box>
-                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Source & notes</Typography>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Intake source</Typography>
                 <FieldRow>
                   <F sm={3}><TextField label="Source" value={form.source} onChange={(e) => setField('source', e.target.value)} fullWidth placeholder="Walk-in / Referral / ..." /></F>
                   <F sm={3}><TextField label="Campaign" value={form.campaign} onChange={(e) => setField('campaign', e.target.value)} fullWidth /></F>
@@ -873,7 +990,7 @@ export default function AdmissionWizard() {
               </Alert>
               <Grid container spacing={2}>
                 {[
-                  ['Student', form.student_name || '—'],
+                  ['Student', [form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ') || form.student_name || '—'],
                   ['DOB / Gender', [form.dob || '—', form.gender || '—'].join(' / ')],
                   ['Guardian', form.guardian_name || '—'],
                   ['Contact', [form.guardian_phone, form.guardian_email].filter(Boolean).join(' · ') || '—'],
@@ -884,6 +1001,8 @@ export default function AdmissionWizard() {
                     programs.find((p) => p.id === form.programme_id)?.name || form.programme_id,
                     sections.find((s) => s.id === form.section_id)?.name || form.section_id,
                   ].filter(Boolean).join(' · ') || '—'],
+                  ['Category', form.category || '—'],
+                  ['Fee structure', selectedFeeStructure ? `${selectedFeeStructure.name} (₹${selectedFeeStructure.total.toLocaleString()})` : 'Not selected'],
                   ['Previous education', [form.previous_school, form.previous_class, form.previous_board].filter(Boolean).join(' · ') || '—'],
                   ['Source', [form.source, form.campaign, form.counsellor].filter(Boolean).join(' · ') || '—'],
                 ].map(([label, value]) => (
@@ -895,6 +1014,30 @@ export default function AdmissionWizard() {
                   </Grid>
                 ))}
               </Grid>
+              <Divider />
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documents</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Mandatory documents — Birth Certificate, Transfer Certificate, Student Aadhaar, Passport Photo,
+                  Previous Report Card — are uploaded and verified after the draft is created (Documents tab).
+                  Approval stays blocked until all five are verified.
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Button
+                  variant="outlined"
+                  disabled={!serverId}
+                  onClick={() => serverId && printAdmissionForm(serverId).catch((e: unknown) =>
+                    setSnack({ severity: 'error', message: apiErrorDetail(e, 'Could not open the admission form for printing.') }))}
+                >
+                  Print / download admission form
+                </Button>
+                {!serverId && (
+                  <Typography variant="caption" color="text.secondary">
+                    Save the draft first to print the form here.
+                  </Typography>
+                )}
+              </Stack>
               <FormHelperText>
                 Saving creates/updates an admission draft. Workflow actions like submit, fee agreement, approval and enrolment happen from the admissions list after saving.
               </FormHelperText>

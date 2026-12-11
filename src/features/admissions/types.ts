@@ -30,7 +30,9 @@ export type AdmissionAction =
   | 'cancel'
   | 'enrol'
 
-export type StudentCategory = 'DayScholar' | 'Residential' | 'Transport'
+/** Institution-configured admission service/category (setup setting
+ *  `admission_services`); defaults DayScholar/Residential/Semi-Residential/Transport. */
+export type StudentCategory = string
 
 export type GuardianRelation =
   | 'Father' | 'Mother' | 'Guardian' | 'Brother' | 'Sister'
@@ -201,6 +203,8 @@ export interface AdmissionRow {
   programme_id: string | null
   campus_id: string | null
   section_id: string | null
+  academic_year?: string | null
+  fee_structure_id?: string | null
   source: string | null
   campaign: string | null
   remarks: string | null
@@ -317,6 +321,7 @@ export interface AdmissionCreatePayload {
   academic_year?: string | null
   batch_id?: number | null
   admission_type?: string | null
+  fee_structure_id?: string | null
   admission_date?: string | null
   branch?: string | null
   category?: StudentCategory | null

@@ -264,7 +264,7 @@ export default function Admissions() {
   const openAction = (row: AdmissionRow, action: AdmissionAction, label: string) => {
     setDialog({ open: true, row, action, label })
     setComment('')
-    setFeeStructureId('')
+    setFeeStructureId(action === 'agree_fee' ? (row.fee_structure_id ?? '') : '')
     setRollNumber('')
     setAcademicYear(new Date().getFullYear() + '-' + String(new Date().getFullYear() + 1).slice(-2))
   }
