@@ -38,6 +38,7 @@ import {
   CheckCircle2,
   FilePlus2,
   Hash,
+  Lock,
   Save,
   SkipForward,
 } from 'lucide-react'
@@ -473,9 +474,10 @@ export default function AdmissionWizard() {
   // placement was blind free-text and records failed validation server-side.
   // Subjects are needed to teach enrolled students, so they guide rather
   // than gate admission. Editing an existing draft is never gated.
-  const applicableFeeStructures = feeStructures.filter(
+  const courseFeeStructures = feeStructures.filter(
     (s) => !s.programme_id || !form.programme_id || s.programme_id === form.programme_id,
   )
+  const applicableFeeStructures = courseFeeStructures.length > 0 ? courseFeeStructures : feeStructures
   const selectedFeeStructure = feeStructures.find((s) => s.id === form.fee_structure_id)
 
   const setupSteps = [
@@ -565,8 +567,38 @@ export default function AdmissionWizard() {
       ? form.guardian_occupation
       : 'Other'
   const phoneLocked = Boolean(verifiedPhone) && verifiedPhone === form.guardian_phone.trim()
+  // Once the guardian phone is OTP-verified, the whole identity block
+  // (student + guardian + relation + occupation) locks: that verified
+  // information is the onboarding source and the fee-collection contact.
+  const identityLocked = phoneLocked
 
-  const handleNext = () => setActiveStep((s) => Math.min(s + 1, STEPS.length - 1))
+  // Step sequencing: each step unlocks only when the previous one is
+  // complete — Guardian needs a valid Student, Fee needs the Academic
+  // context (course) it is priced from, Review comes last.
+  const stepValid = (key: StepKey): boolean => {
+    if (key === 'student') return !errors.first_name && !errors.last_name
+    if (key === 'guardian') return !errors.guardian_phone
+    if (key === 'academic') return Boolean(form.programme_id)
+    if (key === 'fee') return feeStructures.length === 0 || Boolean(form.fee_structure_id)
+    return true
+  }
+  const maxReachableStep = Math.max(0, STEPS.findIndex((s) => !stepValid(s.key)))
+  const reachableStep = maxReachableStep === -1 ? STEPS.length - 1 : maxReachableStep
+
+  useEffect(() => {
+    if (activeStep > reachableStep) {
+      /* eslint-disable-next-line react-hooks/set-state-in-effect -- clamp restored step to the unlocked range */
+      setActiveStep(reachableStep)
+    }
+  }, [activeStep, reachableStep])
+
+  const handleNext = () => {
+    if (!stepValid(STEPS[activeStep].key)) {
+      setSnack({ message: 'Complete this step before continuing.', severity: 'error' })
+      return
+    }
+    setActiveStep((s) => Math.min(s + 1, STEPS.length - 1))
+  }
   const handleBack = () => setActiveStep((s) => Math.max(s - 1, 0))
 
   const handleCreate = async () => {
@@ -668,7 +700,7 @@ export default function AdmissionWizard() {
           <Stepper nonLinear activeStep={activeStep} alternativeLabel>
             {STEPS.map((step, index) => (
               <Step key={step.key} completed={!stepHasIssue(step.key) && index < activeStep}>
-                <StepButton color="inherit" onClick={() => setActiveStep(index)}>
+                <StepButton color="inherit" disabled={index > reachableStep} onClick={() => setActiveStep(index)}>
                   <StepLabel
                     error={stepHasIssue(step.key)}
                     optional={step.optional ? <Typography variant="caption">Optional</Typography> : undefined}
@@ -698,12 +730,17 @@ export default function AdmissionWizard() {
 
           {STEPS[activeStep].key === 'student' && (
             <FieldRow>
-              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
-              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
-              <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} /></F>
+              {identityLocked && (
+                <F sm={12}>
+                  <Chip icon={<Lock size={13} />} label="Identity verified — student & guardian details locked for onboarding and fees" color="success" variant="outlined" />
+                </F>
+              )}
+              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
+              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
+              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
+              <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
               <F sm={3}>
-                <FormControl fullWidth>
+                <FormControl fullWidth disabled={identityLocked}>
                   <InputLabel>Gender</InputLabel>
                   <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
                     <MenuItem value="">Not specified</MenuItem>
@@ -714,7 +751,7 @@ export default function AdmissionWizard() {
                 </FormControl>
               </F>
               <F sm={3}>
-                <FormControl fullWidth>
+                <FormControl fullWidth disabled={identityLocked}>
                   <InputLabel>Blood group</InputLabel>
                   <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
                     <MenuItem value="">Not specified</MenuItem>
@@ -734,12 +771,18 @@ export default function AdmissionWizard() {
 
           {STEPS[activeStep].key === 'guardian' && (
             <FieldRow>
-              <F><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth /></F>
+              {identityLocked && (
+                <F sm={12}>
+                  <Chip icon={<Lock size={13} />} label="Identity verified — guardian details locked for onboarding and fees" color="success" variant="outlined" />
+                </F>
+              )}
+              <F><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
               <F sm={3}>
                 <FormControl fullWidth>
                   <InputLabel>Relation</InputLabel>
                   <Select
                     label="Relation"
+                    disabled={identityLocked}
                     value={relationSelectValue}
                     onChange={(e) => setField('guardian_relation', e.target.value === 'Other' ? '' : e.target.value)}
                   >
@@ -753,6 +796,7 @@ export default function AdmissionWizard() {
                   <InputLabel>Occupation</InputLabel>
                   <Select
                     label="Occupation"
+                    disabled={identityLocked}
                     value={occupationSelectValue}
                     onChange={(e) => setField('guardian_occupation', e.target.value === 'Other' ? '' : e.target.value)}
                   >
@@ -762,10 +806,10 @@ export default function AdmissionWizard() {
                 </FormControl>
               </F>
               {relationSelectValue === 'Other' && (
-                <F sm={3}><TextField label="Other relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth placeholder="e.g. Grandmother" /></F>
+                <F sm={3}><TextField label="Other relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Grandmother" /></F>
               )}
               {occupationSelectValue === 'Other' && (
-                <F sm={3}><TextField label="Other occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth placeholder="e.g. Driver" /></F>
+                <F sm={3}><TextField label="Other occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Driver" /></F>
               )}
               <F sm={6}>
                 <Stack direction="row" spacing={1} alignItems="flex-start">
@@ -831,7 +875,7 @@ export default function AdmissionWizard() {
                   </Stack>
                 </F>
               )}
-              <F sm={3}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} /></F>
+              <F sm={3}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth disabled={identityLocked} error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} /></F>
               <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={2} /></F>
               <F sm={4}><TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth /></F>
               <F sm={4}><TextField label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)} fullWidth /></F>
@@ -1080,7 +1124,7 @@ export default function AdmissionWizard() {
                 Back
               </Button>
               {activeStep < STEPS.length - 1 ? (
-                <Button variant="contained" onClick={handleNext} endIcon={<ArrowRight size={16} />}>
+                <Button variant="contained" onClick={handleNext} disabled={!stepValid(STEPS[activeStep].key)} endIcon={<ArrowRight size={16} />}>
                   Next
                 </Button>
               ) : (
