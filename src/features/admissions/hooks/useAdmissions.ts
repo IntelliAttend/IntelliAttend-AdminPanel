@@ -286,3 +286,33 @@ export const useVerifyGuardianOtp = () =>
       return data as { verified: boolean; verified_at: string }
     },
   })
+
+/** Soft-delete an admission (admin-only tombstone on the server). */
+export const useDeleteAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (admissionId: string) => {
+      const { data } = await apiClient.delete(`${ENDPOINT}/${admissionId}`)
+      return data
+    },
+    onSuccess: (_data, admissionId) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', admissionId] })
+    },
+  })
+}
+
+/** Stamp a tab as attested-none for onboarding progress. */
+export const useAttestAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, tab }: { id: string; tab: string }) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/${id}/attest`, { tab })
+      return data
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.id] })
+    },
+  })
+}

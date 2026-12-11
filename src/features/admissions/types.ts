@@ -28,6 +28,7 @@ export type AdmissionAction =
   | 'approve'
   | 'reject'
   | 'cancel'
+  | 'resume'
   | 'enrol'
 
 /** Institution-configured admission service/category (setup setting
