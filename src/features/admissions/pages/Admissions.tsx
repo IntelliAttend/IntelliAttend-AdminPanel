@@ -59,14 +59,12 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
-import { PageHeader, Panel } from '@features/platform/ui'
+import { PageHeader } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmissionAction,
   useAdmissions,
   useEnrolAdmission,
-  useMeritList,
-  useSeatMatrix,
   type AdmissionAction,
   type AdmissionRow,
 } from '../hooks/useAdmissions'
@@ -113,7 +111,6 @@ export default function Admissions() {
 
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState<string>('')
-  const [matrixYear, setMatrixYear] = useState('')
   const [dialog, setDialog] = useState<ActionDialogState>(EMPTY_DIALOG)
   const [comment, setComment] = useState('')
   const [feeStructureId, setFeeStructureId] = useState('')
@@ -125,8 +122,6 @@ export default function Admissions() {
   const [rollAssignments, setRollAssignments] = useState('')
 
   const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions()
-  const { data: seatMatrix = [] } = useSeatMatrix(matrixYear || undefined)
-  const { data: meritList = [] } = useMeritList(matrixYear ? { academic_year: matrixYear } : undefined)
   const { data: feeStructures = [] } = useFeeStructures()
   const { data: sections = [] } = useSections()
   const { data: terms = [] } = useTerms()
@@ -304,16 +299,6 @@ export default function Admissions() {
                   ),
                 }}
               />
-              <FormControl size="small" sx={{ minWidth: 200 }}>
-                <InputLabel>Academic year</InputLabel>
-                <Select label="Academic year" value={matrixYear} onChange={(e) => setMatrixYear(e.target.value)}>
-                  <MenuItem value="">All years</MenuItem>
-                  {termYears.map((y) => (
-                    <MenuItem key={y} value={y}>{y}</MenuItem>
-                  ))}
-                </Select>
-                <FormHelperText>Seat matrix &amp; merit list</FormHelperText>
-              </FormControl>
             </Stack>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
               <Chip
@@ -487,88 +472,6 @@ export default function Admissions() {
         </Card>
       </Reveal>
 
-      {/* Seat matrix & merit — side by side, full width of their columns */}
-      <Reveal delay={0.12}>
-        <Grid container spacing={2} sx={{ mb: 2 }}>
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <Panel title="Seat matrix" subtitle="Capacity vs enrolled and approved, per section">
-              {seatMatrix.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  {matrixYear ? `No sections found for ${matrixYear}.` : 'No sections configured yet — add sections in Structure to see the seat matrix.'}
-                </Typography>
-              ) : (
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Section</TableCell>
-                        <TableCell>Programme</TableCell>
-                        <TableCell align="right">Capacity</TableCell>
-                        <TableCell align="right">Enrolled</TableCell>
-                        <TableCell align="right">Approved</TableCell>
-                        <TableCell align="right">Available</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {seatMatrix.map((r) => (
-                        <TableRow key={r.section_id} hover>
-                          <TableCell>{r.section_name}</TableCell>
-                          <TableCell>{r.programme_name ?? '—'}</TableCell>
-                          <TableCell align="right">{r.capacity ?? 'Unlimited'}</TableCell>
-                          <TableCell align="right">{r.enrolled}</TableCell>
-                          <TableCell align="right">{r.approved}</TableCell>
-                          <TableCell align="right">{r.available ?? '—'}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Panel>
-          </Grid>
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <Panel title="Merit list" subtitle="Ranked by previous-school percentage">
-              {meritList.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  No scored applications yet — percentages entered on applications rank here.
-                </Typography>
-              ) : (
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Rank</TableCell>
-                        <TableCell>Student</TableCell>
-                        <TableCell align="right">Previous %</TableCell>
-                        <TableCell>School</TableCell>
-                        <TableCell>State</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {meritList.slice(0, 10).map((m) => (
-                        <TableRow key={m.admission_id} hover>
-                          <TableCell>{m.rank}</TableCell>
-                          <TableCell
-                            sx={{ cursor: 'pointer', fontWeight: 600, '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}
-                            onClick={() => navigate(`/dashboard/academic/admissions/${m.admission_id}/entry`)}
-                          >
-                            {m.student_name}
-                          </TableCell>
-                          <TableCell align="right">{m.previous_percentage ?? '—'}</TableCell>
-                          <TableCell>{m.previous_school ?? '—'}</TableCell>
-                          <TableCell>
-                            <Chip size="small" label={STATE_LABELS[m.state] ?? m.state} color={STATE_COLORS[m.state] ?? 'default'} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Panel>
-          </Grid>
-        </Grid>
-      </Reveal>
 
       {/* Bulk operations — powerful but niche: collapsed until needed */}
       <Reveal delay={0.16}>
