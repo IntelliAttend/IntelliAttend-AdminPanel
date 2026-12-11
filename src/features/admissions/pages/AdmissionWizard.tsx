@@ -32,6 +32,7 @@ import {
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -40,7 +41,9 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useBatches, usePrograms } from '../../structure/api/useStructure'
+import { useSections } from '@hooks/useApi'
+import { useSubjects } from '../../classes/hooks/useSubjects'
+import { useBatches, useCampuses, usePrograms } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
@@ -309,8 +312,11 @@ export default function AdmissionWizard() {
   const isEdit = Boolean(admissionId)
 
   const { data: existing, isLoading: existingLoading } = useAdmission(admissionId)
-  const { data: programs = [] } = usePrograms()
+  const { data: programs = [], isLoading: programsLoading } = usePrograms()
   const { data: batches = [] } = useBatches()
+  const { data: campuses = [], isLoading: campusesLoading } = useCampuses()
+  const { data: sections = [], isLoading: sectionsLoading } = useSections()
+  const { subjects, loading: subjectsLoading } = useSubjects()
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
@@ -391,10 +397,30 @@ export default function AdmissionWizard() {
 
   const canCreate = form.student_name.trim().length > 0
 
+  // Institution setup must exist before a new admission can be placed: a
+  // campus, courses (programmes) and sections (class groups). Without them
+  // placement was blind free-text and records failed validation server-side.
+  // Subjects are needed to teach enrolled students, so they guide rather
+  // than gate admission. Editing an existing draft is never gated.
+  const setupSteps = [
+    { key: 'campus', label: 'Campus', detail: 'Site(s) your institution operates from', count: campuses.length, href: '/dashboard/academic/structure', required: true },
+    { key: 'programme', label: `${t.program} (course)`, detail: 'Courses you offer, grouped under departments', count: programs.length, href: '/dashboard/academic/structure', required: true },
+    { key: 'section', label: 'Section (class group)', detail: 'Class groups students are placed into', count: sections.length, href: '/dashboard/academic/classes', required: true },
+    { key: 'subject', label: 'Subjects', detail: 'Subjects taught after enrolment', count: subjects.length, href: '/dashboard/academic/classes', required: false },
+  ]
+  const setupSettled = !campusesLoading && !programsLoading && !sectionsLoading && !subjectsLoading
+  const missingRequired = setupSteps.filter((s) => s.required && s.count === 0)
+  const missingLabels = missingRequired.map((s) => s.label).join(', ')
+  const setupIncomplete = !isEdit && setupSettled && missingRequired.length > 0
+
   const persistServerDraft = useCallback(async (navigateToEditOnCreate = true): Promise<string | null> => {
     const payload = toPayload(form)
     if (!payload.student_name) {
       setSnack({ message: 'Student name is required before saving a draft.', severity: 'error' })
+      return null
+    }
+    if (setupIncomplete) {
+      setSnack({ message: `Complete institution setup first: ${missingLabels}.`, severity: 'error' })
       return null
     }
     try {
@@ -422,7 +448,7 @@ export default function AdmissionWizard() {
       setSnack({ message: detail, severity: 'error' })
       return null
     }
-  }, [form, serverId, updateAdmission, createAdmission, activeStep, navigate])
+  }, [form, serverId, updateAdmission, createAdmission, activeStep, navigate, setupIncomplete, missingLabels])
 
   const handleSaveDraft = async () => {
     saveDraft(admissionId, { form, activeStep, serverId })
@@ -452,7 +478,7 @@ export default function AdmissionWizard() {
   const stepHasIssue = (key: StepKey) => {
     if (key === 'student') return Boolean(errors.student_name)
     if (key === 'guardian') return Boolean(errors.guardian_email || errors.guardian_phone || errors.pincode)
-    if (key === 'academic') return Boolean(errors.previous_percentage)
+    if (key === 'academic') return Boolean(errors.previous_percentage) || setupIncomplete
     return false
   }
 
@@ -488,6 +514,44 @@ export default function AdmissionWizard() {
           </Stack>
         </Stack>
       </Reveal>
+
+      {!isEdit && (
+        <Reveal delay={0.02}>
+          <Card sx={{ ...sectionCardSx, mb: 2, borderColor: setupIncomplete ? 'warning.main' : 'divider' }}>
+            <Stack spacing={1.5}>
+              <Box>
+                <Typography variant="subtitle1" fontWeight={700}>Institution setup before admissions</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  An admission places a student into your campus, course and section — set those up first, in this order, so the record validates. Subjects come after enrolment, when classes begin.
+                </Typography>
+              </Box>
+              {!setupSettled ? (
+                <Typography variant="body2" color="text.secondary">Checking institution setup…</Typography>
+              ) : setupSteps.map((step, i) => (
+                <Stack key={step.key} direction="row" alignItems="center" spacing={1.5}>
+                  <Box sx={{ width: 26, height: 26, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(step.count > 0 ? { bgcolor: 'success.light', color: 'success.contrastText' } : { bgcolor: 'warning.light', color: 'warning.contrastText' }) }}>
+                    {step.count > 0 ? <CheckCircle2 size={15} /> : <Typography variant="caption" fontWeight={700}>{i + 1}</Typography>}
+                  </Box>
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="body2" fontWeight={600}>{step.label}{step.required ? '' : ' (after admission)'}</Typography>
+                    <Typography variant="caption" color="text.secondary">{step.detail}</Typography>
+                  </Box>
+                  {step.count > 0 ? (
+                    <Chip size="small" color="success" variant="outlined" label={`${step.count} set up`} />
+                  ) : (
+                    <Button size="small" variant="outlined" color="warning" onClick={() => navigate(step.href)}>Set up</Button>
+                  )}
+                </Stack>
+              ))}
+              {setupIncomplete && (
+                <Alert severity="warning" variant="outlined" icon={<AlertTriangle size={18} />}>
+                  Complete the steps above ({missingLabels}) before saving an admission. You can keep filling the form — it autosaves locally.
+                </Alert>
+              )}
+            </Stack>
+          </Card>
+        </Reveal>
+      )}
 
       <Reveal delay={0.04}>
         <Card sx={{ ...sectionCardSx, mb: 2 }}>
@@ -566,14 +630,36 @@ export default function AdmissionWizard() {
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Admission placement</Typography>
                 <FieldRow>
                   <F sm={3}><TextField label="Admission type" value={form.admission_type} onChange={(e) => setField('admission_type', e.target.value)} fullWidth placeholder="Regular / Lateral / ..." /></F>
-                  <F sm={3}><TextField label="Campus ID" value={form.campus_id} onChange={(e) => setField('campus_id', e.target.value)} fullWidth helperText="Use campus identifier if known" /></F>
                   <F sm={3}>
-                    <Select label={`${t.program} ID`} value={form.programme_id || ''} onChange={(e) => setField('programme_id', e.target.value)} fullWidth size="small">
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Campus</InputLabel>
+                      <Select label="Campus" value={form.campus_id || ''} onChange={(e) => setField('campus_id', e.target.value)}>
+                        <MenuItem value="">Not assigned</MenuItem>
+                        {campuses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name || c.code || c.id}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <Select label={`${t.program} ID`} value={form.programme_id || ''} onChange={(e) => {
+                      const programmeId = e.target.value
+                      setField('programme_id', programmeId)
+                      if (form.section_id && !sections.some((s) => s.id === form.section_id && (!programmeId || s.program_id === programmeId))) {
+                        setField('section_id', '')
+                      }
+                    }} fullWidth size="small">
                       <MenuItem value="">Not assigned</MenuItem>
                       {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                     </Select>
                   </F>
-                  <F sm={3}><TextField label="Section ID" value={form.section_id} onChange={(e) => setField('section_id', e.target.value)} fullWidth /></F>
+                  <F sm={3}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel>Section</InputLabel>
+                      <Select label="Section" value={form.section_id || ''} onChange={(e) => setField('section_id', e.target.value)}>
+                        <MenuItem value="">Not assigned</MenuItem>
+                        {sections.filter((s) => !form.programme_id || s.program_id === form.programme_id).map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
                   <F sm={3}>
                     <Select label="Intake batch" value={form.batch_id || ''} onChange={(e) => setField('batch_id', e.target.value)} fullWidth size="small">
                       <MenuItem value="">Not assigned</MenuItem>
@@ -624,8 +710,12 @@ export default function AdmissionWizard() {
 
           {STEPS[activeStep].key === 'review' && (
             <Stack spacing={2}>
-              <Alert severity={canCreate ? 'success' : 'warning'} variant="outlined">
-                {canCreate ? 'Required information is present. You can save this admission draft now.' : 'Student name is required before the draft can be created.'}
+              <Alert severity={canCreate && !setupIncomplete ? 'success' : 'warning'} variant="outlined">
+                {setupIncomplete
+                  ? 'Institution setup is incomplete — add the missing campus, course or section above before saving.'
+                  : canCreate
+                    ? 'Required information is present. You can save this admission draft now.'
+                    : 'Student name is required before the draft can be created.'}
               </Alert>
               <Grid container spacing={2}>
                 {[
@@ -634,7 +724,12 @@ export default function AdmissionWizard() {
                   ['Guardian', form.guardian_name || '—'],
                   ['Contact', [form.guardian_phone, form.guardian_email].filter(Boolean).join(' · ') || '—'],
                   ['Address', [form.address, form.city, form.state_name, form.pincode].filter(Boolean).join(', ') || '—'],
-                  ['Placement', [form.admission_type, form.campus_id, form.programme_id, form.section_id].filter(Boolean).join(' · ') || '—'],
+                  ['Placement', [
+                    form.admission_type,
+                    campuses.find((c) => c.id === form.campus_id)?.name || form.campus_id,
+                    programs.find((p) => p.id === form.programme_id)?.name || form.programme_id,
+                    sections.find((s) => s.id === form.section_id)?.name || form.section_id,
+                  ].filter(Boolean).join(' · ') || '—'],
                   ['Previous education', [form.previous_school, form.previous_class, form.previous_board].filter(Boolean).join(' · ') || '—'],
                   ['Source', [form.source, form.campaign, form.counsellor].filter(Boolean).join(' · ') || '—'],
                 ].map(([label, value]) => (
@@ -668,10 +763,15 @@ export default function AdmissionWizard() {
               zIndex: 1,
             }}
           >
-            <Stack direction="row" spacing={1} flexWrap="wrap">
-              <Button variant="outlined" startIcon={<Save size={16} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
+              <Button variant="outlined" startIcon={<Save size={16} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending || setupIncomplete}>
                 Save draft
               </Button>
+              {setupIncomplete && (
+                <Typography variant="caption" color="warning.main">
+                  Finish institution setup above to enable saving.
+                </Typography>
+              )}
               {STEPS[activeStep].optional && activeStep < STEPS.length - 1 && (
                 <Button variant="text" startIcon={<SkipForward size={16} />} onClick={handleNext}>
                   Skip step
@@ -691,7 +791,7 @@ export default function AdmissionWizard() {
                   variant="contained"
                   color="primary"
                   onClick={handleCreate}
-                  disabled={!canCreate || createAdmission.isPending || updateAdmission.isPending}
+                  disabled={!canCreate || createAdmission.isPending || updateAdmission.isPending || setupIncomplete}
                   startIcon={serverId ? <CheckCircle2 size={16} /> : <FilePlus2 size={16} />}
                 >
                   {serverId ? 'Save admission' : 'Create admission draft'}
