@@ -22,6 +22,7 @@ import DocumentsTab from '../components/DocumentsTab'
 import FamilyPhotoTab from '../components/FamilyPhotoTab'
 import NotesTab from '../components/NotesTab'
 import SubjectsTab from '../components/SubjectsTab'
+import DeletedRecordView from '../components/DeletedRecordView'
 
 const TABS = [
   'Admission Info',
@@ -277,6 +278,9 @@ export default function AdmissionEntryPage() {
 
       <Card>
         <Box component="fieldset" disabled={isDeleted} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
+        {isDeleted ? (
+          tab === 9 ? <SubjectsTab admissionId={serverId} /> : <DeletedRecordView tab={tab} detail={existing!} />
+        ) : (<>
         {tab === 0 && (
           <Box component="fieldset" disabled sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
             <Alert severity="info" variant="outlined" icon={<Lock size={16} />} sx={{ m: 2, mb: 0 }}>
@@ -361,6 +365,7 @@ export default function AdmissionEntryPage() {
             </Typography>
           </Box>
         )}
+        </>)}
         </Box>
       </Card>
 
