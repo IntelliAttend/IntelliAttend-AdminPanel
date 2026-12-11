@@ -458,6 +458,27 @@ export const useUpdateInstitutionSettings = () => {
   });
 };
 
+export const useUpdateInstitutionIdentity = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      institution_type: string
+      institution_subtype?: string | null
+      institution_bands?: string[]
+      progression_rule?: string
+    }) => {
+      const { data } = await apiClient.put('/api/v1/institution/identity', body)
+      return data as Record<string, unknown>
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['institution', 'settings'] })
+      await qc.invalidateQueries({ queryKey: ['institution', 'onboarding-summary'] })
+      await qc.invalidateQueries({ queryKey: ['admin', 'settings'] })
+      await qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
 export const useOnboardingSummary = () =>
   useQuery<Record<string, unknown>>({
     queryKey: ['institution', 'onboarding-summary'],

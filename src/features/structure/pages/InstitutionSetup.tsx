@@ -9,13 +9,13 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Grid, InputLabel, LinearProgress, MenuItem,
+  Alert, Box, Button, Checkbox, Chip, Divider, FormControl, FormControlLabel, FormGroup, Grid, InputLabel, LinearProgress, MenuItem,
   Select, Stack, Switch, TextField, Typography,
 } from '@mui/material'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { InlineLoader, PageHeader, Panel } from '@features/platform/ui'
-import { useOnboardingSummary, useSettings, useUpdateSettings } from '@hooks/useApi'
+import { useOnboardingSummary, useSettings, useUpdateInstitutionIdentity, useUpdateSettings } from '@hooks/useApi'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
@@ -30,15 +30,35 @@ const STANDARD_ADMISSION_TYPES: { name: string; desc: string }[] = [
   { name: 'Spot Admission', desc: 'Leftover-seat admission, only where the competent authority permits it' },
 ]
 const FALLBACK_ADMISSION_TYPES = ['Regular', 'Transfer / Migration', 'Re-admission']
+/** UDISE+ school categories (2025-26) and AISHE programme levels. */
 const BAND_LABELS: Record<string, string> = {
-  pre_primary: 'Early years / pre-primary', primary: 'Primary (1–5)',
-  middle: 'Middle (6–8)', secondary: 'Secondary (9–10)',
-  senior_secondary: 'Senior secondary (11–12)', secondary_6_10: 'Classes 6–10',
-  composite_k12: 'Composite K–12', diploma: 'Diploma / polytechnic',
-  undergraduate: 'Undergraduate', postgraduate: 'Postgraduate',
+  pre_primary_only: 'Pre-primary only (UDISE 12)',
+  primary_1_5: 'Primary, classes 1–5 (UDISE 1)',
+  upper_primary_1_8: 'Upper primary, classes 1–8 (UDISE 2)',
+  upper_primary_6_8: 'Upper primary only, classes 6–8 (UDISE 4)',
+  secondary_1_10: 'Secondary, classes 1–10 (UDISE 6)',
+  secondary_6_10: 'Secondary, classes 6–10 (UDISE 7)',
+  secondary_9_10: 'Secondary only, classes 9–10 (UDISE 8)',
+  higher_secondary_1_12: 'Composite K–12, classes 1–12 (UDISE 3)',
+  higher_secondary_6_12: 'Higher secondary, classes 6–12 (UDISE 5)',
+  higher_secondary_9_12: 'Higher secondary, classes 9–12 (UDISE 10)',
+  senior_secondary_11_12: 'Senior secondary / junior college, 11–12 (UDISE 11)',
+  certificate: 'Certificate programme', diploma: 'Diploma programme',
+  pg_diploma: 'PG diploma', undergraduate: 'Undergraduate',
+  postgraduate: 'Postgraduate', integrated: 'Integrated degree', phd: 'Doctoral (PhD)',
   university_with_colleges: 'University with affiliated colleges',
-  school_coaching: 'School coaching', competitive_exam: 'Competitive exams',
-  professional_certification: 'Professional certification', skill_training: 'Skill training',
+  school_coaching: 'School-subject coaching', competitive_exam: 'Competitive exam training',
+  professional_certification: 'Professional certification', skill_training: 'Skill / vocational training',
+}
+const SUBTYPE_LABELS: Record<string, string> = {
+  government: 'Government', aided: 'Aided', private: 'Private', private_unaided: 'Private unaided',
+  engineering: 'Engineering / technology (AICTE)', general_degree: 'General degree (UGC)',
+  professional: 'Professional (medical / law / pharmacy)', polytechnic: 'Polytechnic / diploma',
+  standalone_diploma: 'Standalone diploma institution',
+  constituent_college: 'Constituent college of a university', affiliated_college: 'Affiliated college',
+  central: 'Central university', state: 'State university', deemed: 'Deemed university', university_private: 'Private university',
+  school_subject: 'School subjects', competitive_exam: 'Competitive exams',
+  professional_exam: 'Professional exams', skill_training: 'Skill training',
 }
 const TYPE_LABELS: Record<string, string> = {
   k12: 'School', college: 'College', university: 'University', coaching: 'Coaching centre',
@@ -50,10 +70,22 @@ const ARCHETYPE_LABELS: Record<string, string> = {
 /** The institution chooses which levels it actually serves — the super admin
  * only provisions the broad type. Same vocabulary as the backend band keys. */
 const BAND_OPTIONS_BY_TYPE: Record<string, string[]> = {
-  k12: ['pre_primary', 'primary', 'middle', 'secondary', 'senior_secondary', 'secondary_6_10', 'composite_k12'],
-  college: ['diploma', 'undergraduate', 'postgraduate'],
-  university: ['undergraduate', 'postgraduate', 'university_with_colleges'],
+  k12: ['pre_primary_only', 'primary_1_5', 'upper_primary_1_8', 'upper_primary_6_8', 'secondary_1_10', 'secondary_6_10', 'secondary_9_10', 'higher_secondary_1_12', 'higher_secondary_6_12', 'higher_secondary_9_12', 'senior_secondary_11_12'],
+  college: ['certificate', 'diploma', 'pg_diploma', 'undergraduate', 'postgraduate', 'integrated'],
+  university: ['undergraduate', 'postgraduate', 'integrated', 'phd', 'university_with_colleges'],
   coaching: ['school_coaching', 'competitive_exam', 'professional_certification', 'skill_training'],
+}
+const SUBTYPE_OPTIONS_BY_TYPE: Record<string, string[]> = {
+  k12: ['government', 'aided', 'private', 'private_unaided'],
+  college: ['engineering', 'general_degree', 'professional', 'polytechnic', 'standalone_diploma', 'constituent_college', 'affiliated_college'],
+  university: ['central', 'state', 'deemed', 'university_private'],
+  coaching: ['school_subject', 'competitive_exam', 'professional_exam', 'skill_training'],
+}
+const DEFAULTS_BY_TYPE: Record<string, { terms: string; levels: string; admission: string }> = {
+  k12: { terms: 'Wing / Class–Grade / Section / Term', levels: 'UDISE school categories, annual-grade progression', admission: 'Regular, Transfer / Migration, Re-admission' },
+  college: { terms: 'Department / Program–Branch / Section / Semester', levels: 'AISHE college programmes, credit-based progression', admission: 'Regular, Lateral Entry, Transfer / Migration, Re-admission' },
+  university: { terms: 'Department / Program / Section / Semester', levels: 'UG / PG / doctoral, credit-based progression', admission: 'Regular, Lateral Entry, Transfer / Migration, Re-admission' },
+  coaching: { terms: 'Wing / Batch–Class / Section / Term', levels: 'Batch-based coaching, annual-grade progression', admission: 'Regular, Re-admission' },
 }
 const WEEK_DAYS = [
   { code: 'mon', label: 'Mon' }, { code: 'tue', label: 'Tue' }, { code: 'wed', label: 'Wed' },
@@ -72,6 +104,9 @@ export default function InstitutionSetup() {
   const { data: settingsData } = useSettings()
   const { data: onboarding } = useOnboardingSummary()
   const updateSettings = useUpdateSettings()
+  const updateIdentity = useUpdateInstitutionIdentity()
+  const [chosenType, setChosenType] = useState('k12')
+  const [chosenSubtype, setChosenSubtype] = useState('')
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [draftReady, setDraftReady] = useState(false)
   const [services, setServices] = useState<string[]>(DEFAULT_SERVICES)
@@ -133,6 +168,8 @@ export default function InstitutionSetup() {
       ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     setInstitutionBands(bands)
+    setChosenType(String(identity.institution_type || 'k12'))
+    setChosenSubtype(typeof s.institution_subtype === 'string' ? s.institution_subtype : '')
     const bl = Array.isArray(s.infrastructure_blocks)
       ? (s.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
@@ -197,6 +234,33 @@ export default function InstitutionSetup() {
     setNewBlock('')
   }
 
+  const saveIdentity = async () => {
+    setCustomError(null)
+    setCustomNotice(null)
+    try {
+      await updateIdentity.mutateAsync({
+        institution_type: chosenType,
+        institution_subtype: chosenSubtype || null,
+        institution_bands: institutionBands,
+      })
+      setCustomNotice('Institution identity and defaults saved.')
+    } catch (e: unknown) {
+      setCustomError(apiErrorDetail(e, 'Could not save institution identity.'))
+    }
+  }
+
+  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const setupSteps = [
+    { n: 1, label: 'Institution type & kind', done: Boolean(chosenType && chosenSubtype), target: 'setup-step-1' },
+    { n: 2, label: 'Levels you serve (UDISE / AISHE)', done: institutionBands.length > 0, target: 'identity-levels' },
+    { n: 3, label: 'Blocks, campuses & departments', done: byKey.campus.count > 0 && blocks.length > 0, target: 'infra-blocks' },
+    { n: 4, label: `${byKey.course.label} & sections`, done: byKey.course.count > 0 && byKey.section.count > 0, target: 'infra-blocks' },
+    { n: 5, label: 'Terms & intake batches', done: byKey.term.count > 0 && byKey.batch.count > 0, target: 'infra-blocks' },
+    { n: 6, label: 'Subjects & faculty', done: byKey.subject.count > 0 && byKey.faculty.count > 0, target: 'infra-blocks' },
+    { n: 7, label: 'Admission rules, services & numbering', done: admissionTypes.length > 0 && services.length > 0, target: 'setup-step-admissions' },
+    { n: 8, label: 'Fee structures & discount rules', done: byKey.fee.count > 0, target: 'infra-blocks' },
+  ]
+
   return (
     <Box>
       <PageHeader
@@ -214,7 +278,73 @@ export default function InstitutionSetup() {
         }
       />
 
-      <Box sx={{ mt: 2 }}>
+      <Box sx={{ mt: 2 }} id="setup-step-1">
+        <Panel
+          title="Your setup — 8 steps"
+          subtitle="You provide the software's configuration yourself. Your super admin only provisioned the tenant; everything below is yours to decide and save."
+        >
+          <Grid container spacing={1}>
+            {setupSteps.map((s) => (
+              <Grid key={s.n} size={{ xs: 12, sm: 6, md: 3 }}>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', height: '100%' }}>
+                  <Box sx={{ width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: s.done ? 'success.light' : 'warning.light', color: s.done ? 'success.contrastText' : 'warning.contrastText', flexShrink: 0 }}>
+                    <Typography variant="caption" fontWeight={700}>{s.n}</Typography>
+                  </Box>
+                  <Typography variant="body2" sx={{ flex: 1 }}>{s.label}</Typography>
+                  <Button size="small" variant="text" onClick={() => jumpTo(s.target)}>{s.done ? 'Review' : 'Set up'}</Button>
+                </Stack>
+              </Grid>
+            ))}
+          </Grid>
+          <Divider sx={{ my: 2 }} />
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+            Step 1 — which institution are you?
+          </Typography>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <FormControl fullWidth size="small">
+                <InputLabel>Institution type</InputLabel>
+                <Select label="Institution type" value={chosenType} onChange={(e) => {
+                  setChosenType(e.target.value)
+                  setChosenSubtype('')
+                  setInstitutionBands([])
+                }}>
+                  <MenuItem value="k12">School</MenuItem>
+                  <MenuItem value="college">College</MenuItem>
+                  <MenuItem value="university">University</MenuItem>
+                  <MenuItem value="coaching">Coaching / training</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <FormControl fullWidth size="small">
+                <InputLabel>What kind of {TYPE_LABELS[chosenType]?.toLowerCase() || 'institution'}?</InputLabel>
+                <Select label={`What kind of ${TYPE_LABELS[chosenType]?.toLowerCase() || 'institution'}?`} value={chosenSubtype} onChange={(e) => setChosenSubtype(e.target.value)}>
+                  {(SUBTYPE_OPTIONS_BY_TYPE[chosenType] || []).map((code) => (
+                    <MenuItem key={code} value={code}>{SUBTYPE_LABELS[code] || code}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
+              <Button size="small" variant="contained" disabled={updateIdentity.isPending || !chosenSubtype} onClick={() => void saveIdentity()}>
+                Save my institution type
+              </Button>
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <Alert severity="info" variant="outlined">
+                Defaults adopted for a {TYPE_LABELS[chosenType]?.toLowerCase() || 'institution'}:{' '}
+                <strong>{DEFAULTS_BY_TYPE[chosenType]?.terms}</strong> · {DEFAULTS_BY_TYPE[chosenType]?.levels} · admission types: {DEFAULTS_BY_TYPE[chosenType]?.admission}
+              </Alert>
+              <Typography variant="caption" color="text.secondary">
+                Changing type here keeps type and preset in agreement automatically. Legal facts locked at onboarding stay read-only and need a new platform snapshot to change.
+              </Typography>
+            </Grid>
+          </Grid>
+        </Panel>
+      </Box>
+
+      <Box sx={{ mt: 2 }} id="identity-levels">
         <Panel
           title="Identity & levels you serve"
           subtitle="Your super admin provisioned the institution and locked the legal facts at onboarding. Everything here is yours to set for your own institution."
@@ -283,7 +413,7 @@ export default function InstitutionSetup() {
         </Panel>
       </Box>
 
-      <Box sx={{ mt: 2 }}>
+      <Box sx={{ mt: 2 }} id="infra-blocks">
         <Panel
           title="Blocks & departments"
           subtitle="Your own infrastructure and the departments that own courses. Counts below come from what you have actually set up; name your blocks here and save them for your institution."
@@ -437,7 +567,7 @@ export default function InstitutionSetup() {
             </Panel>
           </Box>
 
-          <Box sx={{ mt: 2 }}>
+          <Box sx={{ mt: 2 }} id="setup-step-admissions">
             <Panel
               title="Admission types"
               subtitle="How students enter your institution. Only enabled types appear in the admission form — the list is seeded for your institution type (schools and colleges differ), and 'Regular' is always offered. Admission staff cannot pick or type a type you have not enabled here."
