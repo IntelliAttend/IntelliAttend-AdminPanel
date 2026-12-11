@@ -268,3 +268,21 @@ export const usePublicApply = (slug: string) =>
       return data as { admission_id: string; application_no: string; state: string; institution_name: string }
     },
   })
+
+/** Send a WhatsApp OTP to a guardian phone (optional verification). */
+export const useSendGuardianOtp = () =>
+  useMutation({
+    mutationFn: async (phone: string) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/send`, { phone })
+      return data as { sent: boolean; masked_phone: string; expires_in_seconds: number; dev_code?: string | null }
+    },
+  })
+
+/** Verify a guardian-phone OTP code. */
+export const useVerifyGuardianOtp = () =>
+  useMutation({
+    mutationFn: async ({ phone, code }: { phone: string; code: string }) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/verify`, { phone, code })
+      return data as { verified: boolean; verified_at: string }
+    },
+  })

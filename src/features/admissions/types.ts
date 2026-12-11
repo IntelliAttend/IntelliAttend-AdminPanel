@@ -190,6 +190,7 @@ export interface AdmissionRow {
   contact_emails: string | null
   guardian_name: string | null
   guardian_phone: string | null
+  guardian_phone_verified_at?: string | null
   guardian_email: string | null
   guardian_relation: string | null
   guardian_occupation: string | null

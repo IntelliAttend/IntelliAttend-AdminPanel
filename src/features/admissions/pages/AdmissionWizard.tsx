@@ -51,7 +51,9 @@ import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmission,
   useCreateAdmission,
+  useSendGuardianOtp,
   useUpdateAdmission,
+  useVerifyGuardianOtp,
   type AdmissionCreatePayload,
 } from '../hooks/useAdmissions'
 
@@ -138,6 +140,9 @@ const EMPTY_FORM: WizardForm = {
   enquiry_fee: '',
   remarks: '',
 }
+
+const GUARDIAN_RELATIONS = ['Father', 'Mother', 'Guardian', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Grandfather', 'Grandmother', 'Other']
+const GUARDIAN_OCCUPATIONS = ['Teacher', 'Doctor', 'Engineer', 'Business Owner', 'Farmer', 'Government Employee', 'Private Employee', 'Self Employed', 'Homemaker', 'Retired', 'Other']
 
 const STEPS: { key: StepKey; label: string; description: string; optional?: boolean }[] = [
   { key: 'student', label: 'Student', description: 'Identity and basic details' },
@@ -329,6 +334,26 @@ export default function AdmissionWizard() {
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [hydrated, setHydrated] = useState(false)
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' | 'info' } | null>(null)
+  const sendOtp = useSendGuardianOtp()
+  const verifyOtp = useVerifyGuardianOtp()
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [verifiedPhone, setVerifiedPhone] = useState<string | null>(null)
+  const [resendIn, setResendIn] = useState(0)
+
+  useEffect(() => {
+    if (resendIn <= 0) return
+    const timer = window.setTimeout(() => setResendIn((s) => s - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendIn])
+
+  // Edit mode: a previously verified guardian phone starts locked.
+  useEffect(() => {
+    if (existing?.guardian_phone_verified_at && existing?.guardian_phone) {
+      /* eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate lock from server detail */
+      setVerifiedPhone(existing.guardian_phone)
+    }
+  }, [existing])
 
   // Hydrate from local draft first, then merge server detail for edit mode.
   useEffect(() => {
@@ -458,6 +483,39 @@ export default function AdmissionWizard() {
     setSavedAt(new Date().toISOString())
     await persistServerDraft()
   }
+
+  const handleSendOtp = async () => {
+    try {
+      await sendOtp.mutateAsync(form.guardian_phone.trim())
+      setOtpSent(true)
+      setResendIn(30)
+      setSnack({ message: `Verification code sent to ${form.guardian_phone.trim()} on WhatsApp.`, severity: 'success' })
+    } catch (e: unknown) {
+      setSnack({ message: apiErrorDetail(e, 'Could not send the code.'), severity: 'error' })
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    try {
+      await verifyOtp.mutateAsync({ phone: form.guardian_phone.trim(), code: otpCode.trim() })
+      setVerifiedPhone(form.guardian_phone.trim())
+      setSnack({ message: 'Phone verified — this number is now locked on this admission.', severity: 'success' })
+    } catch (e: unknown) {
+      setSnack({ message: apiErrorDetail(e, 'Verification failed.'), severity: 'error' })
+    }
+  }
+
+  const relationSelectValue = !form.guardian_relation
+    ? ''
+    : GUARDIAN_RELATIONS.includes(form.guardian_relation)
+      ? form.guardian_relation
+      : 'Other'
+  const occupationSelectValue = !form.guardian_occupation
+    ? ''
+    : GUARDIAN_OCCUPATIONS.includes(form.guardian_occupation)
+      ? form.guardian_occupation
+      : 'Other'
+  const phoneLocked = Boolean(verifiedPhone) && verifiedPhone === form.guardian_phone.trim()
 
   const handleNext = () => setActiveStep((s) => Math.min(s + 1, STEPS.length - 1))
   const handleBack = () => setActiveStep((s) => Math.max(s - 1, 0))
@@ -611,9 +669,102 @@ export default function AdmissionWizard() {
           {STEPS[activeStep].key === 'guardian' && (
             <FieldRow>
               <F><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth /></F>
-              <F sm={3}><TextField label="Relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth placeholder="Father / Mother / ..." /></F>
-              <F sm={3}><TextField label="Occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth /></F>
-              <F sm={3}><TextField label="Phone" value={form.guardian_phone} onChange={(e) => setField('guardian_phone', e.target.value)} fullWidth error={Boolean(errors.guardian_phone)} helperText={errors.guardian_phone} /></F>
+              <F sm={3}>
+                <FormControl fullWidth>
+                  <InputLabel>Relation</InputLabel>
+                  <Select
+                    label="Relation"
+                    value={relationSelectValue}
+                    onChange={(e) => setField('guardian_relation', e.target.value === 'Other' ? '' : e.target.value)}
+                  >
+                    <MenuItem value="">Select relation</MenuItem>
+                    {GUARDIAN_RELATIONS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={3}>
+                <FormControl fullWidth>
+                  <InputLabel>Occupation</InputLabel>
+                  <Select
+                    label="Occupation"
+                    value={occupationSelectValue}
+                    onChange={(e) => setField('guardian_occupation', e.target.value === 'Other' ? '' : e.target.value)}
+                  >
+                    <MenuItem value="">Select occupation</MenuItem>
+                    {GUARDIAN_OCCUPATIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              {relationSelectValue === 'Other' && (
+                <F sm={3}><TextField label="Other relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth placeholder="e.g. Grandmother" /></F>
+              )}
+              {occupationSelectValue === 'Other' && (
+                <F sm={3}><TextField label="Other occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth placeholder="e.g. Driver" /></F>
+              )}
+              <F sm={6}>
+                <Stack direction="row" spacing={1} alignItems="flex-start">
+                  <TextField
+                    label="Guardian phone (WhatsApp)"
+                    value={form.guardian_phone}
+                    onChange={(e) => {
+                      setField('guardian_phone', e.target.value)
+                      if (verifiedPhone && e.target.value.trim() !== verifiedPhone) {
+                        setVerifiedPhone(null)
+                        setOtpSent(false)
+                        setOtpCode('')
+                      }
+                    }}
+                    fullWidth
+                    disabled={phoneLocked}
+                    error={Boolean(errors.guardian_phone)}
+                    helperText={phoneLocked ? 'Verified — locked' : errors.guardian_phone || 'WhatsApp number for OTP verification (optional)'}
+                  />
+                  {phoneLocked ? (
+                    <>
+                      <Chip icon={<CheckCircle2 size={14} />} label="Verified" color="success" sx={{ mt: 0.75, whiteSpace: 'nowrap' }} />
+                      <Button
+                        size="small"
+                        variant="text"
+                        sx={{ mt: 0.5, whiteSpace: 'nowrap' }}
+                        onClick={() => { setVerifiedPhone(null); setOtpSent(false); setOtpCode('') }}
+                      >
+                        Change
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="outlined"
+                      sx={{ whiteSpace: 'nowrap', mt: 0.25 }}
+                      disabled={!form.guardian_phone.trim() || sendOtp.isPending || resendIn > 0}
+                      onClick={() => void handleSendOtp()}
+                    >
+                      {sendOtp.isPending ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : otpSent ? 'Resend OTP' : 'Get OTP'}
+                    </Button>
+                  )}
+                </Stack>
+              </F>
+              {otpSent && !phoneLocked && (
+                <F sm={6}>
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <TextField
+                      label="WhatsApp code"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      fullWidth
+                      placeholder="Enter 6-digit code"
+                      helperText="Sent to the guardian phone on WhatsApp"
+                    />
+                    <Button
+                      variant="contained"
+                      sx={{ whiteSpace: 'nowrap', mt: 0.25 }}
+                      disabled={otpCode.trim().length < 6 || verifyOtp.isPending}
+                      onClick={() => void handleVerifyOtp()}
+                    >
+                      {verifyOtp.isPending ? 'Verifying…' : 'Verify'}
+                    </Button>
+                  </Stack>
+                </F>
+              )}
               <F sm={3}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} /></F>
               <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={2} /></F>
               <F sm={4}><TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth /></F>
