@@ -25,6 +25,7 @@ import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
 import PublicApplyPage from '@features/admissions/pages/PublicApplyPage'
 import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
+import InstitutionSetup from '@features/structure/pages/InstitutionSetup'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
@@ -495,6 +496,7 @@ function App() {
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
+                <Route path="setup"                 element={<InstitutionSetup />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />

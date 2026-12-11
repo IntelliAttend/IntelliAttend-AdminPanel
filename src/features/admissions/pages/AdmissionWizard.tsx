@@ -43,6 +43,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom'
 import { useSections } from '@hooks/useApi'
 import { useSubjects } from '../../classes/hooks/useSubjects'
+import { useFeeStructures } from '../../fees/hooks/useFees'
 import { useBatches, useCampuses, usePrograms } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
@@ -317,6 +318,7 @@ export default function AdmissionWizard() {
   const { data: campuses = [], isLoading: campusesLoading } = useCampuses()
   const { data: sections = [], isLoading: sectionsLoading } = useSections()
   const { subjects, loading: subjectsLoading } = useSubjects()
+  const { data: feeStructures = [], isLoading: feesLoading } = useFeeStructures()
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
@@ -406,9 +408,10 @@ export default function AdmissionWizard() {
     { key: 'campus', label: 'Campus', detail: 'Site(s) your institution operates from', count: campuses.length, href: '/dashboard/academic/structure', required: true },
     { key: 'programme', label: `${t.program} (course)`, detail: 'Courses you offer, grouped under departments', count: programs.length, href: '/dashboard/academic/structure', required: true },
     { key: 'section', label: 'Section (class group)', detail: 'Class groups students are placed into', count: sections.length, href: '/dashboard/academic/classes', required: true },
+    { key: 'fee', label: 'Fee structure', detail: 'Fees configured for a course/batch — needed to agree fees on admission', count: feeStructures.length, href: '/dashboard/academic/fees', required: true },
     { key: 'subject', label: 'Subjects', detail: 'Subjects taught after enrolment', count: subjects.length, href: '/dashboard/academic/classes', required: false },
   ]
-  const setupSettled = !campusesLoading && !programsLoading && !sectionsLoading && !subjectsLoading
+  const setupSettled = !campusesLoading && !programsLoading && !sectionsLoading && !subjectsLoading && !feesLoading
   const missingRequired = setupSteps.filter((s) => s.required && s.count === 0)
   const missingLabels = missingRequired.map((s) => s.label).join(', ')
   const setupIncomplete = !isEdit && setupSettled && missingRequired.length > 0

@@ -5,7 +5,8 @@
  * A term owns the academic year. A batch owns the intake cohort.
  * This screen only creates and lists; nothing is deleted silently.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, MenuItem, Stack, Tab, Table, TableBody, TableCell,
@@ -32,9 +33,20 @@ const when = (v: string | null) => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString()
 }
 
+/** Deep-link support: ?tab=sections lands on that tab (setup guides link here). */
+const TAB_INDEX: Record<string, number> = {
+  campuses: 0, terms: 1, departments: 2, programs: 3, batches: 4, sections: 5, subjects: 6,
+}
+
 export default function Structure() {
   const t = useTerminology()
-  const [tab, setTab] = useState(0)
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState(() => TAB_INDEX[searchParams.get('tab') ?? ''] ?? 0)
+  useEffect(() => {
+    const i = TAB_INDEX[searchParams.get('tab') ?? '']
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- URL param is the source of truth for deep links */
+    if (i !== undefined) setTab(i)
+  }, [searchParams])
   const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'department' | 'departmentEdit' | 'section' | 'subject' | 'confirm' | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ kind: 'campus' | 'term' | 'department' | 'program' | 'batch' | 'section' | 'subject'; id: string; label: string } | null>(null)
   const [error, setError] = useState('')
