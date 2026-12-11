@@ -16,7 +16,6 @@ import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 're
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import Dashboard from '@features/dashboard/pages/Dashboard'
-import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
@@ -494,7 +493,7 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
-                <Route path="access"                element={<Access />} />
+                <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
@@ -556,7 +555,7 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
-                <Route path="access"             element={<Access />} />
+                <Route path="access"             element={<Navigate to="/dashboard/faculty" replace />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
@@ -587,7 +586,7 @@ function App() {
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
-                <Route path="access"             element={<Access />} />
+                <Route path="access"             element={<Navigate to="/dashboard/student" replace />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
@@ -601,7 +600,7 @@ function App() {
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
               <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
-                <Route path="access"                  element={<Access />} />
+                <Route path="access"                  element={<Navigate to="/dashboard/hod" replace />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
                 <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
@@ -626,7 +625,7 @@ function App() {
               {/* ── Principal / Oversight ─────────────────────────────────── */}
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
-                <Route path="access"                  element={<Access />} />
+                <Route path="access"                  element={<Navigate to="/dashboard/oversight" replace />} />
                 <Route path="departments"             element={<AllDepartments />} />
                 <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />

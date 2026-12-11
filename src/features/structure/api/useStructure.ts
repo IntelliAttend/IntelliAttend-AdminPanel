@@ -149,3 +149,61 @@ export const useCreateBatch = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
   })
 }
+
+/** Hard-delete an unused programme (409 while sections reference it). */
+export const useDeleteProgram = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/programs/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Hard-delete an unused term (409 for the active term / section-linked). */
+export const useDeleteTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/terms/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Hard-delete an unused intake batch (409 while in use). */
+export const useDeleteBatch = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/batches/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Campuses are never hard-deleted (records point at them): deactivate. */
+export const useDeactivateCampus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.post(`${CAMPUSES}/${id}/deactivate`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure', 'campuses'] }),
+  })
+}
+
+/** Hard-delete a subject by code (curriculum cleanup). */
+export const useDeleteSubject = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => {
+      await apiClient.delete(`/api/v2/admin/subjects/${code}`)
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'structure'] })
+    },
+  })
+}
