@@ -71,6 +71,8 @@ interface WizardForm {
   admission_date: string
   category: string
   academic_year: string
+  term_id: string
+  quota: string
   fee_structure_id: string
   dob: string
   gender: string
@@ -119,6 +121,8 @@ const EMPTY_FORM: WizardForm = {
   admission_date: new Date().toISOString().slice(0, 10),
   category: '',
   academic_year: '',
+  term_id: '',
+  quota: '',
   fee_structure_id: '',
   dob: '',
   gender: '',
@@ -246,6 +250,8 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
       ...(form.performance_name.trim() ? [{ kind: 'performance', name: form.performance_name.trim(), phone: trim(form.performance_phone) }] : []),
     ] as NonNullable<AdmissionCreatePayload['contacts']>,
     admission_type: trim(form.admission_type),
+    quota: trim(form.quota) || null,
+    term_id: trim(form.term_id) || null,
     category: trim(form.category),
     academic_year: trim(form.academic_year),
     fee_structure_id: trim(form.fee_structure_id),
@@ -279,6 +285,8 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     admission_date: str('admission_date'),
     category: str('category'),
     academic_year: str('academic_year'),
+    term_id: str('term_id'),
+    quota: str('quota'),
     fee_structure_id: str('fee_structure_id'),
     dob: str('dob'),
     gender: str('gender'),
@@ -375,6 +383,14 @@ export default function AdmissionWizard() {
     const v = settings?.admission_types
     const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
     return list.length > 0 ? list : ['Regular', 'Transfer / Migration', 'Re-admission']
+  }, [settings])
+  // Quota/category basis is a separate dimension from admission type and
+  // service. An empty list (saved explicitly by the institution) hides it.
+  const admissionQuotas = useMemo(() => {
+    const v = settings?.admission_quotas
+    return Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      : ['General', 'OBC', 'SC', 'ST', 'EWS']
   }, [settings])
   // Academic year: default to the current fiscal year and never offer a
   // past year. Mirrors the backend floor (current_academic_year); when no
@@ -615,6 +631,13 @@ export default function AdmissionWizard() {
   )
   const showSection = Boolean(form.programme_id) && sectionsForProgramme.length > 0
   const showBatch = Boolean(form.programme_id) && batchesForProgramme.length > 0
+  // Terms belong to an academic year; the picker only offers terms for the
+  // selected year. Active terms are preferred, but a configured draft term
+  // is still selectable (enrolment later requires an active one).
+  const termsForYear = useMemo(
+    () => terms.filter((tm) => !form.academic_year || tm.academic_year === form.academic_year),
+    [terms, form.academic_year],
+  )
 
   // Default the academic year to the current fiscal year (forward-only:
   // past years are never offered, matching the backend floor).
@@ -625,6 +648,19 @@ export default function AdmissionWizard() {
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [form.academic_year, allowedYears, fiscalCurrentYear, setField])
+
+  // Keep the term consistent with the academic year. Prefer the active term
+  // for that year; never leave a term from another year in the payload.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- keep term aligned with academic year */
+    if (termsForYear.length === 0) {
+      if (form.term_id) setField('term_id', '')
+    } else if (!termsForYear.some((tm) => tm.id === form.term_id)) {
+      const preferred = termsForYear.find((tm) => tm.status === 'active') ?? termsForYear[0]
+      setField('term_id', preferred.id)
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [form.academic_year, form.term_id, termsForYear, setField])
 
   // Clear stale placement when the course changes (or on restore): a
   // section/batch that does not belong to the selected course must never
@@ -654,7 +690,9 @@ export default function AdmissionWizard() {
   // selected course actually has them configured.
   const academicMissing: string[] = []
   if (!allowedYears.includes(form.academic_year)) academicMissing.push('academic year')
+  if (termsForYear.length > 0 && !termsForYear.some((tm) => tm.id === form.term_id)) academicMissing.push('academic term')
   if (!admissionTypes.includes(form.admission_type)) academicMissing.push('admission type')
+  if (admissionQuotas.length > 0 && !admissionQuotas.includes(form.quota)) academicMissing.push('quota / category')
   if (!form.category) academicMissing.push('admission service')
   if (!form.campus_id) academicMissing.push('campus')
   if (!form.programme_id) academicMissing.push(t.program)
@@ -997,6 +1035,16 @@ export default function AdmissionWizard() {
                     </FormControl>
                   </F>
                   <F sm={3}>
+                    <FormControl fullWidth required={termsForYear.length > 0}>
+                      <InputLabel shrink>Academic term</InputLabel>
+                      <Select displayEmpty label="Academic term" value={termsForYear.some((tm) => tm.id === form.term_id) ? form.term_id : ''} onChange={(e) => setField('term_id', e.target.value)}>
+                        <MenuItem value="" disabled>{termsForYear.length ? 'Select term' : 'No term configured'}</MenuItem>
+                        {termsForYear.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.name || `${tm.academic_year} · ${tm.semester}`}</MenuItem>)}
+                      </Select>
+                      <FormHelperText>{termsForYear.length ? 'From your configured academic terms; enrolment needs an active term' : 'Configure terms in Structure first'}</FormHelperText>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
                     <FormControl fullWidth required>
                       <InputLabel shrink>Admission type</InputLabel>
                       <Select displayEmpty label="Admission type" value={admissionTypes.includes(form.admission_type) ? form.admission_type : ''} onChange={(e) => setField('admission_type', e.target.value)}>
@@ -1005,6 +1053,18 @@ export default function AdmissionWizard() {
                       </Select>
                     </FormControl>
                   </F>
+                  {admissionQuotas.length > 0 && (
+                    <F sm={3}>
+                      <FormControl fullWidth required>
+                        <InputLabel shrink>Quota / category</InputLabel>
+                        <Select displayEmpty label="Quota / category" value={admissionQuotas.includes(form.quota) ? form.quota : ''} onChange={(e) => setField('quota', e.target.value)}>
+                          <MenuItem value="" disabled>Select quota</MenuItem>
+                          {admissionQuotas.map((q) => <MenuItem key={q} value={q}>{q}</MenuItem>)}
+                        </Select>
+                        <FormHelperText>Reservation basis — separate from type and service</FormHelperText>
+                      </FormControl>
+                    </F>
+                  )}
                   <F sm={3}>
                     <FormControl fullWidth required>
                       <InputLabel shrink>Admission service</InputLabel>
@@ -1231,6 +1291,8 @@ export default function AdmissionWizard() {
                     programs.find((p) => p.id === form.programme_id)?.name || form.programme_id,
                     sections.find((s) => s.id === form.section_id)?.name || form.section_id,
                   ].filter(Boolean).join(' · ') || '—'],
+                  ['Academic term', termsForYear.find((tm) => tm.id === form.term_id)?.name || form.academic_year || '—'],
+                  ['Quota / category', form.quota || '—'],
                   ['Admission service', form.category || '—'],
                   ['Fee structure', selectedFeeStructure ? `${selectedFeeStructure.name} (₹${selectedFeeStructure.total.toLocaleString()})` : 'Not selected'],
                   ['Previous education', [form.previous_school, form.previous_class, form.previous_board].filter(Boolean).join(' · ') || '—'],

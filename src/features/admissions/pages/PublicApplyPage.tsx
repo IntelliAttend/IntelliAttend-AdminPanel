@@ -25,6 +25,10 @@ export default function PublicApplyPage() {
     const all = info.data?.sections ?? []
     return form.programme_id ? all.filter((s) => !s.programme_id || s.programme_id === form.programme_id) : all
   }, [info.data, form.programme_id])
+  const terms = useMemo(
+    () => (info.data?.terms ?? []).filter((tm) => !info.data?.academic_year || tm.academic_year === info.data.academic_year),
+    [info.data],
+  )
 
   if (info.isLoading) {
     return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading…</Typography></Container>
@@ -68,6 +72,12 @@ export default function PublicApplyPage() {
         guardian_relation: form.guardian_relation || null,
         guardian_phone: form.guardian_phone || null,
         guardian_email: form.guardian_email || null,
+        academic_year: info.data.academic_year || null,
+        term_id: form.term_id || null,
+        admission_type: form.admission_type || null,
+        category: form.category || null,
+        quota: form.quota || null,
+        campus_id: form.campus_id || null,
         programme_id: form.programme_id || null,
         section_id: form.section_id || null,
         address: form.address || null,
@@ -126,6 +136,38 @@ export default function PublicApplyPage() {
                 <TextField label="Guardian phone" value={form.guardian_phone ?? ''} onChange={(e) => set('guardian_phone', e.target.value)} fullWidth />
                 <TextField label="Guardian email" value={form.guardian_email ?? ''} onChange={(e) => set('guardian_email', e.target.value)} fullWidth />
               </Stack>
+            </Stack>
+          </Box>
+          <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Admission details</Typography>
+            <Stack spacing={2}>
+              <Typography variant="body2" color="text.secondary">
+                Applying for academic year {info.data.academic_year || '—'}
+              </Typography>
+              <Stack direction="row" spacing={2}>
+                <TextField select label="Admission type" value={form.admission_type ?? ''} onChange={(e) => set('admission_type', e.target.value)} fullWidth>
+                  <MenuItem value="">Select</MenuItem>
+                  {(info.data.admission_types ?? []).map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+                </TextField>
+                <TextField select label="Service" value={form.category ?? ''} onChange={(e) => set('category', e.target.value)} fullWidth>
+                  <MenuItem value="">Select</MenuItem>
+                  {(info.data.admission_services ?? []).map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+                </TextField>
+              </Stack>
+              <Stack direction="row" spacing={2}>
+                <TextField select label="Quota / category" value={form.quota ?? ''} onChange={(e) => set('quota', e.target.value)} fullWidth disabled={!info.data.admission_quotas?.length}>
+                  <MenuItem value="">Not applicable</MenuItem>
+                  {(info.data.admission_quotas ?? []).map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+                </TextField>
+                <TextField select label="Academic term" value={form.term_id ?? ''} onChange={(e) => set('term_id', e.target.value)} fullWidth>
+                  <MenuItem value="">No preference</MenuItem>
+                  {terms.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.name || `${tm.academic_year} · ${tm.semester}`}</MenuItem>)}
+                </TextField>
+              </Stack>
+              <TextField select label="Campus" value={form.campus_id ?? ''} onChange={(e) => set('campus_id', e.target.value)} fullWidth>
+                <MenuItem value="">No preference</MenuItem>
+                {(info.data.campuses ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+              </TextField>
             </Stack>
           </Box>
           {(info.data.programmes.length > 0 || info.data.sections.length > 0) && (

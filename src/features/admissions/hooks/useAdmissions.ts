@@ -75,6 +75,7 @@ export const useUpdateAdmission = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -104,6 +105,7 @@ export const useAdmissionAction = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -137,6 +139,7 @@ export const useEnrolAdmission = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -211,6 +214,30 @@ export const useAdmissionChecklist = (admissionId: string | undefined) =>
     enabled: Boolean(admissionId),
   })
 
+export interface EnrolmentReadiness {
+  admission_id: string
+  state: string
+  checks: Array<{
+    key: string
+    label: string
+    ok: boolean
+    detail: string
+    required: boolean
+  }>
+  can_enrol: boolean
+  blocking: string[]
+}
+
+export const useAdmissionReadiness = (admissionId: string | undefined) =>
+  useQuery<EnrolmentReadiness>({
+    queryKey: ['admin', 'admission-readiness', admissionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/enrolment-readiness`)
+      return data as EnrolmentReadiness
+    },
+    enabled: Boolean(admissionId),
+  })
+
 export const useVerifyDocument = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -228,6 +255,7 @@ export const useVerifyDocument = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admission-checklist', variables.admissionId] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -247,8 +275,14 @@ export interface PublicPortalInfo {
   institution_id: string
   institution_name: string
   slug: string
+  academic_year: string
+  admission_types: string[]
+  admission_services: string[]
+  admission_quotas: string[]
+  campuses: Array<{ id: string; name: string }>
   programmes: Array<{ id: string; name: string }>
   sections: Array<{ id: string; name: string; programme_id: string | null }>
+  terms: Array<{ id: string; academic_year: string; name: string; semester: string; status: string }>
 }
 
 export const usePublicPortalInfo = (slug: string | undefined) =>
@@ -299,6 +333,7 @@ export const useDeleteAdmission = () => {
     onSuccess: (_data, admissionId) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -314,6 +349,7 @@ export const useAttestAdmission = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.id] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }

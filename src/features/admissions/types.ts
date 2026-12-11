@@ -205,6 +205,9 @@ export interface AdmissionRow {
   campus_id: string | null
   section_id: string | null
   academic_year?: string | null
+  admission_type?: string | null
+  quota?: string | null
+  term_id?: string | null
   fee_structure_id?: string | null
   source: string | null
   campaign: string | null
@@ -322,6 +325,8 @@ export interface AdmissionCreatePayload {
   academic_year?: string | null
   batch_id?: number | null
   admission_type?: string | null
+  quota?: string | null
+  term_id?: string | null
   fee_structure_id?: string | null
   admission_date?: string | null
   branch?: string | null

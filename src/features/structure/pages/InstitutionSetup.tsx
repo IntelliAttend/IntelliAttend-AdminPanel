@@ -30,6 +30,7 @@ const STANDARD_ADMISSION_TYPES: { name: string; desc: string }[] = [
   { name: 'Spot Admission', desc: 'Leftover-seat admission, only where the competent authority permits it' },
 ]
 const FALLBACK_ADMISSION_TYPES = ['Regular', 'Transfer / Migration', 'Re-admission']
+const STANDARD_QUOTAS = ['General', 'OBC', 'SC', 'ST', 'EWS', 'Convenor / Category A', 'Management / Category B', 'NRI / NRI Sponsored', 'Foreign / OCI / CIWG']
 /** UDISE+ school categories (2025-26) and AISHE programme levels. */
 const BAND_LABELS: Record<string, string> = {
   pre_primary_only: 'Pre-primary only (UDISE 12)',
@@ -114,6 +115,7 @@ export default function InstitutionSetup() {
   const [newService, setNewService] = useState('')
   const [admissionTypes, setAdmissionTypes] = useState<string[]>(FALLBACK_ADMISSION_TYPES)
   const [newAdmissionType, setNewAdmissionType] = useState('')
+  const [quotas, setQuotas] = useState<string[]>(['General', 'OBC', 'SC', 'ST', 'EWS'])
   const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
   const [institutionBands, setInstitutionBands] = useState<string[]>([])
   const [blocks, setBlocks] = useState<string[]>([])
@@ -161,6 +163,9 @@ export default function InstitutionSetup() {
       ? (s.admission_types as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     if (at.length) setAdmissionTypes(at)
+    if (Array.isArray(s.admission_quotas)) {
+      setQuotas((s.admission_quotas as unknown[]).filter((x): x is string => typeof x === 'string'))
+    }
     const wd = Array.isArray(s.working_days)
       ? (s.working_days as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
@@ -630,6 +635,43 @@ export default function InstitutionSetup() {
                     onClick={() => void saveGroup({ admission_types: orderedAdmissionTypes() }, 'Admission types')}
                   >
                     Save admission types
+                  </Button>
+                </Box>
+              </Stack>
+            </Panel>
+          </Box>
+
+          <Box sx={{ mt: 2 }}>
+            <Panel
+              title="Admission quotas / categories"
+              subtitle="Reservation or category basis, separate from admission type and service. Clear the whole list to hide this field in admissions; save an empty list to disable it."
+            >
+              <Stack spacing={1.5}>
+                <FormGroup sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+                  {STANDARD_QUOTAS.map((name) => (
+                    <FormControlLabel
+                      key={name}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={quotas.includes(name)}
+                          onChange={(e) => setQuotas((prev) => e.target.checked
+                            ? (prev.includes(name) ? prev : [...prev, name])
+                            : prev.filter((q) => q !== name))}
+                        />
+                      }
+                      label={<Typography variant="body2">{name}</Typography>}
+                    />
+                  ))}
+                </FormGroup>
+                <Typography variant="caption" color="text.secondary">
+                  {quotas.length === 0
+                    ? 'Quota tracking is off — no quota field will appear in admissions.'
+                    : `${quotas.length} quota option(s) will be offered in the admission form.`}
+                </Typography>
+                <Box>
+                  <Button variant="contained" disabled={updateSettings.isPending} onClick={() => void saveGroup({ admission_quotas: quotas }, 'Admission quotas')}>
+                    Save quotas
                   </Button>
                 </Box>
               </Stack>

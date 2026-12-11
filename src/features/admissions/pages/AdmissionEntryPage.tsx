@@ -8,8 +8,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
-  printAdmissionForm, useAdmission, useAdmissionAction, useAttestAdmission,
-  useCreateAdmission, useDeleteAdmission, useUpdateAdmission,
+  printAdmissionForm, useAdmission, useAdmissionAction, useAdmissionReadiness,
+  useAttestAdmission, useCreateAdmission, useDeleteAdmission, useUpdateAdmission,
 } from '../hooks/useAdmissions'
 import type { AdmissionCreatePayload } from '../types'
 import AdmissionInfoTab from '../components/AdmissionInfoTab'
@@ -61,6 +61,7 @@ export default function AdmissionEntryPage() {
   const { admissionId } = useParams<{ admissionId: string }>()
 
   const { data: existing } = useAdmission(admissionId)
+  const { data: readiness } = useAdmissionReadiness(admissionId)
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
 
@@ -267,6 +268,39 @@ export default function AdmissionEntryPage() {
               Highlighted sections can be tapped to confirm there is nothing to record for them.
             </Typography>
           </Stack>
+        </Card>
+      )}
+
+      {readiness && !isDeleted && (
+        <Card variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5 }}>
+            <Typography variant="subtitle1" fontWeight={700}>Ready to enrol</Typography>
+            <Chip
+              size="small"
+              color={readiness.can_enrol ? 'success' : 'warning'}
+              label={readiness.can_enrol ? 'All checks passed' : `${readiness.blocking.length} blocking item(s)`}
+            />
+            <Typography variant="caption" color="text.secondary">
+              Enrol is available from the admissions list — these checks run again at enrolment.
+            </Typography>
+          </Stack>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+            {readiness.checks.map((c) => (
+              <Chip
+                key={c.key}
+                size="small"
+                label={`${c.label}: ${c.ok ? 'OK' : 'Pending'}${c.required ? '' : ' (optional)'}`}
+                color={c.ok ? 'success' : c.required ? 'error' : 'default'}
+                variant="outlined"
+                title={c.detail}
+              />
+            ))}
+          </Box>
+          {readiness.blocking.length > 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              Complete first: {readiness.blocking.join(', ')}
+            </Typography>
+          )}
         </Card>
       )}
 
