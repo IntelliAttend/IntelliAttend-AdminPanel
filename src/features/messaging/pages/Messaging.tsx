@@ -17,6 +17,7 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -24,17 +25,29 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { MessageSquare, PhoneOff, Send } from 'lucide-react'
+import { MessageCircle, MessageSquare, PhoneOff, Send } from 'lucide-react'
 import ActionSnackbar from '@shared/components/ActionSnackbar'
 import { Reveal } from '@shared/components/Reveal'
-import { useAddDnd, useCampaignReport, useDndNumbers, useSendSms } from '../hooks/useMessaging'
+import {
+  useAddDnd,
+  useCampaignReport,
+  useChannels,
+  useDndNumbers,
+  useSendSms,
+  useSendWhatsapp,
+  useSetChannel,
+  useWhatsappStatus,
+} from '../hooks/useMessaging'
 
 export default function Messaging() {
   const [dndOpen, setDndOpen] = useState(false)
   const [sendOpen, setSendOpen] = useState(false)
   const [campaignId, setCampaignId] = useState('')
+  const [sendChannel, setSendChannel] = useState<'sms' | 'whatsapp'>('sms')
   const [phone, setPhone] = useState('')
   const [reason, setReason] = useState('')
   const [body, setBody] = useState('')
@@ -45,8 +58,21 @@ export default function Messaging() {
 
   const { data: dnd = [], isLoading } = useDndNumbers()
   const { data: campaign } = useCampaignReport(campaignId.trim() || undefined)
+  const { data: channels = [] } = useChannels()
+  const { data: whatsappStatus } = useWhatsappStatus()
   const addDnd = useAddDnd()
   const sendSms = useSendSms()
+  const sendWhatsapp = useSendWhatsapp()
+  const setChannel = useSetChannel()
+
+  const channelEvents = [...new Set(channels.map((c) => c.event))]
+  const channelEnabled = (event: string, channel: string) =>
+    channels.some((c) => c.event === event && c.channel === channel && c.is_enabled)
+  const toggleChannel = (event: string, channel: string, enabled: boolean) =>
+    run(
+      () => setChannel.mutateAsync({ event, channel, is_enabled: enabled }),
+      `${channel === 'whatsapp' ? 'WhatsApp' : 'SMS'} ${enabled ? 'on' : 'off'} for ${event}.`,
+    )
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -74,9 +100,42 @@ export default function Messaging() {
     setReason('')
   }
 
-  const submitSms = async () => {
+  const submitSend = async () => {
     if (!phone.trim() || !body.trim()) {
       setSnack({ message: 'A number and a message are required.', severity: 'error' })
+      return
+    }
+    if (sendChannel === 'whatsapp') {
+      try {
+        const result = await sendWhatsapp.mutateAsync({
+          phone: phone.trim(),
+          body: body.trim(),
+        })
+        const messages: Record<string, { text: string; severity: 'success' | 'error' | 'info' }> = {
+          sent: { text: 'WhatsApp message sent.', severity: 'success' },
+          skipped_dnd: {
+            text: 'Skipped: that number is on the do-not-disturb list.',
+            severity: 'info',
+          },
+          disabled: {
+            text: 'WhatsApp is disabled on the server (OpenWA gateway is off).',
+            severity: 'error',
+          },
+          failed: {
+            text: 'The WhatsApp gateway could not send. Check the WhatsApp status above.',
+            severity: 'error',
+          },
+        }
+        const m = messages[result.status] ?? { text: `Message ${result.status}.`, severity: 'success' as const }
+        setSnack({ message: m.text, severity: m.severity })
+        setSendOpen(false)
+        setBody('')
+      } catch (e: unknown) {
+        const msg =
+          (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
+          'That was refused.'
+        setSnack({ message: msg, severity: 'error' })
+      }
       return
     }
     const result = await sendSms.mutateAsync({
@@ -102,7 +161,8 @@ export default function Messaging() {
           Messaging
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Every message is logged, so a campaign can report what actually happened.
+          WhatsApp and SMS from one place. SMS attempts are logged, so a campaign can
+          report what actually happened.
         </Typography>
       </Reveal>
 
@@ -142,6 +202,108 @@ export default function Messaging() {
           </Card>
         </Reveal>
       )}
+
+      <Reveal delay={0.12}>
+        <Card sx={{ mb: 3, p: 2 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+            <MessageCircle size={18} color="#25a244" />
+            <Typography variant="subtitle1" fontWeight={700}>
+              WhatsApp
+            </Typography>
+            {whatsappStatus && (
+              <Chip
+                size="small"
+                color={whatsappStatus.enabled ? 'success' : 'default'}
+                label={whatsappStatus.enabled ? 'Gateway on' : 'Gateway off'}
+              />
+            )}
+            {whatsappStatus?.sender_number_match === false && (
+              <Chip
+                size="small"
+                color="error"
+                label="Sender number mismatch — re-pair the correct SIM"
+              />
+            )}
+          </Stack>
+          {whatsappStatus ? (
+            <Stack spacing={0.5}>
+              <Typography variant="body2" color="text.secondary">
+                {whatsappStatus.message ?? (whatsappStatus.enabled ? 'OpenWA connected.' : 'WhatsApp integration is disabled.')}
+              </Typography>
+              {whatsappStatus.enabled && (
+                <Typography variant="caption" color="text.secondary">
+                  Session: {whatsappStatus.session_status ?? 'unknown'}
+                  {whatsappStatus.connected_number
+                    ? ` · Connected number: ${whatsappStatus.connected_number}`
+                    : ''}
+                  {whatsappStatus.expected_sender
+                    ? ` · Expected sender: ${whatsappStatus.expected_sender}`
+                    : ''}
+                </Typography>
+              )}
+            </Stack>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              Checking WhatsApp status…
+            </Typography>
+          )}
+        </Card>
+      </Reveal>
+
+      <Reveal delay={0.13}>
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ p: 2 }}>
+            <Typography variant="subtitle1" fontWeight={700}>
+              Channels by event
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Which channels deliver each event. Sending a one-off message below always works.
+            </Typography>
+          </Box>
+          {channelEvents.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 2 }}>
+              No event channels configured yet.
+            </Typography>
+          ) : (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Event</TableCell>
+                    <TableCell align="center">SMS</TableCell>
+                    <TableCell align="center">WhatsApp</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {channelEvents.map((event) => (
+                    <TableRow key={event}>
+                      <TableCell>{event}</TableCell>
+                      <TableCell align="center">
+                        <Switch
+                          size="small"
+                          aria-label={`SMS for ${event}`}
+                          checked={channelEnabled(event, 'sms')}
+                          onChange={(e) => void toggleChannel(event, 'sms', e.target.checked)}
+                          disabled={setChannel.isPending}
+                        />
+                      </TableCell>
+                      <TableCell align="center">
+                        <Switch
+                          size="small"
+                          aria-label={`WhatsApp for ${event}`}
+                          checked={channelEnabled(event, 'whatsapp')}
+                          onChange={(e) => void toggleChannel(event, 'whatsapp', e.target.checked)}
+                          disabled={setChannel.isPending}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Card>
+      </Reveal>
 
       <Reveal delay={0.14}>
         <Card>
@@ -219,6 +381,22 @@ export default function Messaging() {
         <DialogTitle>Send a message</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              aria-label="Message channel"
+              value={sendChannel}
+              onChange={(_, value: 'sms' | 'whatsapp' | null) => {
+                if (value) setSendChannel(value)
+              }}
+            >
+              <ToggleButton value="sms" aria-label="Send via SMS">
+                SMS
+              </ToggleButton>
+              <ToggleButton value="whatsapp" aria-label="Send via WhatsApp">
+                WhatsApp
+              </ToggleButton>
+            </ToggleButtonGroup>
             <TextField
               label="Phone number"
               value={phone}
@@ -239,7 +417,11 @@ export default function Messaging() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setSendOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={submitSms} disabled={sendSms.isPending}>
+          <Button
+            variant="contained"
+            onClick={submitSend}
+            disabled={sendSms.isPending || sendWhatsapp.isPending}
+          >
             Send
           </Button>
         </DialogActions>

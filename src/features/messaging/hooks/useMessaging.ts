@@ -9,9 +9,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
-import type { CampaignReport, DndNumber, SmsResult } from '../types'
+import type {
+  CampaignReport,
+  ChannelConfig,
+  DndNumber,
+  SmsResult,
+  WhatsappResult,
+  WhatsappStatus,
+} from '../types'
 
 const MESSAGING = '/api/v1/messaging'
+const WHATSAPP = '/api/v1/whatsapp'
 
 export const useDndNumbers = () =>
   useQuery<DndNumber[]>({
@@ -46,6 +54,47 @@ export const useSendSms = () => {
     }) => {
       const { data } = await apiClient.post(`${MESSAGING}/sms`, payload)
       return data as SmsResult
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'messaging'] }),
+  })
+}
+
+export const useChannels = () =>
+  useQuery<ChannelConfig[]>({
+    queryKey: ['admin', 'messaging', 'channels'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${MESSAGING}/channels`)
+      const items = (data as { items?: ChannelConfig[] })?.items
+      return assertArray<ChannelConfig>(items, `${MESSAGING}/channels`)
+    },
+  })
+
+export const useSetChannel = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { event: string; channel: string; is_enabled: boolean }) => {
+      const { data } = await apiClient.post(`${MESSAGING}/channels`, payload)
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'messaging'] }),
+  })
+}
+
+export const useWhatsappStatus = () =>
+  useQuery<WhatsappStatus>({
+    queryKey: ['admin', 'messaging', 'whatsapp-status'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${WHATSAPP}/status`)
+      return assertShape<WhatsappStatus>(data, ['enabled'], `${WHATSAPP}/status`)
+    },
+  })
+
+export const useSendWhatsapp = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { phone: string; body: string }) => {
+      const { data } = await apiClient.post(`${WHATSAPP}/send-text`, payload)
+      return data as WhatsappResult
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'messaging'] }),
   })
