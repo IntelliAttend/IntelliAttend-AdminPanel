@@ -43,6 +43,7 @@ import FacultyDetail from '@features/faculty/pages/FacultyDetail'
 import Classes from '@features/classes/pages/Classes'
 import SectionDetail from '@features/classes/pages/SectionDetail'
 import Timetable from '@features/classes/pages/Timetable'
+import TimetableStudio from '@features/timetable/pages/TimetableStudio'
 import AcademicCalendar from '@features/calendar/pages/Calendar'
 import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
 import ExamSeries from '@features/calendar/pages/ExamSeries'
@@ -489,7 +490,8 @@ function App() {
                 <Route path="faculty/:facultyId"    element={<FacultyDetail />} />
                 <Route path="classes"               element={<Classes />} />
                 <Route path="classes/:sectionId"    element={<SectionDetail />} />
-                <Route path="timetable"             element={<Timetable />} />
+                <Route path="timetable"             element={<TimetableStudio />} />
+                <Route path="timetable/legacy"      element={<Timetable />} />
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="exam-series"           element={<ExamSeries />} />

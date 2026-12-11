@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useAdminLeaves, useReviewLeave } from '../hooks/useLeaves'
 import { Reveal } from '@shared/components/Reveal'
+import SubstitutionDialog from '@features/timetable/components/SubstitutionDialog'
 
 export interface LeaveItem {
   id: string
@@ -88,6 +89,7 @@ const LeaveApprovals: React.FC = () => {
   const [filterDept, setFilterDept] = useState('All')
   const [filterType, setFilterType] = useState('All')
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' | 'info' } | null>(null)
+  const [substitutionFor, setSubstitutionFor] = useState<string | null>(null)
 
   // Action Dialog state
   const [actionDialog, setActionDialog] = useState<{
@@ -628,19 +630,38 @@ const LeaveApprovals: React.FC = () => {
                             </Button>
                           </Box>
                         ) : (
-                          <Button
-                            size="small"
-                            variant="text"
-                            onClick={() => handleOpenAction(l, l.status === 'Approved' ? 'reject' : 'approve')}
-                            sx={{
-                              fontSize: '0.74rem',
-                              fontWeight: 600,
-                              textTransform: 'none',
-                              color: brandTeal
-                            }}
-                          >
-                            {l.status === 'Approved' ? 'Revoke Approval' : 'Re-Approve'}
-                          </Button>
+                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
+                            {l.status === 'Approved' && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => setSubstitutionFor(l.id)}
+                                sx={{
+                                  height: 30,
+                                  fontSize: '0.74rem',
+                                  fontWeight: 600,
+                                  textTransform: 'none',
+                                  color: brandTeal,
+                                  borderColor: alpha(brandTeal, 0.4),
+                                }}
+                              >
+                                Assign Substitute
+                              </Button>
+                            )}
+                            <Button
+                              size="small"
+                              variant="text"
+                              onClick={() => handleOpenAction(l, l.status === 'Approved' ? 'reject' : 'approve')}
+                              sx={{
+                                fontSize: '0.74rem',
+                                fontWeight: 600,
+                                textTransform: 'none',
+                                color: brandTeal
+                              }}
+                            >
+                              {l.status === 'Approved' ? 'Revoke Approval' : 'Re-Approve'}
+                            </Button>
+                          </Box>
                         )}
                       </TableCell>
                     </TableRow>
@@ -733,6 +754,13 @@ const LeaveApprovals: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SubstitutionDialog
+        open={Boolean(substitutionFor)}
+        leaveRequestId={substitutionFor}
+        onClose={() => setSubstitutionFor(null)}
+        onDone={(message) => setSnack({ msg: message, severity: 'success' })}
+      />
 
       {/* ── Snackbar Notifications ───────────────────────────────────── */}
       <Snackbar

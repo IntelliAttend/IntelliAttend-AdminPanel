@@ -229,6 +229,7 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   ['/dashboard/academic/smartboards/media-push', 'board.update'],
   ['/dashboard/academic/smartboards/notify', 'notify.send'],
   ['/dashboard/academic/smartboards', 'board.display'],
+  ['/dashboard/academic/timetable/substitute', 'timetable.substitute'],
   ['/dashboard/academic/timetable', 'timetable.view'],
   ['/dashboard/academic/sessions', 'session.create'],
   ['/dashboard/academic/attendance', 'attendance.view'],
