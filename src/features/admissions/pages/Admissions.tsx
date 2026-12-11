@@ -30,6 +30,7 @@ import {
   FormControl,
   FormHelperText,
   Grid,
+  IconButton,
   InputAdornment,
   InputLabel,
   MenuItem,
@@ -43,6 +44,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -77,7 +79,7 @@ import { STATE_LABELS, STATE_COLORS } from '../constants'
 /** Which action each state offers next. Mirrors the seeded workflow. */
 const NEXT_ACTIONS: Record<string, { action: AdmissionAction; label: string }[]> = {
   draft: [
-    { action: 'submit', label: 'Submit enquiry' },
+    { action: 'submit', label: 'Submit' },
     { action: 'cancel', label: 'Cancel' },
   ],
   registered: [
@@ -94,7 +96,7 @@ const NEXT_ACTIONS: Record<string, { action: AdmissionAction; label: string }[]>
     { action: 'approve', label: 'Approve' },
     { action: 'reject', label: 'Reject' },
   ],
-  approved: [{ action: 'enrol', label: 'Enrol student' }],
+  approved: [{ action: 'enrol', label: 'Enrol' }],
 }
 
 interface ActionDialogState {
@@ -176,6 +178,18 @@ export default function Admissions() {
 
   const sectionName = (sectionId: string | null | undefined) =>
     sections.find((s) => s.id === sectionId)?.name ?? sectionId ?? '—'
+
+  // One clear primary next step per row; the destructive step (cancel /
+  // reject) is a compact icon action so rows never wrap or clip.
+  const rowPrimary = (state: string) =>
+    (NEXT_ACTIONS[state] ?? []).find((a) => a.action !== 'cancel' && a.action !== 'reject')
+  const rowDestructive = (state: string) =>
+    (NEXT_ACTIONS[state] ?? []).find((a) => a.action === 'cancel' || a.action === 'reject')
+  const actionIcon = (action: AdmissionAction) =>
+    action === 'approve' ? <CheckCircle2 size={14} />
+      : action === 'cancel' || action === 'reject' ? <CircleSlash size={14} />
+      : action === 'enrol' ? <UserCheck size={14} />
+      : <GraduationCap size={14} />
 
   const openAction = (row: AdmissionRow, action: AdmissionAction, label: string) => {
     setDialog({ open: true, row, action, label })
@@ -333,7 +347,16 @@ export default function Admissions() {
             </Typography>
           </Stack>
           <TableContainer>
-            <Table size="small">
+            <Table size="small" sx={{ minWidth: 730, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
+              <colgroup>
+                <col style={{ width: 100 }} />
+                <col style={{ width: 90 }} />
+                <col style={{ width: 113 }} />
+                <col style={{ width: 115 }} />
+                <col style={{ width: 65 }} />
+                <col style={{ width: 92 }} />
+                <col style={{ width: 155 }} />
+              </colgroup>
               <TableHead>
                 <TableRow>
                   <TableCell>Application</TableCell>
@@ -393,21 +416,29 @@ export default function Admissions() {
                       <Typography
                         variant="body2"
                         fontWeight={600}
-                        sx={{ cursor: 'pointer', '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}
+                        noWrap
+                        title={row.student_name}
+                        sx={{ maxWidth: 97, cursor: 'pointer', '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}
                         onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
                       >
                         {row.student_name}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2">{row.guardian_name ?? '—'}</Typography>
+                      <Typography variant="body2" noWrap title={row.guardian_name ?? undefined} sx={{ maxWidth: 99 }}>
+                        {row.guardian_name ?? '—'}
+                      </Typography>
                       {row.guardian_phone && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', maxWidth: 99 }}>
                           {row.guardian_phone}
                         </Typography>
                       )}
                     </TableCell>
-                    <TableCell>{sectionName(row.section_id)}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2" noWrap title={sectionName(row.section_id)} sx={{ maxWidth: 49 }}>
+                        {sectionName(row.section_id)}
+                      </Typography>
+                    </TableCell>
                     <TableCell>
                       <Chip
                         size="small"
@@ -415,31 +446,33 @@ export default function Admissions() {
                         color={STATE_COLORS[row.state] ?? 'default'}
                       />
                     </TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                        {(NEXT_ACTIONS[row.state] ?? []).map((a) => (
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                        {rowPrimary(row.state) && (
                           <Button
-                            key={a.action}
                             size="small"
-                            variant={a.action === 'cancel' || a.action === 'reject' ? 'text' : 'outlined'}
-                            color={a.action === 'cancel' || a.action === 'reject' ? 'error' : 'primary'}
-                            startIcon={
-                              a.action === 'approve' ? (
-                                <CheckCircle2 size={14} />
-                              ) : a.action === 'cancel' || a.action === 'reject' ? (
-                                <CircleSlash size={14} />
-                              ) : a.action === 'enrol' ? (
-                                <UserCheck size={14} />
-                              ) : (
-                                <GraduationCap size={14} />
-                              )
-                            }
-                            onClick={() => openAction(row, a.action, a.label)}
+                            variant="outlined"
+                            color="primary"
+                            sx={{ whiteSpace: 'nowrap' }}
+                            startIcon={actionIcon(rowPrimary(row.state)!.action)}
+                            onClick={() => openAction(row, rowPrimary(row.state)!.action, rowPrimary(row.state)!.label)}
                           >
-                            {a.label}
+                            {rowPrimary(row.state)!.label}
                           </Button>
-                        ))}
-                        {(NEXT_ACTIONS[row.state] ?? []).length === 0 && (
+                        )}
+                        {rowDestructive(row.state) && (
+                          <Tooltip title={rowDestructive(row.state)!.label}>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              aria-label={rowDestructive(row.state)!.label}
+                              onClick={() => openAction(row, rowDestructive(row.state)!.action, rowDestructive(row.state)!.label)}
+                            >
+                              <CircleSlash size={16} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                        {!rowPrimary(row.state) && !rowDestructive(row.state) && (
                           <Typography variant="caption" color="text.secondary">
                             complete
                           </Typography>
