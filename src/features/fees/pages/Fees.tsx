@@ -59,6 +59,7 @@ import FeeOperations from '../components/FeeOperations'
 import ReceiptsPanel from '../components/ReceiptsPanel'
 import RefundsAdjustmentsPanel from '../components/RefundsAdjustmentsPanel'
 import FeeReportsPanel from '../components/FeeReportsPanel'
+import SetupGuide from '../../structure/components/SetupGuide'
 
 import { formatCurrency } from '@shared/utils/currency'
 const money = (n: number | null | undefined) => formatCurrency(n)
@@ -185,6 +186,11 @@ export default function Fees() {
           Dues are recomputed by the server on every read, for one academic year at a time.
         </Typography>
       </Reveal>
+
+      <SetupGuide
+        required={['campus', 'course']}
+        contextLine="Fee structures belong to a course (and its intake batch). Create the campus and course first, then configure fees here — admissions cannot agree a fee until a structure exists."
+      />
 
       <Card sx={{ mb: 2 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">

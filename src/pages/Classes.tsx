@@ -18,6 +18,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { useTerminology } from '@hooks/useTerminology'
 import { useBatches, usePrograms, useTerms } from '@features/structure/api/useStructure'
+import SetupGuide from '@features/structure/components/SetupGuide'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -320,6 +321,11 @@ const Classes: React.FC = () => {
         </Box>
       </Box>
       </Reveal>
+
+      <SetupGuide
+        required={['campus', 'course']}
+        contextLine="Sections and subjects belong to a course. Create the campus and the course first — then add sections and subjects here."
+      />
 
       {/* ── Global Metrics Strip ─────────────────────────────────────── */}
       <Reveal as="div" delay={0.12} y={9}>

@@ -15,6 +15,7 @@ import 'react-day-picker/dist/style.css'
 import { useDashboardStats, useDayView, useSections, useAttendanceTrends, useFaculty } from '../hooks/useApi'
 import type { SessionRecord, SectionDayOverview } from '../hooks/useApi'
 import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
+import SetupGuide from '../features/structure/components/SetupGuide'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
 import { toISTDate, sessionISTDate, formatDateShortIN } from '../shared/utils/date'
@@ -653,6 +654,10 @@ const Dashboard: React.FC = () => {
       transition={{ duration: 0.35 }}
       sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
     >
+      <SetupGuide
+        required={['campus', 'course', 'section', 'fee']}
+        contextLine="Your institution setup is incomplete. Finish these steps in order — admissions, fees and classes all build on them. This box disappears as each step is done."
+      />
       {/* ── Page Header ──────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>

@@ -125,6 +125,7 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Academic (Admins) — grouped batches, one category per edge line ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], group: 'Overview' },
+  { text: 'Institution setup', icon: <Sparkles size={20} />, path: '/dashboard/academic/setup', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core', group: 'Setup' },
   { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
