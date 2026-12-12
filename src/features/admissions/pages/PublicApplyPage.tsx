@@ -29,6 +29,12 @@ export default function PublicApplyPage() {
     () => (info.data?.terms ?? []).filter((tm) => !info.data?.academic_year || tm.academic_year === info.data.academic_year),
     [info.data],
   )
+  const classLevels = useMemo(() => {
+    if (form.programme_id && info.data?.class_levels_by_program?.[form.programme_id]?.length) {
+      return info.data.class_levels_by_program[form.programme_id]
+    }
+    return info.data?.institution_class_levels ?? []
+  }, [form.programme_id, info.data])
 
   if (info.isLoading) {
     return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading…</Typography></Container>
@@ -80,6 +86,7 @@ export default function PublicApplyPage() {
         campus_id: form.campus_id || null,
         programme_id: form.programme_id || null,
         section_id: form.section_id || null,
+        class_level: form.class_level || null,
         address: form.address || null,
         city: form.city || null,
         state_name: form.state_name || null,
@@ -178,6 +185,12 @@ export default function PublicApplyPage() {
                   <MenuItem value="">No preference</MenuItem>
                   {info.data.programmes.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                 </TextField>
+                {classLevels.length > 0 && (
+                  <TextField select label="Class / year" value={form.class_level ?? ''} onChange={(e) => set('class_level', e.target.value)} fullWidth>
+                    <MenuItem value="">No preference</MenuItem>
+                    {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+                  </TextField>
+                )}
                 <TextField select label="Section" value={form.section_id ?? ''} onChange={(e) => set('section_id', e.target.value)} fullWidth>
                   <MenuItem value="">No preference</MenuItem>
                   {sections.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}

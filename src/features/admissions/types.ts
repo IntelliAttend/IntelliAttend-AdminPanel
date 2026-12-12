@@ -234,6 +234,7 @@ export interface AdmissionDetail extends AdmissionRow {
   fee_selected_at: string | null
   approved_by: string | null
   approved_at: string | null
+  class_level: string | null
   roll_number: string | null
   student_id: string | null
   enrolled_at: string | null
@@ -321,6 +322,7 @@ export interface AdmissionCreatePayload {
   programme_id?: string | null
   campus_id?: string | null
   section_id?: string | null
+  class_level?: string | null
   batch_year?: number | null
   academic_year?: string | null
   batch_id?: number | null

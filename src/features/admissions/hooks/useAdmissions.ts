@@ -281,7 +281,9 @@ export interface PublicPortalInfo {
   admission_quotas: string[]
   campuses: Array<{ id: string; name: string }>
   programmes: Array<{ id: string; name: string }>
-  sections: Array<{ id: string; name: string; programme_id: string | null }>
+  institution_class_levels: string[]
+  class_levels_by_program: Record<string, string[]>
+  sections: Array<{ id: string; name: string; programme_id: string | null; class_level?: string | null }>
   terms: Array<{ id: string; academic_year: string; name: string; semester: string; status: string }>
 }
 

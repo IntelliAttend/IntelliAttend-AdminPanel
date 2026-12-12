@@ -89,6 +89,7 @@ interface WizardForm {
   programme_id: string
   campus_id: string
   section_id: string
+  class_level: string
   batch_id: string
   batch_year: string
   emergency_name: string
@@ -139,6 +140,7 @@ const EMPTY_FORM: WizardForm = {
   programme_id: '',
   campus_id: '',
   section_id: '',
+  class_level: '',
   batch_id: '',
   batch_year: '',
   emergency_name: '',
@@ -243,6 +245,7 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     programme_id: trim(form.programme_id),
     campus_id: trim(form.campus_id),
     section_id: trim(form.section_id),
+    class_level: trim(form.class_level) || null,
     batch_id: form.batch_id ? Number(form.batch_id) : null,
     batch_year: int(form.batch_year),
     contacts: [
@@ -303,6 +306,7 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     programme_id: str('programme_id'),
     campus_id: str('campus_id'),
     section_id: str('section_id'),
+    class_level: str('class_level'),
     batch_id: detail.batch_id ? String(detail.batch_id) : '',
     batch_year: str('batch_year'),
     emergency_name: (detail.contacts as Array<{ kind: string; name: string }> | undefined)?.find(c => c.kind === 'emergency')?.name ?? '',
@@ -413,6 +417,14 @@ export default function AdmissionWizard() {
   const updateAdmission = useUpdateAdmission()
 
   const [form, setForm] = useState<WizardForm>(EMPTY_FORM)
+  const { data: programSettings } = useSettings(
+    form.programme_id ? { scope_type: 'program', scope_id: form.programme_id } : undefined,
+  )
+  const classLevels = Array.isArray(programSettings?.class_levels)
+    ? (programSettings.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+    : Array.isArray(settings?.class_levels)
+      ? (settings.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
   const [activeStep, setActiveStep] = useState(0)
   const [serverId, setServerId] = useState<string | undefined>(admissionId)
   const [savedAt, setSavedAt] = useState<string | null>(null)
@@ -1102,6 +1114,20 @@ export default function AdmissionWizard() {
                       }}>
                         <MenuItem value="" disabled>{`Select ${t.program}`}</MenuItem>
                         {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth>
+                      <InputLabel shrink>{t.class} level</InputLabel>
+                      <Select
+                        displayEmpty
+                        label={`${t.class} level`}
+                        value={form.class_level || ''}
+                        onChange={(e) => setField('class_level', e.target.value)}
+                      >
+                        <MenuItem value="">No {t.class.toLowerCase()} level</MenuItem>
+                        {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
                       </Select>
                     </FormControl>
                   </F>
