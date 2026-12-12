@@ -6,7 +6,7 @@
  * This screen only creates and lists; nothing is deleted silently.
  */
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, MenuItem, Stack, Tab, Table, TableBody, TableCell,
@@ -17,8 +17,8 @@ import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useTerminology } from '@hooks/useTerminology'
 import {
   useCreateDepartment, useCreateSection, useCreateSubject, useDeleteDepartment,
-  useDeleteSection, useDepartments, useSections, useUpdateDepartment,
-  type DepartmentRecord,
+  useDeleteSection, useDepartments, useRooms, useSections, useSettings,
+  useUpdateDepartment, useUpdateSettings, type DepartmentRecord,
 } from '@hooks/useApi'
 import { useSubjects } from '../../classes/hooks/useSubjects'
 import {
@@ -80,6 +80,24 @@ export default function Structure() {
   const [subjectName, setSubjectName] = useState('')
   const [subjectDept, setSubjectDept] = useState('')
   const [subjectCredits, setSubjectCredits] = useState('')
+  const [newBlock, setNewBlock] = useState('')
+  const [blockError, setBlockError] = useState('')
+
+  const settings = useSettings()
+  const updateSettings = useUpdateSettings()
+  const rooms = useRooms()
+  const tenantBlocks = Array.isArray(settings.data?.infrastructure_blocks)
+    ? (settings.data.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+
+  const saveBlocks = async (next: string[]) => {
+    setBlockError('')
+    try {
+      await updateSettings.mutateAsync({ infrastructure_blocks: next })
+    } catch (e) {
+      setBlockError(apiErrorDetail(e, 'Could not save the blocks.'))
+    }
+  }
 
   const campuses = useCampuses()
   const terms = useTerms()
@@ -230,6 +248,7 @@ export default function Structure() {
       </Tabs>
 
       {tab === 0 && (
+        <>
         <Panel title="Campuses" subtitle="Physical sites of this institution">
           {campuses.isPending && <InlineLoader label="Loading campuses…" />}
           {campuses.isError && <ErrorState message="Could not load campuses." onRetry={() => void campuses.refetch()} />}
@@ -258,6 +277,65 @@ export default function Structure() {
             </Table>
           )}
         </Panel>
+
+        <Panel
+          title="Blocks & infrastructure"
+          subtitle="Blocks saved in Institution Settings, with the rooms already assigned to each. Same tenant-owned setting, shown here where campuses live."
+        >
+          {blockError && <Alert severity="error" sx={{ mb: 2 }}>{blockError}</Alert>}
+          {settings.isPending && <InlineLoader label="Loading blocks…" />}
+          {settings.isSuccess && tenantBlocks.length === 0 && (
+            <EmptyState
+              title="No blocks named yet"
+              message="Name the buildings, hostels or wings you operate. Rooms can then be assigned to a block with a matching building name."
+            />
+          )}
+          {tenantBlocks.length > 0 && (
+            <Table size="small">
+              <TableHead>
+                <TableRow><TableCell>Block / building</TableCell><TableCell>Rooms</TableCell><TableCell align="right">Action</TableCell></TableRow>
+              </TableHead>
+              <TableBody>
+                {tenantBlocks.map((block) => (
+                  <TableRow key={block} hover>
+                    <TableCell>{block}</TableCell>
+                    <TableCell>{(rooms.data ?? []).filter((r) => r.building === block).length}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small" color="error" disabled={updateSettings.isPending}
+                        onClick={() => void saveBlocks(tenantBlocks.filter((b) => b !== block))}
+                      >
+                        Remove
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          <Stack direction="row" spacing={1} sx={{ mt: 2, alignItems: 'center' }}>
+            <TextField
+              size="small" label="Add a block" value={newBlock}
+              onChange={(e) => setNewBlock(e.target.value)}
+              helperText="Institution-owned: saved through the same typed settings endpoint."
+            />
+            <Button
+              variant="outlined" disabled={updateSettings.isPending || !newBlock.trim()}
+              onClick={() => {
+                const name = newBlock.trim()
+                if (!name || tenantBlocks.includes(name)) return
+                void saveBlocks([...tenantBlocks, name])
+                setNewBlock('')
+              }}
+            >
+              Add block
+            </Button>
+            <Button component={Link} to="/dashboard/academic/rooms" size="small">
+              Manage rooms
+            </Button>
+          </Stack>
+        </Panel>
+        </>
       )}
 
       {tab === 1 && (

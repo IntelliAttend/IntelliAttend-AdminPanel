@@ -372,78 +372,25 @@ const Timetable: React.FC = () => {
     })
   }, [classes, selectedDept, selectedYear, selectedSec])
 
-  // Construct table columns (from Slot Definitions blueprint, with fallback to class timings)
+  // Slots are the single source of truth for the timetable's columns. A slot
+  // defines a period's kind (class / lab / break) and its duration via its
+  // start–end window; the timetable places subjects into those components.
+  // When no slots are defined there is no grid to draw — never synthesise one
+  // from existing classes or hardcoded break times.
   const gridColumns = React.useMemo(() => {
-    if (slotDefinitions.length > 0) {
-      return slotDefinitions
-        .filter((s) => !s.slot_type?.startsWith('lab:'))
-        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-        .map((s) => ({
-          type: s.is_break ? ('break' as const) : ('slot' as const),
-          label: s.period_name,
-          timeRange: `${s.start} - ${s.end}`,
-          slotDefId: s.id,
-          startTime: s.start,
-          endTime: s.end,
-        }))
-    }
-
-    // Fallback: extract unique slots from classes
-    const uniqueSlots = new Set<string>()
-    filteredClasses.forEach((c) => {
-      if (c.startTime && c.endTime && c.slotType !== 'lab') {
-        uniqueSlots.add(`${c.startTime}-${c.endTime}`)
-      }
-    })
-
-    const sorted = Array.from(uniqueSlots).sort((a, b) => {
-      const startA = a.split('-')[0]
-      const startB = b.split('-')[0]
-      return startA.localeCompare(startB)
-    })
-
-    const cols: {
-      type: 'slot' | 'break'
-      label: string
-      timeRange: string
-      slotDefId?: string
-      startTime: string
-      endTime: string
-    }[] = []
-    sorted.forEach((slot) => {
-      const [start, end] = slot.split('-')
-
-      // Inject standard breaks if they match start times
-      if (start >= '11:20' && !cols.some((c) => c.label === 'BIO BREAK')) {
-        cols.push({
-          type: 'break',
-          label: 'BIO BREAK',
-          timeRange: '11:10 - 11:20',
-          startTime: '11:10',
-          endTime: '11:20',
-        })
-      }
-      if (start >= '12:50' && !cols.some((c) => c.label === 'LUNCH BREAK')) {
-        cols.push({
-          type: 'break',
-          label: 'LUNCH BREAK',
-          timeRange: '12:10 - 12:50',
-          startTime: '12:10',
-          endTime: '12:50',
-        })
-      }
-
-      cols.push({
-        type: 'slot',
-        label: `PERIOD ${cols.filter((c) => c.type === 'slot').length + 1}`,
-        timeRange: slot,
-        startTime: start,
-        endTime: end,
-      })
-    })
-
-    return cols
-  }, [slotDefinitions, filteredClasses])
+    return slotDefinitions
+      .filter((s) => !s.slot_type?.startsWith('lab:'))
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+      .map((s) => ({
+        type: s.is_break ? ('break' as const) : ('slot' as const),
+        label: s.period_name,
+        timeRange: `${s.start} - ${s.end}`,
+        slotDefId: s.id,
+        startTime: s.start,
+        endTime: s.end,
+        slotType: s.slot_type,
+      }))
+  }, [slotDefinitions])
 
   // Pre-compute render plan per day: identifies lab groups for colspan merge
   // Output always has exactly gridColumns.length entries (one per column)
@@ -800,7 +747,7 @@ const Timetable: React.FC = () => {
 
   const handleOpenWithPreFill = (
     day: string,
-    col: { slotDefId?: string | number; startTime: string; endTime: string },
+    col: { slotDefId?: string | number; startTime: string; endTime: string; slotType?: string },
   ) => {
     setEditingSlot(null)
     setFormData({
@@ -814,6 +761,7 @@ const Timetable: React.FC = () => {
       endTime: col.endTime,
       dayOfWeek: day,
       slotDefId: col.slotDefId?.toString() || '',
+      slotType: col.slotType === 'lab' ? 'lab' : 'regular',
     })
     setOpen(true)
   }
@@ -1171,7 +1119,7 @@ const Timetable: React.FC = () => {
             </Box>
           )}
           {hasSpecificFilter ? (
-            filteredClasses.length > 0 || gridColumns.length > 0 ? (
+            gridColumns.length > 0 ? (
               <Box>
                 <Box
                   sx={{
@@ -1674,20 +1622,34 @@ const Timetable: React.FC = () => {
                 style={{ color: theme.palette.text.disabled, marginBottom: 16 }}
               />
               <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>
-                No slots scheduled for this section
+                {slotDefinitions.length === 0
+                  ? 'Define your time slots first'
+                  : 'No slots scheduled for this section'}
               </Typography>
               <Typography variant="body2" color="text.disabled" sx={{ mb: 3 }}>
-                There are currently no timetable entries matching {selectedDept} Section{' '}
-                {selectedSec}.
+                {slotDefinitions.length === 0
+                  ? 'Slots define the class, lab and break periods a timetable is built from. Add them once for your institution, then place subjects into them here.'
+                  : `There are currently no timetable entries matching ${selectedDept} Section ${selectedSec}.`}
               </Typography>
-              <Button
-                variant="outlined"
-                startIcon={<Plus size={16} />}
-                onClick={() => handleOpen()}
-                sx={{ borderRadius: 3 }}
-              >
-                Schedule First Slot
-              </Button>
+              {slotDefinitions.length === 0 ? (
+                <Button
+                  variant="outlined"
+                  component="a"
+                  href="/dashboard/academic/slot-definitions"
+                  sx={{ borderRadius: 3 }}
+                >
+                  Configure slots
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  startIcon={<Plus size={16} />}
+                  onClick={() => handleOpen()}
+                  sx={{ borderRadius: 3 }}
+                >
+                  Schedule First Slot
+                </Button>
+              )}
             </Box>
           )
         ) : (
@@ -2002,6 +1964,11 @@ const Timetable: React.FC = () => {
                         slotDefId: selected.id.toString(),
                         startTime: selected.start,
                         endTime: selected.end,
+                        // The slot's kind travels with it: a lab slot keeps its
+                        // duration and renders as a multi-period lab block.
+                        slotType: selected.is_break
+                          ? 'break'
+                          : selected.slot_type === 'lab' ? 'lab' : 'regular',
                       })
                     }
                   }
