@@ -700,6 +700,80 @@ export const useDayProfile = (day?: string | null) =>
     staleTime: 10_000,
   });
 
+/* ─── Timetable versions (draft → validate → publish → retire) ─── */
+
+export interface TimetableVersion {
+  id: string
+  section_id: string
+  term_id: string | null
+  grid_id: string | null
+  status: 'draft' | 'published' | 'retired'
+  version_no: number
+  effective_from: string | null
+  notes: string | null
+  published_at: string | null
+  entries: Array<Record<string, unknown>>
+}
+
+const TT_VERSIONS = '/api/v2/admin/timetable-versions';
+
+export const useTimetableVersions = (sectionId?: string) =>
+  useQuery<TimetableVersion[]>({
+    queryKey: ['admin', 'timetable-versions', sectionId ?? 'none'],
+    enabled: Boolean(sectionId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(TT_VERSIONS, { params: { section_id: sectionId } });
+      return assertArray<TimetableVersion>(data, TT_VERSIONS);
+    },
+  });
+
+const invalidateTimetableVersions = (qc: ReturnType<typeof useQueryClient>) =>
+  qc.invalidateQueries({ queryKey: ['admin', 'timetable-versions'] });
+
+export const useCreateTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { section_id: string; term_id?: string | null; notes?: string }) => {
+      const { data } = await apiClient.post(TT_VERSIONS, body);
+      return data as { id: string };
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
+export const useValidateTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/validate`);
+      return data as { valid: boolean; conflicts: Array<Record<string, unknown>> };
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
+export const usePublishTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/publish`, {});
+      return data;
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
+export const useRetireTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/retire`);
+      return data;
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
 export interface CalendarExamSession {
   id: number;
   exam_name: string;

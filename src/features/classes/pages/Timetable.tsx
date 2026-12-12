@@ -1,5 +1,6 @@
 import {
   Box,
+  Alert,
   Typography,
   Card,
   CircularProgress,
@@ -54,7 +55,10 @@ import { useClasses, type ClassData } from '../hooks/useClasses'
 import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
 import { getSubjectShortName } from '../../../shared/utils/subjectShortName'
-import { useSections, useSettings } from '@hooks/useApi'
+import {
+  useCreateTimetableVersion, usePublishTimetableVersion, useRetireTimetableVersion,
+  useSections, useSettings, useTimetableVersions, useValidateTimetableVersion,
+} from '@hooks/useApi'
 import { useTerminology } from '@hooks/useTerminology'
 import { usePrograms, useTerms } from '../../structure/api/useStructure'
 import {
@@ -250,6 +254,16 @@ const Timetable: React.FC = () => {
     [sectionsForSelection],
   )
   const selectedSection = sectionsForSelection.find((s) => s.name === selectedSec)
+
+  // Publication workflow for this section's timetable.
+  const versions = useTimetableVersions(selectedSection?.id)
+  const createVersion = useCreateTimetableVersion()
+  const validateVersion = useValidateTimetableVersion()
+  const publishVersion = usePublishTimetableVersion()
+  const retireVersion = useRetireTimetableVersion()
+  const [validation, setValidation] = useState<{
+    valid: boolean; conflicts: Array<Record<string, unknown>>
+  } | null>(null)
 
   // Default selections from real records.
   useEffect(() => {
@@ -1112,6 +1126,65 @@ const Timetable: React.FC = () => {
                 exit={{ opacity: 0, x: slideDirection === 'left' ? -30 : 30, transition: { duration: 0.15 } }}
                 transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
               >
+                <Box sx={{ mb: 2, p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                  <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Typography variant="caption" fontWeight={700}>Timetable versions</Typography>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={!selectedSection || createVersion.isPending}
+                      onClick={() => void createVersion.mutateAsync({
+                        section_id: selectedSection!.id,
+                        term_id: selectedSection!.term_id ?? null,
+                      }).then(() => setValidation(null))}
+                    >
+                      New draft
+                    </Button>
+                    {(versions.data ?? []).map((v) => (
+                      <Chip
+                        key={v.id}
+                        size="small"
+                        variant="outlined"
+                        color={v.status === 'published' ? 'success' : v.status === 'draft' ? 'primary' : 'default'}
+                        label={`v${v.version_no} · ${v.status}`}
+                      />
+                    ))}
+                  </Stack>
+                  {(versions.data ?? []).length > 0 && (
+                    <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                      <Button
+                        size="small"
+                        disabled={validateVersion.isPending}
+                        onClick={() => void validateVersion.mutateAsync(versions.data![0].id)
+                          .then(setValidation)}
+                      >
+                        Validate latest
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={publishVersion.isPending || versions.data![0].status !== 'draft'}
+                        onClick={() => void publishVersion.mutateAsync(versions.data![0].id)}
+                      >
+                        Publish latest
+                      </Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={retireVersion.isPending || versions.data![0].status !== 'published'}
+                        onClick={() => void retireVersion.mutateAsync(versions.data![0].id)}
+                      >
+                        Retire
+                      </Button>
+                    </Stack>
+                  )}
+                  {validation && (
+                    <Alert severity={validation.valid ? 'success' : 'warning'} sx={{ mt: 1, fontSize: '0.75rem' }}>
+                      {validation.valid
+                        ? 'No conflicts — this version can be published.'
+                        : `${validation.conflicts.length} conflict(s) found. Resolve them before publishing.`}
+                    </Alert>
+                  )}
+                </Box>
                 <TableContainer
                   component={Paper}
                   sx={{
