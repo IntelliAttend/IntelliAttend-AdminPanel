@@ -33,6 +33,7 @@ export interface FeeStructure {
   name: string
   programme_id?: string | null
   campus_id?: string | null
+  service?: string | null
   academic_year?: string | null
   version?: number | null
   effective_from?: string | null
@@ -451,7 +452,7 @@ export const useCreateFeeStructure = () => {
   return useMutation({
     mutationFn: async (body: {
       code: string; name: string; lines: Array<{ head_code: string; amount: number }>;
-      programme_id?: string | null; campus_id?: string | null; academic_year?: string | null;
+      programme_id?: string | null; campus_id?: string | null; service?: string | null; academic_year?: string | null;
     }) => {
       const { data } = await apiClient.post(`${FEES}/structures`, body)
       return data

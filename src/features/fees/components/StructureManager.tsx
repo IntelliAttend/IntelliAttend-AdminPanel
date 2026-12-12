@@ -6,14 +6,19 @@ import { useCreateFeeStructure, useFeeStructures, useReviseFeeStructure } from '
 import { usePrograms } from '../../structure/api/useStructure'
 import { useCampuses } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
+import { useSettings } from '@hooks/useApi'
 
 export default function StructureManager() {
   const { data: structures = [], isLoading, isError } = useFeeStructures()
   const createStructure = useCreateFeeStructure()
   const reviseStructure = useReviseFeeStructure()
-  const [form, setForm] = useState({ code: '', name: '', academic_year: '', programme_id: '', campus_id: '', lines: 'term1:25000' })
+  const [form, setForm] = useState({ code: '', name: '', academic_year: '', programme_id: '', campus_id: '', service: '', lines: 'term1:25000' })
   const { data: programs = [] } = usePrograms()
   const { data: campuses = [] } = useCampuses()
+  const { data: settings } = useSettings()
+  const services = Array.isArray(settings?.admission_services)
+    ? (settings?.admission_services as unknown[]).filter((x): x is string => typeof x === 'string')
+    : ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
   const t = useTerminology()
   const [revise, setRevise] = useState({ structureId: '', name: '', lines: 'term1:25000' })
   const [msg, setMsg] = useState<string | null>(null)
@@ -31,6 +36,7 @@ export default function StructureManager() {
         academic_year: form.academic_year || null,
         programme_id: form.programme_id || null,
         campus_id: form.campus_id || null,
+        service: form.service || null,
         lines: parseLines(form.lines),
       })
       setMsg('Structure created')
@@ -61,6 +67,10 @@ export default function StructureManager() {
             <MenuItem value="">All campuses</MenuItem>
             {campuses.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </Select>
+          <Select size="small" value={form.service} onChange={e => setForm({ ...form, service: e.target.value })} displayEmpty sx={{ minWidth: 160 }}>
+            <MenuItem value="">All services</MenuItem>
+            {services.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+          </Select>
           <TextField size="small" label="Lines head:amount,..." value={form.lines} onChange={e => setForm({ ...form, lines: e.target.value })} helperText="Negative amount on a head = discount line" sx={{ minWidth: 280 }} />
           <Button variant="contained" onClick={onCreate} disabled={createStructure.isPending}>Create</Button>
         </Stack>
@@ -81,7 +91,8 @@ export default function StructureManager() {
         {structures.map(s => (
           <Box key={s.id} sx={{ mb: 1, pb: 1, borderBottom: 1, borderColor: 'divider' }}>
             <Typography variant="body2">
-              <b>{s.code}</b> - {s.name} - {s.academic_year ?? '-'} - total {formatCurrency(s.total, s.currency_code ?? 'INR')}
+              <b>{s.code}</b> - {s.name} - {s.service || 'All services'} - {s.academic_year ?? '-'} - total {formatCurrency(s.total, s.currency_code ?? 'INR')}
+              {(s.discount_total ?? 0) < 0 ? ` (discount ${formatCurrency(Math.abs(s.discount_total ?? 0), s.currency_code ?? 'INR')})` : ''}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               version {s.version ?? '-'} - effective {s.effective_from ?? '-'} to {s.effective_to ?? 'open'}

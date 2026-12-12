@@ -523,6 +523,7 @@ export default function AdmissionWizard() {
     (s) =>
       (!s.programme_id || !form.programme_id || s.programme_id === form.programme_id) &&
       (!s.campus_id || !form.campus_id || s.campus_id === form.campus_id) &&
+      (!s.service || !form.category || s.service === form.category) &&
       (!s.academic_year || !form.academic_year || s.academic_year === form.academic_year),
   )
   const selectedFeeStructure = feeStructures.find((s) => s.id === form.fee_structure_id)
