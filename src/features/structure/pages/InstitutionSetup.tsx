@@ -118,6 +118,8 @@ export default function InstitutionSetup() {
   const [quotas, setQuotas] = useState<string[]>(['General', 'OBC', 'SC', 'ST', 'EWS'])
   const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
   const [institutionBands, setInstitutionBands] = useState<string[]>([])
+  const [classLevels, setClassLevels] = useState<string[]>([])
+  const [newClassLevel, setNewClassLevel] = useState('')
   const [blocks, setBlocks] = useState<string[]>([])
   const [newBlock, setNewBlock] = useState('')
   const [customNotice, setCustomNotice] = useState<string | null>(null)
@@ -174,6 +176,10 @@ export default function InstitutionSetup() {
       ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     setInstitutionBands(bands)
+    const levels = Array.isArray(s.class_levels)
+      ? (s.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    setClassLevels(levels)
     setChosenType(String(identity.institution_type || 'k12'))
     setChosenSubtype(typeof s.institution_subtype === 'string' ? s.institution_subtype : '')
     const bl = Array.isArray(s.infrastructure_blocks)
@@ -429,6 +435,63 @@ export default function InstitutionSetup() {
               </Button>
             </Grid>
           </Grid>
+
+          <Box sx={{ mt: 2 }} id="class-levels">
+            <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>
+              Class levels / years of study
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              Name the levels your institution actually teaches — a school might use Class 9, Class 10,
+              Inter I and Inter II; a college might use 1st Year through 4th Year. Sections and the
+              timetable use these labels. This is your vocabulary, not an intake batch.
+            </Typography>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+              {classLevels.length === 0 && (
+                <Typography variant="caption" color="text.secondary">
+                  No saved list yet — the archetype default is shown until you save your own.
+                </Typography>
+              )}
+              {classLevels.map((level, index) => (
+                <Chip
+                  key={level}
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  label={`${index + 1}. ${level}`}
+                  onDelete={() => setClassLevels(classLevels.filter((l) => l !== level))}
+                />
+              ))}
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                size="small"
+                label="Add a class level"
+                value={newClassLevel}
+                onChange={(e) => setNewClassLevel(e.target.value)}
+                helperText="Keep them in teaching order, e.g. Class 10, Inter I, Inter II."
+              />
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!newClassLevel.trim() || classLevels.includes(newClassLevel.trim())}
+                onClick={() => {
+                  const label = newClassLevel.trim()
+                  if (label) setClassLevels([...classLevels, label])
+                  setNewClassLevel('')
+                }}
+              >
+                Add
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                disabled={updateSettings.isPending || classLevels.length === 0}
+                onClick={() => void saveGroup({ class_levels: classLevels }, 'Class levels')}
+              >
+                Save levels
+              </Button>
+            </Stack>
+          </Box>
         </Panel>
       </Box>
 

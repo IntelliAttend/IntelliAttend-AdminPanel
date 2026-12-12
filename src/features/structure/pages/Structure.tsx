@@ -76,6 +76,7 @@ export default function Structure() {
   const [sectionTerm, setSectionTerm] = useState('')
   const [sectionYear, setSectionYear] = useState('2026-27')
   const [sectionSemester, setSectionSemester] = useState('I-Sem')
+  const [sectionClassLevel, setSectionClassLevel] = useState('')
   const [subjectCode, setSubjectCode] = useState('')
   const [subjectName, setSubjectName] = useState('')
   const [subjectDept, setSubjectDept] = useState('')
@@ -88,6 +89,9 @@ export default function Structure() {
   const rooms = useRooms()
   const tenantBlocks = Array.isArray(settings.data?.infrastructure_blocks)
     ? (settings.data.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+  const classLevels = Array.isArray(settings.data?.class_levels)
+    ? (settings.data.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
     : []
 
   const saveBlocks = async (next: string[]) => {
@@ -164,6 +168,7 @@ export default function Structure() {
           term_id: sectionTerm || undefined,
           academic_year: sectionYear,
           semester: sectionSemester,
+          class_level: sectionClassLevel || undefined,
         })
         setSectionName('')
       } else if (dialog === 'subject') {
@@ -226,7 +231,10 @@ export default function Structure() {
             setError('')
             if (tab === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
             if (tab === 3) setProgramDept(departments.data?.[0]?.id ?? '')
-            if (tab === 5) setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+            if (tab === 5) {
+              setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+              setSectionClassLevel('')
+            }
             if (tab === 6) setSubjectDept(departments.data?.[0]?.id ?? '')
             setDialog((['campus', 'term', 'department', 'program', 'batch', 'section', 'subject'] as const)[tab])
           }}>
@@ -486,7 +494,7 @@ export default function Structure() {
           )}
           {(sections.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Section</TableCell><TableCell>Course</TableCell><TableCell>Term</TableCell><TableCell>Year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Section</TableCell><TableCell>Course</TableCell><TableCell>Class level</TableCell><TableCell>Term</TableCell><TableCell>Year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {sections.data?.map((s) => {
                   const prog = programs.data?.find((p) => p.id === s.program_id)
@@ -495,6 +503,7 @@ export default function Structure() {
                     <TableRow key={s.id} hover>
                       <TableCell>{s.name}</TableCell>
                       <TableCell>{prog?.name ?? s.program_id ?? '—'}</TableCell>
+                      <TableCell>{s.class_level ?? '—'}</TableCell>
                       <TableCell>{term ? `${term.academic_year} · ${term.semester}` : (s.term_id ?? '—')}</TableCell>
                       <TableCell>{s.academic_year} · {s.semester}</TableCell>
                       <TableCell>{s.student_count}</TableCell>
@@ -609,6 +618,11 @@ export default function Structure() {
                 <TextField select fullWidth label={`${t.program} (course)`} value={sectionProgram} onChange={(e) => setSectionProgram(e.target.value)}>
                   <MenuItem value="">No course yet</MenuItem>
                   {programs.data?.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label="Class level / year of study" value={sectionClassLevel} onChange={(e) => setSectionClassLevel(e.target.value)}
+                  helperText={classLevels.length ? 'From your Institution Settings class levels.' : 'Configure class levels in Institution Settings first.'}>
+                  <MenuItem value="">No class level</MenuItem>
+                  {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
                 </TextField>
                 <TextField select fullWidth label="Term" value={sectionTerm} onChange={(e) => setSectionTerm(e.target.value)}>
                   <MenuItem value="">No term yet</MenuItem>
