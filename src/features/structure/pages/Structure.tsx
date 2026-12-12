@@ -85,13 +85,17 @@ export default function Structure() {
   const [blockError, setBlockError] = useState('')
 
   const settings = useSettings()
+  const programScopedSettings = useSettings(
+    sectionProgram ? { scope_type: 'program', scope_id: sectionProgram } : undefined,
+  )
   const updateSettings = useUpdateSettings()
   const rooms = useRooms()
   const tenantBlocks = Array.isArray(settings.data?.infrastructure_blocks)
     ? (settings.data.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
     : []
-  const classLevels = Array.isArray(settings.data?.class_levels)
-    ? (settings.data.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+  const classLevelSource = sectionProgram ? programScopedSettings.data : settings.data
+  const classLevels = Array.isArray(classLevelSource?.class_levels)
+    ? (classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
     : []
 
   const saveBlocks = async (next: string[]) => {

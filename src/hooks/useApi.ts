@@ -524,30 +524,51 @@ export const useOnboardingSummary = () =>
     staleTime: 5 * 60_000,
   })
 
-export const useSettings = () =>
+export interface SettingsScope {
+  scope_type?: string;
+  scope_id?: string | null;
+}
+
+export const useSettings = (scope?: SettingsScope) =>
   useQuery<Record<string, unknown>>({
-    queryKey: ['admin', 'settings'],
+    queryKey: ['admin', 'settings', scope?.scope_type ?? 'institution', scope?.scope_id ?? 'all'],
     queryFn: async () => {
       // The authoritative typed-settings endpoint (the old v2 stub
       // returned {} and wrote nothing). Response is { values, locked_keys };
       // callers consume the flat values record.
-      const { data } = await apiClient.get('/api/v1/institution/settings');
+      const { data } = await apiClient.get('/api/v1/institution/settings', {
+        params: scope?.scope_type && scope.scope_type !== 'institution'
+          ? { scope_type: scope.scope_type, scope_id: scope.scope_id }
+          : undefined,
+      });
       const values = (data as { values?: Record<string, unknown> })?.values;
       return values ?? data;
     },
     staleTime: 60_000,
   });
 
+type SettingsMutation = Record<string, unknown> | (SettingsScope & { values: Record<string, unknown> });
+
 export const useUpdateSettings = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (settings: Record<string, unknown>) => {
-      const { data } = await apiClient.put('/api/v1/institution/settings', { values: settings });
+    mutationFn: async (input: SettingsMutation) => {
+      const scoped = 'values' in input
+      const payload = scoped
+        ? input as SettingsScope & { values: Record<string, unknown> }
+        : { values: input as Record<string, unknown> }
+      const { data } = await apiClient.put('/api/v1/institution/settings', {
+        values: payload.values,
+        ...(payload.scope_type && payload.scope_type !== 'institution'
+          ? { scope_type: payload.scope_type, scope_id: payload.scope_id }
+          : {}),
+      });
       const values = (data as { values?: Record<string, unknown> })?.values;
       return values ?? data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['institution', 'settings'] });
       queryClient.invalidateQueries({ queryKey: ['institution', 'setup-flow'] });
     },
   });

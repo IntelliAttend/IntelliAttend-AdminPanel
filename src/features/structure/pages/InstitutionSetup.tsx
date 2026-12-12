@@ -19,6 +19,7 @@ import { useOnboardingSummary, useSettings, useSetupFlow, useUpdateInstitutionId
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
+import { usePrograms } from '../api/useStructure'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DEFAULT_SERVICES = ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
@@ -120,6 +121,11 @@ export default function InstitutionSetup() {
   const [institutionBands, setInstitutionBands] = useState<string[]>([])
   const [classLevels, setClassLevels] = useState<string[]>([])
   const [newClassLevel, setNewClassLevel] = useState('')
+  const [classLevelProgram, setClassLevelProgram] = useState('')
+  const { data: programs = [] } = usePrograms()
+  const scopedClassLevelSettings = useSettings(
+    classLevelProgram ? { scope_type: 'program', scope_id: classLevelProgram } : undefined,
+  )
   const [blocks, setBlocks] = useState<string[]>([])
   const [newBlock, setNewBlock] = useState('')
   const [customNotice, setCustomNotice] = useState<string | null>(null)
@@ -176,10 +182,6 @@ export default function InstitutionSetup() {
       ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     setInstitutionBands(bands)
-    const levels = Array.isArray(s.class_levels)
-      ? (s.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
-      : []
-    setClassLevels(levels)
     setChosenType(String(identity.institution_type || 'k12'))
     setChosenSubtype(typeof s.institution_subtype === 'string' ? s.institution_subtype : '')
     const bl = Array.isArray(s.infrastructure_blocks)
@@ -189,6 +191,17 @@ export default function InstitutionSetup() {
     setDraftReady(true)
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [settingsData, draftReady])
+
+  // Class levels are tenant vocabulary: one list for the whole institution,
+  // or a specific list for a program/branch when one is selected.
+  useEffect(() => {
+    const source = classLevelProgram ? scopedClassLevelSettings.data : settingsData
+    const levels = Array.isArray(source?.class_levels)
+      ? (source.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from typed settings when scope changes */
+    setClassLevels(levels)
+  }, [classLevelProgram, scopedClassLevelSettings.data, settingsData])
 
   const setField = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v }))
 
@@ -445,6 +458,19 @@ export default function InstitutionSetup() {
               Inter I and Inter II; a college might use 1st Year through 4th Year. Sections and the
               timetable use these labels. This is your vocabulary, not an intake batch.
             </Typography>
+            <FormControl size="small" sx={{ minWidth: 260, mb: 1 }}>
+              <InputLabel>Apply to</InputLabel>
+              <Select
+                label="Apply to"
+                value={classLevelProgram}
+                onChange={(e) => { setClassLevelProgram(e.target.value); setNewClassLevel('') }}
+              >
+                <MenuItem value="">Whole institution (default)</MenuItem>
+                {programs.map((p) => (
+                  <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
               {classLevels.length === 0 && (
                 <Typography variant="caption" color="text.secondary">
@@ -486,7 +512,12 @@ export default function InstitutionSetup() {
                 size="small"
                 variant="contained"
                 disabled={updateSettings.isPending || classLevels.length === 0}
-                onClick={() => void saveGroup({ class_levels: classLevels }, 'Class levels')}
+                onClick={() => void saveGroup(
+                  classLevelProgram
+                    ? { values: { class_levels: classLevels }, scope_type: 'program', scope_id: classLevelProgram }
+                    : { class_levels: classLevels },
+                  'Class levels',
+                )}
               >
                 Save levels
               </Button>
