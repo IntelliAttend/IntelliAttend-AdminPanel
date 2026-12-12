@@ -78,7 +78,7 @@ import {
 } from '../hooks/useAdmissions'
 import { useFeeStructures } from '../../fees/hooks/useFees'
 import { useAllotRollNumbers, useAllotSection, useSections } from '@hooks/useApi'
-import { useTerms } from '../../structure/api/useStructure'
+import { useRollSuggestion, useTerms } from '../../structure/api/useStructure'
 
 import { STATE_LABELS, STATE_COLORS } from '../constants'
 
@@ -216,6 +216,12 @@ export default function Admissions() {
   const allotRolls = useAllotRollNumbers()
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
+  // Human in the loop: the section series proposes a number, a person accepts
+  // or edits it. The proposal is read-only and tenant-scoped on the server.
+  const rollSuggestion = useRollSuggestion(
+    dialog.open && dialog.action === 'enrol' ? dialog.row?.section_id : undefined,
+    dialog.open && dialog.action === 'enrol',
+  )
 
   const termYears = useMemo(
     () => Array.from(new Set(terms.map((t) => t.academic_year).filter(Boolean))).sort().reverse(),
@@ -791,13 +797,53 @@ export default function Admissions() {
             )}
             {dialog.action === 'enrol' && (
               <>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">
+                    Proposed roll number (from this section&apos;s series)
+                  </Typography>
+                  {rollSuggestion.isFetching && (
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>Checking the roll series…</Typography>
+                  )}
+                  {rollSuggestion.data?.configured && rollSuggestion.data.suggested_roll_number && (
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
+                      <Chip
+                        label={rollSuggestion.data.suggested_roll_number}
+                        color={rollSuggestion.data.collision ? 'error' : 'primary'}
+                        variant="outlined"
+                        sx={{ fontFamily: 'monospace' }}
+                      />
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={rollSuggestion.data.collision}
+                        onClick={() => setRollNumber(rollSuggestion.data?.suggested_roll_number ?? '')}
+                      >
+                        Use this number
+                      </Button>
+                    </Stack>
+                  )}
+                  {rollSuggestion.data && !rollSuggestion.data.configured && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      No roll series for this section yet. Configure one in Structure → Numbering,
+                      or enter a roll number manually.
+                    </Typography>
+                  )}
+                  {rollSuggestion.data?.collision && (
+                    <Alert severity="warning" sx={{ mt: 1 }}>{rollSuggestion.data.message}</Alert>
+                  )}
+                  {rollSuggestion.isError && (
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                      Could not load a proposal — enter a roll number manually.
+                    </Alert>
+                  )}
+                </Box>
                 <TextField
                   label="Roll number"
                   value={rollNumber}
                   onChange={(e) => setRollNumber(e.target.value)}
                   size="small"
                   required
-                  helperText="Unique roll number for this student in the section"
+                  helperText={rollSuggestion.data?.message ?? 'Unique roll number for this student in the section'}
                 />
                 <FormControl size="small" fullWidth>
                   <InputLabel>Academic year</InputLabel>

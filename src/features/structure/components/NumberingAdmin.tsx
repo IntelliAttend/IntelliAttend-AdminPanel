@@ -16,6 +16,7 @@ import {
 import { Panel } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import apiClient from '@config/apiClient'
+import { useSections } from '@hooks/useApi'
 import { useCampuses } from '../api/useStructure'
 
 interface SeriesState {
@@ -37,6 +38,7 @@ const SERIES_OPTIONS = [
   { value: 'admission', label: 'Admission numbers' },
   { value: 'receipt', label: 'Fee receipt numbers' },
   { value: 'certificate', label: 'Certificate numbers' },
+  { value: 'roll', label: 'Roll numbers (per section)' },
 ]
 
 function currentFiscalLabel(startMonth: number): string {
@@ -47,6 +49,7 @@ function currentFiscalLabel(startMonth: number): string {
 
 export default function NumberingAdmin({ fiscalStartMonth = 7 }: { fiscalStartMonth?: number }) {
   const { data: campuses = [] } = useCampuses()
+  const { data: sections = [] } = useSections()
   const [seriesKey, setSeriesKey] = useState('admission')
   const [scopeChain, setScopeChain] = useState('institution')
   const [fiscalKey, setFiscalKey] = useState('')
@@ -61,8 +64,37 @@ export default function NumberingAdmin({ fiscalStartMonth = 7 }: { fiscalStartMo
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!fiscalTouched) setFiscalKey(currentFiscalLabel(fiscalStartMonth))
-  }, [fiscalStartMonth, fiscalTouched])
+    if (!fiscalTouched && seriesKey !== 'roll') setFiscalKey(currentFiscalLabel(fiscalStartMonth))
+  }, [fiscalStartMonth, fiscalTouched, seriesKey])
+
+  // Roll numbers are section-scoped and restart with the section's academic year.
+  useEffect(() => {
+    if (seriesKey !== 'roll' || fiscalTouched) return
+    const match = sections.find((s) => scopeChain === `section:${s.id}`)
+    if (match) setFiscalKey(match.academic_year)
+  }, [seriesKey, scopeChain, sections, fiscalTouched])
+
+  const onSeriesChange = (key: string) => {
+    setSeriesKey(key)
+    setFiscalTouched(false)
+    setState(null)
+    setNotice(null)
+    setError(null)
+    if (key === 'roll') {
+      const first = sections[0]
+      setScopeChain(first ? `section:${first.id}` : 'institution')
+      setPrefix('ROLL-')
+      setSuffix('')
+      setFiscalKey(first?.academic_year ?? '')
+    } else {
+      setScopeChain('institution')
+      setPrefix(
+        key === 'admission' ? 'ADM-' : key === 'application' ? 'APP-'
+          : key === 'receipt' ? 'RCPT-' : 'CERT-',
+      )
+      setSuffix('')
+    }
+  }
 
   const load = async () => {
     setError(null)
@@ -119,23 +151,44 @@ export default function NumberingAdmin({ fiscalStartMonth = 7 }: { fiscalStartMo
   return (
     <Panel
       title="Numbering series"
-      subtitle="Application, admission, receipt and certificate numbers. Set the starting number to continue your previous register — format locks after the first number is issued."
+      subtitle="Application, admission, receipt, certificate and per-section roll numbers. Roll numbers are proposals: a person confirms or edits the suggested value at enrolment. Set the starting number to continue a previous register — format locks after first issue."
     >
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {notice && <Alert severity="info" sx={{ mb: 2 }}>{notice}</Alert>}
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <TextField select fullWidth size="small" label="Series" value={seriesKey} onChange={(e) => setSeriesKey(e.target.value)}>
+          <TextField select fullWidth size="small" label="Series" value={seriesKey} onChange={(e) => onSeriesChange(e.target.value)}>
             {SERIES_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <TextField select fullWidth size="small" label="Scope" value={scopeChain} onChange={(e) => setScopeChain(e.target.value)}>
-            <MenuItem value="institution">Whole institution</MenuItem>
-            {campuses.map((c) => (
-              <MenuItem key={c.id} value={`campus:${c.id}`}>{c.name || c.code}</MenuItem>
-            ))}
+          <TextField
+            select fullWidth size="small" label="Scope" value={scopeChain}
+            onChange={(e) => {
+              setScopeChain(e.target.value)
+              if (seriesKey === 'roll') {
+                setFiscalTouched(false)
+                const match = sections.find((s) => `section:${s.id}` === e.target.value)
+                if (match) setFiscalKey(match.academic_year)
+              }
+            }}
+            helperText={seriesKey === 'roll' ? 'Roll series belong to one section.' : undefined}
+          >
+            {seriesKey === 'roll' ? (
+              sections.length ? sections.map((s) => (
+                <MenuItem key={s.id} value={`section:${s.id}`}>
+                  {s.name} · {s.academic_year}
+                </MenuItem>
+              )) : <MenuItem value="institution">Create a section first</MenuItem>
+            ) : (
+              <>
+                <MenuItem value="institution">Whole institution</MenuItem>
+                {campuses.map((c) => (
+                  <MenuItem key={c.id} value={`campus:${c.id}`}>{c.name || c.code}</MenuItem>
+                ))}
+              </>
+            )}
           </TextField>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -202,6 +255,8 @@ export default function NumberingAdmin({ fiscalStartMonth = 7 }: { fiscalStartMo
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
         Example government-style format: prefix <code>ADM-{'{FY}'}-</code> with padding 4 and start 412 issues
         ADM-2026-27-0412. School numbers must stay within 25 characters using letters, digits, “/” and “-” (UDISE+ rule).
+        {' '}Roll series are scoped per section and keyed to that section&apos;s academic year; the enrol dialog shows the
+        suggestion for a person to confirm before a student is created.
       </Typography>
     </Panel>
   )
