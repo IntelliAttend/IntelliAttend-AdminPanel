@@ -351,7 +351,7 @@ export default function Structure() {
       )}
 
       {tab === 1 && (
-        <Panel title="Academic terms" subtitle="Dates are authoritative; there is no stale is_current flag">
+        <Panel title={`${t.terms}`} subtitle="Dates are authoritative; there is no stale is_current flag">
           {terms.isPending && <InlineLoader label="Loading terms…" />}
           {terms.isError && <ErrorState message="Could not load terms." onRetry={() => void terms.refetch()} />}
           {terms.isSuccess && (terms.data?.length ?? 0) === 0 && (
@@ -442,7 +442,7 @@ export default function Structure() {
           )}
           {(programs.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Years</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>{t.department}</TableCell><TableCell>Duration</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {programs.data?.map((p) => (
                   <TableRow key={p.id} hover>
@@ -498,7 +498,7 @@ export default function Structure() {
           )}
           {(sections.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Section</TableCell><TableCell>Course</TableCell><TableCell>Class level</TableCell><TableCell>Term</TableCell><TableCell>Year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>{t.section}</TableCell><TableCell>{t.program}</TableCell><TableCell>{t.class} level</TableCell><TableCell>{t.term}</TableCell><TableCell>Academic year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {sections.data?.map((s) => {
                   const prog = programs.data?.find((p) => p.id === s.program_id)
@@ -531,7 +531,7 @@ export default function Structure() {
           )}
           {subjects.length > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>Department</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>{t.department}</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {subjects.map((s) => (
                   <TableRow key={s.id} hover>
@@ -566,7 +566,7 @@ export default function Structure() {
             {dialog === 'term' && (
               <>
                 <TextField fullWidth label="Academic year (YYYY-YY)" value={termYear} onChange={(e) => setTermYear(e.target.value)} />
-                <TextField fullWidth label="Semester" value={termSemester} onChange={(e) => setTermSemester(e.target.value)} />
+                <TextField fullWidth label={t.term} value={termSemester} onChange={(e) => setTermSemester(e.target.value)} />
                 <TextField fullWidth label="Code" value={termCode} onChange={(e) => setTermCode(e.target.value)} />
                 <TextField fullWidth label="Name" value={termName} onChange={(e) => setTermName(e.target.value)} />
                 <Stack direction="row" spacing={2}>
@@ -634,7 +634,7 @@ export default function Structure() {
                 </TextField>
                 <Stack direction="row" spacing={2}>
                   <TextField fullWidth label="Academic year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)} />
-                  <TextField fullWidth label="Semester" value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} />
+                  <TextField fullWidth label={t.term} value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} />
                 </Stack>
               </>
             )}

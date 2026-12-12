@@ -19,7 +19,7 @@ import { useOnboardingSummary, useSettings, useSetupFlow, useUpdateInstitutionId
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
-import { usePrograms } from '../api/useStructure'
+import { useCampuses, usePrograms } from '../api/useStructure'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DEFAULT_SERVICES = ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
@@ -118,11 +118,19 @@ export default function InstitutionSetup() {
   const [newAdmissionType, setNewAdmissionType] = useState('')
   const [quotas, setQuotas] = useState<string[]>(['General', 'OBC', 'SC', 'ST', 'EWS'])
   const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
+  const [workingDaysScope, setWorkingDaysScope] = useState('')
+  const [wdScopeType, wdScopeId] = workingDaysScope.includes(':')
+    ? [workingDaysScope.split(':')[0], workingDaysScope.split(':').slice(1).join(':')]
+    : ['', '']
+  const scopedWorkingDays = useSettings(
+    wdScopeType ? { scope_type: wdScopeType, scope_id: wdScopeId } : undefined,
+  )
   const [institutionBands, setInstitutionBands] = useState<string[]>([])
   const [classLevels, setClassLevels] = useState<string[]>([])
   const [newClassLevel, setNewClassLevel] = useState('')
   const [classLevelProgram, setClassLevelProgram] = useState('')
   const { data: programs = [] } = usePrograms()
+  const { data: campuses = [] } = useCampuses()
   const scopedClassLevelSettings = useSettings(
     classLevelProgram ? { scope_type: 'program', scope_id: classLevelProgram } : undefined,
   )
@@ -174,10 +182,6 @@ export default function InstitutionSetup() {
     if (Array.isArray(s.admission_quotas)) {
       setQuotas((s.admission_quotas as unknown[]).filter((x): x is string => typeof x === 'string'))
     }
-    const wd = Array.isArray(s.working_days)
-      ? (s.working_days as unknown[]).filter((x): x is string => typeof x === 'string')
-      : []
-    if (wd.length) setWorkingDays(wd)
     const bands = Array.isArray(s.institution_bands)
       ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
@@ -202,6 +206,15 @@ export default function InstitutionSetup() {
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from typed settings when scope changes */
     setClassLevels(levels)
   }, [classLevelProgram, scopedClassLevelSettings.data, settingsData])
+
+  useEffect(() => {
+    const source = workingDaysScope ? scopedWorkingDays.data : settingsData
+    const wd = Array.isArray(source?.working_days)
+      ? (source.working_days as unknown[]).filter((x): x is string => typeof x === 'string')
+      : []
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate working days from typed settings when scope changes */
+    setWorkingDays(wd.length ? wd : ['mon', 'tue', 'wed', 'thu', 'fri'])
+  }, [workingDaysScope, scopedWorkingDays.data, settingsData])
 
   const setField = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v }))
 
@@ -862,9 +875,34 @@ export default function InstitutionSetup() {
                   />
                 </Grid>
                 <Grid size={{ xs: 12 }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
-                    WORKING DAYS
-                  </Typography>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                      WORKING DAYS — APPLY TO
+                    </Typography>
+                    <FormControl size="small" sx={{ minWidth: 220 }}>
+                      <Select
+                        value={workingDaysScope}
+                        onChange={(e) => setWorkingDaysScope(e.target.value)}
+                      >
+                        <MenuItem value="">Whole institution</MenuItem>
+                        {campuses.map((c) => <MenuItem key={c.id} value={`campus:${c.id}`}>{c.name}</MenuItem>)}
+                        {programs.map((p) => <MenuItem key={p.id} value={`program:${p.id}`}>{p.name}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={updateSettings.isPending}
+                      onClick={() => void saveGroup(
+                        wdScopeType
+                          ? { values: { working_days: workingDays }, scope_type: wdScopeType, scope_id: wdScopeId }
+                          : { working_days: workingDays },
+                        'Working days',
+                      )}
+                    >
+                      Save working days
+                    </Button>
+                  </Stack>
                   <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                     {WEEK_DAYS.map((d) => (
                       <Chip
@@ -887,7 +925,6 @@ export default function InstitutionSetup() {
                   student_email_domain: (draft.student_email_domain || '').trim() || undefined,
                   tenant_archetype: draft.tenant_archetype || undefined,
                   capability_template: draft.capability_template,
-                  working_days: workingDays,
                   tenant_exit_retention_days: Number(draft.tenant_exit_retention_days || 90),
                 }, 'Identity settings')}
               >
