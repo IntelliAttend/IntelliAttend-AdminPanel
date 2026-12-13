@@ -174,8 +174,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
         setLoading(false)
         setAuthReady(true)
         // Set mock permissions for dev bypass
-        const existingPerms = JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]')
-        if (existingPerms.length === 0) {
+        // SECURITY-005: permissions are memory-only, never in localStorage.
+        if (useAuthStore.getState().permissions.length === 0) {
           setPermissions([
             'tenant:view', 'tenant:create', 'tenant:update',
             'config:view', 'config:update',
@@ -209,7 +209,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
+        if (!useAuthStore.getState().user && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
           logout()
           navigate('/login')
         }
