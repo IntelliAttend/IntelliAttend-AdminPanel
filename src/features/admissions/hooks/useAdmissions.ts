@@ -23,13 +23,10 @@ const ENDPOINT = '/api/v1/admissions'
 
 export interface PublicLinkInfo {
   application_no: string
-  student_name: string
   institution_id: string
   slug: string
-  academic_year: string | null
-  class_level: string | null
-  guardian_phone: string | null
-  onboarding_progress: number | null
+  admission: Record<string, unknown>
+  phone_verified: boolean
 }
 
 export const usePublicLinkInfo = (token: string | undefined) =>
