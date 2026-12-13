@@ -81,6 +81,9 @@ export default function Structure() {
   const [subjectName, setSubjectName] = useState('')
   const [subjectDept, setSubjectDept] = useState('')
   const [subjectCredits, setSubjectCredits] = useState('')
+  const [subjectProgram, setSubjectProgram] = useState('')
+  const [subjectClassLevel, setSubjectClassLevel] = useState('')
+  const [subjectTerm, setSubjectTerm] = useState('')
   const [newBlock, setNewBlock] = useState('')
   const [blockError, setBlockError] = useState('')
 
@@ -180,8 +183,16 @@ export default function Structure() {
           code: subjectCode, name: subjectName,
           department_id: subjectDept || null,
           credits: subjectCredits ? Number(subjectCredits) : undefined,
+          offerings: subjectProgram || subjectClassLevel || subjectTerm
+            ? [{
+                program_id: subjectProgram || undefined,
+                class_level: subjectClassLevel || undefined,
+                term_id: subjectTerm || undefined,
+              }]
+            : [],
         })
         setSubjectCode(''); setSubjectName(''); setSubjectCredits('')
+        setSubjectProgram(''); setSubjectClassLevel(''); setSubjectTerm('')
       }
       setDialog(null)
     } catch (e) {
@@ -531,13 +542,22 @@ export default function Structure() {
           )}
           {subjects.length > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>{t.department}</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>{t.department}</TableCell><TableCell>Offered to</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {subjects.map((s) => (
                   <TableRow key={s.id} hover>
                     <TableCell>{s.subject_code}</TableCell>
                     <TableCell>{s.subject_name}</TableCell>
                     <TableCell>{s.department ?? '—'}</TableCell>
+                    <TableCell>
+                      {(s.offerings ?? []).length === 0 ? '—' : s.offerings!.map((o) => (
+                        <Box key={o.id} sx={{ fontSize: '0.75rem' }}>
+                          {programs.data?.find((p) => p.id === o.program_id)?.name ?? o.program_id ?? 'Any programme'}
+                          {' · '}{o.class_level ?? 'Any class'}
+                          {o.term_id ? ` · ${terms.data?.find((tm) => tm.id === o.term_id)?.semester ?? o.term_id}` : ''}
+                        </Box>
+                      ))}
+                    </TableCell>
                     <TableCell align="right">
                       <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'subject', id: s.subject_code, label: `${s.subject_code} — ${s.subject_name}` })}>Delete</Button>
                     </TableCell>
@@ -647,6 +667,21 @@ export default function Structure() {
                   {departments.data?.map((d: DepartmentRecord) => <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>)}
                 </TextField>
                 <TextField fullWidth type="number" label="Credits (optional)" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)} />
+                <Typography variant="caption" color="text.secondary">
+                  Offer this subject to a real class — a department alone is not an offering.
+                </Typography>
+                <TextField select fullWidth label={`${t.program} (optional)`} value={subjectProgram} onChange={(e) => setSubjectProgram(e.target.value)}>
+                  <MenuItem value="">No programme</MenuItem>
+                  {programs.data?.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label={`${t.class} level (optional)`} value={subjectClassLevel} onChange={(e) => setSubjectClassLevel(e.target.value)}>
+                  <MenuItem value="">No class level</MenuItem>
+                  {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label={`${t.term} (optional)`} value={subjectTerm} onChange={(e) => setSubjectTerm(e.target.value)}>
+                  <MenuItem value="">Any term</MenuItem>
+                  {terms.data?.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.academic_year} · {tm.semester}</MenuItem>)}
+                </TextField>
               </>
             )}
           </Stack>

@@ -57,7 +57,7 @@ import { useSubjects } from '../hooks/useSubjects'
 import { getSubjectShortName } from '../../../shared/utils/subjectShortName'
 import {
   useCreateTimetableVersion, usePublishTimetableVersion, useRetireTimetableVersion,
-  useSections, useSettings, useTimetableVersions, useValidateTimetableVersion,
+  useSections, useSettings, useSyncTimetableVersion, useTimetableVersions, useValidateTimetableVersion,
 } from '@hooks/useApi'
 import { useTerminology } from '@hooks/useTerminology'
 import { usePrograms, useTerms } from '../../structure/api/useStructure'
@@ -258,12 +258,19 @@ const Timetable: React.FC = () => {
   // Publication workflow for this section's timetable.
   const versions = useTimetableVersions(selectedSection?.id)
   const createVersion = useCreateTimetableVersion()
+  const syncVersion = useSyncTimetableVersion()
   const validateVersion = useValidateTimetableVersion()
   const publishVersion = usePublishTimetableVersion()
   const retireVersion = useRetireTimetableVersion()
   const [validation, setValidation] = useState<{
     valid: boolean; conflicts: Array<Record<string, unknown>>
   } | null>(null)
+  // A cell may only take a subject actually offered to this class.
+  const subjectsForSection = subjects.filter((s) => (s.offerings ?? []).some((o) => (
+    (!selectedSection?.program_id || !o.program_id || o.program_id === selectedSection.program_id)
+    && (!selectedSection?.class_level || !o.class_level || o.class_level === selectedSection.class_level)
+    && (!selectedSection?.term_id || !o.term_id || o.term_id === selectedSection.term_id)
+  )))
 
   // Default selections from real records.
   useEffect(() => {
@@ -1162,8 +1169,16 @@ const Timetable: React.FC = () => {
                       </Button>
                       <Button
                         size="small"
-                        disabled={publishVersion.isPending || versions.data![0].status !== 'draft'}
-                        onClick={() => void publishVersion.mutateAsync(versions.data![0].id)}
+                        disabled={syncVersion.isPending || versions.data![0].status !== 'draft'}
+                        onClick={() => void syncVersion.mutateAsync(versions.data![0].id)}
+                      >
+                        Sync from grid
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={publishVersion.isPending || syncVersion.isPending || versions.data![0].status !== 'draft'}
+                        onClick={() => void syncVersion.mutateAsync(versions.data![0].id)
+                          .then(() => publishVersion.mutateAsync(versions.data![0].id))}
                       >
                         Publish latest
                       </Button>
@@ -2033,7 +2048,7 @@ const Timetable: React.FC = () => {
             <Autocomplete
               fullWidth
               freeSolo
-              options={subjects}
+              options={subjectsForSection}
               loading={subjectsLoading}
               getOptionLabel={(option) => {
                 if (typeof option === 'string') return option

@@ -405,6 +405,20 @@ export const useSubjects = () =>
     staleTime: 300_000,
   });
 
+export interface SubjectOfferingPayload {
+  program_id?: string | null;
+  class_level?: string | null;
+  term_id?: string | null;
+}
+
+export interface SubjectOffering {
+  id: number;
+  program_id: string | null;
+  class_level: string | null;
+  term_id: string | null;
+  is_active: boolean;
+}
+
 export interface CreateSubjectPayload {
   code: string;
   name: string;
@@ -412,7 +426,29 @@ export interface CreateSubjectPayload {
   credits?: number | null;
   short_name?: string | null;
   regulation_code?: string | null;
+  offerings?: SubjectOfferingPayload[];
 }
+
+export const useAddSubjectOffering = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, offering }: { code: string; offering: SubjectOfferingPayload }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/subjects/${code}/offerings`, offering);
+      return data as Record<string, unknown>;
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+  });
+};
+
+export const useRemoveSubjectOffering = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, id }: { code: string; id: number }) => {
+      await apiClient.delete(`/api/v2/admin/subjects/${code}/offerings/${id}`);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+  });
+};
 
 export const useCreateSubject = () => {
   const qc = useQueryClient();
@@ -736,6 +772,17 @@ export const useCreateTimetableVersion = () => {
     mutationFn: async (body: { section_id: string; term_id?: string | null; notes?: string }) => {
       const { data } = await apiClient.post(TT_VERSIONS, body);
       return data as { id: string };
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
+export const useSyncTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/sync-from-slots`);
+      return data as { synced: number; section_id: string };
     },
     onSuccess: () => invalidateTimetableVersions(qc),
   });
