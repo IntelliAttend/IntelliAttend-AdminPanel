@@ -368,7 +368,8 @@ const RoomManagement: React.FC = () => {
 
       {/* Dialogs: Rooms */}
       <AddRoomDialog open={addRoomOpen} onClose={() => setAddRoomOpen(false)} />
-      <EditRoomDialog open={!!editRoom} onClose={() => setEditRoom(null)} room={editRoom} />
+      {/* UI-002: remount per room so initial state is always that room's data. */}
+      <EditRoomDialog key={editRoom?.id || 'none'} open={!!editRoom} onClose={() => setEditRoom(null)} room={editRoom} />
 
       {confirmDeleteRoom && (
         <Dialog open onClose={() => setConfirmDeleteRoom(null)} maxWidth="xs">
