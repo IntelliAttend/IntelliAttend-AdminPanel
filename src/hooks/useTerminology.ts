@@ -15,6 +15,9 @@ export interface Terminology {
   sections: string
   term: string
   terms: string
+  /** Institution's word for a class/year level (Class, Standard, Year...). */
+  class: string
+  classes: string
 }
 
 type Preset = Omit<Terminology, 'archetype'>
@@ -24,25 +27,25 @@ const PRESETS: Record<string, Preset> = {
     department: 'Wing', departments: 'Wings',
     program: 'Class / Grade', programs: 'Classes / Grades',
     section: 'Section', sections: 'Sections',
-    term: 'Term', terms: 'Terms',
+    term: 'Term', terms: 'Terms', class: 'Class', classes: 'Classes',
   },
   coaching_center: {
     department: 'Wing', departments: 'Wings',
     program: 'Batch / Class', programs: 'Batches / Classes',
     section: 'Section', sections: 'Sections',
-    term: 'Term', terms: 'Terms',
+    term: 'Term', terms: 'Terms', class: 'Stage', classes: 'Stages',
   },
   engineering_college: {
     department: 'Department', departments: 'Departments',
     program: 'Program / Branch', programs: 'Programs / Branches',
     section: 'Section', sections: 'Sections',
-    term: 'Semester', terms: 'Semesters',
+    term: 'Semester', terms: 'Semesters', class: 'Year', classes: 'Years',
   },
   university: {
     department: 'Department', departments: 'Departments',
     program: 'Program', programs: 'Programs',
     section: 'Section', sections: 'Sections',
-    term: 'Semester', terms: 'Semesters',
+    term: 'Semester', terms: 'Semesters', class: 'Year', classes: 'Years',
   },
 }
 
@@ -73,5 +76,7 @@ export function useTerminology(): Terminology {
     sections: value('label_section') ? pluralize(value('label_section')) : preset.sections,
     term: override('term', preset.term),
     terms: value('label_term') ? pluralize(value('label_term')) : preset.terms,
+    class: override('class', preset.class),
+    classes: value('label_class') ? pluralize(value('label_class')) : preset.classes,
   }
 }

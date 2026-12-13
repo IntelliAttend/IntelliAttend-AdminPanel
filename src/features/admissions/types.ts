@@ -28,9 +28,12 @@ export type AdmissionAction =
   | 'approve'
   | 'reject'
   | 'cancel'
+  | 'resume'
   | 'enrol'
 
-export type StudentCategory = 'DayScholar' | 'Residential' | 'Transport'
+/** Institution-configured admission service/category (setup setting
+ *  `admission_services`); defaults DayScholar/Residential/Semi-Residential/Transport. */
+export type StudentCategory = string
 
 export type GuardianRelation =
   | 'Father' | 'Mother' | 'Guardian' | 'Brother' | 'Sister'
@@ -201,6 +204,11 @@ export interface AdmissionRow {
   programme_id: string | null
   campus_id: string | null
   section_id: string | null
+  academic_year?: string | null
+  admission_type?: string | null
+  quota?: string | null
+  term_id?: string | null
+  fee_structure_id?: string | null
   source: string | null
   campaign: string | null
   remarks: string | null
@@ -226,6 +234,7 @@ export interface AdmissionDetail extends AdmissionRow {
   fee_selected_at: string | null
   approved_by: string | null
   approved_at: string | null
+  class_level: string | null
   roll_number: string | null
   student_id: string | null
   enrolled_at: string | null
@@ -313,10 +322,14 @@ export interface AdmissionCreatePayload {
   programme_id?: string | null
   campus_id?: string | null
   section_id?: string | null
+  class_level?: string | null
   batch_year?: number | null
   academic_year?: string | null
   batch_id?: number | null
   admission_type?: string | null
+  quota?: string | null
+  term_id?: string | null
+  fee_structure_id?: string | null
   admission_date?: string | null
   branch?: string | null
   category?: StudentCategory | null

@@ -194,6 +194,35 @@ export const useDeactivateCampus = () => {
   })
 }
 
+/** A read-only roll-number proposal for one section (human confirms at enrolment). */
+export interface RollSuggestion {
+  section_id: string
+  section_name: string
+  series_key: string
+  scope_chain: string
+  fiscal_key: string
+  configured: boolean
+  active: boolean
+  suggested_roll_number: string | null
+  collision: boolean
+  message: string
+  last_issued_value?: number | null
+  format_locked?: boolean
+}
+
+export const useRollSuggestion = (sectionId: string | null | undefined, enabled = true) =>
+  useQuery<RollSuggestion>({
+    queryKey: ['admin', 'structure', 'roll-suggestion', sectionId ?? 'none'],
+    enabled: enabled && Boolean(sectionId),
+    retry: false,
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/documents/roll/suggest', {
+        params: { section_id: sectionId },
+      })
+      return data as RollSuggestion
+    },
+  })
+
 /** Hard-delete a subject by code (curriculum cleanup). */
 export const useDeleteSubject = () => {
   const qc = useQueryClient()

@@ -6,7 +6,7 @@
  * This screen only creates and lists; nothing is deleted silently.
  */
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, MenuItem, Stack, Tab, Table, TableBody, TableCell,
@@ -17,8 +17,8 @@ import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useTerminology } from '@hooks/useTerminology'
 import {
   useCreateDepartment, useCreateSection, useCreateSubject, useDeleteDepartment,
-  useDeleteSection, useDepartments, useSections, useUpdateDepartment,
-  type DepartmentRecord,
+  useDeleteSection, useDepartments, useRooms, useSections, useSettings,
+  useUpdateDepartment, useUpdateSettings, type DepartmentRecord,
 } from '@hooks/useApi'
 import { useSubjects } from '../../classes/hooks/useSubjects'
 import {
@@ -76,10 +76,39 @@ export default function Structure() {
   const [sectionTerm, setSectionTerm] = useState('')
   const [sectionYear, setSectionYear] = useState('2026-27')
   const [sectionSemester, setSectionSemester] = useState('I-Sem')
+  const [sectionClassLevel, setSectionClassLevel] = useState('')
   const [subjectCode, setSubjectCode] = useState('')
   const [subjectName, setSubjectName] = useState('')
   const [subjectDept, setSubjectDept] = useState('')
   const [subjectCredits, setSubjectCredits] = useState('')
+  const [subjectProgram, setSubjectProgram] = useState('')
+  const [subjectClassLevel, setSubjectClassLevel] = useState('')
+  const [subjectTerm, setSubjectTerm] = useState('')
+  const [newBlock, setNewBlock] = useState('')
+  const [blockError, setBlockError] = useState('')
+
+  const settings = useSettings()
+  const programScopedSettings = useSettings(
+    sectionProgram ? { scope_type: 'program', scope_id: sectionProgram } : undefined,
+  )
+  const updateSettings = useUpdateSettings()
+  const rooms = useRooms()
+  const tenantBlocks = Array.isArray(settings.data?.infrastructure_blocks)
+    ? (settings.data.infrastructure_blocks as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+  const classLevelSource = sectionProgram ? programScopedSettings.data : settings.data
+  const classLevels = Array.isArray(classLevelSource?.class_levels)
+    ? (classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+
+  const saveBlocks = async (next: string[]) => {
+    setBlockError('')
+    try {
+      await updateSettings.mutateAsync({ infrastructure_blocks: next })
+    } catch (e) {
+      setBlockError(apiErrorDetail(e, 'Could not save the blocks.'))
+    }
+  }
 
   const campuses = useCampuses()
   const terms = useTerms()
@@ -146,6 +175,7 @@ export default function Structure() {
           term_id: sectionTerm || undefined,
           academic_year: sectionYear,
           semester: sectionSemester,
+          class_level: sectionClassLevel || undefined,
         })
         setSectionName('')
       } else if (dialog === 'subject') {
@@ -153,8 +183,16 @@ export default function Structure() {
           code: subjectCode, name: subjectName,
           department_id: subjectDept || null,
           credits: subjectCredits ? Number(subjectCredits) : undefined,
+          offerings: subjectProgram || subjectClassLevel || subjectTerm
+            ? [{
+                program_id: subjectProgram || undefined,
+                class_level: subjectClassLevel || undefined,
+                term_id: subjectTerm || undefined,
+              }]
+            : [],
         })
         setSubjectCode(''); setSubjectName(''); setSubjectCredits('')
+        setSubjectProgram(''); setSubjectClassLevel(''); setSubjectTerm('')
       }
       setDialog(null)
     } catch (e) {
@@ -208,7 +246,10 @@ export default function Structure() {
             setError('')
             if (tab === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
             if (tab === 3) setProgramDept(departments.data?.[0]?.id ?? '')
-            if (tab === 5) setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+            if (tab === 5) {
+              setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+              setSectionClassLevel('')
+            }
             if (tab === 6) setSubjectDept(departments.data?.[0]?.id ?? '')
             setDialog((['campus', 'term', 'department', 'program', 'batch', 'section', 'subject'] as const)[tab])
           }}>
@@ -230,6 +271,7 @@ export default function Structure() {
       </Tabs>
 
       {tab === 0 && (
+        <>
         <Panel title="Campuses" subtitle="Physical sites of this institution">
           {campuses.isPending && <InlineLoader label="Loading campuses…" />}
           {campuses.isError && <ErrorState message="Could not load campuses." onRetry={() => void campuses.refetch()} />}
@@ -258,10 +300,69 @@ export default function Structure() {
             </Table>
           )}
         </Panel>
+
+        <Panel
+          title="Blocks & infrastructure"
+          subtitle="Blocks saved in Institution Settings, with the rooms already assigned to each. Same tenant-owned setting, shown here where campuses live."
+        >
+          {blockError && <Alert severity="error" sx={{ mb: 2 }}>{blockError}</Alert>}
+          {settings.isPending && <InlineLoader label="Loading blocks…" />}
+          {settings.isSuccess && tenantBlocks.length === 0 && (
+            <EmptyState
+              title="No blocks named yet"
+              message="Name the buildings, hostels or wings you operate. Rooms can then be assigned to a block with a matching building name."
+            />
+          )}
+          {tenantBlocks.length > 0 && (
+            <Table size="small">
+              <TableHead>
+                <TableRow><TableCell>Block / building</TableCell><TableCell>Rooms</TableCell><TableCell align="right">Action</TableCell></TableRow>
+              </TableHead>
+              <TableBody>
+                {tenantBlocks.map((block) => (
+                  <TableRow key={block} hover>
+                    <TableCell>{block}</TableCell>
+                    <TableCell>{(rooms.data ?? []).filter((r) => r.building === block).length}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small" color="error" disabled={updateSettings.isPending}
+                        onClick={() => void saveBlocks(tenantBlocks.filter((b) => b !== block))}
+                      >
+                        Remove
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          <Stack direction="row" spacing={1} sx={{ mt: 2, alignItems: 'center' }}>
+            <TextField
+              size="small" label="Add a block" value={newBlock}
+              onChange={(e) => setNewBlock(e.target.value)}
+              helperText="Institution-owned: saved through the same typed settings endpoint."
+            />
+            <Button
+              variant="outlined" disabled={updateSettings.isPending || !newBlock.trim()}
+              onClick={() => {
+                const name = newBlock.trim()
+                if (!name || tenantBlocks.includes(name)) return
+                void saveBlocks([...tenantBlocks, name])
+                setNewBlock('')
+              }}
+            >
+              Add block
+            </Button>
+            <Button component={Link} to="/dashboard/academic/rooms" size="small">
+              Manage rooms
+            </Button>
+          </Stack>
+        </Panel>
+        </>
       )}
 
       {tab === 1 && (
-        <Panel title="Academic terms" subtitle="Dates are authoritative; there is no stale is_current flag">
+        <Panel title={`${t.terms}`} subtitle="Dates are authoritative; there is no stale is_current flag">
           {terms.isPending && <InlineLoader label="Loading terms…" />}
           {terms.isError && <ErrorState message="Could not load terms." onRetry={() => void terms.refetch()} />}
           {terms.isSuccess && (terms.data?.length ?? 0) === 0 && (
@@ -352,7 +453,7 @@ export default function Structure() {
           )}
           {(programs.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Years</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>{t.department}</TableCell><TableCell>Duration</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {programs.data?.map((p) => (
                   <TableRow key={p.id} hover>
@@ -408,7 +509,7 @@ export default function Structure() {
           )}
           {(sections.data?.length ?? 0) > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Section</TableCell><TableCell>Course</TableCell><TableCell>Term</TableCell><TableCell>Year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>{t.section}</TableCell><TableCell>{t.program}</TableCell><TableCell>{t.class} level</TableCell><TableCell>{t.term}</TableCell><TableCell>Academic year</TableCell><TableCell>Students</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {sections.data?.map((s) => {
                   const prog = programs.data?.find((p) => p.id === s.program_id)
@@ -417,6 +518,7 @@ export default function Structure() {
                     <TableRow key={s.id} hover>
                       <TableCell>{s.name}</TableCell>
                       <TableCell>{prog?.name ?? s.program_id ?? '—'}</TableCell>
+                      <TableCell>{s.class_level ?? '—'}</TableCell>
                       <TableCell>{term ? `${term.academic_year} · ${term.semester}` : (s.term_id ?? '—')}</TableCell>
                       <TableCell>{s.academic_year} · {s.semester}</TableCell>
                       <TableCell>{s.student_count}</TableCell>
@@ -440,13 +542,22 @@ export default function Structure() {
           )}
           {subjects.length > 0 && (
             <Table size="small">
-              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>Department</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Subject</TableCell><TableCell>{t.department}</TableCell><TableCell>Offered to</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
               <TableBody>
                 {subjects.map((s) => (
                   <TableRow key={s.id} hover>
                     <TableCell>{s.subject_code}</TableCell>
                     <TableCell>{s.subject_name}</TableCell>
                     <TableCell>{s.department ?? '—'}</TableCell>
+                    <TableCell>
+                      {(s.offerings ?? []).length === 0 ? '—' : s.offerings!.map((o) => (
+                        <Box key={o.id} sx={{ fontSize: '0.75rem' }}>
+                          {programs.data?.find((p) => p.id === o.program_id)?.name ?? o.program_id ?? 'Any programme'}
+                          {' · '}{o.class_level ?? 'Any class'}
+                          {o.term_id ? ` · ${terms.data?.find((tm) => tm.id === o.term_id)?.semester ?? o.term_id}` : ''}
+                        </Box>
+                      ))}
+                    </TableCell>
                     <TableCell align="right">
                       <Button size="small" color="error" disabled={busy} onClick={() => setPendingDelete({ kind: 'subject', id: s.subject_code, label: `${s.subject_code} — ${s.subject_name}` })}>Delete</Button>
                     </TableCell>
@@ -475,7 +586,7 @@ export default function Structure() {
             {dialog === 'term' && (
               <>
                 <TextField fullWidth label="Academic year (YYYY-YY)" value={termYear} onChange={(e) => setTermYear(e.target.value)} />
-                <TextField fullWidth label="Semester" value={termSemester} onChange={(e) => setTermSemester(e.target.value)} />
+                <TextField fullWidth label={t.term} value={termSemester} onChange={(e) => setTermSemester(e.target.value)} />
                 <TextField fullWidth label="Code" value={termCode} onChange={(e) => setTermCode(e.target.value)} />
                 <TextField fullWidth label="Name" value={termName} onChange={(e) => setTermName(e.target.value)} />
                 <Stack direction="row" spacing={2}>
@@ -532,13 +643,18 @@ export default function Structure() {
                   <MenuItem value="">No course yet</MenuItem>
                   {programs.data?.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                 </TextField>
+                <TextField select fullWidth label="Class level / year of study" value={sectionClassLevel} onChange={(e) => setSectionClassLevel(e.target.value)}
+                  helperText={classLevels.length ? 'From your Institution Settings class levels.' : 'Configure class levels in Institution Settings first.'}>
+                  <MenuItem value="">No class level</MenuItem>
+                  {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+                </TextField>
                 <TextField select fullWidth label="Term" value={sectionTerm} onChange={(e) => setSectionTerm(e.target.value)}>
                   <MenuItem value="">No term yet</MenuItem>
                   {terms.data?.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.academic_year} · {tm.semester}</MenuItem>)}
                 </TextField>
                 <Stack direction="row" spacing={2}>
                   <TextField fullWidth label="Academic year" value={sectionYear} onChange={(e) => setSectionYear(e.target.value)} />
-                  <TextField fullWidth label="Semester" value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} />
+                  <TextField fullWidth label={t.term} value={sectionSemester} onChange={(e) => setSectionSemester(e.target.value)} />
                 </Stack>
               </>
             )}
@@ -551,6 +667,21 @@ export default function Structure() {
                   {departments.data?.map((d: DepartmentRecord) => <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>)}
                 </TextField>
                 <TextField fullWidth type="number" label="Credits (optional)" value={subjectCredits} onChange={(e) => setSubjectCredits(e.target.value)} />
+                <Typography variant="caption" color="text.secondary">
+                  Offer this subject to a real class — a department alone is not an offering.
+                </Typography>
+                <TextField select fullWidth label={`${t.program} (optional)`} value={subjectProgram} onChange={(e) => setSubjectProgram(e.target.value)}>
+                  <MenuItem value="">No programme</MenuItem>
+                  {programs.data?.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label={`${t.class} level (optional)`} value={subjectClassLevel} onChange={(e) => setSubjectClassLevel(e.target.value)}>
+                  <MenuItem value="">No class level</MenuItem>
+                  {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+                </TextField>
+                <TextField select fullWidth label={`${t.term} (optional)`} value={subjectTerm} onChange={(e) => setSubjectTerm(e.target.value)}>
+                  <MenuItem value="">Any term</MenuItem>
+                  {terms.data?.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.academic_year} · {tm.semester}</MenuItem>)}
+                </TextField>
               </>
             )}
           </Stack>

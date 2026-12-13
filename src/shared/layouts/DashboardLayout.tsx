@@ -8,6 +8,8 @@ import {
   List,
   Button,
   Typography,
+  TextField,
+  InputAdornment,
   Divider,
   IconButton,
   ListItem,
@@ -77,6 +79,7 @@ import {
   KeyRound,
   Bus,
   Sparkles,
+  Search,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 // animations removed
@@ -119,13 +122,12 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-series',            allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/authority-documents',    allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/infrastructure/scheduled-actions',      allowedAxes: ['infra'], group: 'Schedule' },
-  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/infrastructure/planning-grids',         allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'], group: 'Security' },
 
   // --- Academic (Admins) — grouped batches, one category per edge line ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], group: 'Overview' },
-  { text: 'Institution setup', icon: <Sparkles size={20} />, path: '/dashboard/academic/setup', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Institution Settings', icon: <Sparkles size={20} />, path: '/dashboard/academic/settings', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core', group: 'Setup' },
   { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
@@ -140,7 +142,6 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'], group: 'Schedule' },
-  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'], group: 'Exams' },
   { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'], group: 'Exams' },
@@ -237,6 +238,105 @@ const ContentLoader = () => {
       }}
     >
       {show && <CircularProgress color="primary" size={36} thickness={4} />}
+    </Box>
+  )
+}
+
+/**
+ * Universal screen search — type to jump to any screen in the current
+ * workspace (powered by the same permission/module-filtered route list as
+ * the sidebar). Ctrl/Cmd+K focuses it from anywhere.
+ */
+function UniversalSearch({ routes, onNavigate }: { routes: SidebarRoute[]; onNavigate: (path: string) => void }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [activeIdx, setActiveIdx] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const pool = q
+      ? routes.filter((r) => r.text.toLowerCase().includes(q) || (r.group ?? '').toLowerCase().includes(q))
+      : routes
+    return pool.slice(0, 8)
+  }, [query, routes])
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+        setOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const go = (path: string) => {
+    onNavigate(path)
+    setOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <Box sx={{ position: 'relative', display: { xs: 'none', md: 'block' }, mr: 0.5 }}>
+      <TextField
+        size="small"
+        inputRef={inputRef}
+        value={query}
+        placeholder="Search screens…  Ctrl+K"
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); setActiveIdx(0) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx((i) => Math.min(i + 1, results.length - 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx((i) => Math.max(i - 1, 0)) }
+          else if (e.key === 'Enter' && results[activeIdx]) { go(results[activeIdx].path) }
+          else if (e.key === 'Escape') { setOpen(false) }
+        }}
+        sx={{ width: 230, '& .MuiOutlinedInput-root': { borderRadius: 2, fontSize: '0.85rem', height: 36, bgcolor: 'action.hover' } }}
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search size={15} />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      {open && (
+        <Box
+          sx={{
+            position: 'absolute', top: 'calc(100% + 6px)', right: 0, width: 300, zIndex: 1300,
+            bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 2,
+            boxShadow: 3, maxHeight: 340, overflowY: 'auto', p: 0.75,
+          }}
+        >
+          {results.length === 0 ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>
+              No screens match “{query}”
+            </Typography>
+          ) : results.map((r, i) => (
+            <Box
+              key={r.path}
+              onMouseDown={(e) => { e.preventDefault(); go(r.path) }}
+              onMouseEnter={() => setActiveIdx(i)}
+              sx={{
+                display: 'flex', alignItems: 'center', gap: 1.25, px: 1.25, py: 0.9, borderRadius: 1.5,
+                cursor: 'pointer', bgcolor: i === activeIdx ? 'action.hover' : 'transparent',
+              }}
+            >
+              <Box sx={{ color: 'text.secondary', display: 'flex', flexShrink: 0 }}>{r.icon}</Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: i === activeIdx ? 700 : 500, color: 'text.primary' }}>{r.text}</Typography>
+                {r.group && <Typography variant="caption" color="text.secondary">{r.group}</Typography>}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )}
     </Box>
   )
 }
@@ -709,6 +809,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
+            <UniversalSearch routes={accessibleRoutes} onNavigate={(path) => navigate(path)} />
             {(orgUnits.data?.units?.length ?? 0) > 0 && (
               <Tooltip title="Active organizational scope — the backend re-checks authority for this node">
                 <Select

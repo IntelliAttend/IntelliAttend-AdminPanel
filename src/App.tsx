@@ -51,7 +51,6 @@ import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
 import ExamSeries from '@features/calendar/pages/ExamSeries'
 import ExamSessions from '@features/calendar/pages/ExamSessions'
 import ScheduledActions from '@features/calendar/pages/ScheduledActions'
-import PlanningGrids from '@features/calendar/pages/PlanningGrids'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
@@ -496,7 +495,8 @@ function App() {
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
-                <Route path="setup"                 element={<InstitutionSetup />} />
+                <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
+                <Route path="settings"              element={<InstitutionSetup />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
@@ -527,7 +527,6 @@ function App() {
                 <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
-                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
@@ -675,7 +674,6 @@ function App() {
                 <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
-                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />

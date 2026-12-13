@@ -1,5 +1,6 @@
 import {
   Box,
+  Alert,
   Typography,
   Card,
   CircularProgress,
@@ -54,7 +55,12 @@ import { useClasses, type ClassData } from '../hooks/useClasses'
 import AssignFacultyDialog from '../components/AssignFacultyDialog'
 import { useSubjects } from '../hooks/useSubjects'
 import { getSubjectShortName } from '../../../shared/utils/subjectShortName'
-import { useSections } from '@hooks/useApi'
+import {
+  useCreateTimetableVersion, usePublishTimetableVersion, useRetireTimetableVersion,
+  useSections, useSettings, useSyncTimetableVersion, useTimetableVersions, useValidateTimetableVersion,
+} from '@hooks/useApi'
+import { useTerminology } from '@hooks/useTerminology'
+import { usePrograms, useTerms } from '../../structure/api/useStructure'
 import {
   generateTimetablePdf,
   type TimetablePdfDay,
@@ -78,13 +84,6 @@ const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F']
 const TT_YEAR_KEY = 'ia_admin_timetable_year'
 const TT_SECTION_KEY = 'ia_admin_timetable_section'
 
-// Study-year digit -> ordinal label, derived from Section.name (e.g. CSE_AIML_3C -> 3rd Year)
-const ORDINALS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' }
-const yearLabel = (batchYear: string, studyYear?: number) => {
-  if (studyYear && ORDINALS[studyYear]) return `${ORDINALS[studyYear]} Year (${batchYear} Batch)`
-  return `${batchYear} Batch`
-}
-
 interface SlotDef {
   id: number
   period_number: number
@@ -99,6 +98,7 @@ interface SlotDef {
 const Timetable: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const t = useTerminology()
   const { classes, loading, refetch } = useClasses()
   const { subjects, loading: subjectsLoading } = useSubjects()
   const { faculty: facultyList = [], loading: facultyLoading } = useFaculty()
@@ -127,22 +127,18 @@ const Timetable: React.FC = () => {
   const [timetableHeight, setTimetableHeight] = useState<number | null>(null)
 
   const handleNextSection = () => {
-    const currentIndex = navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec)
-    if (currentIndex !== -1 && currentIndex < navSequence.length - 1) {
-      const next = navSequence[currentIndex + 1]
+    const currentIndex = sections.indexOf(selectedSec)
+    if (currentIndex !== -1 && currentIndex < sections.length - 1) {
       setSlideDirection('left')
-      setSelectedYear(next.year)
-      setSelectedSec(next.section)
+      setSelectedSec(sections[currentIndex + 1])
     }
   }
 
   const handlePrevSection = () => {
-    const currentIndex = navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec)
+    const currentIndex = sections.indexOf(selectedSec)
     if (currentIndex > 0) {
-      const prev = navSequence[currentIndex - 1]
       setSlideDirection('right')
-      setSelectedYear(prev.year)
-      setSelectedSec(prev.section)
+      setSelectedSec(sections[currentIndex - 1])
     }
   }
 
@@ -191,7 +187,7 @@ const Timetable: React.FC = () => {
   // Views & Filters
   const currentTab: 'weekly' | 'list' = 'weekly'
   const [selectedDept, setSelectedDept] = useState<string>('')
-  const [selectedYear, setSelectedYear] = useState<string>(() => localStorage.getItem(TT_YEAR_KEY) || '')
+  const [selectedClassLevel, setSelectedClassLevel] = useState<string>(() => localStorage.getItem(TT_YEAR_KEY) || '')
   const [selectedSec, setSelectedSec] = useState<string>(() => localStorage.getItem(TT_SECTION_KEY) || '')
 
   const [formData, setFormData] = useState<Partial<ClassData>>({
@@ -223,122 +219,114 @@ const Timetable: React.FC = () => {
     fetchSlotDefinitions()
   }, [fetchSlotDefinitions])
 
-  // Unique departments from classes
-  // value = section-id prefix (kept for filtering + slot creation, e.g. "CSE-AIML")
-  // label = canonical DB name (department code from section→program→department chain)
+  // The hierarchy is authority-driven, not inferred from timetable slots:
+  // Program → Class level (institution's own label) → Section → Term.
+  const { data: settingsData } = useSettings()
+  const classLevels = Array.isArray(settingsData?.class_levels)
+    ? (settingsData!.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+  const { data: programs = [] } = usePrograms()
+  const { data: terms = [] } = useTerms()
+  const [selectedTerm, setSelectedTerm] = useState<string>('')
+
+  // Programs that actually have sections. `departments` keeps its old name
+  // because it feeds the existing PDF/dialog code, but the values are program ids.
   const departments = React.useMemo(() => {
-    const map = new Map<string, string>()
-    classes.forEach((c) => {
-      if (!c.department || c.department === 'N/A') return
-      if (!map.has(c.department)) {
-        map.set(c.department, c.departmentCode || c.departmentName || c.department)
-      }
-    })
-    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
-  }, [classes])
+    const ids = new Set(sectionRecords.map((s) => s.program_id).filter(Boolean))
+    return programs
+      .filter((p) => ids.has(p.id))
+      .map((p) => [p.id, p.name] as [string, string])
+      .sort((a, b) => a[1].localeCompare(b[1]))
+  }, [sectionRecords, programs])
 
-  // Default to the AIML department once department data is available
+  // Sections available for the chosen program + class level + term.
+  const sectionsForSelection = React.useMemo(() => {
+    return sectionRecords.filter((s) => {
+      if (selectedDept && s.program_id !== selectedDept) return false
+      if (selectedClassLevel && s.class_level !== selectedClassLevel) return false
+      if (selectedTerm && s.term_id !== selectedTerm) return false
+      return true
+    })
+  }, [sectionRecords, selectedDept, selectedClassLevel, selectedTerm])
+
+  const sections = React.useMemo(
+    () => sectionsForSelection.map((s) => s.name),
+    [sectionsForSelection],
+  )
+  const selectedSection = sectionsForSelection.find((s) => s.name === selectedSec)
+
+  // Publication workflow for this section's timetable.
+  const versions = useTimetableVersions(selectedSection?.id)
+  const createVersion = useCreateTimetableVersion()
+  const syncVersion = useSyncTimetableVersion()
+  const validateVersion = useValidateTimetableVersion()
+  const publishVersion = usePublishTimetableVersion()
+  const retireVersion = useRetireTimetableVersion()
+  const [validation, setValidation] = useState<{
+    valid: boolean; conflicts: Array<Record<string, unknown>>
+  } | null>(null)
+  // A cell may only take a subject actually offered to this class.
+  const subjectsForSection = subjects.filter((s) => (s.offerings ?? []).some((o) => (
+    (!selectedSection?.program_id || !o.program_id || o.program_id === selectedSection.program_id)
+    && (!selectedSection?.class_level || !o.class_level || o.class_level === selectedSection.class_level)
+    && (!selectedSection?.term_id || !o.term_id || o.term_id === selectedSection.term_id)
+  )))
+
+  // Default selections from real records.
   useEffect(() => {
-    if (selectedDept === '' && departments.length > 0) {
-      const aiml = departments.find(([, label]) => {
-        const l = label.toLowerCase()
-        return l.includes('aiml') || l.includes('ai & ml') || l.includes('ai_ml') || l.includes('ai-ml') || l.includes('artificial intelligence')
-      })
-      if (aiml) setSelectedDept(aiml[0])
-    }
+    if (selectedDept === '' && departments.length > 0) setSelectedDept(departments[0][0])
   }, [selectedDept, departments])
-
-  // Batch year -> study year lookup for dynamic labels (e.g. "2029" -> "2nd Year")
-  const batchStudyYear = React.useMemo(() => {
-    const map: Record<string, number | undefined> = {}
-    classes.forEach((c) => {
-      if (c.year) map[String(c.year)] = c.studyYear ?? map[String(c.year)]
-    })
-    return map
-  }, [classes])
-
-  // Unique years from classes
-  const years = React.useMemo(() => {
-    const yearSet = new Set<string>()
-    classes.forEach((c) => {
-      if (c.year) yearSet.add(String(c.year))
-    })
-    return Array.from(yearSet).sort()
-  }, [classes])
-
-  // Unique sections from classes — filtered by selected year
-  const sections = React.useMemo(() => {
-    const secMap = new Map<string, string>() // section letter -> display label
-    classes.forEach((c) => {
-      if (c.section && c.section !== 'N/A') {
-        const yearMatch = selectedYear !== '' ? c.year === Number(selectedYear) : true
-        if (yearMatch && !secMap.has(c.section)) {
-          secMap.set(c.section, `Section ${c.section}`)
-        }
-      }
-    })
-    return Array.from(secMap.keys()).sort()
-  }, [classes, selectedYear])
-
-  // Sections grouped by year — used for continuous arrow navigation across Year + Section combinations
-  const sectionsByYear = React.useMemo(() => {
-    const map: Record<string, string[]> = {}
-    classes.forEach((c) => {
-      if (!c.section || c.section === 'N/A' || !c.year) return
-      const key = String(c.year)
-      if (!map[key]) map[key] = []
-      if (!map[key].includes(c.section)) map[key].push(c.section)
-    })
-    Object.values(map).forEach((arr) => arr.sort())
-    return map
-  }, [classes])
-
-  // Flat ordered sequence of Year + Section pairs across all available years
-  const navSequence = React.useMemo(() => {
-    const seq: { year: string; section: string }[] = []
-    // Order years by ascending academic/study year (2nd → 3rd → 4th), falling back
-    // to the numeric batch-year order when the study-year label is unknown.
-    const orderedYears = [...years].sort((a, b) => {
-      const studyA = batchStudyYear[a] ?? Number(a)
-      const studyB = batchStudyYear[b] ?? Number(b)
-      if (studyA === studyB) return Number(a) - Number(b)
-      return studyA - studyB
-    })
-    orderedYears.forEach((yr) => {
-      (sectionsByYear[yr] || []).forEach((sec) => seq.push({ year: yr, section: sec }))
-    })
-    return seq
-  }, [years, sectionsByYear, batchStudyYear])
-
-  // Auto-select the first available section for the selected Department + Year
   useEffect(() => {
-    if (selectedDept && selectedYear && selectedSec === '' && sections.length > 0) {
-      setSelectedSec(sections[0])
+    if (selectedClassLevel === '' && classLevels.length > 0) setSelectedClassLevel(classLevels[0])
+  }, [selectedClassLevel, classLevels])
+  useEffect(() => {
+    if (selectedTerm === '' && terms.length > 0) {
+      setSelectedTerm(terms.find((tm) => tm.status === 'active')?.id ?? terms[0].id)
     }
-  }, [selectedDept, selectedYear, selectedSec, sections])
-
-  // Persist the selected Year so a page refresh restores the same timetable
+  }, [selectedTerm, terms])
   useEffect(() => {
-    localStorage.setItem(TT_YEAR_KEY, selectedYear)
-  }, [selectedYear])
+    if (selectedSec === '' && sections.length > 0) setSelectedSec(sections[0])
+  }, [selectedSec, sections])
 
-  // Persist the selected Section so a page refresh restores the same timetable
+  // Keep the selection on a real combination: if the remembered program/level
+  // has no section, fall back to the first section that actually exists.
+  useEffect(() => {
+    if (sectionRecords.length === 0) return
+    if (sectionsForSelection.length > 0) {
+      if (!sections.includes(selectedSec)) setSelectedSec(sections[0])
+      return
+    }
+    const first = sectionRecords[0]
+    if (first.program_id && first.program_id !== selectedDept) setSelectedDept(first.program_id)
+    if (first.class_level && first.class_level !== selectedClassLevel) setSelectedClassLevel(first.class_level)
+    if (first.term_id && first.term_id !== selectedTerm) setSelectedTerm(first.term_id)
+    if (selectedSec !== '') setSelectedSec('')
+  }, [
+    sectionRecords, sectionsForSelection.length, sections, selectedSec,
+    selectedDept, selectedClassLevel, selectedTerm,
+  ])
+
+  useEffect(() => {
+    localStorage.setItem(TT_YEAR_KEY, selectedClassLevel)
+  }, [selectedClassLevel])
   useEffect(() => {
     localStorage.setItem(TT_SECTION_KEY, selectedSec)
   }, [selectedSec])
 
-  // Restore/validate the persisted selection once data is available
+  // Keep the active Section pill centered on narrow screens.
   useEffect(() => {
-    if (!selectedDept || years.length === 0) return
-    if (!years.includes(selectedYear)) {
-      setSelectedYear(years[0])
-      setSelectedSec('')
-      return
-    }
-    if (selectedYear && sections.length > 0 && selectedSec !== '' && !sections.includes(selectedSec)) {
-      setSelectedSec(sections[0])
-    }
-  }, [selectedDept, years, selectedYear, selectedSec, sections])
+    const container = sectionScrollRef.current
+    if (!container || container.scrollWidth <= container.clientWidth) return
+    const active = container.querySelector<HTMLElement>('[data-section-active="true"]')
+    if (!active) return
+    const containerRect = container.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
+    container.scrollTo({
+      left: container.scrollLeft + (activeRect.left - containerRect.left)
+        - (container.clientWidth - activeRect.width) / 2,
+      behavior: 'smooth',
+    })
+  }, [selectedSec])
 
   // Keep the active Section pill centered in the scrollable nav on mobile.
   // No-op on desktop where all sections already fit (no horizontal overflow).
@@ -358,92 +346,34 @@ const Timetable: React.FC = () => {
       left: Math.max(0, Math.min(target, container.scrollWidth - container.clientWidth)),
       behavior: 'smooth',
     })
-  }, [selectedSec, selectedYear])
+  }, [selectedSec, selectedClassLevel])
 
-  // Filtered classes
+  // Timetable entries belong to a real section. Never infer the class from
+  // a batch year or a section-name letter.
   const filteredClasses = React.useMemo(() => {
-    if (!selectedDept || !selectedYear || !selectedSec) return [];
-    
-    return classes.filter((c) => {
-      const matchDept = c.department === selectedDept
-      const matchYear = c.year === Number(selectedYear)
-      const matchSec = c.section === selectedSec
-      return matchDept && matchYear && matchSec
-    })
-  }, [classes, selectedDept, selectedYear, selectedSec])
+    if (!selectedSection) return []
+    return classes.filter((c) => c.section_id === selectedSection.id)
+  }, [classes, selectedSection])
 
-  // Construct table columns (from Slot Definitions blueprint, with fallback to class timings)
+  // Slots are the single source of truth for the timetable's columns. A slot
+  // defines a period's kind (class / lab / break) and its duration via its
+  // start–end window; the timetable places subjects into those components.
+  // When no slots are defined there is no grid to draw — never synthesise one
+  // from existing classes or hardcoded break times.
   const gridColumns = React.useMemo(() => {
-    if (slotDefinitions.length > 0) {
-      return slotDefinitions
-        .filter((s) => !s.slot_type?.startsWith('lab:'))
-        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-        .map((s) => ({
-          type: s.is_break ? ('break' as const) : ('slot' as const),
-          label: s.period_name,
-          timeRange: `${s.start} - ${s.end}`,
-          slotDefId: s.id,
-          startTime: s.start,
-          endTime: s.end,
-        }))
-    }
-
-    // Fallback: extract unique slots from classes
-    const uniqueSlots = new Set<string>()
-    filteredClasses.forEach((c) => {
-      if (c.startTime && c.endTime && c.slotType !== 'lab') {
-        uniqueSlots.add(`${c.startTime}-${c.endTime}`)
-      }
-    })
-
-    const sorted = Array.from(uniqueSlots).sort((a, b) => {
-      const startA = a.split('-')[0]
-      const startB = b.split('-')[0]
-      return startA.localeCompare(startB)
-    })
-
-    const cols: {
-      type: 'slot' | 'break'
-      label: string
-      timeRange: string
-      slotDefId?: string
-      startTime: string
-      endTime: string
-    }[] = []
-    sorted.forEach((slot) => {
-      const [start, end] = slot.split('-')
-
-      // Inject standard breaks if they match start times
-      if (start >= '11:20' && !cols.some((c) => c.label === 'BIO BREAK')) {
-        cols.push({
-          type: 'break',
-          label: 'BIO BREAK',
-          timeRange: '11:10 - 11:20',
-          startTime: '11:10',
-          endTime: '11:20',
-        })
-      }
-      if (start >= '12:50' && !cols.some((c) => c.label === 'LUNCH BREAK')) {
-        cols.push({
-          type: 'break',
-          label: 'LUNCH BREAK',
-          timeRange: '12:10 - 12:50',
-          startTime: '12:10',
-          endTime: '12:50',
-        })
-      }
-
-      cols.push({
-        type: 'slot',
-        label: `PERIOD ${cols.filter((c) => c.type === 'slot').length + 1}`,
-        timeRange: slot,
-        startTime: start,
-        endTime: end,
-      })
-    })
-
-    return cols
-  }, [slotDefinitions, filteredClasses])
+    return slotDefinitions
+      .filter((s) => !s.slot_type?.startsWith('lab:'))
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+      .map((s) => ({
+        type: s.is_break ? ('break' as const) : ('slot' as const),
+        label: s.period_name,
+        timeRange: `${s.start} - ${s.end}`,
+        slotDefId: s.id,
+        startTime: s.start,
+        endTime: s.end,
+        slotType: s.slot_type,
+      }))
+  }, [slotDefinitions])
 
   // Pre-compute render plan per day: identifies lab groups for colspan merge
   // Output always has exactly gridColumns.length entries (one per column)
@@ -656,7 +586,7 @@ const Timetable: React.FC = () => {
     }
   }, [
     selectedSec,
-    selectedYear,
+    selectedClassLevel,
     selectedDept,
     instructorsOpen,
     gridColumns.length,
@@ -666,28 +596,10 @@ const Timetable: React.FC = () => {
   ])
 
   // ─── PDF DOWNLOAD ───────────────────────────────────────────────────────────
-  // Academic year implied by the selected batch + study year (e.g. 2026 batch,
-  // 3rd year -> 2028-29). Semester comes from the sections feed when available.
-  const academicYearLabel = React.useMemo(() => {
-    if (!selectedYear) return ''
-    const batch = Number(selectedYear)
-    const study = batchStudyYear[selectedYear]
-    if (!Number.isFinite(batch)) return selectedYear
-    const startYear = batch + ((study && study > 0 ? study : 1) - 1)
-    return `${startYear}-${String(startYear + 1).slice(-2)}`
-  }, [selectedYear, batchStudyYear])
-
-  const sectionMeta = React.useMemo(() => {
-    if (!selectedDept || !selectedYear || !selectedSec) return undefined
-    const exact = `${selectedDept}-${selectedSec}_${selectedYear}`.toUpperCase()
-    return (
-      sectionRecords.find((s) => (s.name || '').toUpperCase() === exact) ||
-      sectionRecords.find((s) => {
-        const n = (s.name || '').toUpperCase()
-        return n.endsWith(`_${selectedYear}`) && n.includes(`-${selectedSec}_`)
-      })
-    )
-  }, [sectionRecords, selectedDept, selectedYear, selectedSec])
+  // The academic year and term come from the chosen section — never from a
+  // batch year guessed from a class label.
+  const academicYearLabel = selectedSection?.academic_year ?? ''
+  const sectionMeta = selectedSection
 
   // Faculty slots store an email; show the real name when it is known.
   const resolveFacultyName = React.useCallback(
@@ -707,7 +619,7 @@ const Timetable: React.FC = () => {
   )
 
   const handleDownloadTimetable = async () => {
-    if (!selectedDept || !selectedYear || !selectedSec || gridColumns.length === 0) {
+    if (!selectedDept || !selectedClassLevel || !selectedSec || gridColumns.length === 0) {
       setSnackbar({ message: 'Select a year and section with a timetable first', severity: 'error' })
       return
     }
@@ -746,8 +658,7 @@ const Timetable: React.FC = () => {
       await generateTimetablePdf({
         departmentLabel,
         section: selectedSec,
-        batchYear: selectedYear,
-        studyYear: batchStudyYear[selectedYear],
+        classLevel: selectedClassLevel,
         academicYear: academicYearLabel,
         semester: sectionMeta?.semester || undefined,
         columns: gridColumns.map((c) => ({
@@ -800,7 +711,7 @@ const Timetable: React.FC = () => {
 
   const handleOpenWithPreFill = (
     day: string,
-    col: { slotDefId?: string | number; startTime: string; endTime: string },
+    col: { slotDefId?: string | number; startTime: string; endTime: string; slotType?: string },
   ) => {
     setEditingSlot(null)
     setFormData({
@@ -814,6 +725,7 @@ const Timetable: React.FC = () => {
       endTime: col.endTime,
       dayOfWeek: day,
       slotDefId: col.slotDefId?.toString() || '',
+      slotType: col.slotType === 'lab' ? 'lab' : 'regular',
     })
     setOpen(true)
   }
@@ -832,11 +744,16 @@ const Timetable: React.FC = () => {
     try {
       const payload = {
         ...formData,
+        // Use the API's aliases so the slot component and real section survive
+        // the write (snake_case keys were silently ignored by the schema).
         slot_definition_id: formData.slotDefId || null,
+        slotDefinitionId: formData.slotDefId || null,
         slotDefId: formData.slotDefId || null,
+        slotType: formData.slotType || 'regular',
         faculty_emails: formData.classTeacher ? [formData.classTeacher] : [],
         classroom_id: formData.room,
-        section_id: `${formData.department}-${formData.section}`,
+        section_id: selectedSection?.id ?? `${formData.department}-${formData.section}`,
+        sectionId: selectedSection?.id ?? `${formData.department}-${formData.section}`,
       }
       if (editingSlot) {
         await AdminService.updateTimetableSlot(editingSlot.id, payload)
@@ -999,7 +916,7 @@ const Timetable: React.FC = () => {
     },
   ]
 
-  const hasSpecificFilter = selectedDept !== '' && selectedYear !== '' && selectedSec !== ''
+  const hasSpecificFilter = selectedDept !== '' && selectedClassLevel !== '' && selectedSec !== ''
 
   if (loading || slotDefsLoading) {
     return (
@@ -1023,25 +940,48 @@ const Timetable: React.FC = () => {
               <TextField
                 select
                 size="small"
-                label="Year"
-                value={selectedYear}
-                onChange={(e) => {
-                  setSelectedYear(e.target.value)
-                  setSelectedSec('')
-                }}
+                label={t.program}
+                value={selectedDept}
+                onChange={(e) => { setSelectedDept(e.target.value); setSelectedSec('') }}
                 sx={{ minWidth: { xs: 140, sm: 180 }, flexGrow: { xs: 1, sm: 0 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
               >
-                <MenuItem value="" disabled>Select Year</MenuItem>
-                {years.map((year) => (
-                  <MenuItem key={year} value={year} sx={{ fontSize: '0.85rem' }}>
-                    {yearLabel(year, batchStudyYear[year])}
+                <MenuItem value="" disabled>Select {t.program}</MenuItem>
+                {departments.map(([value, label]) => (
+                  <MenuItem key={value} value={value} sx={{ fontSize: '0.85rem' }}>{label}</MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                size="small"
+                label="Class level"
+                value={selectedClassLevel}
+                onChange={(e) => { setSelectedClassLevel(e.target.value); setSelectedSec('') }}
+                sx={{ minWidth: { xs: 130, sm: 160 }, flexGrow: { xs: 1, sm: 0 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
+              >
+                <MenuItem value="" disabled>Select class level</MenuItem>
+                {classLevels.map((level) => (
+                  <MenuItem key={level} value={level} sx={{ fontSize: '0.85rem' }}>{level}</MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                size="small"
+                label={t.term}
+                value={selectedTerm}
+                onChange={(e) => { setSelectedTerm(e.target.value); setSelectedSec('') }}
+                sx={{ minWidth: { xs: 120, sm: 150 }, flexGrow: { xs: 1, sm: 0 }, '& .MuiOutlinedInput-root': { borderRadius: 2.5, bgcolor: 'background.paper', fontSize: '0.78rem' } }}
+              >
+                <MenuItem value="">All {t.terms.toLowerCase()}</MenuItem>
+                {terms.map((tm) => (
+                  <MenuItem key={tm.id} value={tm.id} sx={{ fontSize: '0.85rem' }}>
+                    {tm.academic_year} · {tm.semester}
                   </MenuItem>
                 ))}
               </TextField>
               <Box sx={{ display: 'inline-flex', alignItems: 'center', bgcolor: 'background.paper', border: `1px solid ${theme.palette.divider}`, borderRadius: 10, p: 0.5, boxShadow: '0 2px 12px rgba(0,0,0,0.03)', flex: { xs: '1 1 100%', sm: '0 1 auto' }, minWidth: 0, maxWidth: '100%' }}>
                     <IconButton 
                       onClick={handlePrevSection} 
-                      disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) <= 0}
+                      disabled={sections.indexOf(selectedSec) <= 0}
                       size="small"
                       sx={{ flexShrink: 0, p: 0.6, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
@@ -1090,7 +1030,7 @@ const Timetable: React.FC = () => {
                     </Box>
                     <IconButton 
                       onClick={handleNextSection} 
-                      disabled={navSequence.findIndex(p => p.year === selectedYear && p.section === selectedSec) >= navSequence.length - 1}
+                      disabled={sections.indexOf(selectedSec) >= sections.length - 1}
                       size="small"
                       sx={{ flexShrink: 0, p: 0.6, bgcolor: 'transparent', '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' } }}
                     >
@@ -1171,7 +1111,7 @@ const Timetable: React.FC = () => {
             </Box>
           )}
           {hasSpecificFilter ? (
-            filteredClasses.length > 0 || gridColumns.length > 0 ? (
+            gridColumns.length > 0 ? (
               <Box>
                 <Box
                   sx={{
@@ -1193,6 +1133,73 @@ const Timetable: React.FC = () => {
                 exit={{ opacity: 0, x: slideDirection === 'left' ? -30 : 30, transition: { duration: 0.15 } }}
                 transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
               >
+                <Box sx={{ mb: 2, p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                  <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Typography variant="caption" fontWeight={700}>Timetable versions</Typography>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={!selectedSection || createVersion.isPending}
+                      onClick={() => void createVersion.mutateAsync({
+                        section_id: selectedSection!.id,
+                        term_id: selectedSection!.term_id ?? null,
+                      }).then(() => setValidation(null))}
+                    >
+                      New draft
+                    </Button>
+                    {(versions.data ?? []).map((v) => (
+                      <Chip
+                        key={v.id}
+                        size="small"
+                        variant="outlined"
+                        color={v.status === 'published' ? 'success' : v.status === 'draft' ? 'primary' : 'default'}
+                        label={`v${v.version_no} · ${v.status}`}
+                      />
+                    ))}
+                  </Stack>
+                  {(versions.data ?? []).length > 0 && (
+                    <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                      <Button
+                        size="small"
+                        disabled={validateVersion.isPending}
+                        onClick={() => void validateVersion.mutateAsync(versions.data![0].id)
+                          .then(setValidation)}
+                      >
+                        Validate latest
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={syncVersion.isPending || versions.data![0].status !== 'draft'}
+                        onClick={() => void syncVersion.mutateAsync(versions.data![0].id)}
+                      >
+                        Sync from grid
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={publishVersion.isPending || syncVersion.isPending || versions.data![0].status !== 'draft'}
+                        onClick={() => void syncVersion.mutateAsync(versions.data![0].id)
+                          .then(() => publishVersion.mutateAsync(versions.data![0].id))}
+                      >
+                        Publish latest
+                      </Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={retireVersion.isPending || versions.data![0].status !== 'published'}
+                        onClick={() => void retireVersion.mutateAsync(versions.data![0].id)}
+                      >
+                        Retire
+                      </Button>
+                    </Stack>
+                  )}
+                  {validation && (
+                    <Alert severity={validation.valid ? 'success' : 'warning'} sx={{ mt: 1, fontSize: '0.75rem' }}>
+                      {validation.valid
+                        ? 'No conflicts — this version can be published.'
+                        : `${validation.conflicts.length} conflict(s) found. Resolve them before publishing.`}
+                    </Alert>
+                  )}
+                </Box>
                 <TableContainer
                   component={Paper}
                   sx={{
@@ -1674,20 +1681,34 @@ const Timetable: React.FC = () => {
                 style={{ color: theme.palette.text.disabled, marginBottom: 16 }}
               />
               <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>
-                No slots scheduled for this section
+                {slotDefinitions.length === 0
+                  ? 'Define your time slots first'
+                  : 'No slots scheduled for this section'}
               </Typography>
               <Typography variant="body2" color="text.disabled" sx={{ mb: 3 }}>
-                There are currently no timetable entries matching {selectedDept} Section{' '}
-                {selectedSec}.
+                {slotDefinitions.length === 0
+                  ? 'Slots define the class, lab and break periods a timetable is built from. Add them once for your institution, then place subjects into them here.'
+                  : `There are currently no timetable entries for ${selectedClassLevel}, Section ${selectedSec}.`}
               </Typography>
-              <Button
-                variant="outlined"
-                startIcon={<Plus size={16} />}
-                onClick={() => handleOpen()}
-                sx={{ borderRadius: 3 }}
-              >
-                Schedule First Slot
-              </Button>
+              {slotDefinitions.length === 0 ? (
+                <Button
+                  variant="outlined"
+                  component="a"
+                  href="/dashboard/academic/slot-definitions"
+                  sx={{ borderRadius: 3 }}
+                >
+                  Configure slots
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  startIcon={<Plus size={16} />}
+                  onClick={() => handleOpen()}
+                  sx={{ borderRadius: 3 }}
+                >
+                  Schedule First Slot
+                </Button>
+              )}
             </Box>
           )
         ) : (
@@ -1704,11 +1725,11 @@ const Timetable: React.FC = () => {
           >
             <Info size={48} style={{ color: theme.palette.text.disabled, marginBottom: 16 }} />
             <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 700, mb: 1 }}>
-              Select Department, Year & Section
+              Select Program, Class level, Term & Section
             </Typography>
             <Typography variant="body2" color="text.disabled">
-              Please choose a specific Department, Year, and Section from the dropdowns above to view the
-              dynamic Weekly Matrix.
+              Choose a program, then the institution-defined class level, term and section to view the
+              weekly matrix.
             </Typography>
           </Box>
         )}
@@ -2002,6 +2023,11 @@ const Timetable: React.FC = () => {
                         slotDefId: selected.id.toString(),
                         startTime: selected.start,
                         endTime: selected.end,
+                        // The slot's kind travels with it: a lab slot keeps its
+                        // duration and renders as a multi-period lab block.
+                        slotType: selected.is_break
+                          ? 'break'
+                          : selected.slot_type === 'lab' ? 'lab' : 'regular',
                       })
                     }
                   }
@@ -2022,7 +2048,7 @@ const Timetable: React.FC = () => {
             <Autocomplete
               fullWidth
               freeSolo
-              options={subjects}
+              options={subjectsForSection}
               loading={subjectsLoading}
               getOptionLabel={(option) => {
                 if (typeof option === 'string') return option
@@ -2241,7 +2267,7 @@ const Timetable: React.FC = () => {
               <TextField
                 fullWidth
                 select
-                label="Department"
+                label={t.program}
                 value={formData.department}
                 onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}

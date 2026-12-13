@@ -16,8 +16,6 @@ import {
   CircularProgress,
   Alert,
   Snackbar,
-  Switch,
-  FormControlLabel,
   Grid,
   useTheme,
   alpha,
@@ -117,6 +115,9 @@ const SlotDefinitions: React.FC = () => {
     start: '09:00',
     end: '10:00',
     is_break: false,
+    // Slots are reusable components: class / lab / break. Duration comes from
+    // start–end, so a lab can be one hour here and three hours elsewhere.
+    slot_type: 'regular' as 'regular' | 'lab' | 'break',
   })
   const [snackbar, setSnackbar] = useState<{
     message: string
@@ -705,16 +706,24 @@ const SlotDefinitions: React.FC = () => {
   const handleSaveBlueprint = async () => {
     setSaving(true)
     try {
-      // Transform slots to match backend API format
-      const slotsPayload = slots.map((slot, index) => ({
-        period_number: slot.period_number,
-        period_name: slot.period_name,
-        start: slot.start,
-        end: slot.end,
-        is_break: slot.is_break,
-        slot_type: slot.slot_type || (slot.is_break ? 'break' : 'regular'),
-        sort_order: index + 1,
-      }))
+      // Persist reusable components only. `lab:<day>` was a day-specific UI
+      // overlay; the DB vocabulary is class / lab / break, and day placement
+      // belongs to the timetable, not the slot definition.
+      const slotsPayload = slots.map((slot, index) => {
+        const kind = String(slot.slot_type || '')
+        const slot_type = kind.startsWith('lab:') ? 'lab'
+          : kind === 'lab' || kind === 'break' ? kind
+          : slot.is_break ? 'break' : 'regular'
+        return {
+          period_number: slot.period_number,
+          period_name: slot.period_name,
+          start: slot.start,
+          end: slot.end,
+          is_break: slot_type === 'break',
+          slot_type,
+          sort_order: index + 1,
+        }
+      })
       await apiClient.put('/api/v1/admin/slot-definitions', { slots: slotsPayload })
       setHasChanges(false)
       setSnackbar({
@@ -734,7 +743,12 @@ const SlotDefinitions: React.FC = () => {
     if (editing) {
       updated = slots.map((s) =>
         s.period_number === editing.period_number
-          ? { ...s, ...form, id: s.id, slot_type: form.is_break ? 'break' : (s.slot_type === 'lab' ? 'lab' : 'regular'), sort_order: s.sort_order }
+          ? {
+              ...s, ...form, id: s.id,
+              is_break: form.slot_type === 'break',
+              slot_type: form.slot_type,
+              sort_order: s.sort_order,
+            }
           : s
       )
     } else {
@@ -744,8 +758,8 @@ const SlotDefinitions: React.FC = () => {
         period_name: form.period_name,
         start: form.start,
         end: form.end,
-        is_break: form.is_break,
-        slot_type: form.period_name.toUpperCase().includes('LAB') ? 'lab' : (form.is_break ? 'break' : 'regular'),
+        is_break: form.slot_type === 'break',
+        slot_type: form.slot_type,
         sort_order: slots.length + 1,
       }
       updated = [...slots, newSlot]
@@ -780,6 +794,9 @@ const SlotDefinitions: React.FC = () => {
       start: slot.start,
       end: slot.end,
       is_break: slot.is_break,
+      slot_type: (slot.slot_type === 'lab' || slot.slot_type === 'break'
+        ? slot.slot_type
+        : 'regular') as 'regular' | 'lab' | 'break',
     })
     setEditing(slot)
     setOpen(true)
@@ -801,6 +818,7 @@ const SlotDefinitions: React.FC = () => {
         start: '11:10',
         end: '11:20',
         is_break: true,
+        slot_type: 'break' as const,
       })
     } else {
       setForm({
@@ -809,6 +827,7 @@ const SlotDefinitions: React.FC = () => {
         start: '09:00',
         end: '10:00',
         is_break: false,
+        slot_type: 'regular' as const,
       })
     }
     setOpen(true)
@@ -827,43 +846,39 @@ const SlotDefinitions: React.FC = () => {
 
   const handleCreateLabFromSelection = () => {
     if (selectedLabCells.length < 1) return
-    
-    const newSlots = [...slots]
-    const days = Array.from(new Set(selectedLabCells.map(c => c.day)))
-    
-    for (const day of days) {
-      const dayCells = selectedLabCells.filter(c => c.day === day)
-      const selectedPeriods = Array.from(new Set(dayCells.map(c => c.period_number)))
-      const selectedSlotDefs = slots.filter(s => selectedPeriods.includes(s.period_number))
-      selectedSlotDefs.sort((a, b) => a.start.localeCompare(b.start))
-      
-      const start = selectedSlotDefs[0].start
-      const end = selectedSlotDefs[selectedSlotDefs.length - 1].end
-      const nextPeriodNumber = Math.max(...slots.map((s) => s.period_number), 0) + 1
-      
-      const newSlot: SlotDef = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        period_number: nextPeriodNumber,
-        period_name: 'LAB',
-        start: start,
-        end: end,
-        is_break: false,
-        slot_type: `lab:${day}`,
-        sort_order: 0,
-      }
-      newSlots.push(newSlot)
+
+    // The selected cells define the lab's DURATION (e.g. one hour or three).
+    // A slot is an institution-wide reusable component — it is not tied to a
+    // day. Which day a lab runs is decided on the timetable screen.
+    const selectedPeriods = Array.from(new Set(selectedLabCells.map(c => c.period_number)))
+    const selectedSlotDefs = slots
+      .filter(s => selectedPeriods.includes(s.period_number))
+      .sort((a, b) => a.start.localeCompare(b.start))
+    if (selectedSlotDefs.length === 0) return
+
+    const start = selectedSlotDefs[0].start
+    const end = selectedSlotDefs[selectedSlotDefs.length - 1].end
+    const nextPeriodNumber = Math.max(...slots.map((s) => s.period_number), 0) + 1
+    const labSlot: SlotDef = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      period_number: nextPeriodNumber,
+      period_name: `Lab (${start}–${end})`,
+      start,
+      end,
+      is_break: false,
+      slot_type: 'lab',
+      sort_order: 0,
     }
-    
-    newSlots.sort((a, b) => a.start.localeCompare(b.start))
-    const updated = newSlots.map((s, idx) => ({ ...s, sort_order: idx + 1 }))
-    
+    const updated = [...slots, labSlot]
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((s, idx) => ({ ...s, sort_order: idx + 1 }))
+
     setSlots(updated)
     setHasChanges(true)
     setSnackbar({
-      message: 'Day-specific Lab blocks added. Click "Save Blueprint" to submit changes.',
+      message: 'Lab component added with its duration. Click "Save Blueprint" to persist it, then place it on a day in the timetable.',
       severity: 'success',
     })
-    
     setIsLabSelectionMode(false)
     setSelectedLabCells([])
   }
@@ -1957,6 +1972,22 @@ const SlotDefinitions: React.FC = () => {
               placeholder="e.g. Period 1, Tea Break, LAB"
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
             />
+            <TextField
+              select
+              fullWidth
+              label="Slot type"
+              value={form.slot_type}
+              onChange={(e) => {
+                const slot_type = e.target.value as 'regular' | 'lab' | 'break'
+                setForm({ ...form, slot_type, is_break: slot_type === 'break' })
+              }}
+              helperText="Class, laboratory or break. Duration is the start–end window, so a lab can be one hour here and three hours in another institution."
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+            >
+              <MenuItem value="regular">Class period</MenuItem>
+              <MenuItem value="lab">Laboratory</MenuItem>
+              <MenuItem value="break">Break</MenuItem>
+            </TextField>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField
                 label="Start Time"
@@ -1977,24 +2008,9 @@ const SlotDefinitions: React.FC = () => {
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
               />
             </Stack>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={form.is_break}
-                  onChange={(e) => setForm({ ...form, is_break: e.target.checked })}
-                />
-              }
-              label={
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    Is Break Period
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Spans vertically across all day lanes in the weekly grid.
-                  </Typography>
-                </Box>
-              }
-            />
+            <Typography variant="caption" color="text.secondary">
+              Breaks span all day lanes in the weekly grid; labs keep their full duration.
+            </Typography>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 3 }}>
