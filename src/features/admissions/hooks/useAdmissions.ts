@@ -21,6 +21,64 @@ export type { AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
 
 const ENDPOINT = '/api/v1/admissions'
 
+export interface PublicLinkInfo {
+  application_no: string
+  student_name: string
+  institution_id: string
+  slug: string
+  academic_year: string | null
+  class_level: string | null
+  guardian_phone: string | null
+  onboarding_progress: number | null
+}
+
+export const usePublicLinkInfo = (token: string | undefined) =>
+  useQuery<PublicLinkInfo>({
+    queryKey: ['public', 'parent-link', token ?? ''],
+    enabled: Boolean(token),
+    retry: false,
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/v1/admissions/public/link/${token}`)
+      return data as PublicLinkInfo
+    },
+  })
+
+export const usePublicParentOtp = () => useMutation({
+  mutationFn: async (token: string) => {
+    const { data } = await apiClient.post(`/api/v1/admissions/public/link/${token}/otp/send`)
+    return data as { sent: boolean; masked_phone: string; dev_code?: string | null }
+  },
+})
+
+export const usePublicParentComplete = () => useMutation({
+  mutationFn: async ({ token, payload }: { token: string; payload: Record<string, unknown> }) => {
+    const { data } = await apiClient.post(`/api/v1/admissions/public/link/${token}/complete`, payload)
+    return data as { application_no: string; onboarding_progress: number | null; state: string }
+  },
+})
+
+export interface ParentLinkResult {
+  url: string
+  token: string
+  expires_at: number
+  sent_whatsapp: boolean
+  application_no: string
+}
+
+export const useParentLink = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, sendWhatsapp }: { admissionId: string; sendWhatsapp: boolean }) => {
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/parent-link`,
+        { send_whatsapp: sendWhatsapp },
+      )
+      return data as ParentLinkResult
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'admissions'] }),
+  })
+}
+
 export const useAdmissions = (params?: {
   state?: string
   campus_id?: string

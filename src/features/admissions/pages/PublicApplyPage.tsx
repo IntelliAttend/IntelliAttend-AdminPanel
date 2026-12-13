@@ -9,12 +9,100 @@ import { useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Card, Container, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
-import { useParams } from 'react-router-dom'
-import { usePublicApply, usePublicPortalInfo } from '../hooks/useAdmissions'
+import { useParams, useSearchParams } from 'react-router-dom'
+import {
+  usePublicApply, usePublicLinkInfo, usePublicParentComplete, usePublicParentOtp,
+  usePublicPortalInfo,
+} from '../hooks/useAdmissions'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
+
+/** Guardian-facing completion of an admission already created by the office. */
+function ParentCompletion({ token }: { token: string }) {
+  const link = usePublicLinkInfo(token)
+  const sendOtp = usePublicParentOtp()
+  const complete = usePublicParentComplete()
+  const [otp, setOtp] = useState('')
+  const [code, setCode] = useState<string | null>(null)
+  const [form, setForm] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const set = (k: string, v: string) => setForm((prev) => ({ ...prev, [k]: v }))
+
+  if (link.isLoading) return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading your application…</Typography></Container>
+  if (link.isError || !link.data) return (
+    <Container maxWidth="sm" sx={{ py: 8 }}>
+      <Alert severity="error">This parent link is invalid or expired. Please ask the office for a new one.</Alert>
+    </Container>
+  )
+
+  const l = link.data
+  if (done) return (
+    <Container maxWidth="sm" sx={{ py: 8 }}>
+      <Card sx={{ p: 4, textAlign: 'center' }}>
+        <Typography variant="h5" fontWeight={700} sx={{ mb: 1 }}>Details submitted</Typography>
+        <Typography color="text.secondary" sx={{ mb: 2 }}>
+          Thank you. {l.student_name}'s application {done} is now complete with your details.
+        </Typography>
+        <Typography variant="body2" color="text.secondary">Application number</Typography>
+        <Typography variant="h4" fontWeight={800} color="primary.main">{done}</Typography>
+      </Card>
+    </Container>
+  )
+
+  return (
+    <Container maxWidth="sm" sx={{ py: 6 }}>
+      <Typography variant="h4" fontWeight={800} sx={{ mb: 1 }}>Complete application</Typography>
+      <Typography color="text.secondary" sx={{ mb: 3 }}>
+        {l.student_name} · {l.application_no} — verify your phone and fill the remaining details.
+      </Typography>
+      <Card sx={{ p: 3 }}>
+        <Stack spacing={2}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <Alert severity="info">
+            A one-time code will be sent to the guardian phone on record: {l.guardian_phone ?? 'not set'}.
+          </Alert>
+          <Button
+            variant="outlined"
+            disabled={sendOtp.isPending}
+            onClick={() => void sendOtp.mutateAsync(token).then((r) => {
+              setCode(r.dev_code ?? null)
+              setError(null)
+            }).catch((e) => setError(apiErrorDetail(e, 'Could not send the code.')))}
+          >
+            {sendOtp.isPending ? 'Sending…' : 'Send WhatsApp OTP'}
+          </Button>
+          {code && <Alert severity="success">DEV code: {code}</Alert>}
+          <TextField label="OTP code" value={otp} onChange={(e) => setOtp(e.target.value)} fullWidth />
+          {[
+            ['guardian_name', 'Guardian name'], ['guardian_relation', 'Relation'],
+            ['guardian_email', 'Guardian email'], ['address', 'Address'],
+            ['city', 'City'], ['state_name', 'State'], ['pincode', 'Pincode'],
+            ['previous_school', 'Previous school'], ['previous_class', 'Previous class'],
+            ['previous_board', 'Previous board'], ['allergies', 'Allergies'],
+            ['chronic_conditions', 'Chronic conditions'], ['medication', 'Medication'],
+          ].map(([key, label]) => (
+            <TextField key={key} label={label} value={form[key] ?? ''} onChange={(e) => set(key, e.target.value)} fullWidth />
+          ))}
+          <Button
+            variant="contained"
+            size="large"
+            disabled={complete.isPending || !otp.trim()}
+            onClick={() => void complete.mutateAsync({ token, payload: { otp, ...form } })
+              .then((r) => setDone(r.application_no))
+              .catch((e) => setError(apiErrorDetail(e, 'Could not submit the details.')))}
+          >
+            {complete.isPending ? 'Submitting…' : 'Submit my details'}
+          </Button>
+        </Stack>
+      </Card>
+    </Container>
+  )
+}
 
 export default function PublicApplyPage() {
   const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get('token') || ''
   const info = usePublicPortalInfo(slug)
   const apply = usePublicApply(slug ?? '')
   const [form, setForm] = useState<Record<string, string>>({})
@@ -35,6 +123,8 @@ export default function PublicApplyPage() {
     }
     return info.data?.institution_class_levels ?? []
   }, [form.programme_id, info.data])
+
+  if (token) return <ParentCompletion token={token} />
 
   if (info.isLoading) {
     return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading…</Typography></Container>

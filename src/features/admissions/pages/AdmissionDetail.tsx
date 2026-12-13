@@ -1,13 +1,17 @@
-import { Box, Button, Card, Chip, Grid, Stack, Typography } from '@mui/material'
-import { ArrowLeft } from 'lucide-react'
+import { useState } from 'react'
+import { Alert, Box, Button, Card, Chip, Grid, Stack, TextField, Typography } from '@mui/material'
+import { ArrowLeft, Copy, Send } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useAdmission } from '../hooks/useAdmissions'
+import { useAdmission, useParentLink } from '../hooks/useAdmissions'
 import { STATE_LABELS, STATE_COLORS } from '../constants'
 
 export default function AdmissionDetail() {
   const navigate = useNavigate()
   const { admissionId } = useParams<{ admissionId: string }>()
   const { data: admission, isLoading } = useAdmission(admissionId)
+  const parentLink = useParentLink()
+  const [link, setLink] = useState<string | null>(null)
+  const [linkNotice, setLinkNotice] = useState<string | null>(null)
 
   if (isLoading) return <Box sx={{ p: 3 }}><Typography>Loading admission...</Typography></Box>
   if (!admission) return <Box sx={{ p: 3 }}><Typography>Admission not found.</Typography></Box>
@@ -24,6 +28,53 @@ export default function AdmissionDetail() {
         <Typography variant="h5" fontWeight={700}>{a.student_name}</Typography>
         <Chip label={STATE_LABELS[a.state] ?? a.state} color={STATE_COLORS[a.state] ?? 'default'} />
       </Stack>
+
+      <Card sx={{ p: 2, mb: 2 }}>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 0.5 }}>
+          Parent completion link
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          The office captured the minimum details. Send this signed link to the guardian so they can
+          verify their phone by WhatsApp OTP and complete the remaining application on the same admission.
+        </Typography>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            variant="contained"
+            disabled={parentLink.isPending || !a.guardian_phone}
+            onClick={() => void parentLink.mutateAsync({ admissionId: a.id, sendWhatsapp: false })
+              .then((r) => { setLink(r.url); setLinkNotice('Link ready — copy it or send it on WhatsApp.') })}
+          >
+            Generate link
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<Send size={15} />}
+            disabled={parentLink.isPending || !a.guardian_phone}
+            onClick={() => void parentLink.mutateAsync({ admissionId: a.id, sendWhatsapp: true })
+              .then((r) => {
+                setLink(r.url)
+                setLinkNotice(r.sent_whatsapp
+                  ? `Link sent to ${a.guardian_phone} on WhatsApp.`
+                  : 'WhatsApp is not configured here — copy and send the link manually.')
+              })}
+          >
+            Send on WhatsApp
+          </Button>
+        </Stack>
+        {link && (
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <TextField fullWidth size="small" label="Parent form link" value={link} InputProps={{ readOnly: true }} />
+            <Button
+              variant="outlined"
+              startIcon={<Copy size={15} />}
+              onClick={() => void navigator.clipboard.writeText(link)}
+            >
+              Copy
+            </Button>
+          </Stack>
+        )}
+        {linkNotice && <Alert severity="info" sx={{ mt: 1.5 }}>{linkNotice}</Alert>}
+      </Card>
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 6 }}>
