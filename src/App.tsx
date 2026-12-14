@@ -488,6 +488,8 @@ function App() {
           <AuthBootloader>
             <SessionExpiredGuard>
             <WebSocketInitializer>
+            {/* UI-033: protect login, public, 403/404 and dashboard routes too */}
+            <ErrorBoundary>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/apply/:slug" element={<PublicApplyPage />} />
@@ -711,6 +713,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
+            </ErrorBoundary>
             </WebSocketInitializer>
             </SessionExpiredGuard>
           </AuthBootloader>

@@ -121,6 +121,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem('ia_admin_role')
     localStorage.removeItem('ia_admin_avatar')
     localStorage.removeItem('ia_admin_permissions')
+    // UI-035: clear per-user scope and transient stores so the next person on
+    // a shared browser cannot inherit the previous user's org unit, messages
+    // or timetable selections. Theme preference is intentionally kept.
+    localStorage.removeItem('ia_active_org_unit')
+    localStorage.removeItem('ia_notifications_store')
+    localStorage.removeItem('ia_faculty_notifications')
+    localStorage.removeItem('ia_student_notifications')
+    localStorage.removeItem('ia_admin_timetable_section')
+    localStorage.removeItem('ia_admin_timetable_year')
+    localStorage.removeItem('admissions:wizard:draft:new')
     set({
       user: null,
       role: null,

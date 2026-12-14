@@ -450,7 +450,12 @@ export default function Fees() {
                           </TableRow>
                         </TableHead>
                         <TableBody>
-                          {ledger.receipts.map((r) => (
+                          {/* UI-042: newest first, independent of server order */}
+                          {[...ledger.receipts]
+                            .sort((a, b) =>
+                              String(b.received_at ?? '').localeCompare(String(a.received_at ?? '')),
+                            )
+                            .map((r) => (
                             <TableRow key={r.id}>
                               <TableCell>
                                 <Typography variant="body2" fontFamily="monospace">{r.number}</Typography>

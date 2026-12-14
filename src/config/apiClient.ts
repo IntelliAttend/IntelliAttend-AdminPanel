@@ -84,8 +84,10 @@ apiClient.interceptors.response.use(
         // and shows a modal asking the user to sign in again. We DO NOT call
         // window.location.href here, which would destroy React state and cause
         // the 403-loop bug.
-        store.setSessionExpired(true);
+        // UI-030: logout() resets sessionExpired to false, so the flag must
+        // be set AFTER the store reset or the expiry dialog never appears.
         store.logout();
+        useAuthStore.getState().setSessionExpired(true);
         auth.signOut().catch(() => {});
       }
     }
