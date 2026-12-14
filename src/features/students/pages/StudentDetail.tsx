@@ -16,6 +16,7 @@ import {
   useStudent, useUpdateStudent, useDeleteStudent,
   useResetStudentDevice, useToggleStudentStatus, useDepartments, useSections
 } from '../../../hooks/useApi';
+import { usePrograms } from '../../structure/api/useStructure';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
 import { useAuthStore } from '@store/authStore';
@@ -45,6 +46,7 @@ const StudentDetail: React.FC = () => {
   const { data: student, isLoading, error, refetch } = useStudent(studentId);
   const { data: departmentsList } = useDepartments();
   const { data: sectionsList } = useSections();
+  const { data: programsList } = usePrograms();
 
   const updateStudent = useUpdateStudent();
   const deleteStudent = useDeleteStudent();
@@ -101,6 +103,18 @@ const StudentDetail: React.FC = () => {
     btech_cgpa: 0.0,
     backlogs_count: 0,
   });
+
+  // UI-014: sections are filtered by the selected department (through the
+  // department's programmes) instead of offering every section in the tenant.
+  const visibleSections = useMemo(() => {
+    const all = sectionsList || [];
+    const dept = editForm.department_id;
+    if (!dept) return all;
+    const programIds = new Set(
+      (programsList || []).filter((p) => p.department_id === dept).map((p) => p.id),
+    );
+    return all.filter((s) => !s.program_id || programIds.has(s.program_id));
+  }, [sectionsList, programsList, editForm.department_id]);
 
   // Action Dialog States
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -451,7 +465,7 @@ const StudentDetail: React.FC = () => {
               <TextField label="Phone" fullWidth value={editForm.phone} onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField select label="Department" fullWidth value={editForm.department_id} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value }))}>
+              <TextField select label="Department" fullWidth value={editForm.department_id} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value, section_id: '' }))}>
                 <MenuItem value="">None</MenuItem>
                 {departmentsList?.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
               </TextField>
@@ -459,7 +473,7 @@ const StudentDetail: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Section" fullWidth value={editForm.section_id} onChange={(e) => setEditForm(f => ({ ...f, section_id: e.target.value }))}>
                 <MenuItem value="">None</MenuItem>
-                {sectionsList?.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+                {visibleSections.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
