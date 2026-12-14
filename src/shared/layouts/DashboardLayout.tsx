@@ -82,7 +82,6 @@ import {
   KeyRound,
   Bus,
   Sparkles,
-  Trash2,
   Search,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
@@ -183,7 +182,6 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'], group: 'Schedule' },
   { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'], group: 'Exams' },
   { text: 'Examination Management', icon: <FileText size={20} />, path: '/dashboard/examinations', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:template_manage', 'exam:paper_manage', 'exam:paper_assign', 'exam:paper_review', 'exam:paper_contribute'], module: 'examinations', group: 'Exams' },
-  { text: 'Deleted Papers', icon: <Trash2 size={20} />, path: '/dashboard/examinations/trash', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:paper_manage'], module: 'examinations', group: 'Exams' },
   { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'], group: 'Exams' },
   { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-series',                  allowedAxes: ['academic'], group: 'Exams' },
   { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/academic/authority-documents',          allowedAxes: ['academic'], group: 'Exams' },
@@ -509,8 +507,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     return routes
   }, [currentAxis, isPlatformOperator, myCaps, meContext, permissions])
 
-  // Longest matching sidebar route wins the highlight, so a nested entry
-  // (Deleted Papers) does not leave its parent (Examination Management) lit.
+  // Longest matching sidebar route wins the highlight, so a nested route
+  // does not leave its parent entry lit.
   const activeNavPath = (() => {
     const matches = accessibleRoutes.filter(
       (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
