@@ -9,6 +9,7 @@ import { UserPlus, Search, Users, ShieldCheck, GraduationCap, Layers } from 'luc
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi'
+import { usePrograms } from '../features/structure/api/useStructure'
 import { ResponsiveDataContainer } from '@shared/components'
 
 const formatYear = (val: string | number | undefined | null) => {
@@ -40,6 +41,7 @@ const Students: React.FC = () => {
   const { data: students, isLoading, error, refetch } = useStudents(2000)
   const { data: departmentsList } = useDepartments()
   const { data: sectionsList } = useSections()
+  const { data: programsList } = usePrograms()
   const createStudent = useCreateStudent()
 
   const navigate = useNavigate()
@@ -89,6 +91,17 @@ const Students: React.FC = () => {
     year: 1,
     enrollment_year: currentAcademicYear,
   })
+
+  // UI-014: section choices cascade from the selected department.
+  const formSections = useMemo(() => {
+    const all = sectionsList || []
+    const dept = formData.department_id
+    if (!dept) return all
+    const programIds = new Set(
+      (programsList || []).filter((p) => p.department_id === dept).map((p) => p.id),
+    )
+    return all.filter((s) => !s.program_id || programIds.has(s.program_id))
+  }, [sectionsList, programsList, formData.department_id])
 
   const departments = useMemo(() => {
     const list = departmentsList ? departmentsList.map(d => d.name) : effectiveStudents.map(s => s.department).filter(Boolean)
@@ -712,7 +725,7 @@ const Students: React.FC = () => {
                 </Typography>
                 <Select
                   fullWidth size="small" value={formData.department_id}
-                  onChange={(e) => setFormData(f => ({ ...f, department_id: e.target.value }))}
+                  onChange={(e) => setFormData(f => ({ ...f, department_id: e.target.value, section_id: '' }))}
                   displayEmpty
                   sx={{ borderRadius: 1.5, fontSize: '0.82rem' }}
                 >
@@ -733,7 +746,7 @@ const Students: React.FC = () => {
                   sx={{ borderRadius: 1.5, fontSize: '0.82rem' }}
                 >
                   <MenuItem value="" sx={{ fontSize: '0.8rem' }}>None</MenuItem>
-                  {sectionsList?.map((s) => <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.8rem' }}>{s.name} ({s.academic_year})</MenuItem>)}
+                  {formSections.map((s) => <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.8rem' }}>{s.name} ({s.academic_year})</MenuItem>)}
                 </Select>
               </Box>
             </Grid>
