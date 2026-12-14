@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { safeSheetName, usedSheetNames } from './sheetName'
 
 // ─── BRAND COLORS (Hex for ExcelJS) ───────────────────────────────────────────
 const TEAL = '0D9488'
@@ -147,7 +148,11 @@ export async function generateStyledExcel(
   }
 
   const sectionName = data.section_name || data.section_id
-  const wsName = options?.sheetName || sectionName.slice(0, 31)
+  // UI-023: sanitise illegal characters and de-duplicate against sheets
+  // already in the workbook; raw section names are not valid Excel titles.
+  const wsName = options?.sheetName
+    ? safeSheetName(options.sheetName, usedSheetNames(wb))
+    : safeSheetName(sectionName, usedSheetNames(wb))
   const ws = wb.addWorksheet(wsName, {
     pageSetup: {
       orientation: 'landscape',

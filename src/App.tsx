@@ -218,6 +218,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
     }
 
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      // UI-029: each auth event invalidates completions from older events.
+      const epoch = useAuthStore.getState().bumpAuthEpoch()
+      const live = () => useAuthStore.getState().authEpoch === epoch
       // Explicit sign-out wins over session restore: if the user just ended
       // the session, a surviving Firebase user must be signed out again
       // instead of being bounced back into the app.
@@ -234,6 +237,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       if (user) {
         try {
           const tokenResult = await getIdTokenResult(user)
+          if (!live()) return
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
@@ -256,8 +260,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: tokenResult.token }),
               })
+              if (!live()) return
               if (res.ok) {
                 const data = await res.json()
+                if (!live()) return
                 role = data.role || ''
               }
             } catch {
@@ -274,8 +280,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
               method: 'GET',
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
+            if (!live()) return
             if (permRes.ok) {
               const permData = await permRes.json()
+              if (!live()) return
               setPermissions(permData.permissions || [])
             } else if (permRes.status === 404 && (role === 'admin' || role === 'super_admin')) {
               // Server doesn't have permissions endpoint — grant all permissions to admins
@@ -316,6 +324,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             // Permissions fetch failed — keep existing permissions from localStorage
           }
 
+          if (!live()) return
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
             if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
@@ -342,8 +351,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       // the user was found or not. ProtectedRoute blocks all route evaluation
       // until authReady === true, preventing the race condition where claims are
       // still undefined but loading has already flipped to false.
-      setLoading(false)
-      setAuthReady(true)
+      if (live()) {
+        setLoading(false)
+        setAuthReady(true)
+      }
     })
     return () => unsubscribe()
   }, [navigate, logout, setClaims, setPermissions, setLoading, setAuthReady, setRole, setToken, setUser])

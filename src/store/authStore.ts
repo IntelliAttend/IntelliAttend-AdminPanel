@@ -28,6 +28,13 @@ export interface AuthState {
   avatarUrl: string | null
   /** Granular permissions from /api/v1/auth/permissions */
   permissions: string[]
+  /**
+   * UI-029: bumped on every auth event and on sign-out. Async bootstrap work
+   * captures an epoch and drops its result if the epoch changed underneath it,
+   * so a late fetch cannot resurrect a previous identity in the same tab.
+   */
+  authEpoch: number
+  bumpAuthEpoch: () => number
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
@@ -45,7 +52,7 @@ export type UserRole = AuthState['role']
 // SECURITY-005: identity, role, permissions and avatar are held in memory
 // only. Script-readable storage is an XSS token/authority theft surface; the
 // durable credential is the httpOnly session cookie, not these values.
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   role: null,
   // Tokens are memory-only: the durable credential is the httpOnly
@@ -60,6 +67,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   claims: undefined,
   avatarUrl: null,
   permissions: [],
+  authEpoch: 0,
+  bumpAuthEpoch: (): number => {
+    const next: number = get().authEpoch + 1
+    set({ authEpoch: next })
+    return next
+  },
   setUser: (user) => {
     const prevUser = useAuthStore.getState().user
     if (prevUser && user && prevUser.uid !== user.uid) {
@@ -86,6 +99,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ permissions })
   },
   logout: () => {
+    // UI-029: invalidate any in-flight bootstrap completions immediately.
+    get().bumpAuthEpoch()
     // Explicit-logout marker: the Firebase session may outlive the store
     // reset (signOut racing navigation), and AuthBootloader must not
     // silently resurrect a session the user just ended.
