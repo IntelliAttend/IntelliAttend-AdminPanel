@@ -7,6 +7,7 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Plus, Pencil, Trash2, RefreshCw, Layers, Building2 } from 'lucide-react';
 import { Reveal } from '@shared/components/Reveal';
+import { normaliseApiError } from '@shared/lib/apiError';
 import { useSearchParams } from 'react-router-dom';
 import {
   useRooms, useDeleteRoom, type RoomRecord,
@@ -43,6 +44,7 @@ const RoomManagement: React.FC = () => {
   const [editDept, setEditDept] = useState<DepartmentRecord | null>(null);
   const [confirmDeleteDept, setConfirmDeleteDept] = useState<string | null>(null);
   const [deptFormError, setDeptFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Department Forms
   const [deptForm, setDeptForm] = useState({
@@ -72,8 +74,7 @@ const RoomManagement: React.FC = () => {
       await deleteRoom.mutateAsync(roomId);
       setConfirmDeleteRoom(null);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to archive room';
-      alert(message);
+      setActionError(normaliseApiError(err, 'Failed to archive room'));
     }
   };
 
@@ -121,8 +122,7 @@ const RoomManagement: React.FC = () => {
       await deleteDept.mutateAsync(deptId);
       setConfirmDeleteDept(null);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to delete department.';
-      alert(message);
+      setActionError(normaliseApiError(err, 'Failed to delete department.'));
     }
   };
 
@@ -183,7 +183,7 @@ const RoomManagement: React.FC = () => {
       renderCell: (params) => (
         <Stack direction="row" spacing={0.5}>
           <Tooltip title="Edit">
-            <IconButton size="small" onClick={() => setEditDept(params.row as DepartmentRecord)}>
+            <IconButton size="small" onClick={() => { setDeptFormError(null); setEditDept(params.row as DepartmentRecord); }}>
               <Pencil size={14} />
             </IconButton>
           </Tooltip>
@@ -199,6 +199,12 @@ const RoomManagement: React.FC = () => {
 
   return (
     <Box>
+      {/* UI-008: consistent in-page error instead of a blocking native alert */}
+      {actionError && (
+        <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setActionError(null)}>
+          {actionError}
+        </Alert>
+      )}
       {/* Page Header */}
       <Reveal as="div" delay={0.05} y={9}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
@@ -238,7 +244,7 @@ const RoomManagement: React.FC = () => {
             <Button
               variant="contained"
               color="primary"
-              onClick={() => setAddDeptOpen(true)}
+              onClick={() => { setDeptFormError(null); setAddDeptOpen(true); }}
               startIcon={<Plus size={16} />}
               sx={{ fontWeight: 700 }}
             >

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useAdminLeaves, useReviewLeave } from '../hooks/useLeaves'
 import { Reveal } from '@shared/components/Reveal'
+import { normaliseApiError } from '@shared/lib/apiError'
 
 export interface LeaveItem {
   id: string
@@ -151,7 +152,11 @@ const LeaveApprovals: React.FC = () => {
   const handleConfirmAction = () => {
     if (!actionDialog.item) return
     reviewLeave.mutate(
-      { requestId: actionDialog.item.id, action: actionDialog.type as 'approve' | 'reject' },
+      {
+        requestId: actionDialog.item.id,
+        action: actionDialog.type as 'approve' | 'reject',
+        comment: actionDialog.remarks || undefined,
+      },
       {
         onSuccess: () => {
           setActionDialog({ open: false, item: null, type: 'approve', remarks: '' })
@@ -162,7 +167,7 @@ const LeaveApprovals: React.FC = () => {
         },
         onError: (err: any) => {
           setSnack({
-            msg: err?.response?.data?.detail || `Failed to ${actionDialog.type} leave request.`,
+            msg: normaliseApiError(err, `Failed to ${actionDialog.type} leave request.`),
             severity: 'error'
           })
         }
