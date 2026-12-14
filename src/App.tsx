@@ -168,8 +168,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     setLoading(true)
 
-    // DEV BYPASS
-    if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+    // SECURITY-011: dev-only bypass. The DEV flag is replaced at build time,
+    // so this whole branch is tree-shaken out of production bundles.
+    if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
       setTimeout(() => {
         setLoading(false)
         setAuthReady(true)
