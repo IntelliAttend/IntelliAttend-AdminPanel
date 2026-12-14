@@ -472,7 +472,14 @@ const StudentDetail: React.FC = () => {
 
             {/* Extended Profile Fields */}
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Date of Birth (YYYY-MM-DD)" fullWidth value={editForm.dob} onChange={(e) => setEditForm(f => ({ ...f, dob: e.target.value }))} placeholder="e.g. 2005-12-31" />
+              <TextField
+                label="Date of Birth"
+                type="date"
+                fullWidth
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: new Date().toISOString().slice(0, 10) } }}
+                value={editForm.dob}
+                onChange={(e) => setEditForm(f => ({ ...f, dob: e.target.value }))}
+              />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Gender" fullWidth value={editForm.gender} onChange={(e) => setEditForm(f => ({ ...f, gender: e.target.value }))}>
@@ -483,7 +490,7 @@ const StudentDetail: React.FC = () => {
               </TextField>
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <TextField label="Personal Email" fullWidth value={editForm.personal_email} onChange={(e) => setEditForm(f => ({ ...f, personal_email: e.target.value }))} />
+              <TextField label="Personal Email" type="email" fullWidth value={editForm.personal_email} onChange={(e) => setEditForm(f => ({ ...f, personal_email: e.target.value }))} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField label="Father's Name" fullWidth value={editForm.father_name} onChange={(e) => setEditForm(f => ({ ...f, father_name: e.target.value }))} />
