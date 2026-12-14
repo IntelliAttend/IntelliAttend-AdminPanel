@@ -12,6 +12,7 @@ import {
   Stack, Switch, TextField, Typography,
 } from '@mui/material'
 import { Panel, SectionLabel, StatusChip } from '../ui'
+import { ConfirmDestructiveDialog } from '@shared/components/ConfirmDestructiveDialog'
 import {
   useAssignRole, useDeleteRole, useEffectiveAccess, usePlatformCapabilities,
   usePlatformPermissions, usePlatformRoles, usePlatformUsers, useSaveRole,
@@ -53,6 +54,7 @@ export default function RolesScreen({
   const [scopeType, setScopeType] = useState('department')
   const [scopeId, setScopeId] = useState('')
   const [viewUserId, setViewUserId] = useState('')
+  const [pendingDeleteRole, setPendingDeleteRole] = useState<string | null>(null)
 
   const roleRows: any[] = roles.data?.items ?? []
   const userRows: any[] = users.data?.users ?? users.data?.items ?? users.data ?? []
@@ -192,10 +194,7 @@ export default function RolesScreen({
                   onClick={saveRole}>Save role</Button>
                 {selected && !roleRows.find((r) => r.role_key === selected)?.is_system && (
                   <Button color="error" size="small" disabled={remove.isPending}
-                    onClick={() => remove.mutate(selected!, {
-                      onSuccess: () => { setSelected(null); notify('Role deleted.') },
-                      onError: (e: any) => fail(e?.response?.data?.detail ?? e),
-                    })}>Delete</Button>
+                    onClick={() => setPendingDeleteRole(selected!)}>Delete</Button>
                 )}
               </Stack>
             </Stack>
@@ -278,6 +277,27 @@ export default function RolesScreen({
           </Stack>
         )}
       </Panel>
+
+      {/* UI-007: confirm destructive role deletion */}
+      <ConfirmDestructiveDialog
+        open={pendingDeleteRole !== null}
+        title="Delete role"
+        targetName={pendingDeleteRole || ''}
+        consequence="All assignments of this role will be removed and its tokens invalidated."
+        confirmLabel="Delete role"
+        requireTypedName
+        loading={remove.isPending}
+        onCancel={() => setPendingDeleteRole(null)}
+        onConfirm={async () => {
+          const key = pendingDeleteRole
+          if (!key) return
+          setPendingDeleteRole(null)
+          await remove.mutateAsync(key, {
+            onSuccess: () => { setSelected(null); notify('Role deleted.') },
+            onError: (e: any) => fail(e?.response?.data?.detail ?? e),
+          })
+        }}
+      />
     </Stack>
   )
 }
