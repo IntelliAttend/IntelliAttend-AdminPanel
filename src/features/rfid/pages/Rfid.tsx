@@ -128,11 +128,10 @@ export default function Rfid() {
   const lastSeenScanRef = useRef('')
   const latestScan = useLatestReaderScan(assignReaderId, readerScanActive)
 
-  // Zones arrive asynchronously; seed the default once they are loaded so the
-  // Simulate scan button is not stuck disabled on first render.
-  useEffect(() => {
-    if (!zoneId && store.zones.length > 0) setZoneId(store.zones[0].id)
-  }, [store.zones, zoneId])
+  // Zones arrive asynchronously; derive the default during render (the
+  // operator's explicit pick always wins) instead of seeding state from an
+  // effect, which cascades renders.
+  const selectedZoneId = zoneId || store.zones[0]?.id || ''
 
   // A physical reader scan fills the UID field once, then polling stops.
   useEffect(() => {
@@ -141,15 +140,20 @@ export default function Rfid() {
     const key = `${scan.device_uid}:${scan.scanned_at}`
     if (key === lastSeenScanRef.current) return
     lastSeenScanRef.current = key
-    setUidInput(scan.uid)
-    setReaderScanActive(false)
-    show(`UID ${scan.uid} received from reader.`)
+    // The scan arrived from the polling subscription (an external system);
+    // apply its state updates from the subscription callback rather than
+    // synchronously inside the effect body to avoid cascading renders.
+    queueMicrotask(() => {
+      setUidInput(scan.uid)
+      setReaderScanActive(false)
+      show(`UID ${scan.uid} received from reader.`)
+    })
   }, [latestScan.data, readerScanActive])
 
   const eligibleCards = eligibleCardsForPerson(store.cards, personId)
   const selectedCredential = store.inventory.find((item) => item.uid === detailUid)
-  const selectedZone = store.zones.find((zone) => zone.id === zoneId)
-  const zoneReaders = store.readers.filter((reader) => reader.zoneId === zoneId)
+  const selectedZone = store.zones.find((zone) => zone.id === selectedZoneId)
+  const zoneReaders = store.readers.filter((reader) => reader.zoneId === selectedZoneId)
 
   const metrics = useMemo(() => ({
     total: store.inventory.length,
@@ -253,7 +257,7 @@ export default function Rfid() {
   }
 
   const onSimulateReader = async () => {
-    const payload = buildAssignScanRequest(zoneId, readerId, uidInput)
+    const payload = buildAssignScanRequest(selectedZoneId, readerId, uidInput)
     if (!payload) {
       show('Choose a zone and enter a UID before scanning.', true)
       return
@@ -376,14 +380,14 @@ export default function Rfid() {
   }
 
   const onScan = async () => {
-    if (!zoneId || !scanUid) {
+    if (!selectedZoneId || !scanUid) {
       show('Choose a zone and enter or scan a UID.', true)
       return
     }
     setDecision(null)
     try {
       const result = await scanMutation.mutateAsync({
-        zone_id: Number(zoneId),
+        zone_id: Number(selectedZoneId),
         reader_id: readerId ? Number(readerId) : null,
         uid: scanUid,
       })
@@ -685,7 +689,7 @@ export default function Rfid() {
                       <Button
                         size="small"
                         onClick={onSimulateReader}
-                        disabled={scanMutation.isPending || !zoneId || !uidInput.trim()}
+                        disabled={scanMutation.isPending || !selectedZoneId || !uidInput.trim()}
                         startIcon={scanMutation.isPending
                           ? <CircularProgress size={13} color="inherit" />
                           : <ScanLine size={13} />}
@@ -925,7 +929,7 @@ export default function Rfid() {
               <Divider sx={{ mb: 2.5 }} />
               <Stack spacing={2}>
                 <TextField
-                  select label="Zone" value={zoneId}
+                  select label="Zone" value={selectedZoneId}
                   onChange={(event) => {
                     setZoneId(event.target.value)
                     setReaderId('')

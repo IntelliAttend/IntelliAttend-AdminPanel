@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -87,18 +87,22 @@ export default function InstitutionSettings() {
     onError: (err) => show(errorMessage(err), true),
   })
 
-  useEffect(() => {
-    if (!settings.data) return
+  // Load server settings into the editable form during render (the
+  // adjust-state pattern) instead of a setState-in-effect, which cascades
+  // renders on every fetch identity change.
+  const [loadedSettings, setLoadedSettings] = useState<typeof settings.data>(undefined)
+  if (settings.data && loadedSettings !== settings.data) {
+    setLoadedSettings(settings.data)
     setPrefix(settings.data.id_code_prefix)
     setAudiences(settings.data.enabled_audiences)
     const qr = settings.data.qr_settings || {}
     setExpiry(Number(qr.expiry_seconds ?? 300))
     setQrEnabled(Boolean(qr.enabled ?? true))
-  }, [settings.data])
+  }
 
-  useEffect(() => {
-    if (!persona && accessMatrix.data?.personas.length) setPersona(accessMatrix.data.personas[0])
-  }, [accessMatrix.data, persona])
+  // Auto-select the first persona until the operator picks one; deriving
+  // this during render avoids a setState-in-effect seed.
+  const selectedPersona = persona || accessMatrix.data?.personas[0] || ''
 
   if (settings.isLoading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={24} /></Box>
   if (settings.error) return <Alert severity="error">{errorMessage(settings.error)}</Alert>
@@ -129,7 +133,7 @@ export default function InstitutionSettings() {
 
   const qrFeature = features.data?.find((item) => item.code === 'qr')
   const maxExpiry = Number((settings.data?.qr_settings || {}).expiry_seconds ?? 300)
-  const personaCapabilities = persona ? accessMatrix.data?.matrix[persona] ?? {} : {}
+  const personaCapabilities = selectedPersona ? accessMatrix.data?.matrix[selectedPersona] ?? {} : {}
   const capabilityGroups = ['all', ...new Set(Object.keys(personaCapabilities).map((cap) => cap.split('.')[0]))]
   const visibleCapabilities = Object.keys(personaCapabilities)
     .filter((cap) => group === 'all' || cap.split('.')[0] === group)
@@ -137,11 +141,11 @@ export default function InstitutionSettings() {
   const toggleCapability = async (capability: string, allowed: boolean) => {
     try {
       await setCapability.mutateAsync({
-        persona, capability, allowed,
-        reason: delegationReason.trim() || `${persona}: ${capability} = ${allowed}`,
+        persona: selectedPersona, capability, allowed,
+        reason: delegationReason.trim() || `${selectedPersona}: ${capability} = ${allowed}`,
       })
       setDelegationReason('')
-      show(`${capability} ${allowed ? 'granted to' : 'revoked from'} ${persona}.`)
+      show(`${capability} ${allowed ? 'granted to' : 'revoked from'} ${selectedPersona}.`)
     } catch (err) {
       show(errorMessage(err), true)
     }
@@ -256,7 +260,7 @@ export default function InstitutionSettings() {
           </Typography>
           {accessMatrix.error && <Alert severity="error">{errorMessage(accessMatrix.error)}</Alert>}
           <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} alignItems={{ lg: 'flex-start' }}>
-            <TextField select label="Role / persona" value={persona} onChange={(event) => setPersona(event.target.value)}
+            <TextField select label="Role / persona" value={selectedPersona} onChange={(event) => setPersona(event.target.value)}
               InputLabelProps={{ shrink: true }} sx={{ ...fieldSx, ...compactSelectSx }}>
               {(accessMatrix.data?.personas ?? []).map((item) => (
                 <MenuItem key={item} value={item} sx={compactMenuItemSx}>{item}</MenuItem>

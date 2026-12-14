@@ -11,10 +11,19 @@ interface Props {
 export default function QrCode({ value, size = '18cqw' }: Props) {
   const [src, setSrc] = useState('')
   const [failed, setFailed] = useState(false)
+  const [generatedFor, setGeneratedFor] = useState('')
+
+  // Clear the previous render's result while rendering a new value (the
+  // adjust-state-during-render pattern) instead of calling setState at the
+  // top of the effect, which cascades renders.
+  if (generatedFor !== value) {
+    setGeneratedFor(value)
+    setSrc('')
+    setFailed(false)
+  }
 
   useEffect(() => {
     let alive = true
-    setFailed(false)
     QRCode.toDataURL(value, {
       margin: 1,
       width: 220,
