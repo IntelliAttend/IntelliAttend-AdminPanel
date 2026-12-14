@@ -124,7 +124,7 @@ export default function ExitRequests() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={80}>
+      <Reveal delay={0.08}>
         <Card sx={{ mb: 3 }}>
           <TableContainer>
             <Table size="small">
@@ -182,7 +182,7 @@ export default function ExitRequests() {
       </Reveal>
 
       {selected && (
-        <Reveal delay={120}>
+        <Reveal delay={0.12}>
           <Card sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
               Gates · {selected}

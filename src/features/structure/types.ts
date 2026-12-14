@@ -19,6 +19,7 @@ export interface TermItem {
   starts_on: string | null
   ends_on: string | null
   source: 'confirmed' | 'observed' | 'convention' | string
+  status?: 'draft' | 'active' | 'closing' | 'archived' | string
 }
 
 export interface BatchItem {

@@ -1,3 +1,5 @@
+import { useAuthStore } from '../../store/authStore'
+
 export type SessionWsEvent =
   | { type: 'otp_verified'; session_id: string }
   | { type: 'otp_failed'; session_id: string; attempt_count: number }
@@ -110,7 +112,7 @@ class WebSocketService {
   // ── Connection management ────────────────────────────────────────
 
   connect(tokenOverride?: string) {
-    this.token = tokenOverride ?? localStorage.getItem('ia_admin_token')
+    this.token = tokenOverride ?? useAuthStore.getState().token
     this.sessionId = null
     this.shouldReconnect = true
     this.disposed = false
@@ -121,7 +123,7 @@ class WebSocketService {
   connectForSession(sessionId: string, token?: string) {
     this.disconnect()
     this.sessionId = sessionId
-    this.token = token ?? localStorage.getItem('ia_admin_token')
+    this.token = token ?? useAuthStore.getState().token
     this.shouldReconnect = true
     this.disposed = false
     this.reconnectDelay = 1000
@@ -137,9 +139,10 @@ class WebSocketService {
     if (this.disposed) return
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return
 
-    // Always read the freshest token from localStorage — Firebase auto-refreshes
-    // it via onIdTokenChanged, so localStorage is always up-to-date.
-    const freshToken = localStorage.getItem('ia_admin_token')
+    // Always read the freshest token from the auth store — Firebase
+    // auto-refreshes it via onIdTokenChanged (tokens are memory-only now;
+    // the durable credential is the httpOnly session cookie).
+    const freshToken = useAuthStore.getState().token
     if (freshToken) this.token = freshToken
 
     // If token looks expired, force a Firebase refresh before connecting.
@@ -228,7 +231,7 @@ class WebSocketService {
         const { getIdToken } = await import('@firebase/auth')
         const refreshed = await getIdToken(auth.currentUser, true)
         this.token = refreshed
-        localStorage.setItem('ia_admin_token', refreshed)
+        useAuthStore.getState().setToken(refreshed)
         console.log('[WS] Refreshed expired Firebase token before connect')
         return refreshed
       }

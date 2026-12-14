@@ -38,6 +38,7 @@ import {
 } from '@mui/material'
 import { Download, FileSpreadsheet, Play, Table2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import { useAuthStore } from '@store/authStore'
 import {
   useReportColumns,
   useReportDefinitions,
@@ -70,7 +71,13 @@ export default function ReportCatalog() {
     try {
       const response = await fetch(
         `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1/reporting/${selected}/export?fmt=${fmt}`,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('ia_admin_token') ?? ''}` } },
+        {
+          credentials: 'include',
+          headers: {
+            'X-IA-Session': '1',
+            Authorization: `Bearer ${useAuthStore.getState().token ?? ''}`,
+          },
+        },
       )
       if (!response.ok) throw new Error('export failed')
       const blob = await response.blob()
@@ -116,7 +123,7 @@ export default function ReportCatalog() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Card>
           <TableContainer>
             <Table size="small">
@@ -190,7 +197,7 @@ export default function ReportCatalog() {
       </Reveal>
 
       {selected && (
-        <Reveal delay={140}>
+        <Reveal delay={0.14}>
           <Card sx={{ p: 2, mt: 3 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography variant="subtitle1" fontWeight={700}>

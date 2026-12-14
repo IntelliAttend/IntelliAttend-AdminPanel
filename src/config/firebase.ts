@@ -20,5 +20,8 @@ export const auth = getAuth(app);
 // Firebase project. Set VITE_FIREBASE_AUTH_EMULATOR_HOST to enable it.
 const emulatorHost = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST;
 if (emulatorHost) {
-  connectAuthEmulator(auth, `http://${emulatorHost}`, { disableWarnings: true });
+  const emulatorUrl = /^https?:\/\//.test(emulatorHost)
+    ? emulatorHost
+    : `http://${emulatorHost}`
+  connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
 }

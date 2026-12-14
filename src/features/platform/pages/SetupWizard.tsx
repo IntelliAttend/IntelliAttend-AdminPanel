@@ -20,21 +20,54 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
+  useTenantLifecycle, useTransition, useSeedStarterKit,
 } from '../api/usePlatform'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
+import GateSteps from '../components/GateSteps'
+import ReadinessPanel from '../components/ReadinessPanel'
+import { DEFAULT_GATES } from '../components/gateDefaults'
 import {
-  useDraft, useDrafts, usePreviewSetup, useProvisionOperator, usePublishSetup,
+  useDraft, useDrafts, useHandover, useHandoverState, usePreviewSetup, useProvisionOperator,
+  usePublishOnboarding, usePublishSetup, useValidateGates,
   useResetOperator, useRevokeOperator, useSaveDraft,
   type PersonaPreview,
 } from '../api/useSetup'
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/
+const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+
+/** Step-1 institution type drives the gate archetype from the first step, so
+ * statutory code fields (Legal step) render for the right institution kind
+ * instead of appearing a step before the archetype is chosen. */
+const TYPE_TO_ARCHETYPE: Record<string, string> = {
+  k12: 'k12_school', college: 'engineering_college',
+  university: 'university', coaching: 'coaching_center',
+}
+
+const ARCHETYPE_LABELS: Record<string, string> = {
+  k12_school: 'K-12 School', engineering_college: 'Engineering College',
+  university: 'University', coaching_center: 'Coaching Centre',
+}
+
+const MODE_DESCRIPTIONS: Record<Mode, string> = {
+  new: 'Create a brand-new tenant from scratch. Everything below is filled in by you.',
+  update: 'Change an existing tenant. Pick the tenant below — its current subscription is pre-filled.',
+  subscription: 'Change only the plan and modules of an existing tenant.',
+}
+
 type Mode = 'new' | 'update' | 'subscription'
 
 const STEPS = [
-  'Mode', 'Identity', 'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
+  'Mode', 'Identity', 'Legal', 'Branding', 'DPDP', 'Financial', 'Comms', 'Governance',
+  'Subscription', 'Structure', 'Operators', 'Preview', 'Publish',
 ]
 
 const EMPTY_CONFIG = {
-  identity: {} as Record<string, unknown>,
+  // Defaults shown in the Mode step are display-only unless they are stored
+  // in the draft config. seed the ones the publish validator checks so a
+  // fresh wizard can actually be published without retyping them.
+  identity: { timezone: 'Asia/Kolkata', plan: 'campus_core', institution_type: 'k12' } as Record<string, unknown>,
   modules: [] as string[],
   clients: {} as Record<string, boolean>,
   functions: {} as Record<string, boolean>,
@@ -43,7 +76,10 @@ const EMPTY_CONFIG = {
   template: 'departmental',
   org_preset: '',
   root_admin_user_id: '',
-  archetype: '',
+  // Matches the default institution_type (k12) so the archetype is never
+  // empty just because the operator left the default type untouched.
+  archetype: 'k12_school',
+  gates: DEFAULT_GATES,
 }
 
 function SectionTitle({ children, note }: { children: React.ReactNode; note?: string }) {
@@ -70,7 +106,14 @@ export default function SetupWizard() {
   const [operatorScope, setOperatorScope] = useState('institution')
   const [previewPersona, setPreviewPersona] = useState('student')
   const [preview, setPreview] = useState<PersonaPreview | null>(null)
-  const [prefilledFor, setPrefilledFor] = useState('')
+
+  const [activation, setActivation] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null)
+  const [slugTouched, setSlugTouched] = useState(false)
+  const [stepErrors, setStepErrors] = useState<{ step: number; errs: string[] }>({ step: -1, errs: [] })
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
+  const [stagedOperators, setStagedOperators] = useState<Array<{ name: string; email: string; role: string }>>([])
+  const [publishedConfig, setPublishedConfig] = useState(false)
+  const [lockedSnapshot, setLockedSnapshot] = useState<number | null>(null)
 
   const institutions = usePlatformInstitutions()
   const catalog = usePlatformCatalog()
@@ -83,9 +126,18 @@ export default function SetupWizard() {
   const subscription = usePlatformSubscription(institutionId || null)
   const draft = useDraft(draftId || null)
   const drafts = useDrafts(institutionId || undefined)
+  const lifecycle = useTenantLifecycle(institutionId || null)
+  const transition = useTransition(institutionId || 'pending')
+  const seedStarterKit = useSeedStarterKit()
+  const handoverState = useHandoverState(institutionId || null)
+  const [handoverDone, setHandoverDone] = useState(false)
+  const handedOver = Boolean(handoverState.data?.handed_over) || handoverDone
 
   const saveDraft = useSaveDraft()
   const publish = usePublishSetup()
+  const validateGatesCall = useValidateGates()
+  const publishOnboardingCall = usePublishOnboarding()
+  const handoverCall = useHandover()
   const previewCall = usePreviewSetup()
   const provision = useProvisionOperator()
   const reset = useResetOperator()
@@ -104,20 +156,35 @@ export default function SetupWizard() {
     'principal', 'admin', 'hod', 'faculty', 'student', 'watchman',
   ]
 
-  // Load an existing draft when one is selected.
+  // Load an existing draft when one is selected. Sections the draft left
+  // empty keep whatever the live-tenant prefill already chose (modules,
+  // clients, functions) — replacing wholesale used to wipe the prefill
+  // whenever the draft fetch landed after the subscription fetch.
   useEffect(() => {
     if (draft.data) {
-      // Loading a resumed draft necessarily updates the wizard state.
+      const resumed = draft.data.config as Record<string, any>
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setConfig(draft.data.config)
+      setConfig((prev) => ({
+        ...prev,
+        ...resumed,
+        modules: resumed.modules?.length ? resumed.modules : prev.modules,
+        clients: Object.keys(resumed.clients ?? {}).length ? resumed.clients : prev.clients,
+        functions: Object.keys(resumed.functions ?? {}).length ? resumed.functions : prev.functions,
+        capabilities: Object.keys(resumed.capabilities ?? {}).length ? resumed.capabilities : prev.capabilities,
+      }))
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMode(draft.data.mode)
     }
   }, [draft.data])
 
-  // Prefill from the live tenant so an update starts from what it actually has.
+  // Prefill from the live tenant so an update starts from what it actually
+  // has. This also covers the new-tenant flow: Save draft creates the
+  // institution (with its plan modules seeded), and the subscription that
+  // then loads seeds the wizard's module selection — without this the
+  // Subscription step shows 0 modules and publishing would disable the
+  // tenant's plan modules. A resumed draft's own choices always win.
   useEffect(() => {
-    if (!institutionId || draftId || prefilledFor === institutionId) return
+    if (!institutionId) return
     if (!subscription.data || !clients.data) return
     const enabledModules: string[] = (rows(subscription.data.modules) as any[])
       .filter((m) => m.enabled).map((m) => m.code)
@@ -127,16 +194,18 @@ export default function SetupWizard() {
     rows(clientFunctions.data).forEach((f: any) => {
       fnOverrides[`student_mobile/${f.code}`] = !!f.enabled
     })
+    const draftConfig = (draft.data?.config ?? {}) as Record<string, any>
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setConfig((prev) => ({
       ...prev,
-      modules: enabledModules.length ? enabledModules : prev.modules,
-      clients: Object.keys(enabledClients).length ? enabledClients : prev.clients,
-      functions: Object.keys(fnOverrides).length ? { ...prev.functions, ...fnOverrides } : prev.functions,
+      modules: !prev.modules?.length && !draftConfig.modules?.length && enabledModules.length
+        ? enabledModules : prev.modules,
+      clients: !Object.keys(prev.clients ?? {}).length && !Object.keys(draftConfig.clients ?? {}).length && Object.keys(enabledClients).length
+        ? enabledClients : prev.clients,
+      functions: !Object.keys(prev.functions ?? {}).length && !Object.keys(draftConfig.functions ?? {}).length && Object.keys(fnOverrides).length
+        ? { ...prev.functions, ...fnOverrides } : prev.functions,
     }))
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPrefilledFor(institutionId)
-  }, [institutionId, draftId, prefilledFor, subscription.data, clients.data, clientFunctions.data])
+  }, [institutionId, subscription.data, clients.data, clientFunctions.data, draft.data])
 
   const setConfigValue = (key: string, value: unknown) =>
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -174,23 +243,147 @@ export default function SetupWizard() {
       })
       setPreview(result)
       setNotice(null)
-    } catch (e: any) {
-      setNotice({ text: e?.response?.data?.detail?.message ?? 'Preview failed', tone: 'error' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Preview failed.'), tone: 'error' })
     }
   }
 
   const validateIdentity = (): string | null => {
     const id = config.identity || {}
     if (!String(id.name || '').trim()) return 'Institution name is required.'
-    if (!String(id.slug || '').trim()) return 'Slug is required.'
+    if (!/^[a-z][a-z0-9-]{2,31}$/.test(String(id.slug || '').trim())) {
+      return 'Slug must be 3–32 lowercase letters, digits or hyphens, starting with a letter.'
+    }
     if (!String(id.timezone || '').trim()) return 'Timezone is required.'
     if (!String(id.contact_email || '').trim()) return 'Contact email is required.'
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(id.contact_email || ''))) return 'Contact email is invalid.'
     if (!String(id.address_line1 || '').trim()) return 'Address line 1 is required.'
     if (!String(id.city || '').trim()) return 'City is required.'
     if (!String(id.state || '').trim()) return 'State is required.'
     if (!String(id.postal_code || '').trim()) return 'Postal code is required.'
     return null
+  }
+
+  const missingUploads = (): string[] => {
+    const g = config.gates ?? DEFAULT_GATES
+    const missing: string[] = []
+    if (!g.legal?.signatory?.signature_asset?.sha256) missing.push('signatory signature (Legal step)')
+    if (!g.legal?.assets?.logo?.sha256) missing.push('logo (Branding step)')
+    if (!g.legal?.assets?.letterhead?.sha256) missing.push('letterhead (Branding step)')
+    if (!g.legal?.assets?.seal?.sha256) missing.push('seal (Branding step)')
+    if (!g.compliance?.msa_ref?.sha256) missing.push('MSA (DPDP step)')
+    if (!g.compliance?.order_form_ref?.sha256) missing.push('order form (DPDP step)')
+    if (!g.compliance?.dpa_ref?.sha256) missing.push('DPA (DPDP step)')
+    return missing
+  }
+
+  const validateCurrentStep = (): string[] => {
+    const errs: string[] = []
+    const id = config.identity || {}
+    const g = config.gates ?? DEFAULT_GATES
+    const archetype = String(config.archetype || TYPE_TO_ARCHETYPE[String(id.institution_type || '')] || '')
+    switch (step) {
+      case 0: {
+        if (mode === 'new') { const e = validateIdentity(); if (e) errs.push(e) }
+        else if (!institutionId) errs.push('Choose an institution to continue.')
+        break
+      }
+      case 1:
+        if (!String(id.legal_name || '').trim()) errs.push('Legal name is required — it appears on every printed document.')
+        break
+      case 2: {
+        const legal = g.legal || {}
+        if (!String(legal.legal_name || '').trim()) errs.push('Legal entity name is required.')
+        if (!String(legal.registration_no || '').trim()) errs.push('Registration number is required.')
+        if (!PAN_RE.test(String(legal.pan || '').toUpperCase())) errs.push('PAN must be 10 characters like AAAPL1234C.')
+        if (legal.gstin && !GSTIN_RE.test(String(legal.gstin).toUpperCase())) errs.push('GSTIN must be 15 characters like 36AAAPL1234C1Z5.')
+        if (!String(legal.signatory?.name || '').trim()) errs.push('Signatory name is required.')
+        if (!legal.signatory?.signature_asset?.sha256) errs.push('Upload the signatory signature image (save the draft first if uploads are disabled).')
+        if (archetype === 'k12_school' || !archetype) {
+          const codeLabels: Array<[string, string]> = [
+            ['udise_plus', 'UDISE+ code'], ['board_name', 'Affiliation board'],
+            ['board_affiliation_no', 'Board affiliation number'], ['school_code', 'School code'],
+            ['state_recognition_no', 'State recognition number'],
+          ]
+          for (const [key, label] of codeLabels) {
+            if (!String(legal.govt_codes?.[key] || '').trim()) errs.push(`${label} is required (Government codes).`)
+          }
+        }
+        break
+      }
+      case 4: {
+        const c = g.compliance || {}
+        if (c.dpa_accepted) {
+          if (!String(c.dpa_signatory || '').trim()) errs.push('DPA signatory is required when DPA is accepted.')
+          if (!c.dpa_accepted_at) errs.push('Pick the DPA acceptance date.')
+        }
+        const officer = c.grievance_officer || {}
+        if (officer.email && !EMAIL_RE.test(officer.email)) errs.push('Grievance officer email is invalid.')
+        const sla = Number(officer.sla_days)
+        if (!(sla >= 1 && sla <= 90)) errs.push('Grievance SLA must be between 1 and 90 days.')
+        break
+      }
+      case 5: {
+        for (const [i, firm] of (g.financial?.firms ?? []).entries()) {
+          if (!String(firm?.code || '').trim()) errs.push(`Firm ${i + 1} code is required.`)
+          if (!String(firm?.name || '').trim()) errs.push(`Firm ${i + 1} name is required.`)
+          if (firm?.gstin && !GSTIN_RE.test(String(firm.gstin).toUpperCase())) errs.push(`Firm ${i + 1} GSTIN format is invalid.`)
+        }
+        break
+      }
+      case 6: {
+        const comms = g.comms || {}
+        if (comms.domain?.mode === 'custom_domain') {
+          if (!String(comms.domain?.host || '').trim()) errs.push('Custom domain host (bare domain) is required.')
+          if (!comms.domain?.dns_attested || !comms.domain?.tls_attested) errs.push('Attest DNS and TLS for the custom domain.')
+        }
+        if (comms.sms?.enabled) {
+          if (!String(comms.sms?.dlt_entity_id || '').trim() || !String(comms.sms?.dlt_sender_header || '').trim()) {
+            errs.push('DLT entity ID and sender header are required when SMS is enabled.')
+          }
+        } else if (!comms.sms?.sms_disabled_attested) {
+          errs.push('Confirm SMS is explicitly disabled, or enable SMS with its DLT details.')
+        }
+        break
+      }
+      case 7: {
+        const gov = g.governance || {}
+        if (!String(gov.academic_owner?.name || '').trim()) errs.push('Academic owner name is required.')
+        if (!EMAIL_RE.test(String(gov.academic_owner?.email || ''))) errs.push('Academic owner email is invalid.')
+        if (!gov.single_owner_attested) {
+          if (!String(gov.accounts_owner?.name || '').trim()) errs.push('Accounts owner name is required (or attest a single owner).')
+          if (!EMAIL_RE.test(String(gov.accounts_owner?.email || ''))) errs.push('Accounts owner email is invalid.')
+        }
+        if (!String(gov.attested_by || '').trim()) errs.push('Attested by is required.')
+        if (!gov.attested_at) errs.push('Pick the attestation date.')
+        break
+      }
+      case 9: {
+        if (!archetype) errs.push('Choose the onboarding archetype.')
+        const expected = TYPE_TO_ARCHETYPE[String(id.institution_type || '')]
+        if (archetype && expected && archetype !== expected) {
+          errs.push(`Archetype ${ARCHETYPE_LABELS[archetype] || archetype} does not match the institution type chosen in Step 1. Change the type there, or pick a matching archetype.`)
+        }
+        break
+      }
+      default:
+        break
+    }
+    return errs
+  }
+
+  const goNext = () => {
+    const errs = validateCurrentStep()
+    // Errors are stamped with their step: they render only while the
+    // operator is still on that step, never carried across steps.
+    setStepErrors({ step, errs })
+    if (errs.length > 0) {
+      setNotice({ text: errs[0], tone: 'error' })
+      return
+    }
+    setCompletedSteps((prev) => (prev.includes(step) ? prev : [...prev, step]))
+    setNotice(null)
+    setStep((s) => Math.min(s + 1, STEPS.length - 1))
   }
 
   const runPublish = async () => {
@@ -199,18 +392,67 @@ export default function SetupWizard() {
     try {
       const id = await persistDraft()
       const out: any = await publish.mutateAsync({ draft_id: id, reason: 'Published from setup wizard' })
+      setPublishedConfig(true)
       setNotice({
         text: out.readiness?.ready
-          ? 'Published — tenant is live.'
-          : 'Configuration published. Run the readiness gate before going live.',
+          ? 'Configuration published — tenant is live.'
+          : 'Configuration published. Next: lock the onboarding snapshot.',
         tone: 'success',
       })
-    } catch (e: any) {
-      setNotice({ text: e?.response?.data?.detail?.message ?? 'Publish failed', tone: 'error' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Publish failed.'), tone: 'error' })
+    }
+  }
+
+  const runActivation = async () => {
+    setActivation(null)
+    try {
+      const report: any = (await lifecycle.refetch()).data
+      const blockers: string[] = report?.readiness?.blockers ?? []
+      if (blockers.length > 0) {
+        setActivation({
+          tone: 'warning',
+          text: `${report.readiness.summary ?? 'Readiness not met'}: ${blockers.join(', ')}`,
+        })
+        return
+      }
+      const state = String(report?.state ?? 'provisioning')
+      const actions = state === 'provisioning'
+        ? ['begin_configuration', 'begin_validation', 'activate']
+        : state === 'configuring'
+          ? ['begin_validation', 'activate']
+          : state === 'validating' ? ['activate'] : []
+      if (actions.length === 0) {
+        setActivation({ tone: 'success', text: `Tenant is ${state}.` })
+        return
+      }
+      for (const action of actions) {
+        await transition.mutateAsync({ action })
+      }
+      await lifecycle.refetch()
+      setActivation({ tone: 'success', text: 'Readiness passed — tenant is live.' })
+    } catch (e: unknown) {
+      setActivation({ tone: 'error', text: apiErrorDetail(e, 'Could not activate the tenant.') })
     }
   }
 
   const addOperator = async () => {
+    // Live accounts can only be created after handover (the backend gates
+    // provisioning on it). Before that, stage the operator in the draft —
+    // the Publish step issues the primary admin at handover, and further
+    // accounts can be created here once the tenant is handed over.
+    if (!handedOver) {
+      setStagedOperators((prev) => [...prev, {
+        name: operatorName, email: operatorEmail || '(auto-generated at handover)', role: operatorRole,
+      }])
+      setOperatorName('')
+      setOperatorEmail('')
+      setNotice({
+        text: 'Operator staged in the draft. The live account is created at handover (Publish step) — credentials cannot be issued before the snapshot locks.',
+        tone: 'success',
+      })
+      return
+    }
     try {
       const id = await ensureInstitution()
       const result = await provision.mutateAsync({
@@ -225,16 +467,119 @@ export default function SetupWizard() {
         }],
       })
       setCredential(result)
+      setStagedOperators((prev) => [...prev, {
+        name: result.name || operatorName, email: result.email || operatorEmail || '(auto-generated)', role: operatorRole,
+      }])
       setOperatorName('')
       setOperatorEmail('')
-      setNotice(null)
-    } catch (e: any) {
-      setNotice({ text: e?.response?.data?.detail?.message ?? 'Provisioning failed', tone: 'error' })
+      setNotice({ text: 'Operator account created. Copy the credentials from the dialog — shown once.', tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Provisioning failed.'), tone: 'error' })
     }
   }
 
   const busy = saveDraft.isPending || publish.isPending || previewCall.isPending ||
     provision.isPending || createInstitution.isPending
+
+  const gates = config.gates ?? DEFAULT_GATES
+  const setGates = (next: any) => setConfigValue('gates', next)
+  const gateArchetype = String(
+    config.archetype || TYPE_TO_ARCHETYPE[String(config.identity?.institution_type || '')] || '',
+  )
+  const gateState = String(config.identity?.state ?? 'Telangana')
+  // A tenant already past provisioning has, by definition, published its
+  // configuration before — don't force stage 1 again on a resumed wizard.
+  const lifecycleState = String((lifecycle.data as any)?.state ?? '')
+  const configAlreadyPublished = publishedConfig || (lifecycleState !== '' && lifecycleState !== 'provisioning')
+  const snapshotLocked = lockedSnapshot !== null
+    || ['validating', 'active', 'suspended', 'archived'].includes(lifecycleState)
+
+  const runGateValidate = async () => {
+    setNotice(null)
+    const missing = missingUploads()
+    if (missing.length > 0 || !(config.gates?.compliance?.dpa_accepted_at) || !(config.gates?.governance?.attested_at)) {
+      const parts = [...missing]
+      if (!config.gates?.compliance?.dpa_accepted_at) parts.push('DPA acceptance date (DPDP step)')
+      if (!config.gates?.governance?.attested_at) parts.push('attestation date (Governance step)')
+      setNotice({ text: `Before validating, complete: ${parts.join('; ')}. Uploads need a saved draft first.`, tone: 'error' })
+      return
+    }
+    try {
+      const result = await validateGatesCall.mutateAsync({
+        gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null,
+      })
+      setNotice({
+        text: result.valid
+          ? `All five gates clear${result.has_pending_exceptions ? ' (with approved pending statutory exceptions)' : ''}.`
+          : `${result.issues.length} gate issue(s): ${result.issues.slice(0, 3).map((i: any) => i.message).join('; ')}`,
+        tone: result.valid ? 'success' : 'error',
+      })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Gate validation failed'), tone: 'error' })
+    }
+  }
+
+  const runOnboardingPublish = async () => {
+    setNotice(null)
+    const missing = missingUploads()
+    if (missing.length > 0) {
+      setNotice({ text: `Cannot lock yet — upload the missing documents first: ${missing.join('; ')}.`, tone: 'error' })
+      return
+    }
+    try {
+      const result = await publishOnboardingCall.mutateAsync({
+        institution_id: institutionId, gates, archetype: gateArchetype, state: gateState,
+        mode, prior_locked_sha256: null, reason: 'Published from setup wizard',
+      })
+      setLockedSnapshot(result.version)
+      setNotice({ text: `Onboarding snapshot v${result.version} locked (${result.payload_sha256.slice(0, 12)}…). Status: ${result.status}. Next: issue credentials.`, tone: 'success' })
+    } catch (e) {
+      const base = apiErrorDetail(e, 'Onboarding publish failed.')
+      // Name the exact gate issues instead of a generic refusal.
+      if (base.startsWith('The onboarding gates are not fully satisfied')) {
+        try {
+          const verdict = await validateGatesCall.mutateAsync({
+            gates, archetype: gateArchetype, state: gateState,
+            mode, prior_locked_sha256: null,
+          })
+          if (!verdict.valid) {
+            setNotice({
+              text: `Cannot lock yet — ${verdict.issues.map((i) => i.message).join('; ')}.`,
+              tone: 'error',
+            })
+            return
+          }
+        } catch { /* fall through to the mapped message */ }
+      }
+      setNotice({ text: base, tone: 'error' })
+    }
+  }
+
+  const runHandover = async () => {
+    setNotice(null)
+    try {
+      const result = await handoverCall.mutateAsync({
+        institution_id: institutionId,
+        operator_name: gates.governance.academic_owner.name || 'Primary Admin',
+        operator_email: gates.governance.academic_owner.email || null,
+      })
+      if (result.already_handed_over) {
+        setNotice({ text: 'Already handed over — no new credentials issued.', tone: 'error' })
+        return
+      }
+      setHandoverDone(true)
+      setCredential({
+        email: result.operator_email,
+        temporary_password: result.temporary_password,
+        institution_id: institutionId,
+        user_id: result.operator_user_id ?? '',
+      })
+      setNotice({ text: 'Credentials issued once. Store them now.', tone: 'success' })
+    } catch (e) {
+      setNotice({ text: apiErrorDetail(e, 'Handover failed'), tone: 'error' })
+    }
+  }
 
   return (
     <Box>
@@ -244,48 +589,76 @@ export default function SetupWizard() {
         subtitle="Stage a complete configuration, preview it as any persona, then publish it in one step."
         actions={
           <Stack direction="row" spacing={1}>
-            <Button variant="outlined" disabled={busy || !institutionId} onClick={persistDraft}>Save draft</Button>
-            <Button variant="contained" disabled={busy} onClick={runPublish}>Publish</Button>
+            <Button variant="outlined" disabled={busy || (mode !== 'new' && !institutionId)}
+              onClick={async () => {
+                try { await persistDraft(); setNotice({ text: 'Draft saved.', tone: 'success' }) }
+                catch (e) { setNotice({ text: apiErrorDetail(e, 'Saving the draft failed.'), tone: 'error' }) }
+              }}>Save draft</Button>
           </Stack>
         }
       />
 
       <Panel sx={{ mb: 2 }}>
         <Stepper activeStep={step} alternativeLabel sx={{ py: 1 }}>
-          {STEPS.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
+          {STEPS.map((label, i) => (
+            <Step key={label} completed={completedSteps.includes(i)}>
+              <StepLabel>{label}</StepLabel>
+            </Step>
+          ))}
         </Stepper>
       </Panel>
 
       {notice && <Alert severity={notice.tone} sx={{ mb: 2 }}>{notice.text}</Alert>}
+      {stepErrors.step === step && stepErrors.errs.length > 0 && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          <Stack spacing={0.25}>
+            {stepErrors.errs.map((err) => <Typography key={err} variant="body2">• {err}</Typography>)}
+          </Stack>
+        </Alert>
+      )}
 
       <Panel>
         <Stack spacing={3} sx={{ p: 1 }}>
           {step === 0 && (
             <Box>
               <SectionTitle note="Core decisions are yours; the tenant never changes them.">Setup mode</SectionTitle>
-              <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+              <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                 {(['new', 'update', 'subscription'] as Mode[]).map((m) => (
-                  <Chip key={m} label={m} color={mode === m ? 'primary' : 'default'}
+                  <Chip key={m}
+                    label={m === 'new' ? 'New institution' : m === 'update' ? 'Update existing' : 'Subscription change'}
+                    color={mode === m ? 'primary' : 'default'}
                     onClick={() => setMode(m)} />
                 ))}
               </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                {MODE_DESCRIPTIONS[mode]}
+              </Typography>
               {mode === 'new' ? (
                 <Stack spacing={2} sx={{ maxWidth: 560 }}>
-                  <TextField label="Institution name" value={config.identity?.name ?? ''}
+                  <TextField label="Institution name *" value={config.identity?.name ?? ''}
                     onChange={(e) => setConfigValue('identity', {
                       ...config.identity, name: e.target.value,
-                      slug: config.identity?.slug || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32),
+                      // Derive the slug from the name only until the operator
+                      // edits the slug themselves — after that it stays put.
+                      slug: slugTouched ? config.identity?.slug
+                        : e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32),
                     })} />
                   <TextField select label="Institution type" value={config.identity?.institution_type ?? 'k12'}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, institution_type: e.target.value })}>
+                    onChange={(e) => {
+                      setConfigValue('identity', { ...config.identity, institution_type: e.target.value })
+                      const arch = TYPE_TO_ARCHETYPE[e.target.value]
+                      if (arch) setConfigValue('archetype', arch)
+                    }}>
                     <MenuItem value="k12">K-12 School</MenuItem>
                     <MenuItem value="college">College</MenuItem>
                     <MenuItem value="university">University</MenuItem>
                     <MenuItem value="coaching">Coaching</MenuItem>
                   </TextField>
 
-                  <TextField label="Slug" value={config.identity?.slug ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, slug: e.target.value })} />
+                  <TextField label="Slug *" value={config.identity?.slug ?? ''}
+                    onChange={(e) => { setSlugTouched(true); setConfigValue('identity', { ...config.identity, slug: e.target.value }) }}
+                    helperText="3–32 chars: lowercase letters, digits or hyphens; must start with a letter (e.g. trial-demo). Auto-filled from the name until you edit it."
+                    error={Boolean(config.identity?.slug) && !/^[a-z][a-z0-9-]{2,31}$/.test(String(config.identity?.slug))} />
                   <TextField label="Timezone" value={config.identity?.timezone ?? 'Asia/Kolkata'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, timezone: e.target.value })} />
                   <TextField label="Contact email" value={config.identity?.contact_email ?? ''}
@@ -310,8 +683,6 @@ export default function SetupWizard() {
                   </TextField>
                   <TextField label="Postal code" value={config.identity?.postal_code ?? ''}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, postal_code: e.target.value })} />
-                  <TextField label="Student capacity (approx)" type="number" value={config.identity?.capacity ?? ''}
-                    onChange={(e) => setConfigValue('identity', { ...config.identity, capacity: e.target.value })} />
                   <TextField select label="Starting plan" value={config.identity?.plan ?? 'campus_core'}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, plan: e.target.value })}>
                     {['campus_core', 'smart_campus', 'campus_enterprise'].map((p) => (
@@ -354,12 +725,16 @@ export default function SetupWizard() {
 
           {step === 1 && (
             <Box>
-              <SectionTitle note="Identity, affiliation and academic policy.">Institution identity</SectionTitle>
+              <SectionTitle note="Identity, affiliation and academic policy. Name, type, city and contact come from Step 1 — edit them there, not twice.">Institution identity</SectionTitle>
+              <Alert severity="info" sx={{ mb: 2, maxWidth: 620 }}>
+                From Step 1: <strong>{String(config.identity?.name || '—')}</strong> ·{' '}
+                {String(config.identity?.institution_type || '—')} · {String(config.identity?.city || '—')},{' '}
+                {String(config.identity?.country || '—')} · {String(config.identity?.contact_email || '—')}
+                <Button size="small" sx={{ ml: 1 }} onClick={() => setStep(0)}>Edit in Step 1</Button>
+              </Alert>
               <Stack spacing={2} sx={{ maxWidth: 620 }}>
                 {[
-                  ['name', 'Name'], ['legal_name', 'Legal name'], ['display_name', 'Display name'],
-                  ['institution_type', 'Institution type'], ['affiliation_board', 'Affiliation board'],
-                  ['city', 'City'], ['country', 'Country'], ['contact_email', 'Contact email'],
+                  ['legal_name', 'Legal name *'], ['display_name', 'Display name'], ['affiliation_board', 'Affiliation board'],
                 ].map(([key, label]) => (
                   <TextField key={key} label={label} value={String(config.identity?.[key] ?? '')}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, [key]: e.target.value })} />
@@ -374,10 +749,29 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 2 && (
+          {step >= 2 && step <= 7 && (
+            <GateSteps step={step} gates={gates} setGates={setGates}
+              institutionId={institutionId} archetype={gateArchetype} stateName={gateState} />
+          )}
+          {step >= 2 && step <= 7 && (
+            <Stack direction="row" spacing={1}>
+              <Button variant="outlined" size="small" onClick={() => void runGateValidate()}
+                disabled={validateGatesCall.isPending}>Validate gates</Button>
+              <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
+                Gate results are advisory until publish locks the snapshot.
+              </Typography>
+            </Stack>
+          )}
+
+          {step === 8 && (
             <Box>
               <SectionTitle note="Modules set the ceiling; surfaces and functions decide what each panel shows.">Subscription & surfaces</SectionTitle>
               <Typography variant="caption" color="text.secondary">Modules</Typography>
+              {config.modules.length === 0 && (
+                <Typography variant="caption" color="warning.main" sx={{ display: 'block' }}>
+                  No modules selected — publishing would disable the tenant&apos;s plan modules. Select at least the essentials.
+                </Typography>
+              )}
               <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5} sx={{ mb: 2 }}>
                 {moduleRows.map((m: any) => {
                   const code = String(m.code ?? m.module_code ?? m.id)
@@ -446,15 +840,15 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 3 && (
+          {step === 9 && (
             <Box>
               <SectionTitle note="Structure and polity are seeded by presets; they never overwrite your edits.">Structure & time</SectionTitle>
               <Stack spacing={2} sx={{ maxWidth: 560 }}>
                 <TextField select label="Onboarding archetype" value={config.archetype}
                   onChange={(e) => setConfigValue('archetype', e.target.value)}>
                   <MenuItem value="">Not chosen</MenuItem>
-                  {['k12_school', 'engineering_college', 'university', 'coaching_center'].map((a) => (
-                    <MenuItem key={a} value={a}>{a}</MenuItem>
+                  {Object.entries(ARCHETYPE_LABELS).map(([a, label]) => (
+                    <MenuItem key={a} value={a}>{label}</MenuItem>
                   ))}
                 </TextField>
                 <Typography variant="subtitle2" sx={{ mt: 1 }}>Working days</Typography>
@@ -488,7 +882,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 4 && (
+          {step === 10 && (
             <Box>
               <SectionTitle note="One person can hold many responsibilities — like a principal who is also the examiner.">Operators & credentials</SectionTitle>
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ maxWidth: 860 }}>
@@ -508,17 +902,30 @@ export default function SetupWizard() {
                   <MenuItem value="dept_commerce_001">Commerce Department</MenuItem>
                 </TextField>
                 <Button variant="contained" disabled={!operatorName.trim() || busy} onClick={addOperator}>
-                  Create account
+                  {handedOver ? 'Create account' : 'Stage operator'}
                 </Button>
               </Stack>
               <Alert severity="info" sx={{ mt: 2 }}>
                 Credentials are generated, self-tested against Firebase, shown once, and never stored in plaintext.
                 Revoking disables the person and invalidates tokens — the account is never deleted.
+                {handedOver
+                  ? ' This tenant is handed over, so accounts are created live right here.'
+                  : ' Live accounts unlock after handover at the Publish step — until then operators are staged in the draft.'}
               </Alert>
+              {stagedOperators.length > 0 && (
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1 }}>Operators {handedOver ? 'created' : 'staged in draft'} ({stagedOperators.length})</Typography>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    {stagedOperators.map((op, i) => (
+                      <Chip key={`${op.email}-${i}`} size="small" label={`${op.name} · ${op.role} · ${op.email}`} />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
             </Box>
           )}
 
-          {step === 5 && (
+          {step === 11 && (
             <Box>
               <SectionTitle note="Server-generated from the draft using the same resolvers as /me/context.">Persona simulator</SectionTitle>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
@@ -541,7 +948,9 @@ export default function SetupWizard() {
                         <TableRow key={s.code}>
                           <TableCell>{s.name}</TableCell>
                           <TableCell><StatusChip status={s.enabled ? 'enabled' : 'disabled'} /></TableCell>
-                          <TableCell>{s.functions.filter((f) => f.enabled).map((f) => f.label).join(', ') || '—'}</TableCell>
+                          <TableCell>{s.enabled
+                            ? (s.functions.filter((f) => f.enabled).map((f) => f.label).join(', ') || '—')
+                            : '— surface disabled'}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -557,7 +966,7 @@ export default function SetupWizard() {
             </Box>
           )}
 
-          {step === 6 && (
+          {step === 12 && (
             <Box>
               <SectionTitle note="Publish writes to the authoritative tables in one transaction.">Review & publish</SectionTitle>
               <Stack spacing={1.5} sx={{ maxWidth: 640 }}>
@@ -569,18 +978,49 @@ export default function SetupWizard() {
                 <Alert severity="info">
                   Publishing applies the draft to modules, surfaces, functions, capability matrix and org structure.
                   Data is never deleted; switching something off only hides and blocks it.
+                  Complete the four stages in order:
                 </Alert>
-                <Button variant="contained" disabled={busy || !institutionId} onClick={runPublish}>
-                  Publish configuration
+                <Button variant="contained" disabled={busy || !institutionId || publishedConfig} onClick={runPublish}>
+                  1 · Publish configuration{publishedConfig ? ' ✓' : ''}
                 </Button>
+                <Button variant="contained" color="secondary"
+                  disabled={busy || !institutionId || publishOnboardingCall.isPending || !configAlreadyPublished || lockedSnapshot !== null}
+                  onClick={() => void runOnboardingPublish()}>
+                  2 · Lock onboarding snapshot{lockedSnapshot !== null ? ` ✓ (v${lockedSnapshot})` : ''}
+                </Button>
+                <Button variant="outlined"
+                  disabled={busy || !institutionId || handoverCall.isPending || !snapshotLocked || handedOver}
+                  onClick={() => void runHandover()}>
+                  3 · Issue credentials (handover){handedOver ? ' ✓' : ''}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  {handedOver
+                    ? 'Credentials already issued — the shown-once password was delivered at handover.'
+                    : `Issues the primary admin (${String(gates.governance?.academic_owner?.email || 'from Governance step')}) with a one-time password.`}
+                </Typography>
+                <Divider sx={{ my: 1 }} />
+                <Typography variant="subtitle2">4 · Readiness & go-live</Typography>
+                <ReadinessPanel
+                  lifecycle={lifecycle.data?.readiness}
+                  seeding={seedStarterKit.isPending}
+                  onSeed={() => seedStarterKit.mutate(institutionId, {
+                    onSuccess: () => setNotice({ text: 'Starter structure seeded — readiness updated.', tone: 'success' }),
+                    onError: (e) => setNotice({ text: apiErrorDetail(e, 'Seeding the starter structure failed.'), tone: 'error' }),
+                  })}
+                />
+                <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
+                  onClick={() => void runActivation()}>
+                  Run readiness & activate
+                </Button>
+                {activation && <Alert severity={activation.tone}>{activation.text}</Alert>}
               </Stack>
             </Box>
           )}
 
           <Divider />
           <Stack direction="row" justifyContent="space-between">
-            <Button disabled={step === 0} onClick={() => setStep((s) => s - 1)}>Back</Button>
-            <Button disabled={step === STEPS.length - 1} onClick={() => setStep((s) => s + 1)}>Next</Button>
+            <Button disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</Button>
+            <Button disabled={step === STEPS.length - 1} onClick={goNext}>Next</Button>
           </Stack>
         </Stack>
       </Panel>

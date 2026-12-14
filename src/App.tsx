@@ -11,19 +11,22 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { useEffect, useRef } from 'react'
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom'
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
 import VerifyCard from '@pages/VerifyCard'
 import Dashboard from '@features/dashboard/pages/Dashboard'
-import Access from '@features/access/pages/Access'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
 import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
+import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
+import PublicApplyPage from '@features/admissions/pages/PublicApplyPage'
+import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
+import InstitutionSetup from '@features/structure/pages/InstitutionSetup'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
@@ -49,7 +52,6 @@ import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
 import ExamSeries from '@features/calendar/pages/ExamSeries'
 import ExamSessions from '@features/calendar/pages/ExamSessions'
 import ScheduledActions from '@features/calendar/pages/ScheduledActions'
-import PlanningGrids from '@features/calendar/pages/PlanningGrids'
 import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
 import Sessions from '@features/sessions/pages/Sessions'
 import SessionDetail from '@features/sessions/pages/SessionDetail'
@@ -72,13 +74,14 @@ import Storage from '@features/resources/pages/Storage'
 import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
 import RoomManagement from '@features/infrastructure/pages/RoomManagement'
 import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
-import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
 import AccessModulesPage from '@features/platform/pages/AccessModulesPage'
-import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
-import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
-import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
-import CatalogPage from '@features/platform/pages/CatalogPage'
-import AuditPage from '@features/platform/pages/AuditPage'
+// Legacy tenant manager retired: its capabilities (search, lifecycle
+// actions, per-tenant users) now live in Platform Console. Old URLs redirect
+// there with the tenant preselected so existing bookmarks keep working.
+const LegacyTenantRedirect = () => {
+  const { id } = useParams()
+  return <Navigate to={`/dashboard/infrastructure/platform?tenant=${id ?? ''}&tab=tenants`} replace />
+}
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
@@ -220,7 +223,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify'
+        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
         if (!localStorage.getItem('ia_admin_user') && !isPublicPath) {
           logout()
           navigate('/login')
@@ -230,12 +233,32 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
     }
 
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      // Explicit sign-out wins over session restore: if the user just ended
+      // the session, a surviving Firebase user must be signed out again
+      // instead of being bounced back into the app.
+      if (sessionStorage.getItem('ia_explicit_logout') === '1') {
+        if (user) {
+          try { await auth.signOut() } catch { /* store already cleared */ }
+        }
+        logout()
+        setLoading(false)
+        setAuthReady(true)
+        if (locationRef.current !== '/login' && !locationRef.current.startsWith('/apply/')) navigate('/login')
+        return
+      }
       if (user) {
         try {
           const tokenResult = await getIdTokenResult(user)
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
+          // Exchange for the httpOnly session cookie (best effort — Bearer
+          // from memory remains as fallback while the cookie is set).
+          void fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json', 'X-IA-Session': '1' },
+            body: JSON.stringify({ id_token: tokenResult.token }),
+          }).catch(() => {})
 
           // Try to get role from Firebase claims first
           let role = (claims.role as string) || ''
@@ -328,7 +351,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (currentPath === '/login' || currentPath === '/') {
             if (role === 'super_admin') navigate('/platform/id-cards')
             else if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
-            else if (axis === 'infra') navigate('/dashboard/infrastructure')
+            else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
             else if (axis === 'hod') navigate('/dashboard/hod')
@@ -340,7 +363,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
         }
       } else {
         // The public QR verification page must stay reachable without a login.
-        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify'
+        // Public routes (online application portal) stay reachable signed-out.
+        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
         if (!isPublic) {
           logout()
           navigate('/login')
@@ -438,7 +462,6 @@ const RootRedirector = () => {
   }
 
   if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
-
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
   if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
@@ -495,6 +518,7 @@ function App() {
               <Route path="/login" element={<Login />} />
               {/* Public QR verification — reached only by scanning a printed card. */}
               <Route path="/verify" element={<VerifyCard />} />
+              <Route path="/apply/:slug" element={<PublicApplyPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
@@ -524,9 +548,13 @@ function App() {
               */}
               <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
-                <Route path="access"                element={<Access />} />
+                <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
+                <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
+                <Route path="settings"              element={<InstitutionSetup />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
+                <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
                 <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />
                 <Route path="workflow"              element={<WorkflowInbox />} />
@@ -554,7 +582,6 @@ function App() {
                 <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
-                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
@@ -589,7 +616,7 @@ function App() {
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
-                <Route path="access"             element={<Access />} />
+                <Route path="access"             element={<Navigate to="/dashboard/faculty" replace />} />
                 <Route path="students"          element={<FacultyStudents />} />
                 <Route path="students/:studentId" element={<StudentDetail />} />
                 <Route path="attendance"        element={<FacultyAttendance />} />
@@ -620,7 +647,7 @@ function App() {
               {/* ── Student Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
-                <Route path="access"             element={<Access />} />
+                <Route path="access"             element={<Navigate to="/dashboard/student" replace />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
                 <Route path="attendance"         element={<StudentAttendance />} />
                 <Route path="resources"          element={<StudentResourcesSelf />} />
@@ -634,7 +661,7 @@ function App() {
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
               <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
-                <Route path="access"                  element={<Access />} />
+                <Route path="access"                  element={<Navigate to="/dashboard/hod" replace />} />
                 <Route path="students"                element={<DepartmentStudents />} />
                 <Route path="faculty"                 element={<DepartmentFaculty />} />
                 <Route path="faculty/:facultyId"      element={<DepartmentFacultyDetail />} />
@@ -659,7 +686,7 @@ function App() {
               {/* ── Principal / Oversight ─────────────────────────────────── */}
               <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
-                <Route path="access"                  element={<Access />} />
+                <Route path="access"                  element={<Navigate to="/dashboard/oversight" replace />} />
                 <Route path="departments"             element={<AllDepartments />} />
                 <Route path="departments/:deptId"     element={<DepartmentDetail />} />
                 <Route path="faculty"                 element={<AllFaculty />} />
@@ -693,12 +720,8 @@ function App() {
                 <Route path="platform"              element={<PlatformConsole />} />
                 <Route path="platform/setup"        element={<SetupWizard />} />
                 <Route path="platform/storage"      element={<R2StorageScreen />} />
-                <Route path="platform/legacy"       element={<PlatformDashboard />} />
-                <Route path="platform/legacy/institutions" element={<InstitutionsPage />} />
-                <Route path="platform/legacy/institutions/:id" element={<InstitutionDetailPage />} />
-                <Route path="platform/legacy/onboard" element={<OnboardingWizard />} />
-                <Route path="platform/legacy/catalog" element={<CatalogPage />} />
-                <Route path="platform/legacy/audit" element={<AuditPage />} />
+                <Route path="platform/legacy/institutions" element={<LegacyTenantRedirect />} />
+                <Route path="platform/legacy/institutions/:id" element={<LegacyTenantRedirect />} />
                 <Route path="students"              element={<Students />} />
                 <Route path="students/:studentId"   element={<StudentDetail />} />
                 <Route path="faculty"               element={<Faculty />} />
@@ -711,7 +734,6 @@ function App() {
                 <Route path="exam-series"           element={<ExamSeries />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
-                <Route path="planning-grids"        element={<PlanningGrids />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
                 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />

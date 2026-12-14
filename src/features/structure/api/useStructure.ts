@@ -28,7 +28,10 @@ export const useCreateCampus = () => {
       const { data } = await apiClient.post(CAMPUSES, body)
       return data as CampusItem
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'campuses'] })
+    },
   })
 }
 
@@ -75,6 +78,48 @@ export const useConfirmTerm = () => {
   })
 }
 
+export const useActivateTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/terms/${id}/activate`)
+      return data as TermItem
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'structure', 'terms'] })
+      await qc.refetchQueries({ queryKey: ['admin', 'structure', 'terms'] })
+    },
+  })
+}
+
+export interface ProgramItem {
+  id: string
+  code: string | null
+  name: string
+  department_id: string
+  duration_years: number
+}
+
+export const usePrograms = () =>
+  useQuery<ProgramItem[]>({
+    queryKey: ['admin', 'structure', 'programs'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ACADEMICS}/programs`)
+      return assertArray<ProgramItem>((data as { items?: ProgramItem[] })?.items, `${ACADEMICS}/programs`)
+    },
+  })
+
+export const useCreateProgram = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { id?: string; name: string; department_id: string; code?: string; duration_years?: number }) => {
+      const { data } = await apiClient.post(`${ACADEMICS}/programs`, body)
+      return data as ProgramItem
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
 export const useBatches = (admissionYear?: number) =>
   useQuery<BatchItem[]>({
     queryKey: ['admin', 'structure', 'batches', admissionYear ?? 'all'],
@@ -102,5 +147,92 @@ export const useCreateBatch = () => {
       return data as BatchItem
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Hard-delete an unused programme (409 while sections reference it). */
+export const useDeleteProgram = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/programs/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Hard-delete an unused term (409 for the active term / section-linked). */
+export const useDeleteTerm = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/terms/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Hard-delete an unused intake batch (409 while in use). */
+export const useDeleteBatch = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ACADEMICS}/batches/${id}`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure'] }),
+  })
+}
+
+/** Campuses are never hard-deleted (records point at them): deactivate. */
+export const useDeactivateCampus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.post(`${CAMPUSES}/${id}/deactivate`)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'structure', 'campuses'] }),
+  })
+}
+
+/** A read-only roll-number proposal for one section (human confirms at enrolment). */
+export interface RollSuggestion {
+  section_id: string
+  section_name: string
+  series_key: string
+  scope_chain: string
+  fiscal_key: string
+  configured: boolean
+  active: boolean
+  suggested_roll_number: string | null
+  collision: boolean
+  message: string
+  last_issued_value?: number | null
+  format_locked?: boolean
+}
+
+export const useRollSuggestion = (sectionId: string | null | undefined, enabled = true) =>
+  useQuery<RollSuggestion>({
+    queryKey: ['admin', 'structure', 'roll-suggestion', sectionId ?? 'none'],
+    enabled: enabled && Boolean(sectionId),
+    retry: false,
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/documents/roll/suggest', {
+        params: { section_id: sectionId },
+      })
+      return data as RollSuggestion
+    },
+  })
+
+/** Hard-delete a subject by code (curriculum cleanup). */
+export const useDeleteSubject = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => {
+      await apiClient.delete(`/api/v2/admin/subjects/${code}`)
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'structure'] })
+    },
   })
 }

@@ -121,6 +121,15 @@ export const useTenantLifecycle = (id: string | null) =>
     enabled: !!id,
   })
 
+export const useSeedStarterKit = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (institutionId) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/starter-kit`, {})).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform'] }),
+  })
+}
+
 export const useLifecycleMachine = () =>
   useQuery<any>({
     queryKey: ['platform', 'lifecycle-machine'],
@@ -326,6 +335,128 @@ export const usePlatformPlans = () =>
 
 export const usePlatformFleet = () =>
   useQuery<any>({ queryKey: ['platform', 'fleet'], queryFn: async () => (await apiClient.get(`${BASE}/fleet`)).data })
+
+export const useTenantRooms = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'tenant-rooms', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/rooms`)).data,
+    enabled: !!id,
+  })
+
+export const useAssignBoardRoom = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; roomId: string | null }>({
+    mutationFn: async ({ profileId, roomId }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/room`, { room_id: roomId })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet'] }),
+  })
+}
+
+export const useSetBoardStatus = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; status: string }>({
+    mutationFn: async ({ profileId, status }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/status`, { status })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet'] }),
+  })
+}
+
+export const useIssueBoardCommand = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { profileId: number; command: string; delaySeconds: number; reason: string }>({
+    mutationFn: async ({ profileId, command, delaySeconds, reason }) =>
+      (await apiClient.post(`${BASE}/fleet/${profileId}/command`, {
+        command, delay_seconds: delaySeconds, reason,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'fleet-commands'] }),
+  })
+}
+
+export const useBoardCommandHistory = (profileId: number | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'fleet-commands', profileId],
+    queryFn: async () => (await apiClient.get(`${BASE}/fleet/${profileId}/commands`)).data,
+    enabled: profileId !== null && profileId !== undefined,
+  })
+
+export const useFirmwareReleases = () =>
+  useQuery<any>({
+    queryKey: ['platform', 'firmware'],
+    queryFn: async () => (await apiClient.get(`${BASE}/firmware/releases`)).data,
+  })
+
+export const useStageFirmwareRelease = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, FormData>({
+    mutationFn: async (form) =>
+      (await apiClient.post(`${BASE}/firmware/releases`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useActivateFirmwareRelease = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { releaseId: string; rolloutPercentage: number }>({
+    mutationFn: async ({ releaseId, rolloutPercentage }) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/activate`, {
+        rollout_percentage: rolloutPercentage,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useSetFirmwareRollout = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { releaseId: string; rolloutPercentage: number }>({
+    mutationFn: async ({ releaseId, rolloutPercentage }) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/rollout`, {
+        rollout_percentage: rolloutPercentage,
+      })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useRollbackFirmware = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (releaseId) =>
+      (await apiClient.post(`${BASE}/firmware/releases/${releaseId}/rollback`, {})).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'firmware'] }),
+  })
+}
+
+export const useTenantAutomations = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'automations', id],
+    queryFn: async () => (await apiClient.get(`${BASE}/institutions/${id}/automations`)).data,
+    enabled: !!id,
+  })
+
+export const useSetCalendarActionEnabled = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { institutionId: string; actionId: number; enabled: boolean }>({
+    mutationFn: async ({ institutionId, actionId, enabled }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/calendar/${actionId}/enabled`, { enabled })).data,
+    onSuccess: (_out, vars) => qc.invalidateQueries({ queryKey: ['platform', 'automations', vars.institutionId] }),
+  })
+}
+
+export const useCancelMediaPush = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { institutionId: string; sessionId: string }>({
+    mutationFn: async ({ institutionId, sessionId }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/media/${sessionId}/cancel`, {})).data,
+    onSuccess: (_out, vars) => qc.invalidateQueries({ queryKey: ['platform', 'automations', vars.institutionId] }),
+  })
+}
+
+export const useTestAutomation = () =>
+  useMutation<any, unknown, { institutionId: string; kind: string; itemId: string }>({
+    mutationFn: async ({ institutionId, kind, itemId }) =>
+      (await apiClient.post(`${BASE}/institutions/${institutionId}/automations/test`, { kind, item_id: itemId })).data,
+  })
 
 export const usePlatformAuditRows = (institutionId = '', limit = 100) =>
   useQuery<any>({

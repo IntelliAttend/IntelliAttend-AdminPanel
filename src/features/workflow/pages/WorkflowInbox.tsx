@@ -15,6 +15,7 @@ import {
   EmptyState, ErrorState, InlineLoader, PageHeader, Panel, SectionLabel,
 } from '@features/platform/ui'
 import { useWorkflowAct, useWorkflowDefinitions, useWorkflowInbox } from '../api/useWorkflow'
+import { useFeeStructures } from '@features/fees/hooks/useFees'
 import type { InboxItem } from '../types'
 
 const human = (code: string) =>
@@ -31,10 +32,12 @@ export default function WorkflowInbox() {
   const [selected, setSelected] = useState<InboxItem | null>(null)
   const [action, setAction] = useState('')
   const [comment, setComment] = useState('')
+  const [feeStructureId, setFeeStructureId] = useState('')
 
   const inbox = useWorkflowInbox(state || undefined)
   const definitions = useWorkflowDefinitions()
   const act = useWorkflowAct()
+  const { data: feeStructures = [] } = useFeeStructures()
 
   const items = inbox.data ?? []
   const defs = definitions.data ?? []
@@ -44,11 +47,16 @@ export default function WorkflowInbox() {
     try {
       await act.mutateAsync({
         id: selected.id,
-        body: { action, comment: comment.trim() || null },
+        body: {
+          action,
+          comment: comment.trim() || null,
+          fee_structure_id: action === 'agree_fee' && feeStructureId ? feeStructureId : null,
+        },
       })
       setSelected(null)
       setAction('')
       setComment('')
+      setFeeStructureId('')
     } catch {
       // The mutation exposes the error inline below; keep the dialog open
       // so the operator can correct the input.
@@ -182,6 +190,21 @@ export default function WorkflowInbox() {
                 <MenuItem key={a.action} value={a.action}>{a.label || human(a.action)} → {human(a.to_state)}</MenuItem>
               ))}
             </TextField>
+            {action === 'agree_fee' && (
+              <TextField
+                select
+                fullWidth
+                label="Fee structure"
+                value={feeStructureId}
+                onChange={(e) => setFeeStructureId(e.target.value)}
+                helperText="Required for fee selection parity with inline approval"
+              >
+                <MenuItem value="">Select a structure</MenuItem>
+                {feeStructures.map((s: { id: string; name: string }) => (
+                  <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField
               fullWidth
               multiline

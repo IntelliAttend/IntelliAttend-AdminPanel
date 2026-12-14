@@ -125,7 +125,7 @@ export default function Exams() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={60}>
+      <Reveal delay={0.06}>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <Chip key={value} size="small" variant="outlined" label={`${label} ${counts[value] ?? 0}`} />
@@ -133,7 +133,7 @@ export default function Exams() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Card>
           <TableContainer>
             <Table size="small">
@@ -211,7 +211,7 @@ export default function Exams() {
       </Reveal>
 
       {selected && (
-        <Reveal delay={140}>
+        <Reveal delay={0.14}>
           <Card sx={{ p: 2, mt: 3 }}>
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
               {detail?.name ?? selected}

@@ -67,6 +67,7 @@ export interface WorkflowActRequest {
   action: string
   comment?: string | null
   context_patch?: Record<string, unknown> | null
+  fee_structure_id?: string | null
 }
 
 export interface SeriesState {
