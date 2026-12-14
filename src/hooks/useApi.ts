@@ -313,6 +313,9 @@ export const useUpdateSessionAttendance = () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'], exact: false });
       queryClient.invalidateQueries({ queryKey: ['admin', 'all-sessions-attendance'], exact: false });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'], exact: false });
+      // FACULTY-003: the faculty dashboard consumes these caches too.
+      queryClient.invalidateQueries({ queryKey: ['faculty'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['student'], exact: false });
     },
   });
 };
