@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
+import { useTabParam } from '@shared/hooks/useTabParam'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore } from '@store/authStore'
 import { useEffectiveAxis } from '@hooks/useMeContext'
@@ -47,7 +48,7 @@ const Settings: React.FC = () => {
   const LABEL_KEYS = new Set(['label_department', 'label_program', 'label_section', 'label_term'])
   const isDirty = useRef(false)
 
-  const [activeTab, setActiveTab] = useState(0)
+  const [activeTab, setActiveTab] = useTabParam(0)
   const [settings, setSettings] = useState<any>({
     lockout_hours: 48,
     defaulter_threshold: 75,

@@ -16,6 +16,7 @@ import {
 } from '../hooks/useApi'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { useTabParam } from '@shared/hooks/useTabParam'
 import { useTerminology } from '@hooks/useTerminology'
 import { useBatches, usePrograms, useTerms } from '@features/structure/api/useStructure'
 import SetupGuide from '@features/structure/components/SetupGuide'
@@ -73,7 +74,7 @@ const Classes: React.FC = () => {
   const createSubject = useCreateSubject()
   const { data: departmentRecords = [] } = useDepartmentRecords()
 
-  const [activeTab, setActiveTab] = useState(0)
+  const [activeTab, setActiveTab] = useTabParam(0)
   const [addSectionOpen, setAddSectionOpen] = useState(false)
   const [sectionName, setSectionName] = useState('')
   const [sectionYear, setSectionYear] = useState('2026-27')

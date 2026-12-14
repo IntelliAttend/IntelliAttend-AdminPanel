@@ -164,14 +164,26 @@ export const useFeeLedger = (studentId: string | undefined, academicYear?: strin
   })
 
 export const useDues = (limit = 200, academicYear?: string, offset = 0) =>
-  useQuery<{ students: DueStudent[]; total: number; limit: number; offset: number }>({
+  useQuery<{
+    students: DueStudent[]
+    total: number
+    totals: { agreed: number; paid: number; due: number }
+    limit: number
+    offset: number
+  }>({
     queryKey: ['admin', 'fees', 'dues', limit, academicYear ?? 'current', offset],
     queryFn: async () => {
       const { data } = await apiClient.get(`${FEES}/dues`, {
         params: { limit, offset, ...(academicYear ? { academic_year: academicYear } : {}) },
       })
       const students = assertArray<DueStudent>((data as any)?.students, `${FEES}/dues`)
-      return { students, total: Number((data as any)?.total ?? students.length), limit: Number((data as any)?.limit ?? limit), offset: Number((data as any)?.offset ?? offset) }
+      return {
+        students,
+        total: Number((data as any)?.total ?? students.length),
+        totals: (data as any)?.totals ?? { agreed: 0, paid: 0, due: 0 },
+        limit: Number((data as any)?.limit ?? limit),
+        offset: Number((data as any)?.offset ?? offset),
+      }
     },
   })
 
