@@ -14,7 +14,7 @@ export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) 
   // for the first time. Without it, ProtectedRoute evaluates claims while they
   // are still undefined (because Firebase hasn't resolved yet), causing a
   // spurious redirect to /403 — the root cause of the intermittent lock-out.
-  const { user, loading, authReady } = useAuthStore()
+  const { user, loading, authReady, role } = useAuthStore()
   const location = useLocation()
   const userAxis = useEffectiveAxis()
 
@@ -33,7 +33,8 @@ export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) 
   }
 
   if (requiredAxis) {
-    if (userAxis !== requiredAxis) {
+    // Super admin has full control over every module and axis.
+    if (role !== 'super_admin' && userAxis !== requiredAxis) {
       return <Navigate to="/403" replace />
     }
   }

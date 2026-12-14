@@ -607,7 +607,6 @@ const { slots: slotDefinitions } = useSlotDefinitions()
       const sessionStart = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1
       const gradYear = Number(identity.batchYear) || (studyYear ? sessionStart + 5 - studyYear : 0)
       const admissionYear = gradYear ? gradYear - 4 : sessionStart
-      const batchYear = String(admissionYear)
       const startYear = studyYear ? admissionYear + studyYear - 1 : sessionStart
       const academicYear = `${startYear}-${String(startYear + 1).slice(-2)}`
       const semester = await inferSemester(studyYear, [...seen])
@@ -615,8 +614,9 @@ const { slots: slotDefinitions } = useSlotDefinitions()
       await generateTimetablePdf({
         departmentLabel: identity.department || facultyDepartment,
         section: showSection ? identity.letter : '',
-        batchYear,
-        studyYear,
+        classLevel: studyYear
+          ? `${['', '1st', '2nd', '3rd', '4th', '5th'][studyYear] ?? studyYear} Year`
+          : 'Class',
         academicYear,
         semester,
         columns: gridColumns.map((c) => ({

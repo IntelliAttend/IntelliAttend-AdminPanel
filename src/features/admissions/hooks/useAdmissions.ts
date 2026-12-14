@@ -10,104 +10,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray, assertShape } from '@shared/lib/responseGuards'
+import { newIdempotencyKey } from '@shared/lib/idempotency'
 
-export type AdmissionState =
-  | 'draft'
-  | 'registered'
-  | 'fee_agreed'
-  | 'approved'
-  | 'student'
-  | 'rejected'
-  | 'cancelled'
-
-export type AdmissionAction =
-  | 'submit'
-  | 'agree_fee'
-  | 'approve'
-  | 'reject'
-  | 'cancel'
-  | 'enrol'
-
-export interface AdmissionRow {
-  id: string
-  application_no: string
-  admission_no: string | null
-  state: AdmissionState
-  student_name: string
-  guardian_name: string | null
-  guardian_phone: string | null
-  guardian_email: string | null
-  guardian_relation: string | null
-  address: string | null
-  city: string | null
-  section_id: string | null
-  programme_id: string | null
-  campus_id: string | null
-  source: string | null
-  campaign: string | null
-  remarks: string | null
-  created_at: string | null
-}
-
-export interface AdmissionDetail extends AdmissionRow {
-  workflow_instance_id: string | null
-  guardian_occupation: string | null
-  blood_group: string | null
-  pincode: string | null
-  state_name: string | null
-  photo_url: string | null
-  previous_school: string | null
-  previous_class: string | null
-  previous_board: string | null
-  previous_percentage: number | null
-  previous_year: number | null
-  allergies: string | null
-  chronic_conditions: string | null
-  medication: string | null
-  medical_notes: string | null
-  fee_structure_id: string | null
-  fee_agreed_at: string | null
-  approved_by: string | null
-  approved_at: string | null
-  roll_number: string | null
-  student_id: string | null
-  enrolled_at: string | null
-  checklist_instance_ids: string[]
-}
-
-export interface AdmissionCreatePayload {
-  student_name: string
-  dob?: string | null
-  gender?: string | null
-  guardian_name?: string | null
-  guardian_relation?: string | null
-  guardian_phone?: string | null
-  guardian_email?: string | null
-  guardian_occupation?: string | null
-  address?: string | null
-  city?: string | null
-  state_name?: string | null
-  pincode?: string | null
-  previous_school?: string | null
-  previous_class?: string | null
-  previous_board?: string | null
-  previous_percentage?: number | null
-  previous_year?: number | null
-  allergies?: string | null
-  chronic_conditions?: string | null
-  medication?: string | null
-  medical_notes?: string | null
-  source?: string | null
-  campaign?: string | null
-  counsellor?: string | null
-  enquiry_fee?: number | null
-  remarks?: string | null
-  programme_id?: string | null
-  campus_id?: string | null
-  section_id?: string | null
-  batch_year?: number | null
-  admission_type?: string | null
-}
+import type {
+  AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
+  AdmissionCreatePayload, AdmissionUpdatePayload,
+} from '../types'
+export type { AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
+  AdmissionCreatePayload, AdmissionUpdatePayload }
 
 const ENDPOINT = '/api/v1/admissions'
 
@@ -115,6 +25,7 @@ export const useAdmissions = (params?: {
   state?: string
   campus_id?: string
   section_id?: string
+  academic_year?: string
   search?: string
   limit?: number
   offset?: number
@@ -142,6 +53,7 @@ export const useAdmission = (admissionId: string | undefined) =>
     enabled: Boolean(admissionId),
   })
 
+
 export const useCreateAdmission = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -150,6 +62,21 @@ export const useCreateAdmission = () => {
       return data as AdmissionDetail
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'admissions'] }),
+  })
+}
+
+export const useUpdateAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionUpdatePayload }) => {
+      const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}`, payload)
+      return data as AdmissionDetail
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
   })
 }
 
@@ -178,6 +105,7 @@ export const useAdmissionAction = () => {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }
@@ -196,16 +124,234 @@ export const useEnrolAdmission = () => {
       academicYear: string
       semester?: string
     }) => {
-      const { data } = await apiClient.post(`${ENDPOINT}/${admissionId}/enrol`, {
-        roll_number: rollNumber,
-        academic_year: academicYear,
-        semester: semester ?? '1',
-      })
+      const idempotencyKey = newIdempotencyKey()
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/enrol`,
+        {
+          roll_number: rollNumber,
+          academic_year: academicYear,
+          semester: semester ?? '1',
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
       return data as AdmissionDetail
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+export interface SeatMatrixRow {
+  section_id: string
+  section_name: string
+  programme_id: string | null
+  programme_name: string | null
+  academic_year: string
+  capacity: number | null
+  enrolled: number
+  approved: number
+  available: number | null
+}
+
+export const useSeatMatrix = (academicYear?: string) =>
+  useQuery<SeatMatrixRow[]>({
+    queryKey: ['admin', 'seat-matrix', academicYear ?? ''],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/seat-matrix`, {
+        params: academicYear ? { academic_year: academicYear } : {},
+      })
+      return assertArray<SeatMatrixRow>((data as { items?: SeatMatrixRow[] })?.items, `${ENDPOINT}/seat-matrix`)
+    },
+  })
+
+export interface MeritRow {
+  rank: number
+  admission_id: string
+  application_no: string
+  student_name: string
+  previous_percentage: number | null
+  previous_school: string | null
+  programme_id: string | null
+  section_id: string | null
+  state: string
+  academic_year: string | null
+}
+
+export const useMeritList = (params?: { programme_id?: string; academic_year?: string; state?: string }) =>
+  useQuery<MeritRow[]>({
+    queryKey: ['admin', 'merit-list', params ?? {}],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/merit-list`, { params })
+      return assertArray<MeritRow>((data as { items?: MeritRow[] })?.items, `${ENDPOINT}/merit-list`)
+    },
+  })
+
+export interface ChecklistRequirement {
+  key: string
+  label: string
+  present: boolean
+  verified: boolean
+  document_id: string | null
+  verified_by: string | null
+}
+
+export interface AdmissionChecklist {
+  admission_id: string
+  required: ChecklistRequirement[]
+  complete: boolean
+}
+
+export const useAdmissionChecklist = (admissionId: string | undefined) =>
+  useQuery<AdmissionChecklist>({
+    queryKey: ['admin', 'admission-checklist', admissionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/checklist`)
+      return data as AdmissionChecklist
+    },
+    enabled: Boolean(admissionId),
+  })
+
+export interface EnrolmentReadiness {
+  admission_id: string
+  state: string
+  checks: Array<{
+    key: string
+    label: string
+    ok: boolean
+    detail: string
+    required: boolean
+  }>
+  can_enrol: boolean
+  blocking: string[]
+}
+
+export const useAdmissionReadiness = (admissionId: string | undefined) =>
+  useQuery<EnrolmentReadiness>({
+    queryKey: ['admin', 'admission-readiness', admissionId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/enrolment-readiness`)
+      return data as EnrolmentReadiness
+    },
+    enabled: Boolean(admissionId),
+  })
+
+export const useVerifyDocument = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, documentId, verified }: {
+      admissionId: string
+      documentId: string
+      verified: boolean
+    }) => {
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/documents/${documentId}/verify`,
+        { verified },
+      )
+      return data
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-checklist', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+/** Fetch the printable admission form HTML and open it for printing. */
+export async function printAdmissionForm(admissionId: string): Promise<void> {
+  const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/print`, { responseType: 'text' })
+  const w = window.open('', '_blank')
+  if (!w) throw new Error('Popup blocked — allow popups to print the admission form.')
+  w.document.write(String(data))
+  w.document.close()
+  w.focus()
+  w.print()
+}
+
+export interface PublicPortalInfo {
+  institution_id: string
+  institution_name: string
+  slug: string
+  academic_year: string
+  admission_types: string[]
+  admission_services: string[]
+  admission_quotas: string[]
+  campuses: Array<{ id: string; name: string }>
+  programmes: Array<{ id: string; name: string }>
+  institution_class_levels: string[]
+  class_levels_by_program: Record<string, string[]>
+  sections: Array<{ id: string; name: string; programme_id: string | null; class_level?: string | null }>
+  terms: Array<{ id: string; academic_year: string; name: string; semester: string; status: string }>
+}
+
+export const usePublicPortalInfo = (slug: string | undefined) =>
+  useQuery<PublicPortalInfo>({
+    queryKey: ['public-portal', slug],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/public/${slug}`)
+      return data as PublicPortalInfo
+    },
+    enabled: Boolean(slug),
+    retry: false,
+  })
+
+export const usePublicApply = (slug: string) =>
+  useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/public/${slug}/apply`, payload)
+      return data as { admission_id: string; application_no: string; state: string; institution_name: string }
+    },
+  })
+
+/** Send a WhatsApp OTP to a guardian phone (optional verification). */
+export const useSendGuardianOtp = () =>
+  useMutation({
+    mutationFn: async (phone: string) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/send`, { phone })
+      return data as { sent: boolean; masked_phone: string; expires_in_seconds: number; dev_code?: string | null }
+    },
+  })
+
+/** Verify a guardian-phone OTP code. */
+export const useVerifyGuardianOtp = () =>
+  useMutation({
+    mutationFn: async ({ phone, code }: { phone: string; code: string }) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/verify`, { phone, code })
+      return data as { verified: boolean; verified_at: string }
+    },
+  })
+
+/** Soft-delete an admission (admin-only tombstone on the server). */
+export const useDeleteAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (admissionId: string) => {
+      const { data } = await apiClient.delete(`${ENDPOINT}/${admissionId}`)
+      return data
+    },
+    onSuccess: (_data, admissionId) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+/** Stamp a tab as attested-none for onboarding progress. */
+export const useAttestAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, tab }: { id: string; tab: string }) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/${id}/attest`, { tab })
+      return data
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.id] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
     },
   })
 }

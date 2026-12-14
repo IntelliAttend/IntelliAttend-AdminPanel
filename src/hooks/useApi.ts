@@ -405,25 +405,207 @@ export const useSubjects = () =>
     staleTime: 300_000,
   });
 
-export const useSettings = () =>
-  useQuery<Record<string, unknown>>({
-    queryKey: ['admin', 'settings'],
+export interface SubjectOfferingPayload {
+  program_id?: string | null;
+  class_level?: string | null;
+  term_id?: string | null;
+}
+
+export interface SubjectOffering {
+  id: number;
+  program_id: string | null;
+  class_level: string | null;
+  term_id: string | null;
+  is_active: boolean;
+}
+
+export interface CreateSubjectPayload {
+  code: string;
+  name: string;
+  department_id?: string | null;
+  credits?: number | null;
+  short_name?: string | null;
+  regulation_code?: string | null;
+  offerings?: SubjectOfferingPayload[];
+}
+
+export const useAddSubjectOffering = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, offering }: { code: string; offering: SubjectOfferingPayload }) => {
+      const { data } = await apiClient.post(`/api/v2/admin/subjects/${code}/offerings`, offering);
+      return data as Record<string, unknown>;
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+  });
+};
+
+export const useRemoveSubjectOffering = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ code, id }: { code: string; id: number }) => {
+      await apiClient.delete(`/api/v2/admin/subjects/${code}/offerings/${id}`);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'subjects'] }),
+  });
+};
+
+export const useCreateSubject = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CreateSubjectPayload) => {
+      const { data } = await apiClient.post('/api/v2/admin/subjects', payload);
+      return data as Record<string, unknown>;
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'subjects'] });
+      await qc.refetchQueries({ queryKey: ['admin', 'subjects'] });
+    },
+  });
+};
+
+export interface InstitutionSettingsSnapshot {
+  values: Record<string, unknown>;
+  locked_keys: string[];
+}
+
+export const useInstitutionSettings = () =>
+  useQuery<InstitutionSettingsSnapshot>({
+    queryKey: ['institution', 'settings'],
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/settings');
+      const { data } = await apiClient.get('/api/v1/institution/settings');
+      const body = data as { values?: Record<string, unknown>; locked_keys?: string[] };
+      return { values: body?.values ?? {}, locked_keys: body?.locked_keys ?? [] };
+    },
+    staleTime: 30_000,
+  });
+
+export const useUpdateInstitutionSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      const { data } = await apiClient.put('/api/v1/institution/settings', { values });
       return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['institution', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'context'] });
+    },
+  });
+};
+
+export interface SetupFlowStep {
+  key: string
+  label: string
+  detail: string
+  href: string
+  control: 'settings' | 'link'
+  done: boolean
+  count: number | null
+  locked: boolean
+  source: string
+}
+
+export const useSetupFlow = () =>
+  useQuery<{
+    institution_type: string
+    steps: SetupFlowStep[]
+    completed: number
+    total: number
+    ready: boolean
+  }>({
+    queryKey: ['institution', 'setup-flow'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/setup-flow')
+      return data as {
+        institution_type: string
+        steps: SetupFlowStep[]
+        completed: number
+        total: number
+        ready: boolean
+      }
+    },
+    staleTime: 30_000,
+  })
+
+export const useUpdateInstitutionIdentity = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: {
+      institution_type: string
+      institution_subtype?: string | null
+      institution_bands?: string[]
+      progression_rule?: string
+    }) => {
+      const { data } = await apiClient.put('/api/v1/institution/identity', body)
+      return data as Record<string, unknown>
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['institution', 'settings'] })
+      await qc.invalidateQueries({ queryKey: ['institution', 'onboarding-summary'] })
+      await qc.invalidateQueries({ queryKey: ['institution', 'setup-flow'] })
+      await qc.invalidateQueries({ queryKey: ['admin', 'settings'] })
+      await qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
+export const useOnboardingSummary = () =>
+  useQuery<Record<string, unknown>>({
+    queryKey: ['institution', 'onboarding-summary'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/onboarding-summary')
+      return data as Record<string, unknown>
+    },
+    staleTime: 5 * 60_000,
+  })
+
+export interface SettingsScope {
+  scope_type?: string;
+  scope_id?: string | null;
+}
+
+export const useSettings = (scope?: SettingsScope) =>
+  useQuery<Record<string, unknown>>({
+    queryKey: ['admin', 'settings', scope?.scope_type ?? 'institution', scope?.scope_id ?? 'all'],
+    queryFn: async () => {
+      // The authoritative typed-settings endpoint (the old v2 stub
+      // returned {} and wrote nothing). Response is { values, locked_keys };
+      // callers consume the flat values record.
+      const { data } = await apiClient.get('/api/v1/institution/settings', {
+        params: scope?.scope_type && scope.scope_type !== 'institution'
+          ? { scope_type: scope.scope_type, scope_id: scope.scope_id }
+          : undefined,
+      });
+      const values = (data as { values?: Record<string, unknown> })?.values;
+      return values ?? data;
     },
     staleTime: 60_000,
   });
 
+type SettingsMutation = Record<string, unknown> | (SettingsScope & { values: Record<string, unknown> });
+
 export const useUpdateSettings = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (settings: Record<string, unknown>) => {
-      const { data } = await apiClient.put('/api/v2/admin/settings', settings);
-      return data;
+    mutationFn: async (input: SettingsMutation) => {
+      const scoped = 'values' in input
+      const payload = scoped
+        ? input as SettingsScope & { values: Record<string, unknown> }
+        : { values: input as Record<string, unknown> }
+      const { data } = await apiClient.put('/api/v1/institution/settings', {
+        values: payload.values,
+        ...(payload.scope_type && payload.scope_type !== 'institution'
+          ? { scope_type: payload.scope_type, scope_id: payload.scope_id }
+          : {}),
+      });
+      const values = (data as { values?: Record<string, unknown> })?.values;
+      return values ?? data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['institution', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['institution', 'setup-flow'] });
     },
   });
 };
@@ -554,110 +736,88 @@ export const useDayProfile = (day?: string | null) =>
     staleTime: 10_000,
   });
 
-export interface PlanningPeriod {
-  id: number;
-  grid_id: string;
-  period_number: number;
-  label: string;
-  start_time: string;
-  end_time: string;
-  kind: 'class' | 'break' | 'lab';
-  sort_order: number;
+/* ─── Timetable versions (draft → validate → publish → retire) ─── */
+
+export interface TimetableVersion {
+  id: string
+  section_id: string
+  term_id: string | null
+  grid_id: string | null
+  status: 'draft' | 'published' | 'retired'
+  version_no: number
+  effective_from: string | null
+  notes: string | null
+  published_at: string | null
+  entries: Array<Record<string, unknown>>
 }
 
-export interface PlanningGrid {
-  id: string;
-  code: string;
-  name: string;
-  scope_type: string;
-  scope_id?: string | null;
-  is_default: boolean;
-  source: string;
-  periods: PlanningPeriod[];
-}
+const TT_VERSIONS = '/api/v2/admin/timetable-versions';
 
-export interface PlanningGridPayload {
-  code: string;
-  name: string;
-  scope_type?: string;
-  scope_id?: string | null;
-  is_default?: boolean;
-}
-
-export interface PlanningPeriodPayload {
-  period_number: number;
-  label: string;
-  start_time: string;
-  end_time: string;
-  kind?: string;
-  sort_order?: number;
-}
-
-export const usePlanningGrids = () =>
-  useQuery<PlanningGrid[]>({
-    queryKey: ['admin', 'planning', 'grids'],
+export const useTimetableVersions = (sectionId?: string) =>
+  useQuery<TimetableVersion[]>({
+    queryKey: ['admin', 'timetable-versions', sectionId ?? 'none'],
+    enabled: Boolean(sectionId),
     queryFn: async () => {
-      const { data } = await apiClient.get('/api/v2/admin/planning/grids');
-      return data as PlanningGrid[];
+      const { data } = await apiClient.get(TT_VERSIONS, { params: { section_id: sectionId } });
+      return assertArray<TimetableVersion>(data, TT_VERSIONS);
     },
-    staleTime: 30_000,
   });
 
-const invalidatePlanningGrids = (queryClient: ReturnType<typeof useQueryClient>) =>
-  queryClient.invalidateQueries({ queryKey: ['admin', 'planning', 'grids'] });
+const invalidateTimetableVersions = (qc: ReturnType<typeof useQueryClient>) =>
+  qc.invalidateQueries({ queryKey: ['admin', 'timetable-versions'] });
 
-export const useCreatePlanningGrid = () => {
-  const queryClient = useQueryClient();
+export const useCreateTimetableVersion = () => {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: PlanningGridPayload) => {
-      const { data } = await apiClient.post('/api/v2/admin/planning/grids', payload);
-      return data;
+    mutationFn: async (body: { section_id: string; term_id?: string | null; notes?: string }) => {
+      const { data } = await apiClient.post(TT_VERSIONS, body);
+      return data as { id: string };
     },
-    onSuccess: () => invalidatePlanningGrids(queryClient),
-  });
-};
-
-export const useUpdatePlanningGrid = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, payload }: { id: string; payload: PlanningGridPayload }) => {
-      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${id}`, payload);
-      return data;
-    },
-    onSuccess: () => invalidatePlanningGrids(queryClient),
+    onSuccess: () => invalidateTimetableVersions(qc),
   });
 };
 
-export const useCreatePlanningPeriod = () => {
-  const queryClient = useQueryClient();
+export const useSyncTimetableVersion = () => {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ gridId, payload }: { gridId: string; payload: PlanningPeriodPayload }) => {
-      const { data } = await apiClient.post(`/api/v2/admin/planning/grids/${gridId}/periods`, payload);
-      return data;
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/sync-from-slots`);
+      return data as { synced: number; section_id: string };
     },
-    onSuccess: () => invalidatePlanningGrids(queryClient),
+    onSuccess: () => invalidateTimetableVersions(qc),
   });
 };
 
-export const useUpdatePlanningPeriod = () => {
-  const queryClient = useQueryClient();
+export const useValidateTimetableVersion = () => {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ gridId, periodId, payload }: { gridId: string; periodId: number; payload: PlanningPeriodPayload }) => {
-      const { data } = await apiClient.put(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`, payload);
-      return data;
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/validate`);
+      return data as { valid: boolean; conflicts: Array<Record<string, unknown>> };
     },
-    onSuccess: () => invalidatePlanningGrids(queryClient),
+    onSuccess: () => invalidateTimetableVersions(qc),
   });
 };
 
-export const useDeletePlanningPeriod = () => {
-  const queryClient = useQueryClient();
+export const usePublishTimetableVersion = () => {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ gridId, periodId }: { gridId: string; periodId: number }) => {
-      const { data } = await apiClient.delete(`/api/v2/admin/planning/grids/${gridId}/periods/${periodId}`);
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/publish`, {});
       return data;
     },
-    onSuccess: () => invalidatePlanningGrids(queryClient),
+    onSuccess: () => invalidateTimetableVersions(qc),
+  });
+};
+
+export const useRetireTimetableVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await apiClient.post(`${TT_VERSIONS}/${id}/retire`);
+      return data;
+    },
+    onSuccess: () => invalidateTimetableVersions(qc),
   });
 };
 
@@ -1541,7 +1701,10 @@ export const useDeleteRoom = () => {
 export interface SectionRecord {
   id: string;
   name: string;
+  class_level?: string | null;
   program_id?: string;
+  term_id?: string;
+  batch_id?: number;
   academic_year: string;
   semester: string;
   student_count: number;
@@ -1617,7 +1780,7 @@ export const useSectionDetail = (sectionId: string | undefined) =>
 export const useCreateSection = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { name: string; program_id?: string; academic_year: string; semester: string }) => {
+    mutationFn: async (payload: { name: string; class_level?: string; program_id?: string; term_id?: string; batch_id?: number; academic_year: string; semester: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/sections', payload);
       return data;
     },
@@ -1715,7 +1878,7 @@ export const useDepartments = () =>
 export const useCreateDepartment = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { id: string; name: string; code: string; institution_id?: string }) => {
+    mutationFn: async (payload: { id?: string; name: string; code: string; institution_id?: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/departments', payload);
       return data;
     },
@@ -1775,6 +1938,34 @@ export const useUpdateStudent = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+    },
+  });
+};
+
+export const useAllotSection = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ studentIds, sectionId }: { studentIds: string[]; sectionId: string }) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-section', { student_ids: studentIds, section_id: sectionId });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'admissions'] });
+    },
+  });
+};
+
+export const useAllotRollNumbers = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (assignments: Array<{ student_id: string; roll_number: string }>) => {
+      const { data } = await apiClient.post('/api/v2/admin/students/allot-roll-numbers', { assignments });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'admissions'] });
     },
   });
 };

@@ -87,6 +87,8 @@ const Login: React.FC = () => {
           'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
           'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
           'leave:approve', 'leave:view',
+          'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+          'fee:view', 'fee:manage', 'fee:collect',
         ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');
@@ -100,6 +102,11 @@ const Login: React.FC = () => {
         setLoading(false);
         return;
       }
+
+      // A fresh sign-in attempt supersedes any earlier explicit sign-out:
+      // clear the marker BEFORE Firebase fires onIdTokenChanged, or the
+      // bootloader would immediately sign this new session back out.
+      sessionStorage.removeItem('ia_explicit_logout');
 
       // Step 1: Authenticate with Firebase Auth
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
@@ -139,6 +146,7 @@ const Login: React.FC = () => {
       }
 
       // Step 5: Synchronize local state
+      sessionStorage.removeItem('ia_explicit_logout');
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);
@@ -162,6 +170,16 @@ const Login: React.FC = () => {
       } catch {
         // Permissions fetch failed — will be retried on next token refresh
       }
+
+      // Step 5c: Exchange the ID token for the httpOnly session cookie
+      // (best effort — in-memory Bearer remains the fallback credential).
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-IA-Session': '1' },
+          body: JSON.stringify({ id_token: idToken }),
+        })
+      } catch { /* cookie will be set by the bootloader on next token event */ }
 
       // Step 6: Redirect based on role. A pure Examination Branch role gets
       // its dedicated experience instead of the general academic dashboard.

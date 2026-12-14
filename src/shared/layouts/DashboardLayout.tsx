@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, Suspense } from 'react'
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useAuthStore } from '@features/auth/store/authStore'
 import {
   Box,
@@ -8,6 +9,8 @@ import {
   List,
   Button,
   Typography,
+  TextField,
+  InputAdornment,
   Divider,
   IconButton,
   ListItem,
@@ -67,6 +70,7 @@ import {
   UserX,
   HelpCircle,
   FilePlus2,
+  GitBranch,
   Table2,
   Wallet,
   ClipboardCheck,
@@ -79,10 +83,10 @@ import {
   Bus,
   Sparkles,
   Trash2,
+  Search,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Reveal } from '@shared/components/Reveal'
+// animations removed
 import logoSquare from '@assets/logo_square.png'
 import { SessionNavBar } from '@/components/ui/sidebar'
 
@@ -126,128 +130,138 @@ interface SidebarRoute {
   requiredResolvedPermissions?: string[]
   /** Module that must be bought (platform toggle) — hides when not bought */
   module?: string
+  /** Sidebar category: consecutive items sharing a group render together
+   *  under one label with a left edge line (one batch). */
+  group?: string
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
-  // --- Infrastructure (Super Admins) ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/infrastructure/access',                allowedAxes: ['infra'] },
-  { text: 'Platform Console',   icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform',              allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
-  { text: 'R2 Storage',         icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform/storage',      allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
-  { text: 'Setup & Customize', icon: <Sparkles size={20} />,            path: '/dashboard/infrastructure/platform/setup',        allowedAxes: ['infra'], requiredPermissions: ['tenant:view'] },
-  { text: 'Platform (legacy)',  icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform/legacy',        allowedAxes: ['infra'] },
-  { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/institutions', allowedAxes: ['infra'] },
-  { text: 'Onboard',            icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/onboard',  allowedAxes: ['infra'] },
-  { text: 'Catalog',            icon: <Layers size={20} />,             path: '/dashboard/infrastructure/platform/legacy/catalog',  allowedAxes: ['infra'] },
-  { text: 'Audit ledger',       icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/platform/legacy/audit',    allowedAxes: ['infra'] },
-  { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'] },
-  { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'] },
-  { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/infrastructure/smartboards',            allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'] },
-  { text: 'Updates',            icon: <Upload size={20} />,             path: '/dashboard/infrastructure/updates',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:manage'] },
-  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/infrastructure/notifications',          allowedAxes: ['infra'], requiredPermissions: ['notification:send'] },
-  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/infrastructure/timetable',              allowedAxes: ['infra'] },
-  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/infrastructure/calendar',               allowedAxes: ['infra'] },
-  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-sessions',          allowedAxes: ['infra'] },
-  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-series',            allowedAxes: ['infra'] },
-  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/authority-documents',    allowedAxes: ['infra'] },
-  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/infrastructure/scheduled-actions',      allowedAxes: ['infra'] },
-  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/infrastructure/planning-grids',         allowedAxes: ['infra'] },
-  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'] },
-  { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/infrastructure/resources',              allowedAxes: ['infra'] },
-  { text: 'Storage',            icon: <Database size={20} />,           path: '/dashboard/infrastructure/storage',                 allowedAxes: ['infra'] },
+  // --- Infrastructure (Super Admins only — Access & Modules lives here) ---
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'], group: 'Overview' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/infrastructure/access',                allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Platform Console',   icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform',              allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
+  { text: 'Platform (legacy)',  icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform/legacy',        allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/institutions', allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Onboard',            icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/onboard',  allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Catalog',            icon: <Layers size={20} />,             path: '/dashboard/infrastructure/platform/legacy/catalog',  allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Audit ledger',       icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/platform/legacy/audit',    allowedAxes: ['infra'], group: 'Platform' },
+  { text: 'Setup & Customize', icon: <Sparkles size={20} />,            path: '/dashboard/infrastructure/platform/setup',        allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
+  { text: 'R2 Storage',         icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform/storage',      allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
+  { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'], group: 'Infrastructure' },
+  { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'], group: 'Infrastructure' },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/infrastructure/smartboards',            allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'], group: 'Infrastructure' },
+  { text: 'Updates',            icon: <Upload size={20} />,             path: '/dashboard/infrastructure/updates',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:manage'], group: 'Infrastructure' },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/infrastructure/notifications',          allowedAxes: ['infra'], requiredPermissions: ['notification:send'], group: 'Infrastructure' },
+  { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/infrastructure/resources',              allowedAxes: ['infra'], group: 'Infrastructure' },
+  { text: 'Storage',            icon: <Database size={20} />,           path: '/dashboard/infrastructure/storage',                 allowedAxes: ['infra'], group: 'Infrastructure' },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/infrastructure/timetable',              allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/infrastructure/calendar',               allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-sessions',          allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/exam-series',            allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/authority-documents',    allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/infrastructure/planning-grids',         allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/infrastructure/scheduled-actions',      allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'], group: 'Security' },
 
-  // --- Academic (Admins) ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'], requiredPermissions: ['user:view'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard' },
-  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], requiredPermissions: ['student:view'], module: 'attendance_core' },
-  { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'] },
-    { text: 'Admissions', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'] },
-    { text: 'Fees', icon: <Wallet size={20} />, path: '/dashboard/academic/fees', allowedAxes: ['academic'], requiredPermissions: ['fee:view'] },
-    { text: 'Report Catalog', icon: <Table2 size={20} />, path: '/dashboard/academic/report-catalog', allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
-    { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'] },
-    { text: 'Examination Management', icon: <FileText size={20} />, path: '/dashboard/examinations', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:template_manage', 'exam:paper_manage', 'exam:paper_assign', 'exam:paper_review', 'exam:paper_contribute'], module: 'examinations' },
-    { text: 'Deleted Papers', icon: <Trash2 size={20} />, path: '/dashboard/examinations/trash', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:paper_manage'], module: 'examinations' },
-    { text: 'Transfers', icon: <FileBadge size={20} />, path: '/dashboard/academic/transfers', allowedAxes: ['academic'], requiredPermissions: ['tc:submit'] },
-    { text: 'Progression', icon: <GraduationCap size={20} />, path: '/dashboard/academic/progression', allowedAxes: ['academic'], requiredPermissions: ['promotion:approve'] },
-    { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'] },
-    { text: 'Discipline', icon: <ShieldAlert size={20} />, path: '/dashboard/academic/discipline', allowedAxes: ['academic'], requiredPermissions: ['discipline:view'] },
-    { text: 'Messaging', icon: <MessageSquare size={20} />, path: '/dashboard/academic/messaging', allowedAxes: ['academic'], requiredPermissions: ['notification:view'] },
-    { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'], requiredPermissions: ['student:view'] },
-    { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'] },
-  { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus' },
-  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
-  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'], requiredPermissions: ['academic:view'] },
-  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-series',                  allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/academic/authority-documents',          allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'], requiredPermissions: ['exam:manage'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'] },
-  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], requiredPermissions: ['leave:approve'], module: 'leaves' },
-  { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'] },
+  // --- Academic (Admins) — grouped batches, one category per edge line ---
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], group: 'Overview' },
+  { text: 'Institution Settings', icon: <Sparkles size={20} />, path: '/dashboard/academic/settings', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'], requiredPermissions: ['user:view'], group: 'Setup' },
+  { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core', group: 'Setup' },
+  { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'], group: 'Setup' },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus', group: 'Setup' },
+  { text: 'Admissions', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'], group: 'Admissions' },
+  { text: 'New admission', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions/new', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'], group: 'Admissions' },
+  { text: 'Workflow', icon: <GitBranch size={20} />, path: '/dashboard/academic/workflow', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'], group: 'Admissions' },
+  { text: 'Documents', icon: <FileText size={20} />, path: '/dashboard/academic/documents', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'], group: 'Admissions' },
+  { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'], group: 'Students & lifecycle' },
+  { text: 'Progression', icon: <GraduationCap size={20} />, path: '/dashboard/academic/progression', allowedAxes: ['academic'], requiredPermissions: ['promotion:approve'], group: 'Students & lifecycle' },
+  { text: 'Withdrawal', icon: <UserX size={20} />, path: '/dashboard/academic/withdrawal', allowedAxes: ['academic'], requiredPermissions: ['withdrawal:view'], group: 'Students & lifecycle' },
+  { text: 'Exit / TC', icon: <FileBadge size={20} />, path: '/dashboard/academic/transfers', allowedAxes: ['academic'], requiredPermissions: ['tc:submit'], group: 'Students & lifecycle' },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'], group: 'Students & lifecycle' },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'], group: 'Schedule' },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'], group: 'Schedule' },
+  { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'], group: 'Schedule' },
+  { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'], group: 'Schedule' },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'], group: 'Schedule' },
+  { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'], group: 'Exams' },
+  { text: 'Examination Management', icon: <FileText size={20} />, path: '/dashboard/examinations', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:template_manage', 'exam:paper_manage', 'exam:paper_assign', 'exam:paper_review', 'exam:paper_contribute'], module: 'examinations', group: 'Exams' },
+  { text: 'Deleted Papers', icon: <Trash2 size={20} />, path: '/dashboard/examinations/trash', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:paper_manage'], module: 'examinations', group: 'Exams' },
+  { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'], group: 'Exams' },
+  { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-series',                  allowedAxes: ['academic'], group: 'Exams' },
+  { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/academic/authority-documents',          allowedAxes: ['academic'], group: 'Exams' },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'], requiredPermissions: ['exam:manage'], group: 'Exams' },
+  { text: 'Fees', icon: <Wallet size={20} />, path: '/dashboard/academic/fees', allowedAxes: ['academic'], requiredPermissions: ['fee:view'], group: 'Money & reports' },
+  { text: 'Report Catalog', icon: <Table2 size={20} />, path: '/dashboard/academic/report-catalog', allowedAxes: ['academic'], requiredPermissions: ['report:view'], group: 'Money & reports' },
+  { text: 'Reports',            icon: <FileSpreadsheet size={20} />,    path: '/dashboard/academic/reports',                      allowedAxes: ['academic'], requiredPermissions: ['report:view'], group: 'Money & reports' },
+  { text: 'Messaging', icon: <MessageSquare size={20} />, path: '/dashboard/academic/messaging', allowedAxes: ['academic'], requiredPermissions: ['notification:view'], group: 'Communication & admin' },
+  { text: 'Discipline', icon: <ShieldAlert size={20} />, path: '/dashboard/academic/discipline', allowedAxes: ['academic'], requiredPermissions: ['discipline:view'], group: 'Communication & admin' },
+  { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'], group: 'Communication & admin' },
+  { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'], group: 'Communication & admin' },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard', group: 'Communication & admin' },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], requiredPermissions: ['leave:approve'], module: 'leaves', group: 'Communication & admin' },
 
   // --- Faculty Self-Service ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/faculty/access',                        allowedAxes: ['faculty'] },
-  { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'] },
-  { text: 'Absentees',          icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'] },
-  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'] },
-  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/faculty/curriculum',                    allowedAxes: ['faculty'] },
-  { text: 'Exam Papers',        icon: <FileText size={20} />,           path: '/dashboard/faculty/exam-papers',                   allowedAxes: ['faculty'], requiredResolvedPermissions: ['exam:paper_contribute'], module: 'examinations' },
-  { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'] },
-  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'] },
-  { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'] },
-  { text: 'Support',             icon: <HelpCircle size={20} />,          path: '/dashboard/faculty/support',                       allowedAxes: ['faculty'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'], group: 'Overview' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/faculty/access',                        allowedAxes: ['faculty'], group: 'Overview' },
+  { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/faculty/curriculum',                    allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Absentees',          icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Exam Papers',        icon: <FileText size={20} />,           path: '/dashboard/faculty/exam-papers',                   allowedAxes: ['faculty'], requiredResolvedPermissions: ['exam:paper_contribute'], module: 'examinations', group: 'Teaching' },
+  { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'], group: 'Personal' },
+  { text: 'My SmartBoard',      icon: <Monitor size={20} />,            path: '/dashboard/faculty/pin',                           allowedAxes: ['faculty'], group: 'Personal' },
+  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/reports',                       allowedAxes: ['faculty'], group: 'Personal' },
+  { text: 'Support',             icon: <HelpCircle size={20} />,          path: '/dashboard/faculty/support',                       allowedAxes: ['faculty'], group: 'Personal' },
 
   // --- Student Self-Service ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/student',                               allowedAxes: ['student'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/student/access',                        allowedAxes: ['student'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/student/curriculum',                    allowedAxes: ['student'] },
-  { text: 'Resources',          icon: <FileUp size={20} />,             path: '/dashboard/student/resources',                     allowedAxes: ['student'] },
-  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/student/timetable',                     allowedAxes: ['student'] },
-  { text: 'Attendance',         icon: <BarChart3 size={20} />,           path: '/dashboard/student/attendance',                    allowedAxes: ['student'] },
-  { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/student/leave',                         allowedAxes: ['student'] },
-  { text: 'Notifications',      icon: <Bell size={20} />,               path: '/dashboard/student/notifications',                  allowedAxes: ['student'] },
-  { text: 'Progress',           icon: <BarChart3 size={20} />,           path: '/dashboard/student/progress',                      allowedAxes: ['student'] },
+  { text: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/dashboard/student', allowedAxes: ['student'], group: 'Overview' },
+  { text: 'Access & Modules', icon: <KeyRound size={20} />, path: '/dashboard/student/access', allowedAxes: ['student'], group: 'Overview' },
+  { text: 'Curriculum', icon: <BookOpen size={20} />, path: '/dashboard/student/curriculum', allowedAxes: ['student'], group: 'Learning' },
+  { text: 'Resources', icon: <FileUp size={20} />, path: '/dashboard/student/resources', allowedAxes: ['student'], group: 'Learning' },
+  { text: 'Timetable', icon: <Calendar size={20} />, path: '/dashboard/student/timetable', allowedAxes: ['student'], group: 'Learning' },
+  { text: 'Attendance', icon: <BarChart3 size={20} />, path: '/dashboard/student/attendance', allowedAxes: ['student'], group: 'Learning' },
+  { text: 'Progress', icon: <BarChart3 size={20} />, path: '/dashboard/student/progress', allowedAxes: ['student'], group: 'Learning' },
+  { text: 'Apply Leave', icon: <CalendarClock size={20} />, path: '/dashboard/student/leave', allowedAxes: ['student'], group: 'Personal' },
+  { text: 'Notifications', icon: <Bell size={20} />, path: '/dashboard/student/notifications', allowedAxes: ['student'], group: 'Personal' },
 
   // --- HOD (Head of Department) ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/hod/access',                            allowedAxes: ['hod'] },
-  { text: 'Department Students',icon: <Users size={20} />,              path: '/dashboard/hod/students',                          allowedAxes: ['hod'], requiredPermissions: ['student:view'] },
-  { text: 'Department Faculty', icon: <UserSquare2 size={20} />,        path: '/dashboard/hod/faculty',                           allowedAxes: ['hod'], requiredPermissions: ['faculty:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/hod/leave',                             allowedAxes: ['hod'], requiredPermissions: ['leave:approve'] },
-  { text: 'Allocation',         icon: <ClipboardList size={20} />,      path: '/dashboard/hod/allocation',                        allowedAxes: ['hod'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/hod/sessions',                          allowedAxes: ['hod'], requiredPermissions: ['session:view'] },
-  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/hod/reports',                           allowedAxes: ['hod'], requiredPermissions: ['report:view'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'], requiredPermissions: ['curriculum:view'] },
-  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/hod/timetable',                         allowedAxes: ['hod'] },
-  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/hod/calendar',                          allowedAxes: ['hod'] },
-  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/hod/notifications',                     allowedAxes: ['hod'], requiredPermissions: ['notification:send'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/hod/smartboards',                       allowedAxes: ['hod'], requiredPermissions: ['smartboard:view'] },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'], group: 'Overview' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/hod/access',                            allowedAxes: ['hod'], group: 'Overview' },
+  { text: 'Department Students',icon: <Users size={20} />,              path: '/dashboard/hod/students',                          allowedAxes: ['hod'], requiredPermissions: ['student:view'], group: 'Department' },
+  { text: 'Department Faculty', icon: <UserSquare2 size={20} />,        path: '/dashboard/hod/faculty',                           allowedAxes: ['hod'], requiredPermissions: ['faculty:view'], group: 'Department' },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'], requiredPermissions: ['curriculum:view'], group: 'Department' },
+  { text: 'Allocation',         icon: <ClipboardList size={20} />,      path: '/dashboard/hod/allocation',                        allowedAxes: ['hod'], group: 'Department' },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/hod/leave',                             allowedAxes: ['hod'], requiredPermissions: ['leave:approve'], group: 'Operations' },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/hod/sessions',                          allowedAxes: ['hod'], requiredPermissions: ['session:view'], group: 'Operations' },
+  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/hod/reports',                           allowedAxes: ['hod'], requiredPermissions: ['report:view'], group: 'Operations' },
+  { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/hod/timetable',                         allowedAxes: ['hod'], group: 'Operations' },
+  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/hod/calendar',                          allowedAxes: ['hod'], group: 'Operations' },
+  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/hod/notifications',                     allowedAxes: ['hod'], requiredPermissions: ['notification:send'], group: 'Communication' },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/hod/smartboards',                       allowedAxes: ['hod'], requiredPermissions: ['smartboard:view'], group: 'Communication' },
 
   // --- Principal / Oversight ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/oversight',                             allowedAxes: ['oversight'] },
-  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/oversight/access',                      allowedAxes: ['oversight'] },
-  { text: 'All Departments',    icon: <Building2 size={20} />,          path: '/dashboard/oversight/departments',                 allowedAxes: ['oversight'], requiredPermissions: ['department:view'] },
-  { text: 'All Faculty',        icon: <UserSquare2 size={20} />,        path: '/dashboard/oversight/faculty',                     allowedAxes: ['oversight'], requiredPermissions: ['faculty:view'] },
-  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/oversight/leave',                       allowedAxes: ['oversight'], requiredPermissions: ['leave:approve'] },
-  { text: 'All Students',       icon: <Users size={20} />,              path: '/dashboard/oversight/students',                    allowedAxes: ['oversight'], requiredPermissions: ['student:view'] },
-  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/oversight/sessions',                    allowedAxes: ['oversight'], requiredPermissions: ['session:view'] },
-  { text: 'Reports',            icon: <BarChart3 size={20} />,          path: '/dashboard/oversight/reports',                     allowedAxes: ['oversight'], requiredPermissions: ['report:view'] },
-  { text: 'Classes',            icon: <Layers size={20} />,            path: '/dashboard/oversight/classes',                     allowedAxes: ['oversight'] },
-  { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/oversight/calendar',                    allowedAxes: ['oversight'] },
-  { text: 'Curriculum',         icon: <BookOpen size={20} />,          path: '/dashboard/oversight/curriculum',                  allowedAxes: ['oversight'], requiredPermissions: ['curriculum:view'] },
-  { text: 'Allocation',         icon: <ClipboardList size={20} />,     path: '/dashboard/oversight/allocation',                  allowedAxes: ['oversight'] },
-  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/oversight/smartboards',                 allowedAxes: ['oversight'], requiredPermissions: ['smartboard:view'] },
-  { text: 'Security Events',    icon: <Fingerprint size={20} />,        path: '/dashboard/oversight/security',                    allowedAxes: ['oversight'], requiredPermissions: ['audit:view'] },
-  { text: 'Push Notifications', icon: <Bell size={20} />,               path: '/dashboard/oversight/notifications',               allowedAxes: ['oversight'], requiredPermissions: ['notification:send'] },
+  { text: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/dashboard/oversight', allowedAxes: ['oversight'], group: 'Overview' },
+  { text: 'Access & Modules', icon: <KeyRound size={20} />, path: '/dashboard/oversight/access', allowedAxes: ['oversight'], group: 'Overview' },
+  { text: 'All Departments', icon: <Building2 size={20} />, path: '/dashboard/oversight/departments', allowedAxes: ['oversight'], requiredPermissions: ['department:view'], group: 'Institution' },
+  { text: 'All Faculty', icon: <UserSquare2 size={20} />, path: '/dashboard/oversight/faculty', allowedAxes: ['oversight'], requiredPermissions: ['faculty:view'], group: 'Institution' },
+  { text: 'All Students', icon: <Users size={20} />, path: '/dashboard/oversight/students', allowedAxes: ['oversight'], requiredPermissions: ['student:view'], group: 'Institution' },
+  { text: 'Classes', icon: <Layers size={20} />, path: '/dashboard/oversight/classes', allowedAxes: ['oversight'], group: 'Institution' },
+  { text: 'Curriculum', icon: <BookOpen size={20} />, path: '/dashboard/oversight/curriculum', allowedAxes: ['oversight'], requiredPermissions: ['curriculum:view'], group: 'Institution' },
+  { text: 'Allocation', icon: <ClipboardList size={20} />, path: '/dashboard/oversight/allocation', allowedAxes: ['oversight'], group: 'Institution' },
+  { text: 'Leave Approvals', icon: <CalendarClock size={20} />, path: '/dashboard/oversight/leave', allowedAxes: ['oversight'], requiredPermissions: ['leave:approve'], group: 'Operations' },
+  { text: 'Sessions', icon: <History size={20} />, path: '/dashboard/oversight/sessions', allowedAxes: ['oversight'], requiredPermissions: ['session:view'], group: 'Operations' },
+  { text: 'Reports', icon: <BarChart3 size={20} />, path: '/dashboard/oversight/reports', allowedAxes: ['oversight'], requiredPermissions: ['report:view'], group: 'Operations' },
+  { text: 'Calendar', icon: <CalendarDays size={20} />, path: '/dashboard/oversight/calendar', allowedAxes: ['oversight'], group: 'Operations' },
+  { text: 'Security Events', icon: <Fingerprint size={20} />, path: '/dashboard/oversight/security', allowedAxes: ['oversight'], requiredPermissions: ['audit:view'], group: 'Oversight' },
+  { text: 'Push Notifications', icon: <Bell size={20} />, path: '/dashboard/oversight/notifications', allowedAxes: ['oversight'], requiredPermissions: ['notification:send'], group: 'Oversight' },
+  { text: 'SmartBoards', icon: <Monitor size={20} />, path: '/dashboard/oversight/smartboards', allowedAxes: ['oversight'], requiredPermissions: ['smartboard:view'], group: 'Oversight' },
 ]
 
 interface LayoutProps {
@@ -255,20 +269,131 @@ interface LayoutProps {
 }
 
 
-/** Small in-content spinner — sidebar and appbar are completely unaffected */
-const ContentLoader = () => (
-  <Box
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      height: '60vh',
-      width: '100%',
-    }}
-  >
-    <CircularProgress color="primary" size={36} thickness={4} />
-  </Box>
-)
+/**
+ * Small in-content spinner — sidebar and appbar are completely unaffected.
+ * Delayed 250ms: cached lazy chunks resolve near-instantly, and swapping
+ * straight to a spinner made every navigation feel like a full refresh.
+ * Only the content area ever shows this; the shell stays put.
+ */
+const ContentLoader = () => {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const t = window.setTimeout(() => setShow(true), 250)
+    return () => window.clearTimeout(t)
+  }, [])
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '60vh',
+        width: '100%',
+      }}
+    >
+      {show && <CircularProgress color="primary" size={36} thickness={4} />}
+    </Box>
+  )
+}
+
+/**
+ * Universal screen search — type to jump to any screen in the current
+ * workspace (powered by the same permission/module-filtered route list as
+ * the sidebar). Ctrl/Cmd+K focuses it from anywhere.
+ */
+function UniversalSearch({ routes, onNavigate }: { routes: SidebarRoute[]; onNavigate: (path: string) => void }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [activeIdx, setActiveIdx] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const pool = q
+      ? routes.filter((r) => r.text.toLowerCase().includes(q) || (r.group ?? '').toLowerCase().includes(q))
+      : routes
+    return pool.slice(0, 8)
+  }, [query, routes])
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+        setOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const go = (path: string) => {
+    onNavigate(path)
+    setOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <Box sx={{ position: 'relative', display: { xs: 'none', md: 'block' }, mr: 0.5 }}>
+      <TextField
+        size="small"
+        inputRef={inputRef}
+        value={query}
+        placeholder="Search screens…  Ctrl+K"
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); setActiveIdx(0) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx((i) => Math.min(i + 1, results.length - 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx((i) => Math.max(i - 1, 0)) }
+          else if (e.key === 'Enter' && results[activeIdx]) { go(results[activeIdx].path) }
+          else if (e.key === 'Escape') { setOpen(false) }
+        }}
+        sx={{ width: 230, '& .MuiOutlinedInput-root': { borderRadius: 2, fontSize: '0.85rem', height: 36, bgcolor: 'action.hover' } }}
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search size={15} />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      {open && (
+        <Box
+          sx={{
+            position: 'absolute', top: 'calc(100% + 6px)', right: 0, width: 300, zIndex: 1300,
+            bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 2,
+            boxShadow: 3, maxHeight: 340, overflowY: 'auto', p: 0.75,
+          }}
+        >
+          {results.length === 0 ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>
+              No screens match “{query}”
+            </Typography>
+          ) : results.map((r, i) => (
+            <Box
+              key={r.path}
+              onMouseDown={(e) => { e.preventDefault(); go(r.path) }}
+              onMouseEnter={() => setActiveIdx(i)}
+              sx={{
+                display: 'flex', alignItems: 'center', gap: 1.25, px: 1.25, py: 0.9, borderRadius: 1.5,
+                cursor: 'pointer', bgcolor: i === activeIdx ? 'action.hover' : 'transparent',
+              }}
+            >
+              <Box sx={{ color: 'text.secondary', display: 'flex', flexShrink: 0 }}>{r.icon}</Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: i === activeIdx ? 700 : 500, color: 'text.primary' }}>{r.text}</Typography>
+                {r.group && <Typography variant="caption" color="text.secondary">{r.group}</Typography>}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
+  )
+}
 
 export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -330,8 +455,17 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     window.addEventListener('ia_scope_changed', sync)
     return () => window.removeEventListener('ia_scope_changed', sync)
   }, [])
-  const activeModules = new Set(meContext?.modules ?? [])
-  const accessibleRoutes = masterSidebarConfig.filter((r) => {
+  // New page, fresh top: without this the content area kept the previous
+  // page's scroll position, which reads as a jarring full-screen jump.
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [location.pathname])
+  // Memoized: a fresh array identity every render made the sidebar re-render
+  // (and flicker) on unrelated layout state changes such as heartbeats.
+  const accessibleRoutes = useMemo(() => {
+    const activeModules = new Set(meContext?.modules ?? [])
+    return masterSidebarConfig.filter((r) => {
     if (
       !canSeeNavItem(r, {
         axis: currentAxis,
@@ -361,7 +495,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!pathFeatureFlagAllowed(r.path, meContext?.feature_flags)) return false
     if (!pathCapabilityAllowed(r.path, meContext?.capability_denied)) return false
     return true
-  })
+    })
+  }, [currentAxis, isPlatformOperator, myCaps, meContext, permissions])
 
   // Longest matching sidebar route wins the highlight, so a nested entry
   // (Deleted Papers) does not leave its parent (Examination Management) lit.
@@ -510,7 +645,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               borderRadius: 3,
               bgcolor: alpha(theme.palette.divider, 0.04),
               border: `1px solid ${theme.palette.divider}`,
-              transition: 'background-color 0.2s',
+              // no transition
               '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.08) },
             }}
           >
@@ -580,7 +715,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <Divider sx={{ mb: 1 }} />
 
       <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item, index) => {
+        {accessibleRoutes.map((item, itemIndex) => {
           const isRootDashboard = [
             '/dashboard/academic',
             '/dashboard/infrastructure',
@@ -605,19 +740,25 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             ? alpha(theme.palette.error.main, 0.18)
             : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
 
+          const showGroupLabel = Boolean(item.group) && accessibleRoutes[itemIndex - 1]?.group !== item.group
           return (
-            <Reveal key={`${item.text}-${item.path}`} as="div" delay={0.05 + index * 0.09} y={9}>
-              <ListItem disablePadding sx={{ mb: 0.4 }}>
+            <>
+              {showGroupLabel && (
+                <Box sx={{ ml: 1.2, pl: 1.4, pt: 1.4, pb: 0.3, borderLeft: '3px solid', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>{item.group}</Typography>
+                </Box>
+              )}
+              <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4, ml: item.group ? 1.2 : 0, pl: item.group ? 0.4 : 0, borderLeft: item.group ? '3px solid' : 'none', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
               <ListItemButton
                 component={Link}
                 to={item.path}
+                aria-label={item.text}
                 onClick={() => setMobileOpen(false)}
                 sx={{
                   borderRadius: 2,
                   justifyContent: 'flex-start',
                   px: 1.8,
                   py: 0.9,
-                  transition: 'all 0.18s ease',
                   bgcolor: isActive ? activeBg : 'transparent',
                   color: isActive ? activeColor : defaultColor,
                   '&:hover': {
@@ -652,8 +793,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   }}
                 />
               </ListItemButton>
-            </ListItem>
-            </Reveal>
+              </ListItem>
+            </>
           )
         })}
       </List>
@@ -751,10 +892,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           backdropFilter: 'blur(8px)',
           borderBottom: `1px solid ${theme.palette.divider}`,
           zIndex: (t) => t.zIndex.drawer + 1,
-          transition: 'width 0.3s ease, margin-left 0.3s ease',
+          // no transition
         }}
       >
-        <Reveal as="div" delay={0.05} duration={0.45} y={-8} blur={2}>
         <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 1.5, sm: 3 } }}>
           <IconButton aria-label="Open navigation menu" color="inherit" edge="start" onClick={handleDrawerToggle}
             sx={{ mr: 1, display: { sm: 'none' }, color: 'text.primary' }}>
@@ -774,6 +914,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
+            <UniversalSearch routes={accessibleRoutes} onNavigate={(path) => navigate(path)} />
             {(orgUnits.data?.units?.length ?? 0) > 0 && (
               <Tooltip title="Active organizational scope — the backend re-checks authority for this node">
                 <Select
@@ -810,7 +951,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   width: 8, height: 8, borderRadius: '50%',
                   bgcolor: isConnected ? '#00A36C' : '#EA5455',
                   boxShadow: isConnected ? '0 0 8px #00A36C' : 'none',
-                  transition: 'all 0.3s ease',
+                  // no transition
                   flexShrink: 0
                 }}
               />
@@ -821,7 +962,6 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             </Box>
           </Box>
         </Toolbar>
-        </Reveal>
       </AppBar>
 
       {(supportSessions.data?.length ?? 0) > 0 && (
@@ -840,7 +980,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       )}
 
       {/* ── Sidebar — NEVER re-renders on route change ── */}
-      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 }, transition: 'width 0.3s ease', overflow: 'hidden' }}>
+      <Box component="nav" sx={{ width: { sm: sidebarWidth }, flexShrink: { sm: 0 }, overflow: 'hidden' }}>
         <Drawer
           variant="temporary" open={mobileOpen} onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
@@ -866,6 +1006,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       {/* ── Main content — ONLY this area changes on navigation ── */}
       <Box
         component="main"
+        ref={mainRef}
         sx={{
           flexGrow: 1,
           p: { xs: 1.5, sm: 2.5, md: 3 },
@@ -874,7 +1015,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           height: '100vh',
           overflowY: 'auto',
           overflowX: 'hidden',
-          transition: 'width 0.3s ease',
+          // no transition
         }}
       >
         <Toolbar />
@@ -888,7 +1029,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? ((isPersonalProfileRoute || (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed && resolvedPermissionsAllowed)) ? <Outlet /> : (
+                {children ?? ((isPersonalProfileRoute || role === 'super_admin' || (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed && resolvedPermissionsAllowed)) ? <Outlet /> : (
                   <Box p={4}>
                     <Typography variant="h6" gutterBottom>Page not available</Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -942,7 +1083,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                   alignItems: 'flex-start',
                   p: 2.5,
                   bgcolor: idx === 0 ? alpha('#0d9488', 0.04) : 'transparent',
-                  transition: 'background-color 0.15s ease',
+                  // no transition
                   '&:hover': { bgcolor: alpha('#0d9488', 0.08) },
                   cursor: 'pointer'
                 }}

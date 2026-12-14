@@ -4,28 +4,36 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment,
-  MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip, Dialog,
+  DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, InputAdornment,
+  Menu, MenuItem, Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell,
   TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useArchetype, useLifecycleMachine, useOpenSupport, usePlatformAuditRows,
   usePlatformCapabilities, usePlatformClients, usePlatformDashboard,
   usePlatformDomains, usePlatformFunctions, usePlatformFleet,
   usePlatformInstitution, usePlatformInstitutions, usePlatformMatrix,
   usePlatformPersonas, usePlatformSupport, usePlatformSubscription,
-  usePlatformTemplates, usePlatformUsage, useCloseSupport, useCreateInstitution,
+  usePlatformTemplates, usePlatformUsage, useCloseSupport,
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
-  useTenantLifecycle, useTransition, useUpdatePlatformProfile,
+  useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
+  useTenantRooms, useAssignBoardRoom, useSetBoardStatus, useSeedStarterKit,
+  useIssueBoardCommand, useBoardCommandHistory,
+  useFirmwareReleases, useStageFirmwareRelease, useActivateFirmwareRelease,
+  useSetFirmwareRollout, useRollbackFirmware,
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
+import apiClient from '@config/apiClient'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
+import ReadinessPanel from '../components/ReadinessPanel'
 import RolesScreen from './RolesScreen'
 import GroupsTokensScreen from './GroupsTokensScreen'
+import AutomationsScreen from './AutomationsScreen'
 import PlanEditorScreen from './PlanEditorScreen'
 
 const list = (data: any): any[] =>
@@ -80,12 +88,18 @@ function PanelState({ loading, error, empty, onRetry, children, emptyTitle, empt
   return <>{children}</>
 }
 
-function downloadCsv(name: string, rows: any[]) {
-  if (!rows.length) return
-  const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
-  const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])).join(','))].join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+function heartbeatAge(iso: string | null | undefined): string {
+  if (!iso) return 'Never'
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 48) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
@@ -105,9 +119,24 @@ function Field({ label, value, onChange, type = 'text', select, options }: {
 
 export default function PlatformConsole() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState(() => (searchParams.get('tab') === 'tenants' ? 1 : 0))
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable')
-  const [selected, setSelected] = useState('')
+  // Tenant context lives in the URL (?tenant=) so reloads, section switches
+  // and shared links keep the same tenant instead of silently resetting.
+  const [selected, setSelected] = useState(() => searchParams.get('tenant') ?? '')
+  useEffect(() => {
+    const fromUrl = searchParams.get('tenant') ?? ''
+    if (fromUrl !== selected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelected(fromUrl)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+  const selectTenant = (id: string) => {
+    setSelected(id)
+    setSearchParams(id ? { tenant: id } : {}, { replace: true })
+  }
   const [detailTab, setDetailTab] = useState(0)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -121,12 +150,43 @@ export default function PlatformConsole() {
   const [matrixTemplate, setMatrixTemplate] = useState('departmental')
   const [capabilitySearch, setCapabilitySearch] = useState('')
   const [fleetSearch, setFleetSearch] = useState('')
+  const [fleetPage, setFleetPage] = useState(0)
+  const [fleetMenuAnchor, setFleetMenuAnchor] = useState<null | HTMLElement>(null)
+  const [fleetBoard, setFleetBoard] = useState<any>(null)
+  const [assignBoard, setAssignBoard] = useState<any>(null)
+  const [assignRoomId, setAssignRoomId] = useState('')
+  const [boardStatusTarget, setBoardStatusTarget] = useState<{ board: any; status: string } | null>(null)
+  const assignBoardRoom = useAssignBoardRoom()
+  const setBoardStatus = useSetBoardStatus()
+  const assignRooms = useTenantRooms(assignBoard?.institution_id ?? null)
+  const issueBoardCommand = useIssueBoardCommand()
+  const [commandTarget, setCommandTarget] = useState<{ board: any; command: string } | null>(null)
+  const [commandDelay, setCommandDelay] = useState(60)
+  const [commandReason, setCommandReason] = useState('')
+  const [historyBoard, setHistoryBoard] = useState<any>(null)
+  const commandHistory = useBoardCommandHistory(historyBoard?.id ?? null)
+  const firmware = useFirmwareReleases()
+  const stageFirmware = useStageFirmwareRelease()
+  const activateFirmware = useActivateFirmwareRelease()
+  const setFirmwareRollout = useSetFirmwareRollout()
+  const rollbackFirmware = useRollbackFirmware()
+  const [fwUploadOpen, setFwUploadOpen] = useState(false)
+  const [fwVersion, setFwVersion] = useState('')
+  const [fwFlutterVersion, setFwFlutterVersion] = useState('')
+  const [fwNotes, setFwNotes] = useState('')
+  const [fwForce, setFwForce] = useState(true)
+  const [fwRollout, setFwRollout] = useState(10)
+  const [fwFile, setFwFile] = useState<File | null>(null)
+  const [fwRamp, setFwRamp] = useState(10)
+  const [fwConfirm, setFwConfirm] = useState<{ release: any; action: 'activate' | 'rollback' } | null>(null)
+  const fwReleases: any[] = list(firmware.data?.items)
+  const fwActive = fwReleases.find((r: any) => r.status === 'active')
+  useEffect(() => {
+    if (fwActive) setFwRamp(fwActive.rollout_percentage)
+  }, [fwActive?.id, fwActive?.rollout_percentage]) // eslint-disable-line react-hooks/exhaustive-deps
   const [auditSearch, setAuditSearch] = useState('')
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
-  const [confirm, setConfirm] = useState<{ action: string; reason: string } | null>(null)
-  const [onboardOpen, setOnboardOpen] = useState(false)
-  const [onboard, setOnboard] = useState({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' })
-  const [onboardError, setOnboardError] = useState('')
+  const [confirm, setConfirm] = useState<{ action: string; reason: string; requiresReason?: boolean; label?: string } | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query), 250)
@@ -134,11 +194,26 @@ export default function PlatformConsole() {
   }, [query])
 
   const notify = (message: string, severity: 'success' | 'error' = 'success') => setToast({ message, severity })
-  const fail = (e: any) => notify(e?.response?.data?.detail?.error_code || e?.message || 'Request failed', 'error')
+  const fail = (e: unknown) => notify(apiErrorDetail(e, 'Request failed.'), 'error')
   const ok = (message: string) => notify(message)
+
+  // Full-trail CSV from the server export endpoint (not the 100-row screen
+  // fetch, which silently dropped evidence).
+  const downloadAuditExport = async (institutionId?: string) => {
+    try {
+      const resp = await apiClient.get('/api/v1/platform/audit/export', {
+        params: institutionId ? { institution_id: institutionId } : {},
+        responseType: 'blob',
+      })
+      saveBlob(resp.data as Blob, institutionId ? `tenant-audit-${institutionId}.csv` : 'platform-audit.csv')
+      ok('Audit export downloaded.')
+    } catch (e) { fail(e) }
+  }
 
   const dashboard = usePlatformDashboard()
   const institutions = usePlatformInstitutions(debouncedQuery, statusFilter)
+  const institutionsAll = usePlatformInstitutions()
+  const tenantUsers = usePlatformUsers(selected || null)
   const detail = usePlatformInstitution(selected || null)
   const lifecycle = useTenantLifecycle(selected || null)
   const machine = useLifecycleMachine()
@@ -147,7 +222,6 @@ export default function PlatformConsole() {
   const fleet = usePlatformFleet()
   const support = usePlatformSupport()
   const auditRows = usePlatformAuditRows(selected)
-  const globalAuditRows = usePlatformAuditRows('', 100)
   const subscription = usePlatformSubscription(selected || null)
   const domains = usePlatformDomains(selected || null)
   const usage = usePlatformUsage(selected || null)
@@ -156,6 +230,7 @@ export default function PlatformConsole() {
   const matrix = usePlatformMatrix(selected || null, matrixTemplate)
   const personas = usePlatformPersonas(selected || null)
 
+  const seedStarterKit = useSeedStarterKit()
   const transition = useTransition(selected)
   const archetype = useArchetype(selected)
   const updateProfile = useUpdatePlatformProfile(selected)
@@ -166,7 +241,7 @@ export default function PlatformConsole() {
   const setDomain = useSetDomain(selected)
   const setPersonaPresence = useSetPersonaPresence(selected)
   const setCapabilityTemplate = useSetCapabilityTemplate(selected)
-  const createInstitution = useCreateInstitution()
+
   const openSupport = useOpenSupport()
   const closeSupport = useCloseSupport()
 
@@ -192,7 +267,8 @@ export default function PlatformConsole() {
     updateProfile.mutate(payload, { onSuccess: () => { setForm({}); ok('Institution identity saved.') }, onError: fail })
   }
 
-  const doTransition = (action: string) => setConfirm({ action, reason: '' })
+  const doTransition = (action: string, requiresReason = false, label?: string) =>
+    setConfirm({ action, reason: '', requiresReason, label })
   const submitTransition = () => {
     if (!confirm) return
     transition.mutate(
@@ -211,6 +287,12 @@ export default function PlatformConsole() {
 
   const filteredFleet = list(fleet.data).filter((b: any) =>
     !fleetSearch || `${b.name} ${b.board_id} ${b.institution_id}`.toLowerCase().includes(fleetSearch.toLowerCase()))
+  const FLEET_PAGE_SIZE = 25
+  const fleetPageCount = Math.max(1, Math.ceil(filteredFleet.length / FLEET_PAGE_SIZE))
+  const clampedFleetPage = Math.min(fleetPage, fleetPageCount - 1)
+  const fleetPageRows = filteredFleet.slice(
+    clampedFleetPage * FLEET_PAGE_SIZE, (clampedFleetPage + 1) * FLEET_PAGE_SIZE,
+  )
   const filteredAudit = list(auditRows.data).filter((a: any) =>
     !auditSearch || `${a.action} ${a.actor} ${detailText(a.detail)}`.toLowerCase().includes(auditSearch.toLowerCase()))
   const matrixEntries = Object.entries((matrix.data?.matrix ?? {}) as Record<string, any>)
@@ -224,13 +306,14 @@ export default function PlatformConsole() {
   const sections = [
     { label: 'Overview', icon: '◫', note: 'Fleet health' },
     { label: 'Tenants', icon: '▤', note: 'Institutions' },
-    { label: 'Plans & Billing', icon: '◈', note: 'Entitlements' },
+    { label: 'Plans & Entitlements', icon: '◈', note: 'Modules & quotas' },
     { label: 'Security & Access', icon: '◇', note: 'Capabilities' },
     { label: 'Network & Domains', icon: '◎', note: 'Hostnames' },
     { label: 'Operations', icon: '⌁', note: 'Fleet & audit' },
     { label: 'Organization', icon: '⑂', note: 'Authority' },
   { label: 'Roles & Authority', icon: '◈', note: 'Custom roles' },
   { label: 'Groups & Tokens', icon: '⌘', note: 'Policies & integrations' },
+  { label: 'Automations', icon: '▶', note: 'Rules & schedules' },
   ]
 
   return (
@@ -240,7 +323,20 @@ export default function PlatformConsole() {
         title="Platform Console"
         subtitle="Configure tenants, entitlements, authority and platform health from one control plane."
         actions={
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Autocomplete
+              size="small"
+              sx={{ width: 260 }}
+              options={list(institutionsAll.data)}
+              getOptionLabel={(o: any) => `${o.name} (${o.slug ?? o.id})`}
+              isOptionEqualToValue={(o: any, v: any) => String(o.id) === String(v?.id)}
+              value={list(institutionsAll.data).find((i: any) => String(i.id) === selected) ?? null}
+              onChange={(_, option: any) => {
+                if (!option) return
+                selectTenant(option.id); setForm({}); setDetailTab(0); setSupportInfo(null); setTab(1)
+              }}
+              renderInput={(params) => <TextField {...params} label="Tenant context" placeholder="Search tenants…" />}
+            />
             <Button variant="contained" size="small"
               onClick={() => navigate(selected
                 ? `/dashboard/infrastructure/platform/setup?mode=update&institution=${selected}`
@@ -258,6 +354,13 @@ export default function PlatformConsole() {
           </Stack>
         }
       />
+
+      {selected && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Tenant context: <strong>{list(institutionsAll.data).find((i: any) => String(i.id) === selected)?.name ?? selected}</strong>
+          {' '}({selected}) — the sections below (Access, Domains, Organization, Groups…) apply to this tenant.
+        </Alert>
+      )}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '210px minmax(0,1fr)' }, gap: 2.5 }}>
         <Box
@@ -376,7 +479,7 @@ export default function PlatformConsole() {
                 <TableBody>
                   {list(institutions.data).map((i: any) => (
                     <TableRow key={i.id} hover selected={selected === i.id}
-                      onClick={() => { setSelected(i.id); setForm({}); setDetailTab(0); setSupportInfo(null) }}>
+                      onClick={() => { selectTenant(i.id); setForm({}); setDetailTab(0); setSupportInfo(null) }}>
                       <TableCell>{i.name}<br /><Typography variant="caption">{i.address}</Typography></TableCell>
                       <TableCell>{human(i.plan_code)}</TableCell>
                       <TableCell><Chip size="small" label={human(i.status)} color={STATUS_COLORS[i.status] ?? 'default'} /></TableCell>
@@ -386,7 +489,7 @@ export default function PlatformConsole() {
                 </TableBody>
               </Table>
             </PanelState>
-            <Button variant="contained" size="small" sx={{ mt: 2 }} onClick={() => { setOnboard({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' }); setOnboardError(''); setOnboardOpen(true) }}>Add tenant</Button>
+            <Button variant="contained" size="small" sx={{ mt: 2 }} onClick={() => navigate('/dashboard/infrastructure/platform/setup')}>Add tenant (guided setup)</Button>
           </Box>
 
           <Box sx={{ flex: 2 }}>
@@ -400,11 +503,14 @@ export default function PlatformConsole() {
                         <Typography variant="caption">Plan: {human(subscription.data?.plan_code)} · State: {human(lifecycle.data?.state ?? inst?.status)}</Typography>
                       </div>
                       <Stack direction="row" spacing={1} flexWrap="wrap">
-                        {list(lifecycle.data?.next_actions ?? []).map((a: any) => {
+                        {list(lifecycle.data?.legal_actions ?? lifecycle.data?.next_actions ?? []).map((a: any) => {
                           const code = String(typeof a === 'string' ? a : a?.action ?? a?.code ?? a ?? '')
                           if (!code || code === 'undefined' || code === 'null') return null
+                          const blockers: string[] = lifecycle.data?.readiness?.blockers ?? []
+                          const readinessBlocked = Boolean(a?.requires_readiness) && blockers.length > 0
                           return <Button key={code} size="small" color={code.includes('archive') || code.includes('suspend') ? 'error' : 'primary'}
-                            onClick={() => doTransition(code)}>{human(code)}</Button>
+                            title={readinessBlocked ? `Blocked: ${blockers.join(', ')}` : undefined}
+                            onClick={() => doTransition(code, Boolean(a?.requires_reason), a?.label)}>{a?.label ?? human(code)}</Button>
                         })}
                       </Stack>
                     </Stack>
@@ -419,7 +525,7 @@ export default function PlatformConsole() {
 
                     <Tabs value={detailTab} onChange={(_, v) => setDetailTab(v)} sx={{ mt: 1 }} variant="scrollable">
                       <Tab label="Overview" /><Tab label="Subscription" /><Tab label="Access" />
-                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" />
+                      <Tab label="Domains" /><Tab label="Support" /><Tab label="Audit" /><Tab label="Authority" /><Tab label="Users" />
                     </Tabs>
 
                     {/* 2a. OVERVIEW */}
@@ -430,6 +536,16 @@ export default function PlatformConsole() {
                             <Chip key={k} label={`${human(k)}: ${v}`} size="small" />
                           ))}
                         </Stack>
+                        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
+                          <ReadinessPanel
+                            lifecycle={lifecycle.data?.readiness}
+                            seeding={seedStarterKit.isPending}
+                            onSeed={() => seedStarterKit.mutate(selected, {
+                              onSuccess: () => ok('Starter structure seeded — review it with the tenant.'),
+                              onError: fail,
+                            })}
+                          />
+                        </Box>
                         {FIELD_GROUPS.map((group) => (
                           <Box key={group.title}>
                             <Typography variant="subtitle2" gutterBottom>{group.title}</Typography>
@@ -630,7 +746,7 @@ export default function PlatformConsole() {
                       <Box mt={2}>
                         <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                           <TextField label="Find in audit" size="small" value={auditSearch} onChange={(e) => setAuditSearch(e.target.value)} fullWidth />
-                          <Button size="small" onClick={() => downloadCsv(`audit-${selected}.csv`, filteredAudit)}>Export CSV</Button>
+                          <Button size="small" onClick={() => void downloadAuditExport(selected)}>Export CSV</Button>
                         </Stack>
                         <PanelState loading={auditRows.isLoading} error={auditRows.error} empty={!filteredAudit.length} onRetry={() => auditRows.refetch()}>
                           <Table size={density === 'compact' ? 'small' : 'medium'}>
@@ -737,6 +853,38 @@ export default function PlatformConsole() {
                         </Box>
                       </PanelState>
                     )}
+
+                    {/* 2h. USERS — people in this tenant (parity with the retired legacy detail page) */}
+                    {detailTab === 7 && (
+                      <PanelState loading={tenantUsers.isLoading} error={tenantUsers.error} onRetry={() => tenantUsers.refetch()}>
+                        <Box mt={2}>
+                          <Typography variant="subtitle2" gutterBottom>
+                            People in {tenantName} ({list(tenantUsers.data).length})
+                          </Typography>
+                          {list(tenantUsers.data).length === 0 ? (
+                            <EmptyState title="No people yet" message="Accounts appear here after handover or operator provisioning." icon="👤" />
+                          ) : (
+                            <Table size="small">
+                              <TableHead>
+                                <TableRow>
+                                  <th>Name</th><th>Email</th><th>Role</th><th>Status</th>
+                                </TableRow>
+                              </TableHead>
+                              <TableBody>
+                                {list(tenantUsers.data).map((u: any) => (
+                                  <TableRow key={u.id}>
+                                    <TableCell>{u.name || '—'}</TableCell>
+                                    <TableCell>{u.email}</TableCell>
+                                    <TableCell>{human(u.role)}</TableCell>
+                                    <TableCell><StatusChip status={u.status ?? 'active'} /></TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          )}
+                        </Box>
+                      </PanelState>
+                    )}
                   </CardContent>
                 </Card>
               </PanelState>
@@ -828,28 +976,335 @@ export default function PlatformConsole() {
               <Chip label={`${list(fleet.data).filter((b: any) => b.online).length} online of ${list(fleet.data).length}`}
                 color={list(fleet.data).some((b: any) => b.online) ? 'success' : 'default'} size="small" />
             </Stack>
-            <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => setFleetSearch(e.target.value)} sx={{ my: 2, width: 320 }} />
+            <TextField label="Find board" size="small" value={fleetSearch} onChange={(e) => { setFleetSearch(e.target.value); setFleetPage(0) }} sx={{ my: 2, width: 320 }} />
             <PanelState loading={fleet.isLoading} error={fleet.error} empty={!filteredFleet.length} onRetry={() => fleet.refetch()}>
               <Table size={density === 'compact' ? 'small' : 'medium'}>
-                <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Version</th><th>Last heartbeat</th><th>State</th></TableRow></TableHead>
+                <TableHead><TableRow><th>Board</th><th>Tenant</th><th>Room</th><th>Version</th><th>Last heartbeat</th><th>State</th><th /></TableRow></TableHead>
                 <TableBody>
-                  {filteredFleet.map((b: any) => (
+                  {fleetPageRows.map((b: any) => (
                     <TableRow key={b.id}>
-                      <TableCell>{b.name}<br /><Typography variant="caption">{b.board_id}</Typography></TableCell>
-                      <TableCell>{b.institution_id}</TableCell><TableCell>{b.app_version ?? '—'}</TableCell>
-                      <TableCell>{when(b.last_heartbeat_at)}</TableCell>
-                      <TableCell><Chip size="small" label={b.status ?? (b.online ? 'online' : 'offline')} color={b.online ? 'success' : 'default'} /></TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontFamily="monospace" fontWeight={600}>{b.serial ?? b.board_id}</Typography>
+                        {b.device_name && b.device_name !== (b.serial ?? b.board_id) && (
+                          <Typography variant="caption" color="text.secondary">{b.device_name}</Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>{b.institution_id}</TableCell>
+                      <TableCell>{b.room_label ?? '—'}</TableCell>
+                      <TableCell>{b.app_version ?? '—'}</TableCell>
+                      <TableCell title={b.last_heartbeat_at ? when(b.last_heartbeat_at) : undefined}>{heartbeatAge(b.last_heartbeat_at)}</TableCell>
+                      <TableCell><Chip size="small" label={b.online ? 'online' : (b.status ?? 'offline')} color={b.online ? 'success' : 'default'} /></TableCell>
+                      <TableCell>
+                        <IconButton size="small" aria-label={`Actions for board ${b.serial ?? b.board_id}`}
+                          aria-haspopup="menu"
+                          onClick={(e) => { setFleetBoard(b); setFleetMenuAnchor(e.currentTarget) }}>
+                          ⋯
+                        </IconButton>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </PanelState>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
+              <Typography variant="caption" color="text.secondary">
+                {filteredFleet.length} boards · page {clampedFleetPage + 1} of {fleetPageCount}
+              </Typography>
+              <Button size="small" disabled={clampedFleetPage <= 0} onClick={() => setFleetPage(clampedFleetPage - 1)}>Previous</Button>
+              <Button size="small" disabled={clampedFleetPage >= fleetPageCount - 1} onClick={() => setFleetPage(clampedFleetPage + 1)}>Next</Button>
+            </Stack>
           </CardContent></Card>
+
+          <Card><CardContent>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+              <Typography variant="h6">Firmware rollout</Typography>
+              <Button variant="contained" size="small" onClick={() => setFwUploadOpen(true)}>Upload release</Button>
+            </Stack>
+            <PanelState loading={firmware.isLoading} error={firmware.error} onRetry={() => firmware.refetch()}>
+              {fwActive ? (
+                <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
+                  <Chip size="small" color="success" label={`Active: v${fwActive.version} · ${fwActive.rollout_percentage}% rollout`} />
+                  <TextField select size="small" label="Rollout %" value={fwRamp}
+                    onChange={(e) => setFwRamp(Number(e.target.value))} sx={{ width: 140 }}>
+                    {[0, 10, 25, 50, 75, 100].map((p) => <MenuItem key={p} value={p}>{p}%</MenuItem>)}
+                  </TextField>
+                  <Button size="small" variant="outlined" disabled={setFirmwareRollout.isPending || fwRamp === fwActive.rollout_percentage}
+                    onClick={() => setFirmwareRollout.mutate(
+                      { releaseId: fwActive.id, rolloutPercentage: fwRamp },
+                      { onSuccess: () => ok(`Rollout set to ${fwRamp}%.`), onError: fail },
+                    )}>Apply rollout</Button>
+                  <Typography variant="caption" color="text.secondary">
+                    Ramp gradually — boards pull the manifest on their update check, cohorted by %.
+                  </Typography>
+                </Stack>
+              ) : (
+                <Alert severity="info" sx={{ mb: 2 }}>No active firmware release. Stage one, then activate it at a small percentage first.</Alert>
+              )}
+              {fwReleases.length === 0 ? (
+                <EmptyState title="No releases staged" message="Upload an installer to stage the first firmware release." icon="⬆" />
+              ) : (
+                <Table size="small">
+                  <TableHead><TableRow><th>Version</th><th>Status</th><th>Rollout</th><th>Notes</th><th>Staged</th><th /></TableRow></TableHead>
+                  <TableBody>
+                    {fwReleases.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{r.version}{r.flutter_version ? <Typography variant="caption" color="text.secondary"> ({r.flutter_version})</Typography> : null}</TableCell>
+                        <TableCell><StatusChip status={r.status} /></TableCell>
+                        <TableCell>{r.rollout_percentage}%</TableCell>
+                        <TableCell>{r.release_notes || '—'}</TableCell>
+                        <TableCell>{when(r.created_at)}</TableCell>
+                        <TableCell>
+                          <Stack direction="row" spacing={0.5}>
+                            {r.status !== 'active' && (
+                              <Button size="small" onClick={() => setFwConfirm({ release: r, action: 'activate' })}>Activate</Button>
+                            )}
+                            {r.status === 'active' && (
+                              <Button size="small" color="error" onClick={() => setFwConfirm({ release: r, action: 'rollback' })}>Roll back</Button>
+                            )}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </PanelState>
+          </CardContent></Card>
+
+          <Dialog open={fwUploadOpen} onClose={() => setFwUploadOpen(false)} fullWidth maxWidth="sm">
+            <DialogTitle>Stage firmware release</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 0.5 }}>
+                <Alert severity="info">
+                  Staging only stores the installer — boards see nothing until you activate the release at a chosen rollout %.
+                </Alert>
+                <TextField label="Version (e.g. 1.0.0.2)" value={fwVersion} onChange={(e) => setFwVersion(e.target.value)} />
+                <TextField label="Flutter version (optional, e.g. 1.0.0+2)" value={fwFlutterVersion} onChange={(e) => setFwFlutterVersion(e.target.value)} />
+                <TextField label="Release notes" value={fwNotes} multiline minRows={2} onChange={(e) => setFwNotes(e.target.value)} />
+                <TextField select label="Initial rollout %" value={fwRollout} onChange={(e) => setFwRollout(Number(e.target.value))}>
+                  {[0, 10, 25, 50, 75, 100].map((p) => <MenuItem key={p} value={p}>{p}%</MenuItem>)}
+                </TextField>
+                <FormControlLabel control={<Checkbox checked={fwForce} onChange={(e) => setFwForce(e.target.checked)} />} label="Force update" />
+                <Button variant="outlined" component="label">
+                  {fwFile ? fwFile.name : 'Choose installer (.exe)'}
+                  <input hidden type="file" accept=".exe" onChange={(e) => setFwFile(e.target.files?.[0] ?? null)} />
+                </Button>
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setFwUploadOpen(false)}>Cancel</Button>
+              <Button variant="contained" disabled={!fwVersion.trim() || !fwFile || stageFirmware.isPending}
+                onClick={() => {
+                  const form = new FormData()
+                  form.append('version', fwVersion.trim())
+                  form.append('flutter_version', fwFlutterVersion)
+                  form.append('release_notes', fwNotes)
+                  form.append('force', String(fwForce))
+                  form.append('rollout_percentage', String(fwRollout))
+                  form.append('file', fwFile as File)
+                  stageFirmware.mutate(form, {
+                    onSuccess: () => { ok('Release staged — activate it when ready.'); setFwUploadOpen(false); setFwFile(null) },
+                    onError: fail,
+                  })
+                }}>Stage release</Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!fwConfirm} onClose={() => setFwConfirm(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {fwConfirm?.action === 'rollback' ? 'Roll back firmware?' : `Activate v${fwConfirm?.release?.version}?`}
+            </DialogTitle>
+            <DialogContent>
+              <Alert severity={fwConfirm?.action === 'rollback' ? 'warning' : 'info'}>
+                {fwConfirm?.action === 'rollback'
+                  ? `Boards stop receiving v${fwConfirm?.release?.version} and return to the previous release (or the rollout halts at 0% if there is none).`
+                  : `Boards in the first ${fwConfirm?.release?.rollout_percentage}% of the rollout will offer v${fwConfirm?.release?.version} on their next update check. Ramp gradually after watching the fleet.`}
+              </Alert>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setFwConfirm(null)}>Cancel</Button>
+              {fwConfirm?.action === 'activate' ? (
+                <Button variant="contained" disabled={activateFirmware.isPending}
+                  onClick={() => activateFirmware.mutate(
+                    { releaseId: fwConfirm.release.id, rolloutPercentage: fwConfirm.release.rollout_percentage },
+                    { onSuccess: () => { ok('Firmware release activated.'); setFwConfirm(null) }, onError: fail },
+                  )}>Activate</Button>
+              ) : (
+                <Button variant="contained" color="error" disabled={rollbackFirmware.isPending}
+                  onClick={() => fwConfirm && rollbackFirmware.mutate(fwConfirm.release.id, {
+                    onSuccess: (out: any) => {
+                      ok(out.restored_version ? `Rolled back to v${out.restored_version}.` : 'Rollout halted at 0%.')
+                      setFwConfirm(null)
+                    },
+                    onError: fail,
+                  })}>Roll back</Button>
+              )}
+            </DialogActions>
+          </Dialog>
+
           <Stack direction="row" spacing={2}>
-            <Button variant="outlined" onClick={() => downloadCsv('platform-audit.csv', list(globalAuditRows.data))}>Export global audit</Button>
+            <Button variant="outlined" onClick={() => void downloadAuditExport()}>Export global audit</Button>
             <Button variant="outlined" onClick={() => { setTab(1); setDetailTab(4) }}>Open support sessions</Button>
           </Stack>
           <Alert severity="info">Release rollout and global maintenance mode are planned — backend not yet built.</Alert>
+
+          <Menu anchorEl={fleetMenuAnchor} open={!!fleetMenuAnchor}
+            onClose={() => { setFleetMenuAnchor(null); setFleetBoard(null) }}>
+            <MenuItem onClick={() => {
+              setAssignBoard(fleetBoard); setAssignRoomId(fleetBoard?.room_id ?? '')
+              setFleetMenuAnchor(null)
+            }}>Assign room…</MenuItem>
+            <MenuItem onClick={() => {
+              setBoardStatusTarget({
+                board: fleetBoard,
+                status: fleetBoard?.status === 'deactivated' ? 'active' : 'deactivated',
+              })
+              setFleetMenuAnchor(null)
+            }}>{fleetBoard?.status === 'deactivated' ? 'Activate board' : 'Deactivate board'}</MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'restart' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Restart board…
+            </MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'shutdown' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Shut down board…
+            </MenuItem>
+            <MenuItem disabled={fleetBoard?.status === 'deactivated'}
+              onClick={() => { setCommandTarget({ board: fleetBoard, command: 'cancel_shutdown' }); setCommandDelay(60); setCommandReason(''); setFleetMenuAnchor(null) }}>
+              Cancel pending shutdown/restart
+            </MenuItem>
+            <MenuItem onClick={() => { setHistoryBoard(fleetBoard); setFleetMenuAnchor(null) }}>
+              Command history
+            </MenuItem>
+          </Menu>
+
+          <Dialog open={!!assignBoard} onClose={() => setAssignBoard(null)} fullWidth maxWidth="xs">
+            <DialogTitle>Assign room — {assignBoard?.serial ?? assignBoard?.board_id}</DialogTitle>
+            <DialogContent>
+              <TextField select fullWidth label="Room" value={assignRoomId} disabled={assignRooms.isLoading}
+                helperText={assignRooms.isLoading ? 'Loading rooms…'
+                  : list(assignRooms.data).length === 0 ? 'No active rooms in this tenant yet — create rooms in the tenant first.'
+                  : `Current: ${assignBoard?.room_label ?? 'Unassigned'}`}
+                onChange={(e) => setAssignRoomId(e.target.value)}>
+                <MenuItem value="">Unassign (no room)</MenuItem>
+                {list(assignRooms.data).map((r: any) => (
+                  <MenuItem key={r.id} value={r.id}>{r.label}</MenuItem>
+                ))}
+              </TextField>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setAssignBoard(null)}>Cancel</Button>
+              <Button variant="contained" disabled={assignBoardRoom.isPending || assignRooms.isLoading}
+                onClick={() => assignBoardRoom.mutate(
+                  { profileId: assignBoard.id, roomId: assignRoomId || null },
+                  {
+                    onSuccess: () => { ok('Board room updated.'); setAssignBoard(null) },
+                    onError: fail,
+                  },
+                )}>Assign</Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!boardStatusTarget} onClose={() => setBoardStatusTarget(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {boardStatusTarget?.status === 'active' ? 'Activate' : 'Deactivate'} board — {boardStatusTarget?.board?.serial ?? boardStatusTarget?.board?.board_id}?
+            </DialogTitle>
+            <DialogContent>
+              <Alert severity={boardStatusTarget?.status === 'active' ? 'info' : 'warning'}>
+                {boardStatusTarget?.status === 'active'
+                  ? 'The board becomes eligible for sessions and content pushes in its tenant again.'
+                  : 'The board stops receiving sessions and content pushes. Its profile and history are kept.'}
+              </Alert>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setBoardStatusTarget(null)}>Cancel</Button>
+              <Button variant="contained"
+                color={boardStatusTarget?.status === 'active' ? 'primary' : 'error'}
+                disabled={setBoardStatus.isPending}
+                onClick={() => boardStatusTarget && setBoardStatus.mutate(
+                  { profileId: boardStatusTarget.board.id, status: boardStatusTarget.status },
+                  {
+                    onSuccess: () => { ok(`Board ${boardStatusTarget.status === 'active' ? 'activated' : 'deactivated'}.`); setBoardStatusTarget(null) },
+                    onError: fail,
+                  },
+                )}>
+                Confirm {boardStatusTarget?.status === 'active' ? 'activate' : 'deactivate'}
+              </Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!commandTarget} onClose={() => setCommandTarget(null)} fullWidth maxWidth="xs">
+            <DialogTitle>
+              {{ restart: 'Restart', shutdown: 'Shut down', cancel_shutdown: 'Cancel pending shutdown/restart' }[commandTarget?.command ?? ''] ?? 'Command'} board — {commandTarget?.board?.serial ?? commandTarget?.board?.board_id}?
+            </DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 0.5 }}>
+                <Alert severity="info">
+                  The command is recorded first, then delivered over the board&apos;s live connection.
+                  If the board is offline it stays queued and is delivered on reconnect.
+                </Alert>
+                <TextField select label="Countdown (seconds)" value={commandDelay}
+                  onChange={(e) => setCommandDelay(Number(e.target.value))}>
+                  {[30, 60, 120, 300].map((s) => <MenuItem key={s} value={s}>{s}s</MenuItem>)}
+                </TextField>
+                <TextField label="Reason (optional)" value={commandReason} multiline minRows={2}
+                  onChange={(e) => setCommandReason(e.target.value)} />
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setCommandTarget(null)}>Cancel</Button>
+              <Button variant="contained" color={commandTarget?.command === 'shutdown' ? 'error' : 'primary'}
+                disabled={issueBoardCommand.isPending}
+                onClick={() => commandTarget && issueBoardCommand.mutate(
+                  {
+                    profileId: commandTarget.board.id,
+                    command: commandTarget.command,
+                    delaySeconds: commandDelay,
+                    reason: commandReason,
+                  },
+                  {
+                    onSuccess: (out: any) => {
+                      ok(out.ws_delivered ? 'Command sent to the board.' : 'Board is offline — command queued for reconnect.')
+                      setCommandTarget(null)
+                    },
+                    onError: fail,
+                  },
+                )}>
+                Issue command
+              </Button>
+            </DialogActions>
+          </Dialog>
+
+          <Dialog open={!!historyBoard} onClose={() => setHistoryBoard(null)} fullWidth maxWidth="sm">
+            <DialogTitle>Command history — {historyBoard?.serial ?? historyBoard?.board_id}</DialogTitle>
+            <DialogContent>
+              <PanelState loading={commandHistory.isLoading} error={commandHistory.error}
+                empty={!list(commandHistory.data?.items).length}
+                onRetry={() => commandHistory.refetch()}>
+                <Stack spacing={1}>
+                  {list(commandHistory.data?.items).map((c: any) => (
+                    <Box key={c.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.25 }}>
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                        <Typography variant="body2" fontWeight={600}>{human(c.command)}</Typography>
+                        <StatusChip status={c.status} />
+                        <Typography variant="caption" color="text.secondary">
+                          {when(c.created_at)} · countdown {c.delay_seconds}s{c.reason ? ` · ${c.reason}` : ''}
+                        </Typography>
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary">
+                        Issued by {c.issued_by || 'platform'}
+                        {c.delivered_at ? ` · delivered ${when(c.delivered_at)}` : ' · not yet delivered'}
+                        {c.ack_at ? ` · ${c.status} ${when(c.ack_at)}` : ''}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              </PanelState>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setHistoryBoard(null)}>Close</Button>
+            </DialogActions>
+          </Dialog>
         </Stack>
       )}
 
@@ -896,53 +1351,44 @@ export default function PlatformConsole() {
           <GroupsTokensScreen institutionId={selected} notify={ok} fail={fail} />
         )
       )}
+
+      {/* 10. AUTOMATIONS */}
+      {tab === 9 && (
+        !selected ? (
+          <EmptyState
+            title="Select a tenant first"
+            message="Choose an institution to oversee its automations."
+            icon="▶"
+          />
+        ) : (
+          <AutomationsScreen institutionId={selected} tenantName={tenantName} notify={ok} fail={fail} />
+        )
+      )}
         </Box>
       </Box>
 
-      {/* ONBOARD DIALOG */}
-      <Dialog open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Onboard a tenant</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Field label="Institution name" value={onboard.name} onChange={(v) => setOnboard({
-              ...onboard, name: v,
-              slug: onboard.slug || v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32),
-            })} />
-            <Field label="URL slug" value={onboard.slug} onChange={(v) => setOnboard({ ...onboard, slug: v })} />
-            <Typography variant="caption">Hostname: {onboard.slug || 'slug'}.intelliattend.app</Typography>
-            <Field label="Timezone" value={onboard.timezone} onChange={(v) => setOnboard({ ...onboard, timezone: v })} />
-            <Field label="Plan" select value={onboard.plan} options={['campus_core', 'smart_campus', 'campus_enterprise']}
-              onChange={(v) => setOnboard({ ...onboard, plan: v })} />
-            {onboardError && <Alert severity="error">{onboardError}</Alert>}
-            <Alert severity="info">The tenant starts in Provisioning. Use its lifecycle actions to configure and activate it.</Alert>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOnboardOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={createInstitution.isPending} onClick={() => {
-            if (onboard.name.trim().length < 2) { setOnboardError('Name must be at least 2 characters.'); return }
-            if (!/^[a-z][a-z0-9-]{2,31}$/.test(onboard.slug)) { setOnboardError('Slug: lowercase letters, digits and hyphens, 3–32 chars, starting with a letter.'); return }
-            createInstitution.mutate(onboard, {
-              onSuccess: (res: any) => {
-                setOnboardOpen(false); ok('Tenant created — finish configuration through its lifecycle actions.')
-                if (res?.id) { setSelected(res.id); setDetailTab(0) }
-              },
-              onError: (e: any) => setOnboardError(e?.response?.data?.detail?.error_code ?? 'Could not create tenant'),
-            })
-          }}>Create tenant</Button>
-        </DialogActions>
-      </Dialog>
-
       {/* LIFECYCLE CONFIRM */}
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{human(confirm?.action ?? '')}?</DialogTitle>
+        <DialogTitle>{confirm?.label ?? human(confirm?.action ?? '')}?</DialogTitle>
         <DialogContent>
-          <TextField label="Reason (recommended)" value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
+          {confirm?.action?.includes('suspend') && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              All users of this tenant will immediately lose access. Data is preserved and can be reactivated.
+            </Alert>
+          )}
+          {confirm?.action?.includes('archive') && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              The tenant becomes read-only and disappears from the active list. It can be restored later.
+            </Alert>
+          )}
+          <TextField label={confirm?.requiresReason ? 'Reason (required)' : 'Reason (optional)'} value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
             onChange={(e) => setConfirm(confirm ? { ...confirm, reason: e.target.value } : null)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button variant="contained" disabled={transition.isPending} onClick={submitTransition}>Confirm</Button>
+          <Button variant="contained" color={confirm?.action?.includes('suspend') || confirm?.action?.includes('archive') ? 'error' : 'primary'}
+            disabled={transition.isPending || (confirm?.requiresReason === true && !confirm.reason.trim())}
+            onClick={submitTransition}>Confirm {confirm?.label ?? human(confirm?.action ?? '')}</Button>
         </DialogActions>
       </Dialog>
 

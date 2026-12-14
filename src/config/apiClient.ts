@@ -31,6 +31,9 @@ export const API_BASE_URL = BASE_URL;
 const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 15_000,
+  // Send the httpOnly ia_session cookie on cross-origin calls; Authorization
+  // (when a token is in memory) still wins server-side.
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -46,6 +49,9 @@ apiClient.interceptors.request.use((config) => {
   if (scope) {
     config.headers['X-Org-Unit'] = scope;
   }
+  // CSRF handshake for cookie-authenticated mutations (server requires it
+  // whenever auth comes from the cookie rather than the Bearer header).
+  config.headers['X-IA-Session'] = '1';
   return config;
 });
 

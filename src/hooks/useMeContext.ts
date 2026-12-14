@@ -23,6 +23,8 @@ export interface InstitutionIdentity {
   code: string | null
   slug: string
   institution_type: string
+  archetype?: string
+  working_days?: string[]
   affiliation_board: string | null
   affiliation_code: string | null
   address_line1: string | null
@@ -133,8 +135,9 @@ export function useMeContext() {
       return data
     },
     enabled: !!token,
-    staleTime: 60_000,
+    staleTime: 0,
     retry: 1,
+    refetchOnWindowFocus: true,
   })
 }
 

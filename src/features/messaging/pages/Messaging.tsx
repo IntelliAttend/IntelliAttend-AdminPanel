@@ -106,7 +106,7 @@ export default function Messaging() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={80}>
+      <Reveal delay={0.08}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
           <Button variant="outlined" startIcon={<PhoneOff size={16} />} onClick={() => setDndOpen(true)}>
             Add to do-not-disturb
@@ -125,7 +125,7 @@ export default function Messaging() {
       </Reveal>
 
       {campaign && (
-        <Reveal delay={100}>
+        <Reveal delay={0.1}>
           <Card sx={{ mb: 3, p: 2 }}>
             <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
               <MessageSquare size={18} color="#0d9488" />
@@ -143,7 +143,7 @@ export default function Messaging() {
         </Reveal>
       )}
 
-      <Reveal delay={140}>
+      <Reveal delay={0.14}>
         <Card>
           <Box sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700}>

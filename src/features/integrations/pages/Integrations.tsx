@@ -115,7 +115,7 @@ export default function Integrations() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={80}>
+      <Reveal delay={0.08}>
         <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
           <Button variant="outlined" startIcon={<Webhook size={16} />} onClick={() => setWebhookOpen(true)}>
             Register a webhook
@@ -126,7 +126,7 @@ export default function Integrations() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={120}>
+      <Reveal delay={0.12}>
         <Card sx={{ mb: 3 }}>
           <Box sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700}>
@@ -190,7 +190,7 @@ export default function Integrations() {
         </Card>
       </Reveal>
 
-      <Reveal delay={160}>
+      <Reveal delay={0.16}>
         <Card>
           <Box sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={700}>

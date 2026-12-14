@@ -16,11 +16,18 @@ export function mapRoleToAxis(role: string | null): string {
   }
 }
 
-/** Server-defined axis → Firebase claim → legacy map. */
+/** Server-defined axis → Firebase claim → legacy map.
+ *
+ * Exception: super_admin is always infra. Platform admins can carry a
+ * legacy clearance_axis claim (e.g. faculty) from provisioning; letting it
+ * win strands the operator on the academic axis (wrong-home flash + 403s)
+ * even though their role is unambiguously platform.
+ */
 export function resolveAxis(
   role: string | null,
   claims: Record<string, unknown> | undefined,
   serverAxis?: string | null,
 ): string {
+  if (role === 'super_admin') return 'infra'
   return (serverAxis as string) || (claims?.clearance_axis as string) || mapRoleToAxis(role)
 }

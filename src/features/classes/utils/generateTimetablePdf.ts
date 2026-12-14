@@ -136,10 +136,8 @@ export interface TimetablePdfOptions {
   /** Department / branch label as shown on screen, e.g. "CSE-AIML". */
   departmentLabel: string
   section: string
-  /** Batch year, e.g. "2026". */
-  batchYear: string
-  /** Numeric study year (1–5) used for the "IV B.TECH" subtitle. */
-  studyYear?: number
+  /** Institution-defined class level, e.g. "Class 10", "Inter I", "3rd Year". */
+  classLevel: string
   academicYear: string
   /** Semester number or numeral, e.g. "1" / "I". */
   semester?: string
@@ -289,15 +287,16 @@ function drawTitleBlock(doc: jsPDF, opts: TimetablePdfOptions, topY: number): nu
   const titleW = doc.getTextWidth(titleText) + tracking * (titleText.length - 1)
   doc.text(titleText, cx - titleW / 2, metaY + 6.6, { charSpace: tracking })
 
-  // Selected academic details: "IV B.TECH – I SEMESTER  |  CSE (AIML) – A".
-  const study = toRoman(opts.studyYear)
+  // Selected academic details use the institution's own class-level label —
+  // no hard-coded B.TECH / ordinal assumption. Works for Class 10, Inter I,
+  // 1st Year B.Tech, or a coaching stage.
   const semester = toRoman(opts.semester)
   const department = formatDepartment(opts.departmentLabel)
 
-  const programme = study ? `${study} B.TECH` : 'B.TECH'
   const semesterPart = semester ? ` \u2013 ${semester} SEMESTER` : ''
   const context = [department, opts.section].filter(Boolean).join(' \u2013 ')
-  const subtitle = context ? `${programme}${semesterPart}   |   ${context}` : `${programme}${semesterPart}`
+  const classLevel = opts.classLevel
+  const subtitle = context ? `${classLevel}${semesterPart}   |   ${context}` : `${classLevel}${semesterPart}`
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.2)
@@ -720,7 +719,7 @@ export async function generateTimetablePdf(
   drawTimetableFooter(doc)
 
   doc.setProperties({
-    title: `Timetable \u2014 ${formatDepartment(opts.departmentLabel)} Section ${opts.section} (${opts.batchYear})`,
+    title: `Timetable \u2014 ${formatDepartment(opts.departmentLabel)} Section ${opts.section} (${opts.classLevel})`,
     subject: `Official class timetable, academic year ${opts.academicYear}`,
     author: 'IntelliAttend Campus Platform',
     creator: 'IntelliAttend PDF Engine v2.4.0',
@@ -733,6 +732,6 @@ export async function generateTimetablePdf(
 
   const safe = (v: string) => (v || '').replace(/[^A-Za-z0-9]+/g, '')
   doc.save(
-    `IntelliAttend_Timetable_${safe(opts.departmentLabel)}_Section-${safe(opts.section)}_${safe(opts.batchYear)}.pdf`,
+    `IntelliAttend_Timetable_${safe(opts.departmentLabel)}_Section-${safe(opts.section)}_${safe(opts.classLevel)}.pdf`,
   )
 }

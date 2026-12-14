@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
-import { Reveal } from '@shared/components/Reveal'
 import logoSquare from '@assets/logo_square.png'
 import {
   ChevronsUpDown,
@@ -35,23 +34,6 @@ const contentVariants = {
   closed: { display: "block", opacity: 1 },
 };
 
-const variants = {
-  open: {
-    x: 0,
-    opacity: 1,
-    transition: {
-      x: { stiffness: 1000, velocity: -100 },
-    },
-  },
-  closed: {
-    x: -20,
-    opacity: 0,
-    transition: {
-      x: { stiffness: 100 },
-    },
-  },
-};
-
 const transitionProps = {
   type: "tween",
   ease: "easeOut",
@@ -65,11 +47,13 @@ const staggerVariants = {
   },
 };
 
-
 export interface SidebarRoute {
   text: string;
   icon: React.ReactNode;
   path: string;
+  /** Category batch: consecutive routes sharing a group render together
+   *  under one label with a left edge line. */
+  group?: string;
 }
 
 export interface SessionNavBarProps {
@@ -96,6 +80,15 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   const pathname = location.pathname;
   const { mode } = useThemeMode();
   const isDark = mode === 'dark';
+
+  // Consecutive routes sharing a group form one batch (label + edge line).
+  const groups: { label: string; items: SidebarRoute[] }[] = [];
+  for (const route of routes) {
+    const label = route.group ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(route);
+    else groups.push({ label, items: [route] });
+  }
   
   if (hidden) {
     return null;
@@ -129,16 +122,13 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
             )}>
               <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
                 <img src={logoSquare} alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
-                <motion.li
-                  variants={variants}
-                  className="flex w-fit items-center"
-                >
+                <li className="flex w-fit items-center">
                   {!isCollapsed && (
                     <span className="whitespace-nowrap text-[1.25rem] font-[900] tracking-[-0.04em] text-[#14B8A6]">
                       IntelliAttend
                     </span>
                   )}
-                </motion.li>
+                </li>
               </div>
             </div>
 
@@ -146,33 +136,45 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               <div className="flex grow flex-col gap-4">
                 <ScrollArea className="h-16 grow p-2">
                   <div className={cn("flex w-full flex-col gap-1")}>
-                    {routes.map((route, index) => {
-                      // Only highlight if the pathname matches exactly, or starts with it (basic logic)
-                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
-                      return (
-                        <Reveal key={index} as="div" delay={0.08 + index * 0.09} y={8}>
-                        <Link
-                          to={route.path}
-                          className={cn(
-                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
-                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                            isActive 
-                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                              : (isDark ? "text-gray-400" : "text-gray-700")
-                          )}
-                        >
-                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                            {route.icon}
+                    {groups.map((group) => (
+                      <div key={group.label || "ungrouped"} className="flex flex-col gap-1">
+                        {group.label && !isCollapsed && (
+                          <div className={cn("px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider", isDark ? "text-teal-300/70" : "text-teal-700/70")}>
+                            {group.label}
                           </div>
-                          <motion.li variants={variants}>
-                            {!isCollapsed && (
-                              <p className="ml-3 text-sm font-medium">{route.text}</p>
-                            )}
-                          </motion.li>
-                        </Link>
-                        </Reveal>
-                      );
-                    })}
+                        )}
+                        <div className={cn("flex flex-col gap-1", group.label && "ml-2 border-l-2 pl-1.5", group.label && (isDark ? "border-[#1F3D38]" : "border-teal-200"))}>
+                          {group.items.map((route) => {
+                            // Only highlight if the pathname matches exactly, or starts with it (basic logic)
+                            const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                            return (
+                              <Link
+                                key={route.path}
+                                to={route.path}
+                                aria-label={route.text}
+                                title={route.text}
+                                className={cn(
+                                  "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                  isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                                  isActive
+                                    ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                                    : (isDark ? "text-gray-400" : "text-gray-700")
+                                )}
+                              >
+                                <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                  {route.icon}
+                                </div>
+                                <li>
+                                  {!isCollapsed && (
+                                    <p className="ml-3 text-sm font-medium">{route.text}</p>
+                                  )}
+                                </li>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </ScrollArea>
               </div>
@@ -186,6 +188,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                   return (
                     <Link
                       to={bottomNavPath}
+                      aria-label={isProfileAxis ? 'Profile' : 'Settings'}
+                      title={isProfileAxis ? 'Profile' : 'Settings'}
                       className={cn(
                         "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
                         isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
@@ -199,13 +203,13 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       ) : (
                         <Settings className="h-4 w-4 shrink-0" />
                       )}
-                      <motion.li variants={variants}>
+                      <li>
                         {!isCollapsed && (
                           <p className="ml-3 text-sm font-medium">
                             {isProfileAxis ? "Profile" : "Settings"}
                           </p>
                         )}
-                      </motion.li>
+                      </li>
                     </Link>
                   );
                 })()}
@@ -225,10 +229,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             {userName ? userName.charAt(0).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
-                        <motion.li
-                          variants={variants}
-                          className="flex w-full items-center gap-2 overflow-hidden"
-                        >
+                        <li className="flex w-full items-center gap-2 overflow-hidden">
                           {!isCollapsed && (
                             <>
                               <div className="flex flex-col text-left overflow-hidden">
@@ -238,7 +239,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                               <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
                             </>
                           )}
-                        </motion.li>
+                        </li>
                       </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent 
