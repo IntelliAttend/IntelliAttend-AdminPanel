@@ -7,10 +7,14 @@ import {
   createSection,
   hydratePaper,
   listEffectiveMarks,
+  normaliseMarksCount,
   numberQuestions,
   paginatePaper,
   paperMarks,
+  parseSectionMarksFormula,
   sectionMarks,
+  sectionMarksEquation,
+  sectionMarksProduct,
   submissionBlockers,
   toDraftPayload,
   validatePaper,
@@ -570,5 +574,50 @@ describe('Phase D marks and attempt policies', () => {
     expect(sectionBlock?.sectionMarksText).toBe('5 × 4 = 20')
     expect(sectionBlock?.sectionMarksAlign).toBe('center')
     expect(sectionBlock?.attemptLabel).toBe('Answer any 4 of the following')
+  })
+})
+
+describe('automatic section marks calculation', () => {
+  it('normalises typed values and rejects blanks, negatives and non-numbers', () => {
+    expect(normaliseMarksCount('5')).toBe(5)
+    expect(normaliseMarksCount(7)).toBe(7)
+    expect(normaliseMarksCount(' 12 ')).toBe(12)
+    expect(normaliseMarksCount('5.9')).toBe(5)
+    expect(normaliseMarksCount('')).toBeUndefined()
+    expect(normaliseMarksCount('   ')).toBeUndefined()
+    expect(normaliseMarksCount(undefined)).toBeUndefined()
+    expect(normaliseMarksCount(null)).toBeUndefined()
+    expect(normaliseMarksCount('abc')).toBeUndefined()
+    expect(normaliseMarksCount('-2')).toBeUndefined()
+    expect(normaliseMarksCount(NaN)).toBeUndefined()
+  })
+
+  it('multiplies marks per question by the number of questions', () => {
+    expect(sectionMarksProduct(5, 4)).toBe(20)
+    expect(sectionMarksProduct('5', '4')).toBe(20)
+    expect(sectionMarksProduct(0, 9)).toBe(0)
+  })
+
+  it('produces no total until both factors are valid', () => {
+    expect(sectionMarksProduct(5, undefined)).toBeUndefined()
+    expect(sectionMarksProduct(undefined, 4)).toBeUndefined()
+    expect(sectionMarksProduct(undefined, undefined)).toBeUndefined()
+    expect(sectionMarksProduct('abc', 4)).toBeUndefined()
+  })
+
+  it('formats the printed equation only when complete', () => {
+    expect(sectionMarksEquation(5, 4)).toBe('5 × 4 = 20')
+    expect(sectionMarksEquation(2, 10)).toBe('2 × 10 = 20')
+    expect(sectionMarksEquation(5, undefined)).toBe('')
+    expect(sectionMarksEquation(undefined, 4)).toBe('')
+  })
+
+  it('recovers the factors from a legacy manual equation', () => {
+    expect(parseSectionMarksFormula('5 × 4 = 20')).toEqual({ perQuestion: 5, questionCount: 4 })
+    expect(parseSectionMarksFormula('2x10=20')).toEqual({ perQuestion: 2, questionCount: 10 })
+    expect(parseSectionMarksFormula('5*4=20')).toEqual({ perQuestion: 5, questionCount: 4 })
+    expect(parseSectionMarksFormula('Marks')).toEqual({})
+    expect(parseSectionMarksFormula('')).toEqual({})
+    expect(parseSectionMarksFormula(undefined)).toEqual({})
   })
 })

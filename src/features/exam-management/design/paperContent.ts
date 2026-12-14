@@ -100,6 +100,10 @@ export interface SectionMetadata {
     display?: boolean
     total?: number
     formula?: string
+    /** Marks awarded per question; the editor multiplies it by `question_count`. */
+    per_question?: number
+    /** Number of questions the section's marks total covers. */
+    question_count?: number
     label?: string
     alignment?: 'left' | 'center' | 'right'
   }
@@ -375,6 +379,65 @@ export function numberQuestions(
 }
 
 // ── Marks ──────────────────────────────────────────────────────────────
+
+/**
+ * Normalise a marks field typed by hand to a non-negative integer, or
+ * `undefined` for blank, negative or non-numeric input. Callers use the
+ * `undefined` result to show a blank total instead of a misleading zero.
+ */
+export function normaliseMarksCount(
+  value: number | string | undefined | null,
+): number | undefined {
+  if (value === undefined || value === null) return undefined
+  const text = typeof value === 'string' ? value.trim() : value
+  if (text === '') return undefined
+  const number = typeof text === 'number' ? text : Number(text)
+  if (!Number.isFinite(number) || number < 0) return undefined
+  return Math.min(10000, Math.floor(number))
+}
+
+/**
+ * Recover the two factors from a legacy manual equation such as
+ * "5 × 4 = 20" or "5x4=20", so an older draft opens with its fields filled in.
+ */
+export function parseSectionMarksFormula(formula: string | undefined | null): {
+  perQuestion?: number
+  questionCount?: number
+} {
+  if (!formula) return {}
+  const match = /\b(\d+)\s*[x×*]\s*(\d+)\b/i.exec(formula)
+  if (!match) return {}
+  const perQuestion = Number(match[1])
+  const questionCount = Number(match[2])
+  if (!Number.isFinite(perQuestion) || !Number.isFinite(questionCount)) return {}
+  return { perQuestion, questionCount }
+}
+
+/**
+ * The section award: marks per question × number of questions. `undefined`
+ * until both factors are valid integers.
+ */
+export function sectionMarksProduct(
+  perQuestion: number | string | undefined | null,
+  questionCount: number | string | undefined | null,
+): number | undefined {
+  const per = normaliseMarksCount(perQuestion)
+  const count = normaliseMarksCount(questionCount)
+  if (per === undefined || count === undefined) return undefined
+  return per * count
+}
+
+/** The printed equation "5 × 4 = 20", or '' until both factors are valid. */
+export function sectionMarksEquation(
+  perQuestion: number | string | undefined | null,
+  questionCount: number | string | undefined | null,
+): string {
+  const per = normaliseMarksCount(perQuestion)
+  const count = normaliseMarksCount(questionCount)
+  const total = sectionMarksProduct(per, count)
+  if (per === undefined || count === undefined || total === undefined) return ''
+  return `${per} × ${count} = ${total}`
+}
 
 /** One answered question, or the sum of its subquestions. */
 export function itemMarks(question: PaperQuestionDraft): number {

@@ -1,10 +1,13 @@
 /**
- * Section attempt policy and marks formula.
+ * Section marks rules.
  *
  * Stored in `exam_paper_sections.metadata_json`; the backend recomputes the
  * authoritative award from these rules, so the panel is a thin editor over a
- * small, additive document.
+ * small, additive document. The section total is derived from "marks per
+ * question × number of questions" — the printed equation and total are written
+ * back so every surface (preview, editor, PDF) shows the same value.
  */
+import { useState } from 'react'
 import {
   Box,
   Chip,
@@ -16,7 +19,13 @@ import {
   Typography,
 } from '@mui/material'
 import type { PaperSectionDraft, SectionMetadata } from '../../design/paperContent'
-import { sectionMarks } from '../../design/paperContent'
+import {
+  normaliseMarksCount,
+  parseSectionMarksFormula,
+  sectionMarks,
+  sectionMarksEquation,
+  sectionMarksProduct,
+} from '../../design/paperContent'
 
 interface SectionMetadataPanelProps {
   section: PaperSectionDraft
@@ -30,10 +39,63 @@ export default function SectionMetadataPanel({
   onChange,
 }: SectionMetadataPanelProps) {
   const metadata = section.metadata ?? {}
-  const attempt = metadata.attempt ?? {}
   const marks = metadata.marks ?? {}
+  const legacy = parseSectionMarksFormula(marks.formula)
+
+  // Seed from the stored factors, falling back to a legacy "5 × 4 = 20"
+  // equation so an older draft opens pre-filled. State is local so a field can
+  // be cleared mid-edit without the previous value immediately reappearing.
+  const [perQuestion, setPerQuestion] = useState<string>(
+    marks.per_question !== undefined
+      ? String(marks.per_question)
+      : legacy.perQuestion !== undefined
+        ? String(legacy.perQuestion)
+        : '',
+  )
+  const [questionCount, setQuestionCount] = useState<string>(
+    marks.question_count !== undefined
+      ? String(marks.question_count)
+      : legacy.questionCount !== undefined
+        ? String(legacy.questionCount)
+        : '',
+  )
 
   const patch = (next: SectionMetadata) => onChange({ ...metadata, ...next })
+
+  const per = normaliseMarksCount(perQuestion)
+  const count = normaliseMarksCount(questionCount)
+  const computedTotal = sectionMarksProduct(per, count)
+  const equation = sectionMarksEquation(per, count)
+  const displayTotal =
+    computedTotal !== undefined
+      ? String(computedTotal)
+      : marks.total !== undefined
+        ? String(marks.total)
+        : ''
+
+  const commit = (nextPer: string, nextCount: string) => {
+    const perValue = normaliseMarksCount(nextPer)
+    const countValue = normaliseMarksCount(nextCount)
+    const total = sectionMarksProduct(perValue, countValue)
+    patch({
+      marks: {
+        ...marks,
+        per_question: perValue,
+        question_count: countValue,
+        total,
+        formula: sectionMarksEquation(perValue, countValue),
+      },
+    })
+  }
+
+  const onPerQuestionChange = (value: string) => {
+    setPerQuestion(value)
+    commit(value, questionCount)
+  }
+  const onQuestionCountChange = (value: string) => {
+    setQuestionCount(value)
+    commit(perQuestion, value)
+  }
 
   return (
     <Box
@@ -64,87 +126,6 @@ export default function SectionMetadataPanel({
         control={
           <Switch
             size="small"
-            checked={Boolean(attempt.enabled)}
-            disabled={!editable}
-            onChange={(event) =>
-              patch({ attempt: { ...attempt, enabled: event.target.checked } })
-            }
-          />
-        }
-        label={<Typography variant="caption">Attempt policy (answer any N of M)</Typography>}
-      />
-      {attempt.enabled ? (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 0.5, mb: 1 }} flexWrap="wrap" useFlexGap>
-          <TextField
-            size="small"
-            type="number"
-            label="Answer count"
-            value={attempt.answer_count ?? ''}
-            disabled={!editable}
-            inputProps={{ min: 1, max: 500 }}
-            onChange={(event) =>
-              patch({
-                attempt: {
-                  ...attempt,
-                  answer_count: Math.max(1, Math.min(500, Number(event.target.value) || 1)),
-                },
-              })
-            }
-            sx={{ width: { xs: '100%', sm: 130 } }}
-          />
-          <TextField
-            size="small"
-            type="number"
-            label="Printed count"
-            value={attempt.total_count ?? ''}
-            disabled={!editable}
-            inputProps={{ min: 1, max: 500 }}
-            onChange={(event) =>
-              patch({
-                attempt: {
-                  ...attempt,
-                  total_count: Math.max(1, Math.min(500, Number(event.target.value) || 1)),
-                },
-              })
-            }
-            sx={{ width: { xs: '100%', sm: 130 } }}
-          />
-          <TextField
-            size="small"
-            type="number"
-            label="Awarded total (optional)"
-            value={attempt.marks_awarded ?? ''}
-            disabled={!editable}
-            inputProps={{ min: 0, max: 10000 }}
-            onChange={(event) =>
-              patch({
-                attempt: {
-                  ...attempt,
-                  marks_awarded:
-                    event.target.value === ''
-                      ? undefined
-                      : Math.max(0, Math.min(10000, Number(event.target.value) || 0)),
-                },
-              })
-            }
-            sx={{ width: { xs: '100%', sm: 180 } }}
-          />
-          <TextField
-            size="small"
-            label="Attempt label (optional)"
-            placeholder="Answer any FIVE of the following"
-            value={attempt.label ?? ''}
-            disabled={!editable}
-            onChange={(event) => patch({ attempt: { ...attempt, label: event.target.value } })}
-            sx={{ flex: 1, minWidth: { sm: 220 } }}
-          />
-        </Stack>
-      ) : null}
-
-      <FormControlLabel
-        control={
-          <Switch
-            size="small"
             checked={marks.display !== false}
             disabled={!editable}
             onChange={(event) => patch({ marks: { ...marks, display: event.target.checked } })}
@@ -156,32 +137,32 @@ export default function SectionMetadataPanel({
         <TextField
           size="small"
           type="number"
-          label="Total"
-          value={marks.total ?? ''}
+          label="Marks per question"
+          value={perQuestion}
           disabled={!editable || marks.display === false}
-          inputProps={{ min: 0, max: 10000 }}
-          onChange={(event) =>
-            patch({
-              marks: {
-                ...marks,
-                total:
-                  event.target.value === ''
-                    ? undefined
-                    : Math.max(0, Math.min(10000, Number(event.target.value) || 0)),
-              },
-            })
-          }
-          sx={{ width: { xs: '100%', sm: 110 } }}
+          inputProps={{ min: 0, max: 10000, step: 1 }}
+          onChange={(event) => onPerQuestionChange(event.target.value)}
+          sx={{ width: { xs: '100%', sm: 160 } }}
         />
         <TextField
           size="small"
-          label="Formula"
-          placeholder="5 × 4 = 20"
-          value={marks.formula ?? ''}
+          type="number"
+          label="Number of questions"
+          value={questionCount}
           disabled={!editable || marks.display === false}
-          inputProps={{ maxLength: 40 }}
-          onChange={(event) => patch({ marks: { ...marks, formula: event.target.value } })}
-          sx={{ width: { xs: '100%', sm: 180 } }}
+          inputProps={{ min: 0, max: 10000, step: 1 }}
+          onChange={(event) => onQuestionCountChange(event.target.value)}
+          sx={{ width: { xs: '100%', sm: 160 } }}
+        />
+        <TextField
+          size="small"
+          label="Total"
+          value={displayTotal}
+          disabled={!editable || marks.display === false}
+          inputProps={{ readOnly: true }}
+          helperText={equation || marks.formula || ' '}
+          FormHelperTextProps={{ sx: { mx: 0.5, whiteSpace: 'nowrap' } }}
+          sx={{ width: { xs: '100%', sm: 150 } }}
         />
         <TextField
           size="small"
