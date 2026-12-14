@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert, alpha, Box, Button, Card, Checkbox, Chip, CircularProgress, FormControlLabel,
@@ -52,13 +52,17 @@ export default function WorkflowConfiguration() {
   const [reason, setReason] = useState('')
   const { feedback, show, clear: clearFeedback } = useFeedback()
 
-  useEffect(() => {
-    if (!workflow.data) return
+  // Load the server workflow into the editable form during render (the
+  // adjust-state pattern) instead of a setState-in-effect, which cascades
+  // renders on every fetch identity change.
+  const [loadedWorkflow, setLoadedWorkflow] = useState<typeof workflow.data>(undefined)
+  if (workflow.data && loadedWorkflow !== workflow.data) {
+    setLoadedWorkflow(workflow.data)
     setApprovalRequired(Boolean(workflow.data.approval_required))
     setApprovers((workflow.data.approver_roles ?? []).join(', '))
     setGenerators((workflow.data.generator_roles ?? []).join(', '))
     setIssuers((workflow.data.issuer_roles ?? []).join(', '))
-  }, [workflow.data])
+  }
 
   if (workflow.isLoading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={24} /></Box>
   if (workflow.error) return <Alert severity="error">{errorMessage(workflow.error)}</Alert>
