@@ -17,6 +17,8 @@ import {
 } from '../../../hooks/useApi';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
+import apiClient from '@config/apiClient';
+import { uploadStudentPhoto } from '../../../features/id-cards/utils/photoUpload';
 import { useAuthStore } from '@store/authStore';
 import {
   readFacultyFollowups,
@@ -99,7 +101,12 @@ const StudentDetail: React.FC = () => {
     diploma_passout_year: 2022,
     btech_cgpa: 0.0,
     backlogs_count: 0,
+    // Optional ID-card fields (flower_new_one theme).
+    village: '',
+    category: '',
+    photo_url: '',
   });
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   // Action Dialog States
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -147,8 +154,26 @@ const StudentDetail: React.FC = () => {
       diploma_passout_year: student.diploma_passout_year || 2022,
       btech_cgpa: student.btech_cgpa || 0.0,
       backlogs_count: student.backlogs_count || 0,
+      village: (student as any).village || '',
+      category: (student as any).category || '',
+      photo_url: (student as any).photo_url || '',
     });
     setEditDialogOpen(true);
+  };
+
+  const handleEditPhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoUploading(true);
+    try {
+      const url = await uploadStudentPhoto(file, apiClient);
+      setEditForm((f) => ({ ...f, photo_url: url }));
+    } catch (err: any) {
+      setEditFormError(err?.message || err?.response?.data?.detail || 'Photo upload failed.');
+    } finally {
+      setPhotoUploading(false);
+    }
   };
 
   const handleUpdateStudent = async () => {
@@ -182,6 +207,9 @@ const StudentDetail: React.FC = () => {
         diploma_passout_year: editForm.diploma_passout_year || undefined,
         btech_cgpa: editForm.btech_cgpa || undefined,
         backlogs_count: editForm.backlogs_count || undefined,
+        village: editForm.village.trim() || undefined,
+        category: editForm.category.trim() || undefined,
+        photo_url: editForm.photo_url || undefined,
       });
       setSnackbar({ message: 'Student profile updated successfully', severity: 'success' });
       setEditDialogOpen(false);
@@ -491,6 +519,27 @@ const StudentDetail: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12 }}>
               <TextField label="Permanent Address" fullWidth multiline rows={2} value={editForm.permanent_address} onChange={(e) => setEditForm(f => ({ ...f, permanent_address: e.target.value }))} />
+            </Grid>
+            {/* Optional ID-card fields — used by the flower_new_one theme. */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Village" fullWidth value={editForm.village} onChange={(e) => setEditForm(f => ({ ...f, village: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Category" fullWidth value={editForm.category} onChange={(e) => setEditForm(f => ({ ...f, category: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                Card Photo (JPG / PNG / WEBP, max 2 MB, cropped to 3:4)
+              </Typography>
+              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mt: 0.5 }}>
+                <Button component="label" size="small" variant="outlined" disabled={photoUploading}
+                  sx={{ borderRadius: 1.5, textTransform: 'none' }}>
+                  {photoUploading ? 'Uploading…' : 'Choose Photo'}
+                  <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={handleEditPhotoSelected} />
+                </Button>
+                {photoUploading && <CircularProgress size={18} />}
+                {editForm.photo_url && <Avatar src={editForm.photo_url} alt="Student photo" sx={{ width: 34, height: 34 }} />}
+              </Stack>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Admission Type" fullWidth value={editForm.admission_type} onChange={(e) => setEditForm(f => ({ ...f, admission_type: e.target.value }))}>

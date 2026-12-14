@@ -31,7 +31,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
 
   if (loading) {
     return (
-      <Card sx={{ height: '100%', borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' }}>
+      <Card sx={{ height: '100%', borderRadius: '14px', border: '1px solid', borderColor: border, boxShadow: 'none' }}>
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1.5 }}>
             <Skeleton variant="circular" width={32} height={32} />
@@ -50,7 +50,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
       sx={{
         height: '100%',
         minWidth: 0,
-        borderRadius: 2.5,
+        borderRadius: '14px',
         border: '1px solid',
         borderColor: border,
         boxShadow: 'none',
@@ -74,7 +74,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
             sx={{
               width: 32,
               height: 32,
-              borderRadius: 2,
+              borderRadius: '10px',
               bgcolor: alpha(cardColor, 0.12),
               color: cardColor,
               display: 'flex',

@@ -16,6 +16,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 're
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
+import VerifyCard from '@pages/VerifyCard'
 import Dashboard from '@features/dashboard/pages/Dashboard'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
@@ -117,6 +118,19 @@ import StudentProgress from '@features/student-self/pages/StudentProgress'
 import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
+import IdCards from '@features/id-cards/pages/IdCards'
+import InstitutionSettings from '@features/id-cards/pages/InstitutionSettings'
+import WorkflowConfiguration from '@features/id-cards/pages/WorkflowConfiguration'
+import Rfid from '@features/rfid/pages/Rfid'
+import PlatformGuard from '@features/idcard-platform/components/PlatformGuard'
+import IdCardPlatformDashboard from '@features/idcard-platform/pages/IdCardPlatformDashboard'
+import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatformAdmins'
+import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
+import IdCardTemplateDesigner from '@features/idcard-platform/pages/IdCardTemplateDesigner'
+import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
+import PlatformOperations from '@features/platform/pages/PlatformOperations'
+import IdCardPlatformUserAccess from '@features/idcard-platform/pages/IdCardPlatformUserAccess'
+import AccessManagement from '@features/id-cards/pages/AccessManagement'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -221,7 +235,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
+        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
+        if (!localStorage.getItem('ia_admin_user') && !isPublicPath) {
           logout()
           navigate('/login')
         }
@@ -277,6 +292,22 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             }
           }
 
+          // Platform operators live in platform_admins, not the school users
+          // table, so /auth/status has no role for them. Ask the platform API.
+          if (!role) {
+            try {
+              const res = await fetch(`/api/v1/platform/me`, {
+                headers: { Authorization: `Bearer ${tokenResult.token}` },
+              })
+              if (res.ok) {
+                const data = await res.json()
+                role = data.role || ''
+              }
+            } catch {
+              // Not a platform operator — role stays empty.
+            }
+          }
+
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
@@ -300,7 +331,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
+            if (role === 'super_admin') navigate('/platform/id-cards')
             else if (axis === 'academic' || axis === 'admin') {
               if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
                 navigate('/dashboard/examinations')
@@ -317,9 +348,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           console.error('Token resolution failed', error)
         }
       } else {
+        // The public QR verification page must stay reachable without a login.
         // Public routes (online application portal) stay reachable signed-out.
-        const isPublic = locationRef.current.startsWith('/apply/')
-        if (locationRef.current !== '/login' && !isPublic) {
+        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
+        if (!isPublic) {
           logout()
           navigate('/login')
         }
@@ -416,7 +448,7 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  if (role === 'super_admin') return <Navigate to="/dashboard/infrastructure/platform" replace />
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
   if (axis === 'academic' || axis === 'admin') {
     if (isExamBranch(permissions) && !hasAdminConsoleRead(permissions)) {
       return <Navigate to="/dashboard/examinations" replace />
@@ -439,13 +471,19 @@ const RootRedirector = () => {
  * is the ONLY thing that changes when the user navigates.
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
-const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
-  <ErrorBoundary>
-    <ProtectedRoute requiredAxis={requiredAxis}>
-      <DashboardLayout />
-    </ProtectedRoute>
-  </ErrorBoundary>
-)
+const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
+  // Platform operators have no tenant context — tenant dashboards must be
+  // unreachable, even by typing the URL directly.
+  const role = useAuthStore((state) => state.role)
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  return (
+    <ErrorBoundary>
+      <ProtectedRoute requiredAxis={requiredAxis}>
+        <DashboardLayout />
+      </ProtectedRoute>
+    </ErrorBoundary>
+  )
+}
 
 // super_admin's home is the god view; other infra roles keep the legacy dashboard.
 const InfraIndex = () => {
@@ -470,11 +508,28 @@ function App() {
             <WebSocketInitializer>
             <Routes>
               <Route path="/login" element={<Login />} />
+              {/* Public QR verification — reached only by scanning a printed card. */}
+              <Route path="/verify" element={<VerifyCard />} />
               <Route path="/apply/:slug" element={<PublicApplyPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
+
+              {/* ── Platform ID Card governance (no tenant data) ─────────── */}
+              <Route path="/platform/id-cards" element={<PlatformGuard><DashboardLayout /></PlatformGuard>}>
+                <Route index element={<IdCardPlatformDashboard />} />
+                <Route path="operations" element={<PlatformOperations />} />
+                <Route path="admins" element={<IdCardPlatformAdmins />} />
+                <Route path="templates" element={<IdCardPlatformTemplates />} />
+                <Route path="templates/new" element={<IdCardTemplateDesigner />} />
+                <Route path="templates/:blueprintId/design" element={<IdCardTemplateDesigner />} />
+                <Route path="features" element={<IdCardPlatformFeatures />} />
+                {/* QR standards now live on Features; workflow presets are managed by institutions from their Workflow page. */}
+                <Route path="qr" element={<Navigate to="/platform/id-cards/features" replace />} />
+                <Route path="workflows" element={<Navigate to="/platform/id-cards" replace />} />
+                <Route path="user-access" element={<IdCardPlatformUserAccess />} />
+              </Route>
 
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
@@ -542,6 +597,11 @@ function App() {
                 <Route path="curriculum"            element={<Curriculum />} />
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
+                <Route path="id-cards"              element={<IdCards />} />
+                <Route path="id-cards/access"       element={<AccessManagement />} />
+                <Route path="id-cards/settings"     element={<InstitutionSettings />} />
+                <Route path="id-cards/workflow"     element={<WorkflowConfiguration />} />
+                <Route path="rfid"                  element={<Rfid />} />
                 <Route path="leave"                element={<LeaveApprovals />} />
               </Route>
 

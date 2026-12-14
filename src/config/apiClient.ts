@@ -14,7 +14,6 @@
  */
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
-import { auth } from './firebase';
 import { getActiveScope } from './scope';
 
 // ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
@@ -69,13 +68,13 @@ apiClient.interceptors.response.use(
     if (status === 401 && !isAuthCheck) {
       const store = useAuthStore.getState();
       if (!store.sessionExpired) {
-        // Signal expiry via store flag — SessionExpiredGuard reacts to this
-        // and shows a modal asking the user to sign in again. We DO NOT call
-        // window.location.href here, which would destroy React state and cause
-        // the 403-loop bug.
+        // Signal expiry via store flag — SessionExpiredGuard shows a modal and
+        // the user decides when to sign in again. DO NOT logout() here: logout()
+        // resets `sessionExpired` to false and wipes the session, which made the
+        // modal disappear and bounced the user straight back to /login with no
+        // explanation (the "silent login loop"). Sign-out happens only when the
+        // user presses "Sign In Again" in the modal.
         store.setSessionExpired(true);
-        store.logout();
-        auth.signOut().catch(() => {});
       }
     }
 
