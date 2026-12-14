@@ -608,6 +608,7 @@ function App() {
                 <Route path="notifications"      element={<StudentNotifications />} />
                 <Route path="progress"           element={<StudentProgress />} />
                 <Route path="settings"           element={<Settings />} />
+                <Route path="profile"            element={<Profile />} />
               </Route>
 
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
