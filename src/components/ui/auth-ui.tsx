@@ -277,9 +277,14 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
             </p>
           </div>
 
-          {/* Error message */}
+          {/* UI-028: announce sign-in failures to assistive technology */}
           {error && (
-            <div className="mb-5 p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100 text-center font-medium">
+            <div
+              id="auth-error"
+              role="alert"
+              aria-live="assertive"
+              className="mb-5 p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100 text-center font-medium"
+            >
               {error}
             </div>
           )}
@@ -300,6 +305,8 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
                   required
                   autoComplete="email"
                   disabled={loading}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'auth-error' : undefined}
                   className="ps-11"
                 />
                 <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
@@ -311,7 +318,7 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
             {/* Password */}
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
-                <Label className="text-slate-600 text-[13px]">Password</Label>
+                <Label htmlFor="password" className="text-slate-600 text-[13px]">Password</Label>
                 <a
                   href="#"
                   className="text-xs font-medium text-[#14B8A6] hover:text-[#0d9488] transition-colors"
@@ -320,8 +327,11 @@ export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
                 </a>
               </div>
               <PasswordInput
+                id="password"
                 name="password"
                 aria-label="Password"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-error' : undefined}
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"

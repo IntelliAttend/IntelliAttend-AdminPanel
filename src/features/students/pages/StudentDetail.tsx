@@ -11,6 +11,7 @@ import {
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTheme } from '@mui/material';
 import { Reveal } from '@shared/components/Reveal';
+import { normaliseApiError } from '@shared/lib/apiError';
 import {
   useStudent, useUpdateStudent, useDeleteStudent,
   useResetStudentDevice, useToggleStudentStatus, useDepartments, useSections
@@ -200,8 +201,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Student archived successfully', severity: 'success' });
       setConfirmDelete(false);
       setTimeout(() => navigate(-1), 1000);
-    } catch {
-      setSnackbar({ message: 'Failed to archive student', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to archive student'), severity: 'error' });
     }
   };
 
@@ -211,8 +212,8 @@ const StudentDetail: React.FC = () => {
       await resetDevice.mutateAsync(student.id);
       setSnackbar({ message: 'Device binding cleared successfully', severity: 'success' });
       setConfirmDeviceReset(false);
-    } catch {
-      setSnackbar({ message: 'Failed to clear device binding', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to clear device binding'), severity: 'error' });
     }
   };
 
@@ -224,8 +225,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Access status toggled successfully', severity: 'success' });
       setConfirmStatusToggle(false);
       refetch();
-    } catch {
-      setSnackbar({ message: 'Failed to toggle access status', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to toggle access status'), severity: 'error' });
     }
   };
 
@@ -239,8 +240,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Notification sent successfully', severity: 'success' });
       setNotifOpen(false);
       setNotifForm({ title: '', body: '', priority: 'P2', notification_type: 'system', requires_acknowledgement: false });
-    } catch {
-      setSnackbar({ message: 'Failed to send notification', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to send notification'), severity: 'error' });
     }
   };
 
