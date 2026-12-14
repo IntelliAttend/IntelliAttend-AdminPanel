@@ -157,6 +157,8 @@ const StudentDetail: React.FC = () => {
       setEditFormError(null);
       await updateStudent.mutateAsync({
         id: student.id,
+        // ADMIN-004: send the version we loaded so a stale save gets 409.
+        expected_updated_at: student.updated_at || undefined,
         name: editForm.name.trim() || undefined,
         department_id: editForm.department_id || undefined,
         section_id: editForm.section_id || undefined,

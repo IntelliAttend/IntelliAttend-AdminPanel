@@ -16,6 +16,9 @@ export interface StudentRecord {
   year?: number;
   enrollment_year?: number;
   status?: string;
+  /** ADMIN-004: concurrency token returned by the detail endpoint. */
+  updated_at?: string;
+  expected_updated_at?: string;
 
   // Extended profile fields
   phone?: string;
