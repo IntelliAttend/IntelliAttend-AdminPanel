@@ -120,6 +120,13 @@ export const Permission = {
   EXAM_EVALUATE: 'exam:evaluate',
   EXAM_PUBLISH: 'exam:publish',
 
+  // Examination paper management (templates, papers, assignments)
+  EXAM_TEMPLATE_MANAGE: 'exam:template_manage',
+  EXAM_PAPER_MANAGE: 'exam:paper_manage',
+  EXAM_PAPER_ASSIGN: 'exam:paper_assign',
+  EXAM_PAPER_REVIEW: 'exam:paper_review',
+  EXAM_PAPER_CONTRIBUTE: 'exam:paper_contribute',
+
   // Academics - grade scales, report cards, transcripts
   ACADEMIC_VIEW: 'academic:view',
   ACADEMIC_MANAGE: 'academic:manage',
@@ -187,4 +194,31 @@ export function hasAnyPermission(
   required: PermissionValue[],
 ): boolean {
   return required.some((p) => permissions.includes(p))
+}
+
+/** Any permission that identifies an Examination Branch role. */
+export const EXAM_BRANCH_PERMISSIONS: PermissionValue[] = [
+  Permission.EXAM_TEMPLATE_MANAGE,
+  Permission.EXAM_PAPER_MANAGE,
+  Permission.EXAM_PAPER_ASSIGN,
+  Permission.EXAM_PAPER_REVIEW,
+]
+
+/** True when the resolved permission set is an Examination Branch one. */
+export function isExamBranch(permissions: string[]): boolean {
+  return hasAnyPermission(permissions, EXAM_BRANCH_PERMISSIONS)
+}
+
+/**
+ * True when the resolved permission set carries general administrative
+ * console visibility. Used to keep a pure Exam Branch role on its dedicated
+ * experience instead of the full academic sidebar / dashboard.
+ */
+export function hasAdminConsoleRead(permissions: string[]): boolean {
+  return [
+    Permission.REPORT_VIEW,
+    Permission.USER_VIEW,
+    Permission.STUDENT_VIEW,
+    Permission.FACULTY_VIEW,
+  ].some((p) => permissions.includes(p))
 }

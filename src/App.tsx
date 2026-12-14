@@ -4,6 +4,7 @@ import { useEffectiveAxis } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
+import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
@@ -23,6 +24,15 @@ import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
 import Admissions from '@features/admissions/pages/Admissions'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
+import ExamTemplateLibrary from '@features/exam-management/pages/TemplateLibrary'
+import ExamTemplateDetail from '@features/exam-management/pages/TemplateDetail'
+import ExamTemplateDesigner from '@features/exam-management/pages/TemplateDesigner'
+import ExaminationsList from '@features/exam-management/pages/ExaminationsList'
+import ExaminationSetup from '@features/exam-management/pages/ExaminationSetup'
+import PaperEditor from '@features/exam-management/pages/PaperEditor'
+import ReviewWorkspace from '@features/exam-management/pages/ReviewWorkspace'
+import DeletedPapers from '@features/exam-management/pages/DeletedPapers'
+import PaperReview from '@features/exam-management/pages/PaperReview'
 import ExitRequests from '@features/exit/pages/ExitRequests'
 import Progression from '@features/progression/pages/Progression'
 import Academics from '@features/academics/pages/Academics'
@@ -73,6 +83,8 @@ import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
 import CatalogPage from '@features/platform/pages/CatalogPage'
 import AuditPage from '@features/platform/pages/AuditPage'
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
+import FacultyExamPapers from '@features/faculty-self/pages/FacultyExamPapers'
+import FacultyAssignmentLanding from '@features/faculty-self/pages/FacultyAssignmentLanding'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
@@ -238,7 +250,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
-          // Fetch granular permissions from the backend
+          // Fetch granular permissions from the backend (resolved, authoritative)
+          let resolvedPermissions: string[] = []
           try {
             const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
               method: 'GET',
@@ -246,49 +259,22 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             })
             if (permRes.ok) {
               const permData = await permRes.json()
-              setPermissions(permData.permissions || [])
-            } else if (permRes.status === 404 && (role === 'admin' || role === 'super_admin')) {
-              // Server doesn't have permissions endpoint — grant all permissions to admins
-              setPermissions([
-                'tenant:view', 'tenant:create', 'tenant:update',
-                'config:view', 'config:update',
-                'audit:view',
-                'department:view', 'department:create', 'department:update',
-                'user:view', 'user:create', 'user:update', 'user:delete',
-                'student:view', 'student:create', 'student:update',
-                'faculty:view', 'faculty:create', 'faculty:update',
-                'room:provision', 'room:lock', 'room:view',
-                'course:create', 'course:view',
-                'curriculum:view', 'curriculum:update',
-                'session:create', 'session:view',
-                'attendance:override', 'attendance:view',
-                'report:view', 'report:department', 'report:institution',
-                'notification:send', 'notification:view',
-                'gatepass:issue',
-                'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-                'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-                'leave:approve', 'leave:view',
-                'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
-                'fee:view', 'fee:manage', 'fee:collect',
-                'refund:submit', 'refund:approve', 'refund:pay',
-                'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
-                'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
-                'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
-                'exam:conduct', 'exam:evaluate', 'exam:publish',
-                'academic:view', 'academic:manage',
-                'discipline:view', 'discipline:manage',
-                'integration:view', 'integration:manage',
-                'report:manage', 'report:export',
-                'workflow:view', 'workflow:act', 'workflow:admin',
-              ])
+              resolvedPermissions = permData.permissions || []
+              setPermissions(resolvedPermissions)
             }
+            // No legacy "admin gets everything" fallback: the resolved set from
+            // the backend is the only authorization source.
           } catch {
             // Permissions fetch failed — keep existing permissions from localStorage
           }
 
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
+            if (axis === 'academic' || axis === 'admin') {
+              if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
+                navigate('/dashboard/examinations')
+              else navigate('/dashboard/academic')
+            }
             else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
@@ -386,6 +372,7 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 
 const RootRedirector = () => {
   const { role, user, authReady } = useAuthStore()
+  const permissions = useAuthStore((s) => s.permissions)
   const axis = useEffectiveAxis()
 
   if (!authReady) {
@@ -396,7 +383,12 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
+  if (axis === 'academic' || axis === 'admin') {
+    if (isExamBranch(permissions) && !hasAdminConsoleRead(permissions)) {
+      return <Navigate to="/dashboard/examinations" replace />
+    }
+    return <Navigate to="/dashboard/academic" replace />
+  }
   if (axis === 'infra') return <Navigate to={role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure'} replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
@@ -509,6 +501,27 @@ function App() {
                 <Route path="leave"                element={<LeaveApprovals />} />
               </Route>
 
+              {/*
+                ── Examination Management ────────────────────────────────────
+                The examination branch lands here directly (no academic
+                dashboard detour) and keeps the same academic-axis shell so
+                the Exam Cell and institution administrators share one layout.
+              */}
+              <Route path="/dashboard/examinations" element={<FeatureLayout requiredAxis="academic" />}>
+                <Route index                        element={<ExaminationsList />} />
+                <Route path="setup"                 element={<ExaminationSetup />} />
+                <Route path="setup/:examinationId"  element={<ExaminationSetup />} />
+                <Route path="papers/:paperId"       element={<PaperEditor />} />
+                <Route path="reviews"               element={<ReviewWorkspace />} />
+                <Route path="reviews/:paperId"      element={<PaperReview />} />
+                <Route path="candidates"            element={<Navigate to="/dashboard/examinations/reviews" replace />} />
+                <Route path="trash"                 element={<DeletedPapers />} />
+                <Route path="templates"             element={<ExamTemplateLibrary />} />
+                <Route path="templates/:templateId" element={<ExamTemplateDetail />} />
+                <Route path="templates/:templateId/designer" element={<ExamTemplateDesigner />} />
+                <Route path="profile"               element={<Profile />} />
+              </Route>
+
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
@@ -523,6 +536,9 @@ function App() {
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
                 <Route path="curriculum"        element={<FacultyCurriculum />} />
+                <Route path="exam-papers"        element={<FacultyExamPapers />} />
+                <Route path="exam-papers/paper/:paperId" element={<PaperEditor facultyView />} />
+                <Route path="exam-papers/accept/:assignmentId" element={<FacultyAssignmentLanding />} />
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
                 <Route path="notifications"     element={<FacultyNotifications />} />
                 <Route path="leave"             element={<FacultyLeave />} />

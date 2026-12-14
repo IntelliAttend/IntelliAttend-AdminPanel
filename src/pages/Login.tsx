@@ -4,6 +4,7 @@ import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
+import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac';
 import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
@@ -52,6 +53,7 @@ const Login: React.FC = () => {
       // DEV BYPASS
       if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
         let mockRole = 'admin';
+        const isExamMock = email.includes('exam');
         if (email.includes('faculty')) mockRole = 'faculty';
         else if (email.includes('student')) mockRole = 'student';
         else if (email.includes('hod')) mockRole = 'hod';
@@ -63,7 +65,10 @@ const Login: React.FC = () => {
         setToken('mock-token');
         setRole(mockRole as any);
         setClaims({ role: mockRole });
-        setPermissions([
+        setPermissions(isExamMock ? [
+          'exam:template_manage', 'exam:paper_manage', 'exam:paper_assign',
+          'exam:paper_review', 'exam:paper_contribute',
+        ] : [
           'tenant:view', 'tenant:create', 'tenant:update',
           'config:view', 'config:update',
           'audit:view',
@@ -89,6 +94,7 @@ const Login: React.FC = () => {
         else if (mockRole === 'hod') navigate('/dashboard/hod');
         else if (mockRole === 'principal') navigate('/dashboard/oversight');
         else if (mockRole === 'super_admin') navigate('/dashboard/infrastructure');
+        else if (isExamMock) navigate('/dashboard/examinations');
         else navigate('/dashboard/academic');
 
         setLoading(false);
@@ -139,7 +145,8 @@ const Login: React.FC = () => {
       setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
       setClaims({ role: backendRole });
 
-      // Step 5b: Fetch granular permissions
+      // Step 5b: Fetch granular permissions (authoritative, resolved set)
+      let resolvedPermissions: string[] = [];
       try {
         const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
@@ -147,39 +154,24 @@ const Login: React.FC = () => {
         });
         if (permRes.ok) {
           const permData = await permRes.json();
-          setPermissions(permData.permissions || []);
-        } else if (permRes.status === 404 && (backendRole === 'admin' || backendRole === 'super_admin')) {
-          setPermissions([
-            'tenant:view', 'tenant:create', 'tenant:update',
-            'config:view', 'config:update',
-            'audit:view',
-            'department:view', 'department:create', 'department:update',
-            'user:view', 'user:create', 'user:update', 'user:delete',
-            'student:view', 'student:create', 'student:update',
-            'faculty:view', 'faculty:create', 'faculty:update',
-            'room:provision', 'room:lock', 'room:view',
-            'course:create', 'course:view',
-            'curriculum:view', 'curriculum:update',
-            'session:create', 'session:view',
-            'attendance:override', 'attendance:view',
-            'report:view', 'report:department', 'report:institution',
-            'notification:send', 'notification:view',
-            'gatepass:issue',
-            'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-            'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-            'leave:approve', 'leave:view',
-          ]);
+          resolvedPermissions = permData.permissions || [];
+          setPermissions(resolvedPermissions);
         }
+        // No legacy "admin gets everything" fallback: the resolved set from the
+        // backend is the only authorization source.
       } catch {
         // Permissions fetch failed — will be retried on next token refresh
       }
 
-      // Step 6: Redirect based on role
+      // Step 6: Redirect based on role. A pure Examination Branch role gets
+      // its dedicated experience instead of the general academic dashboard.
       if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
       else if (backendRole === 'faculty') navigate('/dashboard/faculty');
       else if (backendRole === 'student') navigate('/dashboard/student');
       else if (backendRole === 'hod') navigate('/dashboard/hod');
       else if (backendRole === 'principal') navigate('/dashboard/oversight');
+      else if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
+        navigate('/dashboard/examinations');
       else navigate('/dashboard/academic');
     } catch (err: unknown) {
       console.error('Login Error:', err);

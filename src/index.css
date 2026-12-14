@@ -184,3 +184,27 @@ td.rdp-day_range_middle .rdp-button {
   border-radius: 0 !important;
 }
 
+/*
+ * Confidential examination papers.
+ *
+ * The app-level print dialog is not a permitted way to copy a paper. While a
+ * confidential paper surface is mounted the page prints a notice instead of
+ * the paper. The authorized Exam Cell PDF workflow prints its own document in
+ * an iframe, which this stylesheet never touches.
+ */
+@media print {
+  html.ia-confidential-paper body > * {
+    display: none !important;
+  }
+
+  html.ia-confidential-paper body::before {
+    content: "Confidential Examination Material — printing this paper is not permitted.";
+    display: block !important;
+    padding: 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #0f172a;
+  }
+}
+

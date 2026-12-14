@@ -87,7 +87,11 @@ export interface SessionNavBarProps {
 }
 
 export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false }: SessionNavBarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(!persistent);
+  // `persistent` axes always render expanded; other axes use a hover-driven
+  // icon rail. Deriving the collapsed state keeps both modes correct even if
+  // the effective axis changes while the layout stays mounted.
+  const [railCollapsed, setRailCollapsed] = useState(true);
+  const isCollapsed = persistent ? false : railCollapsed;
   const location = useLocation();
   const pathname = location.pathname;
   const { mode } = useThemeMode();
@@ -107,8 +111,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
       animate={isCollapsed ? "closed" : "open"}
       variants={sidebarVariants}
       transition={transitionProps as any}
-      onMouseEnter={persistent ? undefined : () => setIsCollapsed(false)}
-      onMouseLeave={persistent ? undefined : () => setIsCollapsed(true)}
+      onMouseEnter={persistent ? undefined : () => setRailCollapsed(false)}
+      onMouseLeave={persistent ? undefined : () => setRailCollapsed(true)}
     >
       <motion.div
         className={cn(
