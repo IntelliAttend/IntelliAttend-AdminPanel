@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert, alpha, Box, Button, Card, Checkbox, Chip, CircularProgress, FormControlLabel,
@@ -16,8 +17,21 @@ import {
 } from '../../platform/api/supportApi'
 import { compactMenuItemSx, compactSelectSx } from '../utils/selectStyles'
 import {
-  CreditCard, QrCode, Settings2, ShieldCheck, LifeBuoy, History, Users,
+  CreditCard, QrCode, Settings2, ShieldCheck, LifeBuoy, History, Users, ArrowLeft,
 } from 'lucide-react'
+import { formatExpiry } from '../../idcard-platform/components/platformStyles'
+import { actionLabel, actorLabel, actorTitle, formatWhen } from '../../idcard-platform/utils/dashboardFormat'
+
+const fieldSx = { '& .MuiOutlinedInput-root': { borderRadius: '10px' } } as const
+
+const AUDIENCE_LABELS: Record<string, string> = {
+  student_floral: 'Student · Floral',
+  student_vehicles: 'Student · Vehicles',
+  student_hero: 'Student · Hero',
+  student_professional: 'Student · Professional',
+  professional: 'Professional',
+  visitor: 'Visitor',
+}
 
 const AUDIENCES = ['student_floral', 'student_vehicles', 'student_hero', 'student_professional', 'professional', 'visitor']
 
@@ -25,9 +39,9 @@ function SectionCard({ title, icon, border, headerBg, bgcolor, children }: {
   title: string; icon: ReactNode; border: string; headerBg: string; bgcolor: string; children: ReactNode
 }) {
   return (
-    <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor }}>
+    <Card sx={{ borderRadius: '14px', boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', bgcolor }}>
       <Box sx={{ p: 2, borderBottom: `1px solid ${border}`, bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Box sx={{ width: 30, height: 30, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha('#0d9488', 0.12), color: '#0d9488' }}>
+        <Box sx={{ width: 30, height: 30, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha('#0d9488', 0.12), color: '#0d9488' }}>
           {icon}
         </Box>
         <Typography sx={{ fontWeight: 700 }}>{title}</Typography>
@@ -43,6 +57,7 @@ export default function InstitutionSettings() {
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1c' : '#f8fafc'
   const brandTeal = '#0d9488'
+  const navigate = useNavigate()
 
   const settings = useInstitutionSettings()
   const features = useTenantFeatures()
@@ -135,13 +150,13 @@ export default function InstitutionSettings() {
   const metrics = [
     { label: 'Card prefix', value: prefix || '—', icon: <CreditCard size={18} />, color: brandTeal },
     { label: 'QR status', value: qrEnabled ? 'Enabled' : 'Disabled', icon: <QrCode size={18} />, color: '#10b981' },
-    { label: 'Max QR expiry', value: `${maxExpiry}s`, icon: <ShieldCheck size={18} />, color: '#0284c7' },
+    { label: 'Max QR expiry', value: formatExpiry(maxExpiry), icon: <ShieldCheck size={18} />, color: '#0284c7' },
   ]
 
   return (
     <Stack spacing={3}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
-        <Box sx={{ width: 42, height: 42, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(brandTeal, 0.12), color: brandTeal }}>
+        <Box sx={{ width: 42, height: 42, borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(brandTeal, 0.12), color: brandTeal }}>
           <Settings2 size={21} />
         </Box>
         <Box>
@@ -150,13 +165,22 @@ export default function InstitutionSettings() {
             Local settings inherit platform defaults. Platform restrictions cannot be overridden here.
           </Typography>
         </Box>
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<ArrowLeft size={14} />}
+          onClick={() => navigate('/dashboard/academic/id-cards')}
+          sx={{ ml: 'auto', color: 'text.secondary', '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.08) } }}
+        >
+          ID Cards
+        </Button>
       </Box>
       {feedback && <Alert severity={feedback.error ? 'error' : 'success'} onClose={clearFeedback}>{feedback.text}</Alert>}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
         {metrics.map((metric) => (
-          <Card key={metric.label} sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#fff', display: 'flex', alignItems: 'center', gap: 1.75 }}>
-            <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(metric.color, 0.12), color: metric.color }}>
+          <Card key={metric.label} sx={{ p: 2, borderRadius: '14px', minHeight: 84, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#fff', display: 'flex', alignItems: 'center', gap: 1.75 }}>
+            <Box sx={{ width: 38, height: 38, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(metric.color, 0.12), color: metric.color }}>
               {metric.icon}
             </Box>
             <Box>
@@ -168,35 +192,58 @@ export default function InstitutionSettings() {
       </Box>
 
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        <Chip size="small" label={settings.data?.inherited ? 'Inherited platform defaults' : 'Institution override saved'} color={settings.data?.inherited ? 'default' : 'success'} />
-        <Chip size="small" label={`QR feature: ${qrFeature?.enabled ? 'available' : 'disabled'}`} />
-        <Chip size="small" label={`Audiences: ${audiences.length}`} />
+        <Chip
+          size="small"
+          label={settings.data?.inherited ? 'Inherited platform defaults' : 'Institution override saved'}
+          sx={{
+            borderRadius: 1.5, height: 24, fontSize: '0.7rem', fontWeight: 600,
+            color: settings.data?.inherited ? '#475569' : '#047857',
+            bgcolor: alpha(settings.data?.inherited ? '#64748b' : '#059669', isDark ? 0.18 : 0.1),
+            border: '1px solid', borderColor: alpha(settings.data?.inherited ? '#64748b' : '#059669', 0.25),
+          }}
+        />
+        <Chip
+          size="small"
+          label={`QR feature: ${qrFeature?.enabled ? 'available' : 'disabled'}`}
+          sx={{
+            borderRadius: 1.5, height: 24, fontSize: '0.7rem', fontWeight: 600,
+            color: qrFeature?.enabled ? '#047857' : '#b91c1c',
+            bgcolor: alpha(qrFeature?.enabled ? '#059669' : '#dc2626', isDark ? 0.18 : 0.1),
+            border: '1px solid', borderColor: alpha(qrFeature?.enabled ? '#059669' : '#dc2626', 0.25),
+          }}
+        />
+        <Chip size="small" label={`Audiences: ${audiences.length}`} sx={{ borderRadius: 1.5, height: 24, fontSize: '0.7rem', fontWeight: 600 }} />
       </Stack>
 
       <SectionCard border={border} headerBg={headerBg} bgcolor={isDark ? '#121212' : '#fff'} title="Card identity & QR" icon={<CreditCard size={16} />}>
         <Stack spacing={2.5}>
-          <TextField size="small" label="Card number prefix" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} sx={{ maxWidth: 220 }} />
+          <TextField size="small" label="Card number prefix" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} sx={{ ...fieldSx, maxWidth: 220 }} InputLabelProps={{ shrink: true }} helperText="2–6 uppercase letters, printed on every card." fullWidth />
           <Box>
-            <Typography variant="caption" color="text.secondary">Allowed card audiences (platform-approved subset)</Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
-              {AUDIENCES.map((item) => (
-                <Chip
-                  key={item}
-                  size="small"
-                  label={item}
-                  color={audiences.includes(item) ? 'primary' : 'default'}
-                  variant={audiences.includes(item) ? 'filled' : 'outlined'}
-                  onClick={() => setAudiences((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}
-                />
-              ))}
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>Allowed card audiences (platform-approved subset)</Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {AUDIENCES.map((item) => {
+                const selected = audiences.includes(item)
+                return (
+                  <Chip
+                    key={item}
+                    size="small"
+                    label={AUDIENCE_LABELS[item] ?? item}
+                    title={item}
+                    color={selected ? 'primary' : 'default'}
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => setAudiences((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}
+                    sx={{ borderRadius: 1.5, height: 28, fontSize: '0.72rem', fontWeight: 600 }}
+                  />
+                )
+              })}
             </Box>
           </Box>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'minmax(0,1fr) minmax(0,1fr)' }, alignItems: 'center' }}>
             <FormControlLabel control={<Checkbox checked={qrEnabled} disabled={!qrFeature?.enabled} onChange={(e) => setQrEnabled(e.target.checked)} />} label="QR codes enabled locally" />
-            <TextField size="small" type="number" label="QR expiry (seconds)" value={expiry} onChange={(e) => setExpiry(Number(e.target.value))} disabled={!qrEnabled} inputProps={{ max: maxExpiry }} />
+            <TextField size="small" type="number" label="QR expiry (seconds)" value={expiry} onChange={(e) => setExpiry(Number(e.target.value))} disabled={!qrEnabled} inputProps={{ max: maxExpiry }} sx={fieldSx} InputLabelProps={{ shrink: true }} helperText={`Currently ${formatExpiry(expiry)} — platform maximum ${formatExpiry(maxExpiry)}.`} fullWidth />
           </Box>
-          <TextField size="small" label="Reason for change" value={reason} onChange={(e) => setReason(e.target.value)} fullWidth />
-          <Button variant="contained" onClick={() => void save()} disabled={update.isPending} sx={{ textTransform: 'none', alignSelf: 'flex-start' }}>
+          <TextField size="small" label="Reason for change" value={reason} onChange={(e) => setReason(e.target.value)} fullWidth sx={fieldSx} InputLabelProps={{ shrink: true }} helperText="Required to save — recorded in the audit history below." />
+          <Button variant="contained" onClick={() => void save()} disabled={update.isPending} sx={{ textTransform: 'none', alignSelf: 'flex-start', borderRadius: '10px', px: 2.5, height: 40, bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}>
             {update.isPending ? 'Saving…' : 'Save settings'}
           </Button>
         </Stack>
@@ -208,24 +255,25 @@ export default function InstitutionSettings() {
             Grant or revoke capabilities for a role in this institution. Changes are audited and take effect on the next request.
           </Typography>
           {accessMatrix.error && <Alert severity="error">{errorMessage(accessMatrix.error)}</Alert>}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} alignItems={{ lg: 'flex-start' }}>
             <TextField select label="Role / persona" value={persona} onChange={(event) => setPersona(event.target.value)}
-              InputLabelProps={{ shrink: true }} sx={compactSelectSx}>
+              InputLabelProps={{ shrink: true }} sx={{ ...fieldSx, ...compactSelectSx }}>
               {(accessMatrix.data?.personas ?? []).map((item) => (
                 <MenuItem key={item} value={item} sx={compactMenuItemSx}>{item}</MenuItem>
               ))}
             </TextField>
             <TextField select label="Capability group" value={group} onChange={(event) => setGroup(event.target.value)}
-              InputLabelProps={{ shrink: true }} sx={compactSelectSx}>
+              InputLabelProps={{ shrink: true }} sx={{ ...fieldSx, ...compactSelectSx }}>
               {capabilityGroups.map((item) => <MenuItem key={item} value={item} sx={compactMenuItemSx}>{item}</MenuItem>)}
             </TextField>
             <TextField
               label="Reason for change" value={delegationReason}
               onChange={(event) => setDelegationReason(event.target.value)} fullWidth
+              sx={fieldSx} InputLabelProps={{ shrink: true }}
               helperText="Required before toggling capabilities below."
             />
           </Stack>
-          <Box sx={{ maxHeight: 340, overflowY: 'auto', border: '1px solid', borderColor: border, borderRadius: 2 }}>
+          <Box sx={{ maxHeight: 340, overflowY: 'auto', border: '1px solid', borderColor: border, borderRadius: '10px' }}>
             <Table size="small" stickyHeader>
               <TableHead><TableRow sx={{ bgcolor: headerBg }}>
                 <TableCell sx={{ fontWeight: 700 }}>Capability</TableCell>
@@ -254,10 +302,11 @@ export default function InstitutionSettings() {
           Approved requests allow time-limited access to platform metadata only — never this institution&apos;s student, staff, card or RFID records.
         </Typography>
         <TextField
-          size="small" fullWidth sx={{ mb: 2 }}
+          size="small" fullWidth sx={{ ...fieldSx, mb: 2 }}
           label="Reason for approval / denial"
           value={supportReason}
           onChange={(e) => setSupportReason(e.target.value)}
+          InputLabelProps={{ shrink: true }}
           helperText="Required for each support decision."
         />
         {!supportRequests.data?.length ? (
@@ -266,7 +315,7 @@ export default function InstitutionSettings() {
           <Stack spacing={1}>
             {supportRequests.data?.map((request) => (
               <Stack key={request.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}
-                sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: border, bgcolor: headerBg }}>
+                sx={{ p: 1.5, borderRadius: '10px', border: '1px solid', borderColor: border, bgcolor: headerBg }}>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>{request.reason}</Typography>
                   <Typography variant="caption" color="text.secondary">
@@ -290,9 +339,9 @@ export default function InstitutionSettings() {
       <SectionCard border={border} headerBg={headerBg} bgcolor={isDark ? '#121212' : '#fff'} title="Recent configuration history" icon={<History size={16} />}>
         {audit.data?.length ? (
           <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small">
+            <Table size="small" sx={{ minWidth: 640 }}>
               <TableHead><TableRow sx={{ bgcolor: headerBg }}>
-                <TableCell sx={{ fontWeight: 700 }}>When</TableCell>
+                <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>When</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Action</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Reason</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Actor</TableCell>
@@ -300,10 +349,13 @@ export default function InstitutionSettings() {
               <TableBody>
                 {audit.data.map((row) => (
                   <TableRow key={row.id} hover>
-                    <TableCell>{new Date(row.created_at).toLocaleString()}</TableCell>
-                    <TableCell>{row.action}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '0.82rem' }}>{formatWhen(row.created_at)}</TableCell>
+                    <TableCell title={row.action}>
+                      <Typography variant="body2" sx={{ fontSize: '0.82rem', fontWeight: 600 }}>{actionLabel(row.action)}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{row.action}</Typography>
+                    </TableCell>
                     <TableCell>{row.reason || '—'}</TableCell>
-                    <TableCell>{row.actor_email ?? row.actor_id}</TableCell>
+                    <TableCell title={actorTitle(row.actor_email, row.actor_id)} sx={{ whiteSpace: 'nowrap' }}>{actorLabel(row.actor_email, row.actor_id)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

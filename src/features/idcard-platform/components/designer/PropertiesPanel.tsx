@@ -5,7 +5,7 @@ import {
 import {
   ArrowDown, ArrowUp, Copy, Eye, EyeOff, Layers, Lock, Settings, Trash2, Unlock, Upload,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   CardDesign, DesignElement, DesignSide, DesignFieldKey,
 } from '../../../id-cards/design/types'
@@ -13,6 +13,7 @@ import { DESIGN_FIELD_KEYS, DESIGN_FIELD_LABELS } from '../../../id-cards/design
 import type { BlueprintFormValues } from '../../types'
 import type { DesignValidationResult } from '../../utils/designValidation'
 import { elementLabel } from '../../utils/designValidation'
+import { stackOrder } from '../../utils/designEditor'
 
 interface Props {
   form: BlueprintFormValues
@@ -56,17 +57,48 @@ function NumberField({
   )
 }
 
-const colorField = (label: string, value: string, onChange: (value: string) => void) => (
-  <TextField
-    key={label}
-    size="small"
-    label={label}
-    type="color"
-    value={value}
-    onChange={(event) => onChange(event.target.value)}
-    sx={{ '& input': { p: 0.4, height: 34 } }}
-  />
-)
+/**
+ * Colour field with a local preview. The native picker fires `input` on every
+ * mouse-move; committing each one re-rendered the whole designer (both
+ * canvases) and lagged. Local state keeps the swatch smooth, and the value is
+ * committed to the design only when the picker closes (`change`) or blurs.
+ */
+function ColorField({ label, value, onChange }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const [local, setLocal] = useState(value)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    setLocal(value)
+  }, [value])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    const commit = () => onChange(el.value)
+    el.addEventListener('change', commit)
+    return () => el.removeEventListener('change', commit)
+  }, [onChange])
+
+  return (
+    <TextField
+      key={label}
+      size="small"
+      label={label}
+      type="color"
+      value={local}
+      inputRef={inputRef}
+      onInput={(event) => setLocal((event.target as HTMLInputElement).value)}
+      onBlur={() => {
+        if (inputRef.current) onChange(inputRef.current.value)
+      }}
+      sx={{ '& input': { p: 0.4, height: 34 } }}
+    />
+  )
+}
 
 export default function PropertiesPanel({
   form, selected, activeSide, layers, validation,
@@ -91,7 +123,7 @@ export default function PropertiesPanel({
             <Typography variant="caption" color="text.secondary">
               {activeSide === 'front' ? 'Front' : 'Back'} layers · top of the list is in front
             </Typography>
-            {[...layers].sort((a, b) => (b.z ?? 0) - (a.z ?? 0)).map((element) => (
+            {stackOrder(layers).reverse().map((element) => (
               <Box
                 key={element.id}
                 sx={{
@@ -219,8 +251,8 @@ export default function PropertiesPanel({
                     <MenuItem value="middle">Middle</MenuItem>
                     <MenuItem value="bottom">Bottom</MenuItem>
                   </TextField>
-                  {colorField('Colour', selected.color ?? design.palette.ink, (value) => onUpdateElement({ color: value }))}
-                  {selected.type === 'field' && colorField('Label colour', selected.labelColor ?? design.palette.muted, (value) => onUpdateElement({ labelColor: value }))}
+                  <ColorField label="Colour" value={selected.color ?? design.palette.ink} onChange={(value) => onUpdateElement({ color: value })} />
+                  {selected.type === 'field' && <ColorField label="Label colour" value={selected.labelColor ?? design.palette.muted} onChange={(value) => onUpdateElement({ labelColor: value })} />}
                 </Box>
                 <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
                   <TextField
@@ -261,8 +293,8 @@ export default function PropertiesPanel({
                   <MenuItem value="ellipse">Ellipse</MenuItem>
                 </TextField>
                 <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-                  {colorField('Fill', selected.fill ?? design.palette.panel, (value) => onUpdateElement({ fill: value }))}
-                  {colorField('Stroke', selected.stroke ?? design.palette.accent, (value) => onUpdateElement({ stroke: value }))}
+                  <ColorField label="Fill" value={selected.fill ?? design.palette.panel} onChange={(value) => onUpdateElement({ fill: value })} />
+                  <ColorField label="Stroke" value={selected.stroke ?? design.palette.accent} onChange={(value) => onUpdateElement({ stroke: value })} />
                   <NumberField label="Stroke width" value={selected.strokeWidth} min={0} onChange={(value) => onUpdateElement({ strokeWidth: value })} />
                   <NumberField label="Radius" value={selected.radius} min={0} onChange={(value) => onUpdateElement({ radius: value })} />
                 </Box>
@@ -327,7 +359,7 @@ export default function PropertiesPanel({
                 <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
                   <NumberField label="Radius" value={selected.radius} min={0} onChange={(value) => onUpdateElement({ radius: value })} />
                   <NumberField label="Border" value={selected.borderWidth} min={0} onChange={(value) => onUpdateElement({ borderWidth: value })} />
-                  {colorField('Border colour', selected.borderColor ?? '#ffffff', (value) => onUpdateElement({ borderColor: value }))}
+                  <ColorField label="Border colour" value={selected.borderColor ?? '#ffffff'} onChange={(value) => onUpdateElement({ borderColor: value })} />
                 </Box>
               </>
             )}
@@ -380,11 +412,12 @@ export default function PropertiesPanel({
               </TextField>
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-              {colorField('Ink', design.palette.ink, (value) => onPaletteChange({ ink: value }))}
-              {colorField('Accent', design.palette.accent, (value) => onPaletteChange({ accent: value }))}
-              {colorField('Panel', design.palette.panel, (value) => onPaletteChange({ panel: value }))}
-              {colorField('Muted', design.palette.muted, (value) => onPaletteChange({ muted: value }))}
+              <ColorField label="Ink" value={design.palette.ink} onChange={(value) => onPaletteChange({ ink: value })} />
+              <ColorField label="Panel" value={design.palette.panel} onChange={(value) => onPaletteChange({ panel: value })} />
             </Box>
+            <Typography variant="caption" color="text.secondary">
+              Ink = default text colour · Panel = card background when no image is used.
+            </Typography>
             <Divider />
             <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
               Typography

@@ -107,8 +107,6 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Dashboard',        icon: <LayoutDashboard size={20} />, path: '/platform/id-cards',                  allowedAxes: ['platform'] },
   { text: 'Templates',        icon: <Layers size={20} />,          path: '/platform/id-cards/templates',        allowedAxes: ['platform'] },
   { text: 'Features',         icon: <Settings2 size={20} />,       path: '/platform/id-cards/features',         allowedAxes: ['platform'] },
-  { text: 'QR Standards',     icon: <Fingerprint size={20} />,     path: '/platform/id-cards/qr',               allowedAxes: ['platform'] },
-  { text: 'Workflows',        icon: <GitBranch size={20} />,       path: '/platform/id-cards/workflows',        allowedAxes: ['platform'] },
   { text: 'Platform Admins',  icon: <ShieldCheck size={20} />,     path: '/platform/id-cards/admins',           allowedAxes: ['platform'] },
   { text: 'User Access',      icon: <Users size={20} />,           path: '/platform/id-cards/user-access',      allowedAxes: ['platform'] },
   { text: 'Operations',       icon: <Database size={20} />,        path: '/platform/id-cards/operations',       allowedAxes: ['platform'] },
@@ -143,8 +141,6 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Academic (Admins) ---
   { text: 'ID Cards',           icon: <CreditCard size={20} />,         path: '/dashboard/academic/id-cards',                    allowedAxes: ['academic'] },
-  { text: 'ID Card Settings',   icon: <Settings2 size={20} />,          path: '/dashboard/academic/id-cards/settings',           allowedAxes: ['academic'] },
-  { text: 'Workflow Config',    icon: <GitBranch size={20} />,          path: '/dashboard/academic/id-cards/workflow',           allowedAxes: ['academic'] },
   { text: 'RFID Credentials',   icon: <Radio size={20} />,              path: '/dashboard/academic/rfid',                        allowedAxes: ['academic'] },
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'] },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'] },

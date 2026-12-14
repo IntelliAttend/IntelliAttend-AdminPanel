@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, FormHelperText, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow,
+  Alert, Autocomplete, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Divider, FormControlLabel, FormHelperText, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow,
   MenuItem, Tabs, TextField, Typography, alpha, useTheme,
 } from '@mui/material'
 import {
   Radio, Link2, Package, ShieldCheck, History, RefreshCw,
-  Plus, Search, ScanLine, CheckCircle2, AlertTriangle, Wifi, Download, Copy, KeyRound,
+  Plus, Search, ScanLine, CheckCircle2, AlertTriangle, Wifi, Download, Copy, KeyRound, Wrench,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
@@ -24,6 +24,9 @@ import { eligibleCardsForPerson } from '../cardEligibility'
 import { downloadCsv } from '../../id-cards/utils/ordersCsv'
 import { buildRfidInventoryCsv, buildRfidLogCsv } from '../utils/rfidCsv'
 import { isValidUidFormat, parseUidList } from '../utils/uidImport'
+import {
+  availableTransitions, blacklistIsForced, canReplace, LIFECYCLE_LABELS,
+} from '../lifecycleTransitions'
 import { buildAssignScanRequest, scanErrorView, scanResultView, toAccessDecision } from '../scanFeedback'
 import StatusChip from '../../id-cards/components/StatusChip'
 import type { AccessDecision, LifecycleEventMock, RfidCredentialMock } from '../../id-cards/types'
@@ -96,7 +99,10 @@ export default function Rfid() {
   const [inventorySearch, setInventorySearch] = useState('')
   const [inventoryFilter, setInventoryFilter] = useState('ALL')
   const [detailUid, setDetailUid] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
+  const [lifecycleOpen, setLifecycleOpen] = useState(false)
+  const [lifecycleAction, setLifecycleAction] = useState('')
+  const [lifecycleReason, setLifecycleReason] = useState('')
+  const [lifecycleBlacklist, setLifecycleBlacklist] = useState(false)
   const [zoneId, setZoneId] = useState(store.zones[0]?.id ?? '')
   const [readerId, setReaderId] = useState('')
   const [scanUid, setScanUid] = useState('')
@@ -322,35 +328,48 @@ export default function Rfid() {
     }
   }
 
-  const onStatusChange = async (status: 'BLOCKED' | 'RETIRED') => {
-    if (!detailUid) return
-    try {
-      await lifecycleMutation.mutateAsync({
-        uid: detailUid,
-        payload: {
-          reason: reason || `Changed from admin console to ${status}`,
-          target_state: status,
-        },
-      })
-      show(`Credential is now ${status}.`)
-      setReason('')
-    } catch (error) {
-      show(errorMessage(error), true)
-    }
+  const openLifecycle = () => {
+    setLifecycleAction('')
+    setLifecycleReason('')
+    setLifecycleBlacklist(false)
+    setLifecycleOpen(true)
   }
 
-  const onLost = async () => {
-    if (!selectedCredential?.cardId) {
-      show('This credential has no linked logical card.', true)
+  const onApplyLifecycle = async () => {
+    if (!detailUid || !selectedCredential) return
+    if (!lifecycleAction) {
+      show('Choose a lifecycle action.', true)
       return
     }
+    if (lifecycleReason.trim().length < 3) {
+      show('Enter a reason of at least 3 characters.', true)
+      return
+    }
+    const trimmed = lifecycleReason.trim()
     try {
-      const result = await reissueMutation.mutateAsync({
-        cardId: selectedCredential.cardId,
-        reason: reason || 'Reported lost from RFID console',
-      })
-      show(`Card blocked; replacement ${result.card_number} created.`)
-      setReason('')
+      if (lifecycleAction === 'REPLACE') {
+        if (!selectedCredential.cardId) {
+          show('This credential has no linked logical card to replace.', true)
+          return
+        }
+        const result = await reissueMutation.mutateAsync({
+          cardId: selectedCredential.cardId,
+          reason: trimmed,
+        })
+        show(`Old card blocked; replacement ${result.card_number} created.`)
+      } else {
+        await lifecycleMutation.mutateAsync({
+          uid: detailUid,
+          payload: {
+            reason: trimmed,
+            target_state: lifecycleAction,
+            blacklist: blacklistIsForced(lifecycleAction) || lifecycleBlacklist,
+          },
+        })
+        show(`Credential moved to ${lifecycleAction}.`)
+      }
+      setLifecycleOpen(false)
+      setDetailUid(null)
     } catch (error) {
       show(errorMessage(error), true)
     }
@@ -1199,16 +1218,94 @@ export default function Rfid() {
               {selectedCredential.note && (
                 <Typography variant="body2" sx={{ fontSize: '0.84rem' }}><strong>Note:</strong> {selectedCredential.note}</Typography>
               )}
-              <TextField label="Reason" value={reason} onChange={(event) => setReason(event.target.value)} sx={fieldSx} fullWidth />
             </Stack>
           )}
         </DialogContent>
         <Divider />
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={() => setDetailUid(null)} sx={{ textTransform: 'none', fontSize: '0.8rem' }}>Close</Button>
-          <Button color="warning" onClick={() => onStatusChange('BLOCKED')} sx={{ textTransform: 'none', fontSize: '0.8rem' }}>Block</Button>
-          <Button color="error" onClick={onLost} sx={{ textTransform: 'none', fontSize: '0.8rem' }}>Report lost / replace</Button>
-          <Button color="inherit" onClick={() => onStatusChange('RETIRED')} sx={{ textTransform: 'none', fontSize: '0.8rem' }}>Retire</Button>
+          <Button
+            variant="contained"
+            startIcon={<Wrench size={14} />}
+            onClick={openLifecycle}
+            disabled={
+              !selectedCredential
+              || (availableTransitions(selectedCredential.state).length === 0
+                && !canReplace(selectedCredential.state, selectedCredential.cardId))
+            }
+            sx={{ textTransform: 'none', fontSize: '0.8rem', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
+          >
+            Manage lifecycle
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Lifecycle action form — reason is mandatory and audited */}
+      <Dialog open={lifecycleOpen} onClose={() => setLifecycleOpen(false)} maxWidth="xs" fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          Update credential
+          <Typography variant="caption" color="text.secondary" display="block">
+            {detailUid} · current state {selectedCredential?.state ?? selectedCredential?.status}
+          </Typography>
+        </DialogTitle>
+        <Divider />
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <TextField
+              select label="Action" value={lifecycleAction}
+              onChange={(event) => setLifecycleAction(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={compactSelectSx} fullWidth
+            >
+              <MenuItem value="" sx={compactMenuItemSx}>— choose an action —</MenuItem>
+              {availableTransitions(selectedCredential?.state).map((target) => (
+                <MenuItem key={target} value={target} sx={compactMenuItemSx}>
+                  {LIFECYCLE_LABELS[target] ?? target}
+                </MenuItem>
+              ))}
+              {canReplace(selectedCredential?.state, selectedCredential?.cardId) && (
+                <MenuItem value="REPLACE" sx={compactMenuItemSx}>Replace card (issue a new one)</MenuItem>
+              )}
+            </TextField>
+            <TextField
+              label="Reason" value={lifecycleReason} required
+              onChange={(event) => setLifecycleReason(event.target.value)}
+              helperText="At least 3 characters. Recorded on the audit trail."
+              sx={fieldSx} fullWidth
+            />
+            {blacklistIsForced(lifecycleAction) ? (
+              <Alert severity="warning" sx={{ borderRadius: 2, fontSize: '0.8rem' }}>
+                This action blacklists the UID — it can never be reassigned.
+              </Alert>
+            ) : lifecycleAction && lifecycleAction !== 'REPLACE' && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={lifecycleBlacklist}
+                    onChange={(event) => setLifecycleBlacklist(event.target.checked)}
+                  />
+                }
+                label="Also blacklist this UID permanently"
+              />
+            )}
+          </Stack>
+        </DialogContent>
+        <Divider />
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={() => setLifecycleOpen(false)} sx={{ textTransform: 'none', fontSize: '0.8rem' }}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={() => void onApplyLifecycle()}
+            disabled={
+              !lifecycleAction || lifecycleReason.trim().length < 3
+              || lifecycleMutation.isPending || reissueMutation.isPending
+            }
+            sx={{ textTransform: 'none', fontSize: '0.8rem' }}
+          >
+            {lifecycleAction === 'REPLACE' ? 'Replace card' : 'Apply'}
+          </Button>
         </DialogActions>
       </Dialog>
 

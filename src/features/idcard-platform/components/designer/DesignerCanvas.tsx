@@ -5,7 +5,7 @@ import type {
 } from '../../../id-cards/types'
 import type { CardDesign, DesignElement, DesignSide } from '../../../id-cards/design/types'
 import { CardElementView } from '../../../id-cards/components/CardDesignRenderer'
-import { moveElement, resizeElement } from '../../utils/designEditor'
+import { moveElement, resizeElement, stackOrder } from '../../utils/designEditor'
 
 interface Props {
   side: DesignSide
@@ -16,7 +16,6 @@ interface Props {
   onPreview: (design: CardDesign) => void
   grid: number
   snap: boolean
-  showSafe: boolean
   person: PersonMock
   card: LogicalCardMock
   institution: InstitutionMock
@@ -33,18 +32,18 @@ type DragState = {
   y: number
   w: number
   h: number
+  /** Undo is recorded on the first real movement, not on a simple click. */
+  snapshotTaken: boolean
 }
 
 export default function DesignerCanvas({
   side, design, selectedId, onSelect, onBeginChange, onPreview,
-  grid, snap, showSafe, person, card, institution, qrValue,
+  grid, snap, person, card, institution, qrValue,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const doc = design.sides[side]
-  const elements = [...doc.elements].sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
-  const safeX = (design.meta.safe_margin_mm * 10 / design.canvas.width) * 100
-  const safeY = (design.meta.safe_margin_mm * 10 / design.canvas.height) * 100
+  const elements = stackOrder(doc.elements)
 
   const scale = () => {
     const rect = canvasRef.current?.getBoundingClientRect()
@@ -55,7 +54,6 @@ export default function DesignerCanvas({
     event.stopPropagation()
     onSelect(side, element.id)
     if (element.locked) return
-    onBeginChange(design)
     try {
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     } catch {
@@ -70,12 +68,17 @@ export default function DesignerCanvas({
       y: element.y,
       w: element.w,
       h: element.h,
+      snapshotTaken: false,
     }
   }
 
   const handleMove = (event: ReactPointerEvent) => {
     const drag = dragRef.current
     if (!drag) return
+    if (!drag.snapshotTaken) {
+      drag.snapshotTaken = true
+      onBeginChange(design)
+    }
     const current = design.sides[side].elements.find((element) => element.id === drag.id)
     if (!current) return
     const scaleValue = scale()
@@ -150,30 +153,8 @@ export default function DesignerCanvas({
           />
         )}
 
-        {grid && (
-          <Box
-            sx={{
-              position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none',
-              backgroundImage:
-                'linear-gradient(to right, rgba(15,23,42,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.08) 1px, transparent 1px)',
-              backgroundSize: `${(grid / design.canvas.width) * 100}% ${(grid / design.canvas.height) * 100}%`,
-            }}
-          />
-        )}
-
-        {showSafe && (
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: `${safeY}% ${safeX}%`,
-              border: '1px dashed rgba(37, 99, 235, 0.65)',
-              borderRadius: '6px',
-              zIndex: 5,
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-
+        {/* No grid/safe-margin guide overlays: editor aids were leaking into
+            template views. Snapping (grid prop) still applies to drags. */}
         <Box
           className="id-card-content"
           sx={{ position: 'absolute', inset: 0 }}

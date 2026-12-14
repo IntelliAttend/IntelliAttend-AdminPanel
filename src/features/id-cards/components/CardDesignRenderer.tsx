@@ -236,7 +236,6 @@ export function CardElementView({
             sx={{
               width: '100%', height: '100%', display: 'flex', alignItems: 'center',
               justifyContent: 'center', borderRadius: cqw(radius, cw),
-              border: '1px dashed rgba(148,163,184,0.9)',
               color: '#94a3b8', fontWeight: 700, letterSpacing: 1,
               fontSize: cqw(Math.max(element.fontSize ?? 22, 10), cw),
             }}

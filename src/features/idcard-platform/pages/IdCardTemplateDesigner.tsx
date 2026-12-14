@@ -7,7 +7,7 @@ import {
   TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import {
-  ArrowLeft, CheckCircle, Download, Eye, Grid3X3, Magnet, Redo2, Save,
+  ArrowLeft, CheckCircle, Download, Eye, Magnet, Redo2, RotateCcw, Save,
   Undo2, Upload, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import CardDesignRenderer from '../../id-cards/components/CardDesignRenderer'
@@ -31,7 +31,7 @@ import {
 } from '../utils/designPresets'
 import { designFields, validateDesign } from '../utils/designValidation'
 import {
-  createElement, createFieldElement, newElementId,
+  createElement, createFieldElement, newElementId, reorderStack,
 } from '../utils/designEditor'
 import DesignerCanvas from '../components/designer/DesignerCanvas'
 import ElementPalette, { type DesignerAsset } from '../components/designer/ElementPalette'
@@ -56,7 +56,15 @@ const BUILTIN_ASSETS: DesignerAsset[] = [
   { id: 'adventure-logo', label: 'Adventure crest', src: '/idcard-assets/adventure-logo.png' },
   { id: 'adventure-front-landscape', label: 'Adventure front (landscape)', src: '/idcard-assets/adventure-front-landscape.png' },
   { id: 'adventure-back-landscape', label: 'Adventure back (landscape)', src: '/idcard-assets/adventure-back-landscape.png' },
+  { id: 'sports-front', label: 'Sports Champion front', src: '/idcard-assets/sports-champion-front.png' },
+  { id: 'sports-back', label: 'Sports Champion back', src: '/idcard-assets/sports-champion-back.png' },
+  { id: 'sports-front-landscape', label: 'Sports Champion front (landscape)', src: '/idcard-assets/sports-champion-front-landscape.png' },
+  { id: 'sports-back-landscape', label: 'Sports Champion back (landscape)', src: '/idcard-assets/sports-champion-back-landscape.png' },
 ]
+
+// Bottom "Use … preset" shortcuts: portrait/base presets only. Landscape
+// duplicates remain available from the New-template menu but are redundant here.
+const PRESET_BUTTONS = DESIGN_PRESETS.filter((preset) => !preset.id.endsWith('-landscape'))
 
 function buildForm(preset: DesignPreset): BlueprintFormValues {
   const design = cloneDesign(preset.design)
@@ -101,18 +109,25 @@ export default function IdCardTemplateDesigner() {
   const [zoom, setZoom] = useState(1)
   const [grid] = useState(8)
   const [snap, setSnap] = useState(true)
-  const [showSafe, setShowSafe] = useState(true)
-  const [showGrid, setShowGrid] = useState(false)
   const [bottomTab, setBottomTab] = useState(0)
   const [personaId, setPersonaId] = useState(DESIGN_PERSONAS[0].id)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [validationOpen, setValidationOpen] = useState(false)
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+  // Auto-dismiss banners after ~6s (manual × still works); a new message restarts the timer.
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
   const [saving, setSaving] = useState(false)
   const [uploadedAssets, setUploadedAssets] = useState<DesignerAsset[]>([])
   const [legacyNotice, setLegacyNotice] = useState(false)
   const loadedRef = useRef<string | null>(null)
   const skipLoadRef = useRef(false)
+  // The form exactly as loaded (or newly created from its preset). Reset
+  // returns here; updated on load and on every successful save.
+  const resetBaselineRef = useRef<BlueprintFormValues>(state.form)
   const shortcutsRef = useRef({
     undo: () => {},
     redo: () => {},
@@ -141,6 +156,7 @@ export default function IdCardTemplateDesigner() {
       setLegacyNotice(true)
     }
     setState({ form, past: [], future: [] })
+    resetBaselineRef.current = form
     setSelection(null)
     setActiveSide('front')
   }, [blueprintQuery.data])
@@ -169,6 +185,10 @@ export default function IdCardTemplateDesigner() {
       setSelection(null)
     }
   }, [bothSides, activeSide])
+
+  useEffect(() => {
+    if (!bothSides && bottomTab === 1) setBottomTab(0)
+  }, [bothSides, bottomTab])
 
   const patchForm = (patch: Partial<BlueprintFormValues>) => {
     setState((current) => ({ ...current, form: { ...current.form, ...patch } }))
@@ -223,6 +243,24 @@ export default function IdCardTemplateDesigner() {
         form: next,
       }
     })
+  }
+
+  const hasResetChanges = JSON.stringify(form) !== JSON.stringify(resetBaselineRef.current)
+
+  // One-press undo of everything done in this session, back to the template
+  // exactly as loaded. The pre-reset form goes onto the undo stack, so
+  // Ctrl+Z (or the undo button) brings the edits back.
+  const resetTemplate = () => {
+    if (!hasResetChanges) return
+    const baseline = resetBaselineRef.current
+    setState((current) => ({
+      ...current,
+      past: [...current.past.slice(-49), current.form],
+      future: [],
+      form: typeof structuredClone === 'function' ? structuredClone(baseline) : baseline,
+    }))
+    setSelection(null)
+    setFeedback({ text: 'Template reset to its original design. Press Ctrl+Z to undo the reset.', error: false })
   }
 
   const selectElement = (side: DesignSide, id: string | null) => {
@@ -320,7 +358,11 @@ export default function IdCardTemplateDesigner() {
     const wave = createElement('shape', design)
     wave.id = newElementId('wave')
     wave.shape = 'ellipse'
-    wave.x = -60; wave.y = 650; wave.w = 660; wave.h = 260
+    // Proportional so the wave stays a bottom-edge accent on both canvases.
+    wave.x = Math.round(design.canvas.width * -0.11)
+    wave.y = Math.round(design.canvas.height * 0.76)
+    wave.w = Math.round(design.canvas.width * 1.22)
+    wave.h = Math.round(design.canvas.height * 0.3)
     wave.fill = design.palette.accent; wave.stroke = undefined; wave.opacity = 0.28
     appendElements([wave])
   }
@@ -459,26 +501,14 @@ export default function IdCardTemplateDesigner() {
 
   const reorderLayer = (id: string, direction: 'up' | 'down') => {
     patchDesign((current) => {
-      const elements = [...current.sides[activeSide].elements].sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
-      const index = elements.findIndex((element) => element.id === id)
-      const swapIndex = direction === 'up' ? index + 1 : index - 1
-      if (index < 0 || swapIndex < 0 || swapIndex >= elements.length) return current
-      const a = elements[index]
-      const b = elements[swapIndex]
-      const az = a.z ?? index
-      const bz = b.z ?? swapIndex
+      const elements = current.sides[activeSide].elements
+      const next = reorderStack(elements, id, direction)
+      if (next === elements) return current
       return {
         ...current,
         sides: {
           ...current.sides,
-          [activeSide]: {
-            ...current.sides[activeSide],
-            elements: current.sides[activeSide].elements.map((element) => {
-              if (element.id === a.id) return { ...element, z: bz }
-              if (element.id === b.id) return { ...element, z: az }
-              return element
-            }),
-          },
+          [activeSide]: { ...current.sides[activeSide], elements: next },
         },
       }
     })
@@ -551,11 +581,13 @@ export default function IdCardTemplateDesigner() {
       const payload = formToPayload(form)
       if (blueprintId) {
         await updateBlueprint(blueprintId, payload)
+        resetBaselineRef.current = form
         await queryClient.invalidateQueries({ queryKey: idcardPlatformKeys.blueprints })
         setFeedback({ text: 'Draft saved.', error: false })
         return blueprintId
       }
       const created = await createBlueprint(payload)
+      resetBaselineRef.current = form
       await queryClient.invalidateQueries({ queryKey: idcardPlatformKeys.blueprints })
       setFeedback({ text: 'Draft created.', error: false })
       skipLoadRef.current = true
@@ -597,7 +629,12 @@ export default function IdCardTemplateDesigner() {
 
   const applyPreset = (presetId: string) => {
     const preset = findPreset(presetId)
-    setState({ form: buildForm(preset), past: [], future: [] })
+    // Keep the previous form on the undo stack so a mis-click is reversible.
+    setState((current) => ({
+      form: buildForm(preset),
+      past: [...current.past.slice(-49), current.form],
+      future: [],
+    }))
     setSelection(null)
     setLegacyNotice(false)
   }
@@ -635,27 +672,47 @@ export default function IdCardTemplateDesigner() {
             </Typography>
           </Box>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button
-              variant="outlined" startIcon={saving ? <CircularProgress size={14} /> : <Save size={15} />}
-              onClick={() => void saveDraft()} disabled={saving} sx={{ textTransform: 'none' }}
-            >
-              Save Draft
-            </Button>
-            <Button variant="outlined" startIcon={<Eye size={15} />} onClick={() => setPreviewOpen(true)} sx={{ textTransform: 'none' }}>
-              Preview
-            </Button>
-            <Button variant="outlined" startIcon={<CheckCircle size={15} />} onClick={() => setValidationOpen(true)} sx={{ textTransform: 'none' }}>
-              Validate
-            </Button>
-            <Button
-              variant="contained" startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <Upload size={15} />}
-              onClick={() => void publish()} disabled={saving} sx={{ textTransform: 'none' }}
-            >
-              Publish Template
-            </Button>
-            <Button variant="outlined" startIcon={<Download size={15} />} onClick={download} sx={{ textTransform: 'none' }}>
-              Download
-            </Button>
+            <Tooltip title="Save this design as a draft — institutions cannot use it yet.">
+              <span>
+                <Button
+                  variant="outlined" startIcon={saving ? <CircularProgress size={14} /> : <Save size={15} />}
+                  onClick={() => void saveDraft()} disabled={saving} sx={{ textTransform: 'none' }}
+                >
+                  Save Draft
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip title="See the finished card with sample student/staff data.">
+              <span>
+                <Button variant="outlined" startIcon={<Eye size={15} />} onClick={() => setPreviewOpen(true)} sx={{ textTransform: 'none' }}>
+                  Preview
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip title="Check sizes, overlaps and required fields before publishing.">
+              <span>
+                <Button variant="outlined" startIcon={<CheckCircle size={15} />} onClick={() => setValidationOpen(true)} sx={{ textTransform: 'none' }}>
+                  Validate
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip title="Save and publish this version so institutions can select and use it.">
+              <span>
+                <Button
+                  variant="contained" startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <Upload size={15} />}
+                  onClick={() => void publish()} disabled={saving} sx={{ textTransform: 'none' }}
+                >
+                  Publish Template
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip title="Download this design as a JSON backup file.">
+              <span>
+                <Button variant="outlined" startIcon={<Download size={15} />} onClick={download} sx={{ textTransform: 'none' }}>
+                  Download
+                </Button>
+              </span>
+            </Tooltip>
           </Stack>
         </Box>
 
@@ -764,21 +821,24 @@ export default function IdCardTemplateDesigner() {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, borderBottom: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}>
                   <Tooltip title="Undo (Ctrl+Z)"><span><IconButton size="small" onClick={undo} disabled={!state.past.length}><Undo2 size={16} /></IconButton></span></Tooltip>
                   <Tooltip title="Redo (Ctrl+Shift+Z)"><span><IconButton size="small" onClick={redo} disabled={!state.future.length}><Redo2 size={16} /></IconButton></span></Tooltip>
+                  <Tooltip title="Reset this template to its original design — undo all changes made in this session (Ctrl+Z brings them back)">
+                    <span>
+                      <Button
+                        size="small" variant="outlined" startIcon={<RotateCcw size={13} />}
+                        onClick={resetTemplate} disabled={!hasResetChanges}
+                        sx={{ textTransform: 'none', borderRadius: '8px', py: 0.25, fontSize: '0.72rem' }}
+                      >
+                        Reset
+                      </Button>
+                    </span>
+                  </Tooltip>
                   <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
                   <IconButton size="small" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))}><ZoomOut size={16} /></IconButton>
                   <Typography variant="caption" sx={{ width: 44, textAlign: 'center', fontWeight: 600 }}>{Math.round(zoom * 100)}%</Typography>
                   <IconButton size="small" onClick={() => setZoom((value) => Math.min(1.6, Number((value + 0.1).toFixed(2))))}><ZoomIn size={16} /></IconButton>
                   <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-                  <Tooltip title="Toggle grid">
-                    <IconButton size="small" color={showGrid ? 'primary' : 'default'} onClick={() => setShowGrid((value) => !value)}><Grid3X3 size={16} /></IconButton>
-                  </Tooltip>
                   <Tooltip title="Snap to grid">
                     <IconButton size="small" color={snap ? 'primary' : 'default'} onClick={() => setSnap((value) => !value)}><Magnet size={16} /></IconButton>
-                  </Tooltip>
-                  <Tooltip title="Safe margin">
-                    <Button size="small" variant={showSafe ? 'contained' : 'outlined'} onClick={() => setShowSafe((value) => !value)} sx={{ textTransform: 'none', fontSize: '0.7rem', py: 0.25 }}>
-                      Safe margin
-                    </Button>
                   </Tooltip>
                   <Typography
                     variant="caption"
@@ -804,8 +864,6 @@ export default function IdCardTemplateDesigner() {
                 <Box
                   sx={{
                     flex: 1, overflow: 'auto', p: 2.5,
-                    backgroundImage: (theme) => `radial-gradient(${theme.palette.divider} 1px, transparent 1px)`,
-                    backgroundSize: '18px 18px',
                     backgroundColor: 'background.default',
                   }}
                 >
@@ -830,7 +888,6 @@ export default function IdCardTemplateDesigner() {
                         onPreview={previewDesign}
                         grid={grid}
                         snap={snap}
-                        showSafe={showSafe}
                         person={bottomPersona.person}
                         card={DESIGN_PREVIEW_CARD}
                         institution={DESIGN_PREVIEW_INSTITUTION}
@@ -849,7 +906,6 @@ export default function IdCardTemplateDesigner() {
                           onPreview={previewDesign}
                           grid={grid}
                           snap={snap}
-                          showSafe={showSafe}
                           person={bottomPersona.person}
                           card={DESIGN_PREVIEW_CARD}
                           institution={DESIGN_PREVIEW_INSTITUTION}
@@ -887,7 +943,7 @@ export default function IdCardTemplateDesigner() {
             <Card sx={{ boxShadow: 'none', border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}>
               <Tabs value={bottomTab} onChange={(_, value: number) => setBottomTab(value)} sx={{ minHeight: 42, px: 1 }}>
                 <Tab label="Front Preview" sx={{ minHeight: 42, textTransform: 'none', fontWeight: 600 }} />
-                <Tab label="Back Preview" sx={{ minHeight: 42, textTransform: 'none', fontWeight: 600 }} />
+                <Tab label="Back Preview" disabled={!bothSides} sx={{ minHeight: 42, textTransform: 'none', fontWeight: 600 }} />
                 <Tab label="Test with Sample Data" sx={{ minHeight: 42, textTransform: 'none', fontWeight: 600 }} />
                 <Tab label="Advanced Simulator" sx={{ minHeight: 42, textTransform: 'none', fontWeight: 600 }} />
               </Tabs>
@@ -946,7 +1002,7 @@ export default function IdCardTemplateDesigner() {
                         flexWrap: 'wrap',
                       }}
                     >
-                      {(['front', 'back'] as const).map((side) => (
+                      {((design.meta.card_style === 'FRONT' ? ['front'] : ['front', 'back']) as DesignSide[]).map((side) => (
                         <Box key={side} sx={{ width: design.orientation === 'LANDSCAPE' ? 320 : 220 }}>
                           <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', display: 'block', mb: 0.75 }}>
                             {side}
@@ -982,9 +1038,9 @@ export default function IdCardTemplateDesigner() {
             {design ? `${design.canvas.width} × ${design.canvas.height} design units · ${design.meta.card_size}` : 'No design'}
           </Typography>
           <Stack direction="row" spacing={1}>
-            {DESIGN_PRESETS.map((preset) => (
+            {PRESET_BUTTONS.map((preset) => (
               <Button key={preset.id} size="small" variant="text" onClick={() => applyPreset(preset.id)} sx={{ textTransform: 'none' }}>
-                Use {preset.name} preset
+                Use {preset.name.replace(/ — (Portrait|Landscape)$/, '')} preset
               </Button>
             ))}
           </Stack>

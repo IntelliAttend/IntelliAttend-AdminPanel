@@ -6,6 +6,7 @@ import {
   DESIGN_PERSONAS, DESIGN_PREVIEW_CARD, DESIGN_PREVIEW_INSTITUTION,
 } from '../../../id-cards/design/sampleData'
 import type { BlueprintFormValues } from '../../types'
+import type { DesignSide } from '../../../id-cards/design/types'
 import { formToPreviewTemplate } from '../../utils/blueprintForm'
 
 interface Props {
@@ -22,6 +23,7 @@ export default function DesignerPreview({
   const design = form.design
   const persona = DESIGN_PERSONAS.find((item) => item.id === personaId) ?? DESIGN_PERSONAS[0]
   const template = formToPreviewTemplate(form)
+  const previewSides: DesignSide[] = design?.meta.card_style === 'FRONT' ? ['front'] : ['front', 'back']
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
@@ -56,7 +58,7 @@ export default function DesignerPreview({
                 justifyContent: 'center',
               }}
             >
-              {(['front', 'back'] as const).map((side) => (
+              {previewSides.map((side) => (
                 <Box key={side} sx={{ width: design.orientation === 'LANDSCAPE' ? 340 : 260 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', display: 'block', mb: 1 }}>
                     {side}

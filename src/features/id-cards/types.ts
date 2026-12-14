@@ -121,6 +121,8 @@ export interface RfidCredentialMock {
   cardType: string
   registeredAt: string
   status: CredentialStatus
+  /** Raw backend state (IN_STOCK/ACTIVE/LOST/...) so the UI can offer legal transitions. */
+  state?: string
   personId?: string
   cardId?: string
   assignedAt?: string

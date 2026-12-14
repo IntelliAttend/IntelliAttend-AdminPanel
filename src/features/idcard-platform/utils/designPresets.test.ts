@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
   ADVENTURE_DESIGN, ADVENTURE_LANDSCAPE_DESIGN, BLANK_DESIGN, DESIGN_PRESETS,
+  SPORTS_CHAMPION_CLEAN_DESIGN, SPORTS_CHAMPION_CLEAN_LANDSCAPE_DESIGN,
+  SPORTS_CHAMPION_DESIGN, SPORTS_CHAMPION_LANDSCAPE_DESIGN,
   designForOrientation,
 } from './designPresets.ts'
 import { validateDesign } from './designValidation.ts'
@@ -47,4 +49,52 @@ test('landscape Adventure is available as a preset', () => {
   assert.ok(preset)
   assert.equal(preset.code, 'ADVENTURE-L-01')
   assert.equal(preset.design.orientation, 'LANDSCAPE')
+})
+
+test('Sports Champion swaps orientation and passes validation', () => {
+  assert.deepEqual(SPORTS_CHAMPION_DESIGN.canvas, { width: 540, height: 860, unit: 'px' })
+  assert.deepEqual(SPORTS_CHAMPION_LANDSCAPE_DESIGN.canvas, { width: 860, height: 540, unit: 'px' })
+
+  const landscape = designForOrientation(SPORTS_CHAMPION_DESIGN, 'LANDSCAPE')
+  assert.equal(landscape.orientation, 'LANDSCAPE')
+  assert.equal(landscape.sides.front.background, SPORTS_CHAMPION_LANDSCAPE_DESIGN.sides.front.background)
+
+  const portrait = designForOrientation(landscape, 'PORTRAIT')
+  assert.equal(portrait.orientation, 'PORTRAIT')
+  assert.equal(portrait.sides.front.background, SPORTS_CHAMPION_DESIGN.sides.front.background)
+
+  assert.deepEqual(validateDesign(SPORTS_CHAMPION_DESIGN, 'SPORTS-01', 'Sports Champion').errors, [])
+  assert.deepEqual(validateDesign(SPORTS_CHAMPION_LANDSCAPE_DESIGN, 'SPORTS-L-01', 'Sports Champion Landscape').errors, [])
+})
+
+test('Sports Champion Clean swaps to its own variant, not the original', () => {
+  assert.deepEqual(SPORTS_CHAMPION_CLEAN_DESIGN.canvas, { width: 540, height: 860, unit: 'px' })
+  assert.deepEqual(SPORTS_CHAMPION_CLEAN_LANDSCAPE_DESIGN.canvas, { width: 860, height: 540, unit: 'px' })
+
+  const landscape = designForOrientation(SPORTS_CHAMPION_CLEAN_DESIGN, 'LANDSCAPE')
+  assert.equal(landscape.orientation, 'LANDSCAPE')
+  assert.equal(landscape.meta.tags.includes('Sports Champion Clean'), true)
+  assert.equal(
+    landscape.sides.front.elements.some((element) => element.id === 'header-plate'),
+    true,
+  )
+  assert.equal(
+    SPORTS_CHAMPION_LANDSCAPE_DESIGN.sides.front.elements.some((element) => element.id === 'header-plate'),
+    false,
+  )
+
+  const portrait = designForOrientation(landscape, 'PORTRAIT')
+  assert.equal(portrait.orientation, 'PORTRAIT')
+  assert.equal(portrait.canvas.width, 540)
+
+  assert.deepEqual(validateDesign(SPORTS_CHAMPION_CLEAN_DESIGN, 'SPORTS-CLEAN-01', 'Sports Champion Clean').errors, [])
+  assert.deepEqual(validateDesign(SPORTS_CHAMPION_CLEAN_LANDSCAPE_DESIGN, 'SPORTS-CLEAN-L-01', 'Sports Champion Clean Landscape').errors, [])
+})
+
+test('Sports Champion Clean is offered as a portrait preset only', () => {
+  const preset = DESIGN_PRESETS.find((item) => item.id === 'sports-champion-clean')
+  assert.ok(preset)
+  assert.equal(preset.code, 'SPORTS-CLEAN-01')
+  assert.equal(preset.design.orientation, 'PORTRAIT')
+  assert.equal(DESIGN_PRESETS.find((item) => item.id === 'sports-champion-clean-landscape')?.code, 'SPORTS-CLEAN-L-01')
 })

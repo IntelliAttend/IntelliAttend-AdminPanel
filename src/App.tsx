@@ -113,8 +113,6 @@ import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatform
 import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
 import IdCardTemplateDesigner from '@features/idcard-platform/pages/IdCardTemplateDesigner'
 import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
-import IdCardPlatformQr from '@features/idcard-platform/pages/IdCardPlatformQr'
-import IdCardPlatformWorkflows from '@features/idcard-platform/pages/IdCardPlatformWorkflows'
 import PlatformOperations from '@features/platform/pages/PlatformOperations'
 import IdCardPlatformUserAccess from '@features/idcard-platform/pages/IdCardPlatformUserAccess'
 import AccessManagement from '@features/id-cards/pages/AccessManagement'
@@ -511,8 +509,9 @@ function App() {
                 <Route path="templates/new" element={<IdCardTemplateDesigner />} />
                 <Route path="templates/:blueprintId/design" element={<IdCardTemplateDesigner />} />
                 <Route path="features" element={<IdCardPlatformFeatures />} />
-                <Route path="qr" element={<IdCardPlatformQr />} />
-                <Route path="workflows" element={<IdCardPlatformWorkflows />} />
+                {/* QR standards now live on Features; workflow presets are managed by institutions from their Workflow page. */}
+                <Route path="qr" element={<Navigate to="/platform/id-cards/features" replace />} />
+                <Route path="workflows" element={<Navigate to="/platform/id-cards" replace />} />
                 <Route path="user-access" element={<IdCardPlatformUserAccess />} />
               </Route>
 

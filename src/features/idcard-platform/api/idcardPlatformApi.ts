@@ -89,6 +89,11 @@ export async function archiveBlueprint(id: string): Promise<BlueprintDetail> {
   return data
 }
 
+export async function unarchiveBlueprint(id: string): Promise<BlueprintDetail> {
+  const { data } = await apiClient.post<BlueprintDetail>(`${BASE}/templates/${id}/unarchive`)
+  return data
+}
+
 export async function listPublishedVersions(): Promise<PublishedVersion[]> {
   const { data } = await apiClient.get<PublishedVersion[]>('/api/v1/id-cards/templates/published')
   return data
@@ -153,6 +158,11 @@ export async function archiveQrConfig(id: string): Promise<QrConfig> {
   return data
 }
 
+export async function unarchiveQrConfig(id: string): Promise<QrConfig> {
+  const { data } = await apiClient.post<QrConfig>(`${BASE}/qr-configs/${id}/unarchive`)
+  return data
+}
+
 export async function listPresets(): Promise<WorkflowPreset[]> {
   const { data } = await apiClient.get<WorkflowPreset[]>(`${BASE}/workflow-presets`)
   return data
@@ -175,15 +185,9 @@ export async function archivePreset(id: string): Promise<WorkflowPreset> {
   return data
 }
 
-export function platformErrorMessage(error: unknown): string {
-  const detail = (error as { response?: { data?: { detail?: { message?: string; error_code?: string } | string } } })
-    ?.response?.data?.detail
-  if (typeof detail === 'string') return detail
-  if (detail?.message) return detail.message
-  if (detail?.error_code) {
-    return detail.error_code === 'ID_CARD_PLATFORM_REQUIRED'
-      ? 'ID Card platform administrator access is required.'
-      : detail.error_code
-  }
-  return 'Platform request failed. Please try again.'
+export async function unarchivePreset(id: string): Promise<WorkflowPreset> {
+  const { data } = await apiClient.post<WorkflowPreset>(`${BASE}/workflow-presets/${id}/unarchive`)
+  return data
 }
+
+export { platformErrorMessage } from '../utils/platformError'

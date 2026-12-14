@@ -70,6 +70,47 @@ export function createFieldElement(field: DesignFieldKey, design: CardDesign): D
   return element
 }
 
+/**
+ * Bottom-to-top paint order. Higher z draws later, but elements that share a
+ * z keep their array order (the canvas renders later array entries on top).
+ * Taking the array index as the tie-breaker keeps the Layers panel, the canvas
+ * and reordering in agreement instead of treating equal-z elements as tied.
+ */
+export function stackOrder(elements: DesignElement[]): DesignElement[] {
+  return elements
+    .map((element, index) => ({ element, index }))
+    .sort((a, b) => {
+      const za = a.element.z ?? 0
+      const zb = b.element.z ?? 0
+      if (za !== zb) return za - zb
+      return a.index - b.index
+    })
+    .map(({ element }) => element)
+}
+
+/**
+ * Move an element one step up/down the paint stack. Every element gets a
+ * distinct z (its new position) so a move between equal-z siblings is a real
+ * change rather than a silent swap of identical values.
+ */
+export function reorderStack(
+  elements: DesignElement[], id: string, direction: 'up' | 'down',
+): DesignElement[] {
+  const ordered = stackOrder(elements)
+  const index = ordered.findIndex((element) => element.id === id)
+  const swapIndex = direction === 'up' ? index + 1 : index - 1
+  if (index < 0 || swapIndex < 0 || swapIndex >= ordered.length) return elements
+  const next = [...ordered]
+  const moved = next[index]
+  next[index] = next[swapIndex]
+  next[swapIndex] = moved
+  const zById = new Map(next.map((element, position) => [element.id, position]))
+  return elements.map((element) => ({
+    ...element,
+    z: zById.get(element.id) ?? element.z ?? 0,
+  }))
+}
+
 export function clampElement(element: DesignElement, design: CardDesign): DesignElement {
   const maxX = Math.max(design.canvas.width - 8, 0)
   const maxY = Math.max(design.canvas.height - 8, 0)

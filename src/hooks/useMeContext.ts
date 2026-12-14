@@ -155,6 +155,8 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/media-push', 'media_push'],
   ['/dashboard/academic/resources', 'resources'],
   ['/dashboard/academic/storage', 'resources'],
+  ['/dashboard/academic/id-cards', 'id_cards'],
+  ['/dashboard/academic/rfid', 'rfid_access'],
   ['/dashboard/academic/discipline', 'admin_console'],
   ['/dashboard/academic/integrations', 'admin_console'],
   ['/dashboard/academic/settings', 'admin_console'],
@@ -208,7 +210,19 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
  * touched the capability matrix keeps its current behaviour.
  */
 const PATH_CAPABILITIES: Array<[string, string]> = [
-  // More specific paths first — matching is prefix-based.
+  // More specific paths first - matching is prefix-based.
+  ['/dashboard/academic/id-cards/issue', 'idcard.issue'],
+  ['/dashboard/academic/id-cards/access', 'idcard.manage'],
+  ['/dashboard/academic/id-cards/settings', 'idcard.manage'],
+  ['/dashboard/academic/id-cards/workflow', 'idcard.manage'],
+  ['/dashboard/academic/id-cards', 'idcard.view'],
+  ['/dashboard/academic/rfid/assign', 'rfid.assign'],
+  ['/dashboard/academic/rfid/suspend', 'rfid.suspend'],
+  ['/dashboard/academic/rfid/reissue', 'rfid.reissue'],
+  ['/dashboard/academic/rfid/retire', 'rfid.retire'],
+  ['/dashboard/academic/rfid/lookup', 'rfid.lookup'],
+  ['/dashboard/academic/rfid/simulate', 'rfid.simulate'],
+  ['/dashboard/academic/rfid', 'rfid.inventory'],
   ['/dashboard/academic/attendance/mark', 'attendance.mark'],
   ['/dashboard/academic/timetable/publish', 'timetable.publish'],
   ['/dashboard/academic/exams/schedule', 'exams.schedule'],

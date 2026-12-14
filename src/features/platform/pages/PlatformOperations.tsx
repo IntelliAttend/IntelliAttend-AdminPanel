@@ -1,12 +1,15 @@
 /** Super Admin operations — tenant identity/entitlements only, never tenant records. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Alert, alpha, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography, useTheme,
 } from '@mui/material'
 import { Building2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../id-cards/api/types'
+import { fieldSx, platformCardSx } from '../../idcard-platform/components/platformStyles'
+import { StatusChip } from '../../idcard-platform/components/platformUi'
+import { actionLabel, formatWhen } from '../../idcard-platform/utils/dashboardFormat'
 import {
   createInstitution, getInstitution, getMatrix, listAudit, listClients,
   listInstitutions, listSupportSessions, platformKeys, revokeClient,
@@ -17,12 +20,28 @@ import type { PlatformInstitutionDetail } from '../api/platformApi'
 
 const PLANS = ['campus_core', 'smart_campus', 'campus_enterprise']
 
+const PLAN_LABELS: Record<string, string> = {
+  campus_core: 'Campus Core',
+  smart_campus: 'Smart Campus',
+  campus_enterprise: 'Campus Enterprise',
+}
+
+const humaniseCode = (code: string) =>
+  code.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
 export default function PlatformOperations() {
+  const theme = useTheme()
+  const headSx = { bgcolor: theme.palette.mode === 'dark' ? '#1c1c1e' : '#f8fafc' } as const
   const queryClient = useQueryClient()
   const [selectedId, setSelectedId] = useState('')
   const [reason, setReason] = useState('')
   const [actionReason, setActionReason] = useState('')
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
   const [onboard, setOnboard] = useState({ name: '', slug: '', timezone: 'Asia/Kolkata', plan: 'campus_core' })
   const [secretDialog, setSecretDialog] = useState<{ client: string; secret: string } | null>(null)
   const [scopeInputs, setScopeInputs] = useState<Record<string, string>>({})
@@ -128,31 +147,36 @@ export default function PlatformOperations() {
 
       {feedback && <Alert severity={feedback.error ? 'error' : 'success'} onClose={() => setFeedback(null)}>{feedback.text}</Alert>}
 
-      <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider' }}>
+      <Card sx={{ ...platformCardSx, p: 3 }}>
         <Typography sx={{ fontWeight: 700, mb: 2 }}>Onboard institution</Typography>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap>
-          <TextField label="Name" value={onboard.name} onChange={(e) => setOnboard({ ...onboard, name: e.target.value })} size="small" />
-          <TextField label="Slug" value={onboard.slug} onChange={(e) => setOnboard({ ...onboard, slug: e.target.value.toLowerCase() })} size="small" />
-          <TextField label="Timezone" value={onboard.timezone} onChange={(e) => setOnboard({ ...onboard, timezone: e.target.value })} size="small" />
+        <Box sx={{
+          display: 'grid', gap: 2,
+          gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))', lg: 'repeat(4, minmax(0,1fr))' },
+          alignItems: 'start',
+        }}>
+          <TextField label="Name" value={onboard.name} onChange={(e) => setOnboard({ ...onboard, name: e.target.value })} size="small" sx={fieldSx} InputLabelProps={{ shrink: true }} fullWidth />
+          <TextField label="Slug" placeholder="e.g. mrcet" value={onboard.slug} onChange={(e) => setOnboard({ ...onboard, slug: e.target.value.toLowerCase() })} size="small" sx={fieldSx} InputLabelProps={{ shrink: true }} fullWidth />
+          <TextField label="Timezone" value={onboard.timezone} onChange={(e) => setOnboard({ ...onboard, timezone: e.target.value })} size="small" sx={fieldSx} InputLabelProps={{ shrink: true }} fullWidth />
           <TextField select label="Plan" value={onboard.plan} onChange={(e) => setOnboard({ ...onboard, plan: e.target.value })}
-            size="small" InputLabelProps={{ shrink: true }} sx={{ minWidth: 160 }}>
-            {PLANS.map((plan) => <MenuItem key={plan} value={plan}>{plan}</MenuItem>)}
+            size="small" InputLabelProps={{ shrink: true }} sx={fieldSx} fullWidth>
+            {PLANS.map((plan) => <MenuItem key={plan} value={plan}>{PLAN_LABELS[plan] ?? plan}</MenuItem>)}
           </TextField>
-          <Button variant="contained" onClick={onOnboard} sx={{ textTransform: 'none' }}>Create institution</Button>
-        </Stack>
+        </Box>
         <TextField
           label="Reason for this change" value={reason}
           onChange={(e) => setReason(e.target.value)}
-          size="small" fullWidth sx={{ mt: 2 }}
+          size="small" fullWidth sx={{ ...fieldSx, mt: 2 }}
+          InputLabelProps={{ shrink: true }}
           helperText="Required for onboarding and every change below."
         />
+        <Button variant="contained" onClick={onOnboard} sx={{ textTransform: 'none', borderRadius: 2, px: 2.5, mt: 2 }}>Create institution</Button>
       </Card>
 
-      <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider' }}>
+      <Card sx={{ ...platformCardSx, p: 3 }}>
         <Typography sx={{ fontWeight: 700, mb: 2 }}>Institutions</Typography>
         <TextField
           select label="Institution" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}
-          size="small" sx={{ minWidth: 260, mb: 2 }}
+          size="small" sx={{ ...fieldSx, minWidth: { xs: '100%', sm: 320 }, mb: 2 }} InputLabelProps={{ shrink: true }}
         >
           <MenuItem value="">— select —</MenuItem>
           {(institutions.data ?? []).map((inst) => (
@@ -160,17 +184,13 @@ export default function PlatformOperations() {
           ))}
         </TextField>
         <TextField
-          size="small" fullWidth sx={{ mb: 2 }}
+          size="small" fullWidth sx={{ ...fieldSx, mb: 2 }}
           label="Reason for institution actions"
           value={actionReason}
           onChange={(e) => setActionReason(e.target.value)}
+          InputLabelProps={{ shrink: true }}
           helperText="Required for activate, suspend, module, client, capability and credential actions."
         />
-        {feedback && (
-          <Alert severity={feedback.error ? 'error' : 'success'} onClose={() => setFeedback(null)} sx={{ mb: 2 }}>
-            {feedback.text}
-          </Alert>
-        )}
         {!selectedId && (
           <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
             Select an institution to manage its modules, clients and capabilities.
@@ -178,7 +198,7 @@ export default function PlatformOperations() {
         )}
         {selectedId && d && (
           <Stack direction="row" spacing={1} sx={{ mb: 2 }} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Chip size="small" label={`Plan: ${d.plan_code ?? '—'}`} />
+            <Chip size="small" label={`Plan: ${PLAN_LABELS[d.plan_code ?? ''] ?? d.plan_code ?? '—'}`} />
             <Chip size="small" label={`Modules: ${d.modules.length}`} />
             <Button size="small" disabled={!actionReasonValid} onClick={() => onStatus('active')}>Activate</Button>
             <Button size="small" color="warning" disabled={!actionReasonValid} onClick={() => onStatus('suspended')}>Suspend</Button>
@@ -188,13 +208,13 @@ export default function PlatformOperations() {
           </Stack>
         )}
         {selectedId && d && (
-          <Box sx={{ maxHeight: 260, overflowY: 'auto' }}>
+          <Box sx={{ maxHeight: 260, overflowY: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: '10px', overflowX: 'hidden' }}>
             <Table size="small">
-              <TableHead><TableRow><TableCell sx={{ fontWeight: 700 }}>Module</TableCell><TableCell align="right" sx={{ fontWeight: 700 }}>Enabled</TableCell></TableRow></TableHead>
+              <TableHead><TableRow sx={headSx}><TableCell sx={{ fontWeight: 700 }}>Module</TableCell><TableCell align="right" sx={{ fontWeight: 700 }}>Enabled</TableCell></TableRow></TableHead>
               <TableBody>
                 {d.modules.map((module) => (
-                  <TableRow key={module.module_code}>
-                    <TableCell>{module.module_code}</TableCell>
+                  <TableRow key={module.module_code} hover>
+                    <TableCell title={module.module_code}>{humaniseCode(module.module_code)}</TableCell>
                     <TableCell align="right">
                       <Button size="small" disabled={!actionReasonValid} onClick={() => onModule(module.module_code, !module.enabled)}>
                         {module.enabled ? 'Disable' : 'Enable'}
@@ -209,10 +229,11 @@ export default function PlatformOperations() {
       </Card>
 
       {selectedId && (
-        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider' }}>
+        <Card sx={{ ...platformCardSx, p: 3 }}>
           <Typography sx={{ fontWeight: 700, mb: 2 }}>Clients & functions</Typography>
-          <Table size="small">
-            <TableHead><TableRow>
+          <Box sx={{ overflowX: 'auto' }}>
+          <Table size="small" sx={{ minWidth: 680 }}>
+            <TableHead><TableRow sx={headSx}>
               <TableCell sx={{ fontWeight: 700 }}>Client</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Credentials / scopes</TableCell>
               <TableCell align="right" sx={{ fontWeight: 700 }}>Action</TableCell>
@@ -221,22 +242,23 @@ export default function PlatformOperations() {
               {(clients.data ?? []).map((client) => (
                 <TableRow key={client.code}>
                   <TableCell>
-                    {client.name} · {client.code}
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      {client.status}{client.has_credential ? ' · credential set' : ' · no credential'}
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{client.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                      {client.code} · {client.status}{client.has_credential ? ' · credential set' : ' · no credential'}
                     </Typography>
                   </TableCell>
-                  <TableCell sx={{ minWidth: 260 }}>
+                  <TableCell sx={{ minWidth: 300 }}>
                     <TextField
                       size="small" fullWidth
                       label="Allowed functions (comma separated)"
                       value={scopeInputs[client.code] ?? client.scopes.join(', ')}
                       onChange={(e) => setScopeInputs({ ...scopeInputs, [client.code]: e.target.value })}
+                      sx={fieldSx} InputLabelProps={{ shrink: true }}
                     />
-                    <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
-                      <Button size="small" disabled={!actionReasonValid} onClick={() => onSaveScopes(client.code)}>Save scopes</Button>
-                      <Button size="small" disabled={!actionReasonValid} onClick={() => onRotate(client.code)}>Rotate secret</Button>
-                      <Button size="small" color="error" disabled={!actionReasonValid} onClick={() => onRevoke(client.code)}>Revoke</Button>
+                    <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
+                      <Button size="small" disabled={!actionReasonValid} onClick={() => onSaveScopes(client.code)} sx={{ textTransform: 'none' }}>Save scopes</Button>
+                      <Button size="small" disabled={!actionReasonValid} onClick={() => onRotate(client.code)} sx={{ textTransform: 'none' }}>Rotate secret</Button>
+                      <Button size="small" color="error" disabled={!actionReasonValid} onClick={() => onRevoke(client.code)} sx={{ textTransform: 'none' }}>Revoke</Button>
                     </Stack>
                   </TableCell>
                   <TableCell align="right">
@@ -248,7 +270,8 @@ export default function PlatformOperations() {
               ))}
             </TableBody>
           </Table>
-          <Box sx={{ mt: 2 }}>
+          </Box>
+          <Box sx={{ mt: 3 }}>
             <Typography sx={{ fontWeight: 700, mb: 1 }}>Capability matrix</Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
               Click a capability to toggle it. Enter the action reason above first.
@@ -272,42 +295,66 @@ export default function PlatformOperations() {
         </Card>
       )}
 
-      <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider' }}>
+      <Card sx={{ ...platformCardSx, p: 3 }}>
         <Typography sx={{ fontWeight: 700, mb: 2 }}>Support sessions</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Requests are approved by the Institution Admin. Approved sessions expose platform metadata diagnostics only — never tenant records.
         </Typography>
-        <Table size="small">
-          <TableHead><TableRow><TableCell>Institution</TableCell><TableCell>Status</TableCell><TableCell>Reason</TableCell><TableCell>Expires</TableCell></TableRow></TableHead>
-          <TableBody>
-            {(sessions.data ?? []).map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>{row.institution_id}</TableCell>
-                <TableCell><Chip size="small" label={row.status} /></TableCell>
-                <TableCell>{row.reason}</TableCell>
-                <TableCell>{row.expires_at ? new Date(row.expires_at).toLocaleString() : '—'}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Box sx={{ overflowX: 'auto' }}>
+          <Table size="small" sx={{ minWidth: 640 }}>
+            <TableHead><TableRow sx={headSx}>
+              <TableCell sx={{ fontWeight: 700 }}>Institution</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Reason</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700 }}>Expires</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {(sessions.data ?? []).map((row) => (
+                <TableRow key={row.id} hover>
+                  <TableCell>{row.institution_id}</TableCell>
+                  <TableCell><StatusChip status={row.status} /></TableCell>
+                  <TableCell>{row.reason}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}>{row.expires_at ? formatWhen(row.expires_at) : '—'}</TableCell>
+                </TableRow>
+              ))}
+              {(sessions.data ?? []).length === 0 && (
+                <TableRow><TableCell colSpan={4} align="center" sx={{ py: 3, color: 'text.secondary' }}>No support sessions yet.</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </Box>
       </Card>
 
-      <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: 'divider' }}>
+      <Card sx={{ ...platformCardSx, p: 3 }}>
         <Typography sx={{ fontWeight: 700, mb: 2 }}>Recent platform audit</Typography>
-        <Table size="small">
-          <TableHead><TableRow><TableCell>When</TableCell><TableCell>Actor</TableCell><TableCell>Action</TableCell><TableCell>Reason</TableCell><TableCell>Tenant</TableCell></TableRow></TableHead>
-          <TableBody>
-            {(audit.data ?? []).map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>{row.at ? new Date(row.at).toLocaleString() : '—'}</TableCell>
-                <TableCell>{row.actor}</TableCell>
-                <TableCell>{row.action}</TableCell>
-                <TableCell>{row.reason ?? '—'}</TableCell>
-                <TableCell>{row.tenant ?? '—'}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Box sx={{ overflowX: 'auto' }}>
+          <Table size="small" sx={{ minWidth: 720 }}>
+            <TableHead><TableRow sx={headSx}>
+              <TableCell sx={{ fontWeight: 700 }}>When</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Actor</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Action</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Reason</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Tenant</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {(audit.data ?? []).map((row) => (
+                <TableRow key={row.id} hover>
+                  <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '0.82rem' }}>{row.at ? formatWhen(row.at) : '—'}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.actor}</TableCell>
+                  <TableCell title={row.action}>
+                    <Typography variant="body2" sx={{ fontSize: '0.82rem', fontWeight: 600 }}>{actionLabel(row.action)}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{row.action}</Typography>
+                  </TableCell>
+                  <TableCell>{row.reason ?? '—'}</TableCell>
+                  <TableCell>{row.tenant ?? '—'}</TableCell>
+                </TableRow>
+              ))}
+              {(audit.data ?? []).length === 0 && (
+                <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3, color: 'text.secondary' }}>No audit events yet.</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </Box>
       </Card>
 
       <Dialog open={Boolean(secretDialog)} onClose={() => setSecretDialog(null)} maxWidth="sm" fullWidth>

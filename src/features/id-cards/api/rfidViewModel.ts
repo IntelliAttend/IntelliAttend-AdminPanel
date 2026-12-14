@@ -137,6 +137,7 @@ export function useRfidStore() {
         cardType: row.technology,
         registeredAt: row.created_at,
         status: credentialState(row.state),
+        state: row.state,
         personId: assignment?.person_id,
         cardId: assignment?.card_id !== null && assignment?.card_id !== undefined
           ? String(assignment.card_id) : undefined,

@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Alert, Avatar, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Select, Stack,
@@ -8,7 +9,8 @@ import {
 import {
   CreditCard, CheckCircle2, Clock, LayoutGrid, Sparkles, Search,
   Eye, Printer, Download, RefreshCw, RotateCcw, ShieldCheck, Check,
-  AlertTriangle, ClipboardList, X, ChevronLeft, ChevronRight, Users, Info
+  AlertTriangle, ClipboardList, X, ChevronLeft, ChevronRight, Users, Info,
+  Settings2, GitBranch,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Reveal } from '@shared/components/Reveal'
@@ -19,6 +21,7 @@ import {
   useCardQrToken, usePublishedTemplates, useSelectPublishedTemplate, useTemplateAssignments,
 } from '../api/hooks'
 import { resolveTemplateForRole } from '../utils/bookingDefaults'
+import { templateDisplayName, templateSpec, audienceLabel, templateCodeLabel } from '../utils/templateSpec'
 import {
   kpiFilterFor, matchesKpiFilter, nextActiveKpi,
   type ActiveKpi, type KpiTarget,
@@ -58,9 +61,66 @@ const getInitials = (name?: string): string => {
     .slice(0, 2) || 'ID'
 }
 
+/** Quiet characteristics rail shown beside the template previews. */
+function TemplateSpecRail({ template }: { template: CardTemplateMock }) {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const spec = templateSpec(template)
+  const rows = [
+    { label: 'Audience', value: spec.audience },
+    { label: 'Orientation', value: spec.orientation },
+    { label: 'Sides', value: spec.sides },
+    { label: 'Card size', value: spec.cardSize },
+    { label: 'Version', value: spec.version },
+  ]
+  const active = spec.status === 'Active'
+  const tone = active
+    ? { fg: isDark ? theme.palette.success.main : '#0f766e', bg: alpha('#14B8A6', isDark ? 0.16 : 0.12), dot: '#14B8A6' }
+    : { fg: theme.palette.text.secondary, bg: alpha(theme.palette.text.primary, isDark ? 0.08 : 0.05), dot: theme.palette.text.disabled }
+
+  return (
+    <Box>
+      <Typography
+        sx={{
+          fontSize: '0.68rem',
+          fontWeight: 800,
+          letterSpacing: 0.9,
+          textTransform: 'uppercase',
+          color: 'text.secondary',
+          mb: 1.5,
+        }}
+      >
+        At a glance
+      </Typography>
+      <Stack spacing={1.15}>
+        {rows.map((row) => (
+          <Box key={row.label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1.5 }}>
+            <Typography variant="caption" color="text.secondary">{row.label}</Typography>
+            <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, textAlign: 'right' }}>{row.value}</Typography>
+          </Box>
+        ))}
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5 }}>
+          <Typography variant="caption" color="text.secondary">Status</Typography>
+          <Box
+            sx={{
+              display: 'inline-flex', alignItems: 'center', gap: 0.75,
+              px: 1, py: 0.35, borderRadius: 99,
+              bgcolor: tone.bg, color: tone.fg,
+            }}
+          >
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tone.dot }} />
+            <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, lineHeight: 1 }}>{spec.status}</Typography>
+          </Box>
+        </Box>
+      </Stack>
+    </Box>
+  )
+}
+
 export default function IdCards() {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const navigate = useNavigate()
 
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
@@ -589,7 +649,7 @@ export default function IdCards() {
 
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* â”€â”€ Page Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Page Header ──────────────────────────────────────────────── */}
       <Reveal as="div" delay={0.05} y={9}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
           <Box>
@@ -601,7 +661,39 @@ export default function IdCards() {
             </Typography>
           </Box>
 
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Button
+              variant="text"
+              size="small"
+              startIcon={<Settings2 size={14} />}
+              onClick={() => navigate('/dashboard/academic/id-cards/settings')}
+              sx={{
+                borderRadius: 2,
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                color: 'text.secondary',
+                '&:hover': { bgcolor: alpha(brandTeal, 0.08), color: brandTeal },
+              }}
+            >
+              Settings
+            </Button>
+
+            <Button
+              variant="text"
+              size="small"
+              startIcon={<GitBranch size={14} />}
+              onClick={() => navigate('/dashboard/academic/id-cards/workflow')}
+              sx={{
+                borderRadius: 2,
+                fontSize: '0.78rem',
+                fontWeight: 500,
+                color: 'text.secondary',
+                '&:hover': { bgcolor: alpha(brandTeal, 0.08), color: brandTeal },
+              }}
+            >
+              Workflow
+            </Button>
+
             <Button
               variant="outlined"
               size="small"
@@ -639,7 +731,7 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* â”€â”€ Feedback Notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Feedback Notification ──────────────────────────────────────── */}
       {feedback && (
         <Reveal as="div" delay={0.08} y={6}>
           <Alert
@@ -663,7 +755,7 @@ export default function IdCards() {
         </Alert>
       )}
 
-      {/* â”€â”€ KPI Metric Cards Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── KPI Metric Cards Strip ────────────────────────────────────── */}
       <Reveal as="div" delay={0.12} y={9}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
           {METRIC_CARDS.map((m) => (
@@ -723,7 +815,7 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* â”€â”€ Navigation Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Navigation Tabs ──────────────────────────────────────────── */}
       <Reveal as="div" delay={0.16} y={9}>
         <Box sx={{ borderBottom: '1px solid', borderColor: border }}>
           <Tabs
@@ -776,7 +868,7 @@ export default function IdCards() {
         </Box>
       </Reveal>
 
-      {/* â”€â”€ Tab Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Tab Content ──────────────────────────────────────────────── */}
       <Reveal as="div" delay={0.2} y={9}>
         {/* TAB 0: TEMPLATES CATALOG */}
         {tab === 0 && (
@@ -831,49 +923,88 @@ export default function IdCards() {
                     },
                   }}
                 >
-                  {/* Color Accent Top Bar */}
-                  <Box sx={{ height: 4, bgcolor: template.accent || brandTeal }} />
+                  {/* Unified accent bar keeps the catalog calm; theme colours live in the artwork. */}
+                  <Box sx={{ height: 4, background: `linear-gradient(90deg, ${brandTeal}, #14B8A6)` }} />
 
                   <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', flexGrow: 1, gap: 1.5 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>{template.code}</Typography>
-                        <Chip
-                          size="small"
-                          label={template.audience.startsWith('student_') ? 'Student' : 'Staff'}
-                          sx={{
-                            height: 20,
-                            fontSize: '0.68rem',
-                            fontWeight: 600,
-                            bgcolor: template.audience.startsWith('student_') ? alpha('#1d4ed8', 0.1) : alpha('#0d9488', 0.1),
-                            color: template.audience.startsWith('student_') ? '#1d4ed8' : '#0d9488',
-                          }}
-                        />
-                      </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                      <Chip
+                        size="small"
+                        label={audienceLabel(template.audience)}
+                        sx={{
+                          height: 20,
+                          borderRadius: 99,
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                          bgcolor: template.audience.startsWith('student_') ? alpha('#1d4ed8', 0.08) : alpha(brandTeal, 0.1),
+                          color: template.audience.startsWith('student_') ? '#1d4ed8' : brandTeal,
+                          '& .MuiChip-label': { px: 1 },
+                        }}
+                      />
                       <StatusChip status={template.enabled ? 'ACTIVE' : 'RETIRED'} />
                     </Box>
 
-                    <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{template.name}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                        {template.description}
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: '0.95rem',
+                          lineHeight: 1.3,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {template.name}
+                      </Typography>
+                      <Typography
+                        title={template.code}
+                        sx={{
+                          mt: 0.4,
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          fontSize: '0.68rem',
+                          letterSpacing: 0.2,
+                          color: 'text.secondary',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {templateCodeLabel(template.code)}
                       </Typography>
                     </Box>
+
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        minHeight: '2.6em',
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {template.description}
+                    </Typography>
 
                     {/* Miniature Artwork Preview */}
                     <Box
                       sx={{
-                        my: 0.5,
                         p: 1.5,
                         borderRadius: 2,
                         bgcolor: isDark ? '#18181b' : '#f8fafc',
                         border: '1px solid',
                         borderColor: border,
                         display: 'flex',
+                        alignItems: 'center',
                         justifyContent: 'center',
+                        height: 230,
                       }}
                     >
-                      <Box sx={{ width: '100%', maxWidth: 150, pointerEvents: 'none' }}>
+                      <Box sx={{ width: '100%', maxWidth: 140, pointerEvents: 'none' }}>
                         <CardArtwork
                           side="front"
                           card={sampleCard(template)}
@@ -884,12 +1015,11 @@ export default function IdCards() {
                       </Box>
                     </Box>
 
-                    <Divider sx={{ my: 0.5 }} />
+                    <Divider sx={{ mt: 'auto' }} />
 
-                    {/* Actions — plain text, no button chrome */}
+                    {/* Actions */}
                     <Box
                       sx={{
-                        mt: 'auto',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -902,6 +1032,8 @@ export default function IdCards() {
                         disableRipple
                         startIcon={<Eye size={13} />}
                         onClick={() => setTemplatePreview(template)}
+                        aria-label={`View ${template.name}`}
+                        title={`View ${template.name}`}
                         sx={{
                           minWidth: 0,
                           p: 0,
@@ -916,7 +1048,8 @@ export default function IdCards() {
                       </Button>
                       <Button
                         size="small"
-                        variant="text"
+                        variant="contained"
+                        disableElevation
                         disableRipple
                         startIcon={<Sparkles size={13} />}
                         onClick={() => {
@@ -924,14 +1057,19 @@ export default function IdCards() {
                           setPersonType(template.audience === 'professional' ? 'faculty' : 'student')
                           navigateTab(1)
                         }}
+                        aria-label={`Use ${template.name}`}
+                        title={`Use ${template.name}`}
                         sx={{
                           minWidth: 0,
-                          p: 0,
-                          fontSize: '0.76rem',
+                          borderRadius: 99,
+                          px: 1.5,
+                          py: 0.35,
+                          fontSize: '0.72rem',
                           fontWeight: 700,
                           textTransform: 'none',
+                          bgcolor: alpha(brandTeal, 0.12),
                           color: brandTeal,
-                          '&:hover': { bgcolor: 'transparent', color: '#0f766e', textDecoration: 'underline' },
+                          '&:hover': { bgcolor: alpha(brandTeal, 0.2), color: '#0f766e' },
                         }}
                       >
                         Use
@@ -966,10 +1104,10 @@ export default function IdCards() {
                       <Box key={item.version_id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'space-between' }}>
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {item.name} Â· v{item.version}
+                            {item.name} · v{item.version}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {item.template_code} Â· {item.audience} Â· {item.orientation.toLowerCase()}
+                            {templateCodeLabel(item.template_code)} · {item.audience} · {item.orientation.toLowerCase()}
                           </Typography>
                         </Box>
                         <Stack direction="row" spacing={1} alignItems="center">
@@ -2126,7 +2264,7 @@ export default function IdCards() {
         )}
       </Reveal>
 
-      {/* â”€â”€ Card Preview & Print Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Card Preview & Print Modal ────────────────────────────────── */}
       <Dialog
         open={Boolean(preview && previewPerson && previewTemplate)}
         onClose={() => setPreview(null)}
@@ -2309,11 +2447,11 @@ export default function IdCards() {
         )}
       </Dialog>
 
-      {/* â”€â”€ Template Front & Back Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Template Front & Back Modal ──────────────────────────────── */}
       <Dialog
         open={Boolean(templatePreview)}
         onClose={() => setTemplatePreview(null)}
-        maxWidth="md"
+        maxWidth="lg"
         fullWidth
         PaperProps={{
           sx: {
@@ -2327,20 +2465,31 @@ export default function IdCards() {
         <DialogTitle sx={{ px: 3, py: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              {templatePreview?.name} ({templatePreview?.code})
+              {templatePreview ? templateDisplayName(templatePreview.name) : ''} ({templatePreview ? templateCodeLabel(templatePreview.code) : ''})
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Theme: {templatePreview?.frontStyle} Â· Audience: {templatePreview?.audience}
+              {templatePreview ? `${templateSpec(templatePreview).audience} · v${templatePreview.version}` : ''}
             </Typography>
           </Box>
-          <IconButton size="small" onClick={() => setTemplatePreview(null)}>
+          <IconButton size="small" onClick={() => setTemplatePreview(null)} aria-label="Close template preview">
             <X size={16} />
           </IconButton>
         </DialogTitle>
         <Divider />
         <DialogContent sx={{ p: 3 }}>
           {templatePreview && (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  sm: '1fr 1fr',
+                  md: 'minmax(0, 1fr) minmax(0, 1fr) 220px',
+                },
+                gap: { xs: 3, md: 2.5 },
+                alignItems: 'start',
+              }}
+            >
               {(['front', 'back'] as const).map((side) => (
                 <Box key={side} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
@@ -2357,6 +2506,19 @@ export default function IdCards() {
                   </Box>
                 </Box>
               ))}
+              <Box
+                sx={{
+                  gridColumn: { xs: '1 / -1', md: 'auto' },
+                  pt: { xs: 2.5, md: 0 },
+                  mt: { xs: 0.5, md: 0 },
+                  pl: { md: 2.5 },
+                  borderTop: { xs: '1px solid', md: 0 },
+                  borderLeft: { md: '1px solid' },
+                  borderColor: 'divider',
+                }}
+              >
+                <TemplateSpecRail template={templatePreview} />
+              </Box>
             </Box>
           )}
         </DialogContent>
