@@ -145,6 +145,7 @@ export function useMeContext() {
 const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/admissions', 'admissions'],
   ['/dashboard/academic/fees', 'fees'],
+  ['/dashboard/examinations', 'examinations'],
   ['/dashboard/academic/exams', 'examinations'],
   ['/dashboard/academic/report-catalog', 'admin_console'],
   ['/dashboard/academic/reports', 'admin_console'],
@@ -175,6 +176,7 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/infrastructure', 'admin_console'],
   ['/dashboard/oversight', 'admin_console'],
   ['/dashboard/hod', 'attendance_core'],
+  ['/dashboard/faculty/exam-papers', 'examinations'],
   ['/dashboard/faculty', 'attendance_core'],
   ['/dashboard/student', 'attendance_core'],
 ]

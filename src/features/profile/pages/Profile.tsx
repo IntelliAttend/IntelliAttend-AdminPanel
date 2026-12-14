@@ -10,6 +10,8 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@store/authStore'
 import { auth } from '@shared/lib/firebase'
+import { displayRoleLabel, isExamRole } from '@shared/lib/displayRole'
+import { useMeContext } from '@hooks/useMeContext'
 import { Reveal } from '@shared/components/Reveal'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 import ResetPasswordDialog from '@features/profile/components/ResetPasswordDialog'
@@ -19,6 +21,10 @@ const Profile: React.FC = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { user, role, claims, logout, avatarUrl, setAvatarUrl } = useAuthStore()
+  const storedPermissions = useAuthStore((s) => s.permissions)
+  const { data: meContext } = useMeContext()
+  // The server-resolved set is authoritative; the store only bridges first paint.
+  const permissions = meContext?.permissions ?? storedPermissions
   const { data: facultyProfile } = useFacultyProfile()
 
   const [snack, setSnack] = useState<string | null>(null)
@@ -28,17 +34,10 @@ const Profile: React.FC = () => {
   const headerBg = isDark ? '#1a1a1a' : '#f8fafc'
   const brandTeal = '#0d9488'
 
-  const roleLabels: Record<string, string> = {
-    super_admin: 'Super Admin (Infrastructure)',
-    admin: 'Academic Administrator',
-    faculty: 'Faculty Member',
-    student: 'Student',
-    hod: 'Head of Department',
-    principal: 'Principal / Dean',
-    institution_admin: 'Institution Administrator',
-    watchman: 'Security Officer',
-    board: 'SmartBoard Device',
-  }
+  // A pure Examination Branch identity must read as "Exam", not "Admin": its
+  // legacy role is still `admin`, so the resolved permissions decide the label.
+  const examRole = isExamRole(permissions)
+  const resolvedRoleLabel = displayRoleLabel(role, permissions)
 
   const rawName =
     (claims as any)?.name ||
@@ -74,11 +73,13 @@ const Profile: React.FC = () => {
     (claims as any)?.designation ||
     (claims as any)?.role_title ||
     (facultyProfile as any)?.profile?.designation ||
-    (facultyProfile as any)?.designation ||
-    (role ? roleLabels[role] : undefined)
+    (facultyProfile as any)?.designation
 
-  const defaultRoleTitle = role ? (roleLabels[role] || role) : 'Academic Administrator'
-  const profileDesignation = rawDesignation?.trim() || defaultRoleTitle
+  // An Exam identity is shown as "Exam" even if a generic claim/designation
+  // says otherwise; otherwise keep the person's real designation when present.
+  const profileDesignation = examRole
+    ? 'Exam'
+    : rawDesignation?.trim() || resolvedRoleLabel
 
   const rawId =
     (claims as any)?.admin_id ||
@@ -97,8 +98,9 @@ const Profile: React.FC = () => {
 
   const profileId = rawId ? String(rawId).trim() : 'Not available'
 
-  const idLabel =
-    role === 'admin' || role === 'super_admin' || role === 'institution_admin'
+  const idLabel = examRole
+    ? 'Exam ID'
+    : role === 'admin' || role === 'super_admin' || role === 'institution_admin'
       ? 'Admin ID'
       : role === 'student'
       ? 'Student ID'

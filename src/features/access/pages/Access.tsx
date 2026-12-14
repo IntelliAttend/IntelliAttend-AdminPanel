@@ -13,6 +13,7 @@ import { useAuthStore } from '@store/authStore'
 import { useMeContext, useUpdateInstitutionProfile } from '@hooks/useMeContext'
 import { useCan } from '@shared/hooks/useCan'
 import { Permission } from '@shared/lib/rbac'
+import { displayRoleLabel } from '@shared/lib/displayRole'
 
 const TITLE = { fontSize: 22, fontWeight: 700 }
 
@@ -59,7 +60,9 @@ export default function Access() {
         <Card sx={{ minWidth: 220, flex: 1 }}>
           <CardContent>
             <Typography variant="overline" color="text.secondary">Identity</Typography>
-            <Typography variant="h6">{role ?? context.persona ?? context.role}</Typography>
+            <Typography variant="h6">
+              {displayRoleLabel(context.role ?? role, context.permissions)}
+            </Typography>
             <Typography variant="body2">Tenant: {context.tenant_id ?? 'platform'}</Typography>
             <Typography variant="body2">Plan: {context.plan}</Typography>
             <Typography variant="body2">Template: {context.template}</Typography>
