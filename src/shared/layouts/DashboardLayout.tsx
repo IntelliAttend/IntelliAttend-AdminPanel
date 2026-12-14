@@ -159,7 +159,7 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'], group: 'Security' },
 
   // --- Academic (Admins) — grouped batches, one category per edge line ---
-  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], group: 'Overview' },
+  { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], requiredPermissions: ['report:view'], group: 'Overview' },
   { text: 'Institution Settings', icon: <Sparkles size={20} />, path: '/dashboard/academic/settings', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'], requiredPermissions: ['user:view'], group: 'Setup' },
@@ -454,11 +454,20 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })
   }, [location.pathname])
+  // A pure Examination Branch identity has no generic academic dashboard. If
+  // it reaches the academic index (stale session, bookmark, manual URL), send
+  // it to its own workspace instead of rendering the institution dashboard.
+  // The login and root redirects already do this; this closes the last gap.
+  useEffect(() => {
+    if (isExamRole(permissions) && location.pathname === '/dashboard/academic') {
+      navigate('/dashboard/examinations', { replace: true })
+    }
+  }, [permissions, location.pathname, navigate])
   // Memoized: a fresh array identity every render made the sidebar re-render
   // (and flicker) on unrelated layout state changes such as heartbeats.
   const accessibleRoutes = useMemo(() => {
     const activeModules = new Set(meContext?.modules ?? [])
-    return masterSidebarConfig.filter((r) => {
+    const routes = masterSidebarConfig.filter((r) => {
     if (
       !canSeeNavItem(r, {
         axis: currentAxis,
@@ -489,6 +498,15 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!pathCapabilityAllowed(r.path, meContext?.capability_denied)) return false
     return true
     })
+    // A pure Examination Branch identity keeps its focused workspace. The
+    // grouped academic sidebar's generic entries (Dashboard, Calendar, Classes,
+    // Transport, ...) are not part of the examination branch surface, so they
+    // are hidden for it exactly as they were before the sidebar was grouped.
+    // Other academic roles keep the full navigation.
+    if (isExamRole(permissions)) {
+      return routes.filter((r) => r.path.startsWith('/dashboard/examinations'))
+    }
+    return routes
   }, [currentAxis, isPlatformOperator, myCaps, meContext, permissions])
 
   // Longest matching sidebar route wins the highlight, so a nested entry
