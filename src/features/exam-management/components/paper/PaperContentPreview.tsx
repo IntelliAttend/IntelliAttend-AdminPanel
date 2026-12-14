@@ -514,9 +514,10 @@ function PreviewPane({
   onToggleFullscreen: () => void
   watermark: readonly string[]
 }) {
-  // Inline preview starts in fit-to-width mode; the full-screen preview opens at
-  // a true 100% (no automatic enlargement) with manual zoom available.
-  const [zoom, setZoom] = useState(expanded ? 1 : 0.52)
+  // Both surfaces open at a true 100% (no automatic enlargement); the inline
+  // pane still shrinks to fit when it is narrower than the page, and manual
+  // zoom is always available.
+  const [zoom, setZoom] = useState(1)
   const [autoFit, setAutoFit] = useState(!expanded)
   const viewportRef = useRef<HTMLDivElement>(null)
 
@@ -527,7 +528,9 @@ function PreviewPane({
     // The preview canvas adds ~24px padding on each side.
     const available = element.clientWidth - 48
     if (pageWidth <= 0 || available <= 0) return
-    setZoom(Number(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, available / pageWidth)).toFixed(2)))
+    // Never enlarge past 100%: a page that already fits stays at natural size
+    // instead of being blown up to the zoom ceiling.
+    setZoom(Number(Math.min(1, MAX_ZOOM, Math.max(MIN_ZOOM, available / pageWidth)).toFixed(2)))
   }, [design])
 
   // Re-fit to width whenever this preview surface changes size while the user

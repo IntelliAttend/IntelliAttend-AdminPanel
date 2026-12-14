@@ -29,7 +29,7 @@ import {
   MessageSquare,
   User,
 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionSnackbar'
 import { useMeContext } from '@hooks/useMeContext'
 import PaperContentPreview from '../components/paper/PaperContentPreview'
@@ -74,6 +74,7 @@ function formatDate(value: string | null | undefined): string {
 export default function PaperReview() {
   const { paperId = '' } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: me } = useMeContext()
   const permissions = useExamPermissions()
   const [tab, setTab] = useState<ReviewTab>('preview')
@@ -97,10 +98,20 @@ export default function PaperReview() {
   )
 
   // Derived defaults avoid setting state from an effect: the newest submitted
-  // version is shown until the reviewer explicitly picks another.
+  // version is shown until the reviewer explicitly picks another. A `?version=`
+  // parameter wins, so opening the final selection or a candidate's Review
+  // action targets that exact immutable version instead of the newest one.
   const defaultVersion =
     versions.find((version) => version.status !== 'draft') ?? versions[0]
-  const selectedVersionId = chosenVersionId || defaultVersion?.id || ''
+  const requestedVersionId = searchParams.get('version') ?? ''
+  const chosenVersion = versions.some((version) => version.id === chosenVersionId)
+    ? chosenVersionId
+    : ''
+  const requestedVersion = versions.some((version) => version.id === requestedVersionId)
+    ? requestedVersionId
+    : ''
+  const selectedVersionId =
+    chosenVersion || requestedVersion || defaultVersion?.id || ''
   const compareBId = compareB || defaultVersion?.id || ''
   const compareAId =
     compareA || versions.find((version) => version.id !== compareBId)?.id || ''
@@ -215,6 +226,7 @@ export default function PaperReview() {
           }}
         >
           <PaperContentPreview
+            key={`${paperId}:${selectedVersionId}`}
             design={previewDesign}
             sections={sections}
             paperInstructions={examination?.settings_json?.instructions}

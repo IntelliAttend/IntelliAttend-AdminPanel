@@ -630,12 +630,18 @@ export default function CandidateGroupCard({
   const current = selection?.current ?? null
   const previous = (selection?.history ?? []).filter((item) => !item.is_active)
 
-  const reviewPaper = (paperId: string) =>
-    navigate(`/dashboard/examinations/reviews/${paperId}`)
+  const reviewPaper = (paperId: string, versionId?: string | null) =>
+    navigate(
+      `/dashboard/examinations/reviews/${paperId}${
+        versionId ? `?version=${encodeURIComponent(versionId)}` : ''
+      }`,
+    )
 
   const viewSelection = (item: FinalPaperSelection) => {
     if (item.paper_status && item.paper_status !== 'archived') {
-      reviewPaper(item.paper_id)
+      // Open the exact version that was chosen as the final paper, not the
+      // paper's newest submitted version.
+      reviewPaper(item.paper_id, item.version_id)
     } else {
       navigate(`/dashboard/examinations/papers/${item.paper_id}`)
     }
@@ -774,7 +780,9 @@ export default function CandidateGroupCard({
                           hasCurrentFinal={current !== null}
                           disabled={blockedReason !== null || !isCandidateSelectable(candidate)}
                           blockedReason={blockedReason}
-                          onReview={() => reviewPaper(candidate.paper_id)}
+                          onReview={() =>
+                            reviewPaper(candidate.paper_id, candidate.submitted_version_id)
+                          }
                           onOpenPaper={() =>
                             navigate(`/dashboard/examinations/papers/${candidate.paper_id}`)
                           }
