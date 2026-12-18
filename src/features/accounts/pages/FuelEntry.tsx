@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { newId } from '@shared/utils/id'
 import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -38,6 +39,7 @@ import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionS
 import { accountsApi, openBlob, saveBlob } from '../api'
 import {
   useAccountsCapabilities,
+  useAccountsSettings,
   useCancelFuelEntryVoucher,
   useCreateFuelEntryVoucher,
   useFuelEntryConfig,
@@ -211,6 +213,7 @@ const FuelEntry: React.FC = () => {
   const config = useFuelEntryConfig()
   const editVoucher = useVoucher(editId || undefined)
   const nextNumber = useNextVoucherNumber('PAYMENT', todayIso())
+  const settings = useAccountsSettings()
   const create = useCreateFuelEntryVoucher()
   const update = useUpdateFuelEntryVoucher()
   const cancel = useCancelFuelEntryVoucher()
@@ -223,7 +226,7 @@ const FuelEntry: React.FC = () => {
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [partySearch, setPartySearch] = useState('')
   const parties = useVoucherParties(partySearch)
-  const idempotency = useRef<string>(crypto.randomUUID())
+  const idempotency = useRef<string>(newId())
   const prefilled = useRef<string>('')
 
   const [filters, setFilters] = useState<ListFilters>(blankListFilters)
@@ -390,7 +393,7 @@ const FuelEntry: React.FC = () => {
     setLastSaved(null)
     setVehicleSearch('')
     setPartySearch('')
-    idempotency.current = crypto.randomUUID()
+    idempotency.current = newId()
     prefilled.current = ''
     if (editId) {
       const nextParams = new URLSearchParams(params)
@@ -413,6 +416,9 @@ const FuelEntry: React.FC = () => {
     const next: Record<string, string> = {}
     if (!form.vehicleId) next.vehicleId = 'Select a vehicle.'
     if (!form.date) next.date = 'Date is required.'
+    if (!editId && settings.data?.voucher_number_mode === 'MANUAL' && !nextNumber.data?.voucher_no) {
+      next.voucher = 'A voucher number is required before saving.'
+    }
     if (!form.party.trim()) next.party = 'Payment To is required.'
     if (!form.debitAccountId) next.debitAccountId = 'Choose the fuel expense account.'
     if (!form.creditAccountId) next.creditAccountId = 'Choose the credit cash / bank account.'
@@ -430,6 +436,9 @@ const FuelEntry: React.FC = () => {
   }
 
   const payload = (): FuelEntryPayload => ({
+    voucher_no: !editId && settings.data?.voucher_number_mode === 'MANUAL'
+      ? nextNumber.data?.voucher_no
+      : undefined,
     voucher_date: form.date,
     party_name: form.party.trim(),
     head_id: form.debitHeadId,
@@ -467,7 +476,7 @@ const FuelEntry: React.FC = () => {
           : `${editId ? 'Updated' : 'Saved'} ${saved.voucher_no} — ${money(saved.total_debit)} posted to the ledger.`,
       })
       if (!editId) {
-        idempotency.current = crypto.randomUUID()
+        idempotency.current = newId()
         setForm({
           ...blankForm(),
           vehicleId: form.vehicleId,
@@ -574,12 +583,12 @@ const FuelEntry: React.FC = () => {
           <Tooltip title="Edit"><IconButton size="small" aria-label={`Edit ${row.voucher_no}`} onClick={() => startEdit(row)}><Pencil size={15} /></IconButton></Tooltip>
         )}
         {caps.canPrintFuel && (
-          <Tooltip title="Print"><IconButton size="small" aria-label={`Print ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'pdf')}><Printer size={15} /></IconButton></Tooltip>
+          <Tooltip title="Print"><span><IconButton size="small" aria-label={`Print ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'pdf')}><Printer size={15} /></IconButton></span></Tooltip>
         )}
         {caps.canExportFuel && (
           <>
-            <Tooltip title="Download PDF"><IconButton size="small" aria-label={`Download PDF ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'pdf')}><Download size={15} /></IconButton></Tooltip>
-            <Tooltip title="Download Excel"><IconButton size="small" aria-label={`Download Excel ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'excel')}><FileSpreadsheet size={15} /></IconButton></Tooltip>
+            <Tooltip title="Download PDF"><span><IconButton size="small" aria-label={`Download PDF ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'pdf')}><Download size={15} /></IconButton></span></Tooltip>
+            <Tooltip title="Download Excel"><span><IconButton size="small" aria-label={`Download Excel ${row.voucher_no}`} disabled={busyRow === row.id} onClick={() => void downloadVoucher(row, 'excel')}><FileSpreadsheet size={15} /></IconButton></span></Tooltip>
           </>
         )}
         {caps.canCancelFuel && row.status !== 'CANCELLED' && (

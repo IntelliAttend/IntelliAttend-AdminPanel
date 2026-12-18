@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { newId } from '@shared/utils/id'
 import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -182,7 +183,7 @@ const VoucherEntry: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [printAfterSave, setPrintAfterSave] = useState(false)
   const [lastSaved, setLastSaved] = useState<VoucherDetail | null>(null)
-  const idempotency = useRef<string>(crypto.randomUUID())
+  const idempotency = useRef<string>(newId())
   const prefilled = useRef(false)
   const defaults = useRef<FormState>(blankForm())
 
@@ -483,7 +484,7 @@ const VoucherEntry: React.FC = () => {
     setErrors({})
     setLastSaved(null)
     setPrintAfterSave(settingsData?.print_voucher_after_save ?? true)
-    idempotency.current = crypto.randomUUID()
+    idempotency.current = newId()
   }
 
   const handleClear = () => {

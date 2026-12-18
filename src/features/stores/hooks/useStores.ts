@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { storesApi } from '../api'
 import type { StoreDocumentFilters } from '../types'
@@ -14,6 +14,18 @@ function useStoresQuery<T>(
   return useQuery<T>({ ...FRESH, queryKey: [...STORES_KEY, name], queryFn, ...options })
 }
 
+export function storeStockQueryOptions(filters: Record<string, string | number | boolean | undefined>) {
+  return {
+    queryKey: [...STORES_KEY, 'stock', filters],
+    staleTime: 0,
+    refetchOnMount: 'always' as const,
+  }
+}
+
+export async function invalidateStoresQueries(qc: QueryClient) {
+  await qc.invalidateQueries({ queryKey: STORES_KEY })
+}
+
 export function useStoresMutation<TBody = Record<string, unknown>, TResult = unknown>(
   action: (body: TBody) => Promise<TResult>,
   message: string,
@@ -21,8 +33,8 @@ export function useStoresMutation<TBody = Record<string, unknown>, TResult = unk
   const qc = useQueryClient()
   return useMutation({
     mutationFn: action,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: STORES_KEY })
+    onSuccess: async () => {
+      await invalidateStoresQueries(qc)
     },
     onError: (error: unknown) => {
       if (import.meta.env.DEV) console.warn(`[stores] ${message} failed`, error)
@@ -76,9 +88,7 @@ export const useStoreDocument = (id: string | null) =>
   })
 
 export const useStoreStock = (filters: Record<string, string | number | boolean | undefined>) =>
-  useStoresQuery('stock', () => storesApi.stock(filters), {
-    queryKey: [...STORES_KEY, 'stock', filters],
-  })
+  useStoresQuery('stock', () => storesApi.stock(filters), storeStockQueryOptions(filters))
 
 export const useStoreDashboard = (filters: Record<string, string | undefined> = {}) =>
   useStoresQuery('dashboard', () => storesApi.dashboard(filters), {

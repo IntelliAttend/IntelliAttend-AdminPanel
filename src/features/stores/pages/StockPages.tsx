@@ -79,7 +79,7 @@ const StockTable: React.FC<{ title: string; lowOnly?: boolean; outOnly?: boolean
       </Paper>
       <SectionCard>
         {stock.isError && <Alert severity="error" sx={{ mb: 1 }}>{errorMessage(stock.error)}</Alert>}
-        <TableContainer sx={{ maxHeight: '62vh' }}>
+        <TableContainer sx={{ maxHeight: '62vh', overflowX: 'auto' }}>
           <Table size="small" stickyHeader>
             <TableHead>
               <TableRow>

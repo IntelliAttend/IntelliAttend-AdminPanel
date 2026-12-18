@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { newId } from '@shared/utils/id'
 import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -45,6 +46,7 @@ import {
   useAccountsCapabilities,
   useAccountsDashboard,
   useAccountsList,
+  useAccountsSettings,
   useCancelVehicleExpenseVoucher,
   useCreateVehicleExpenseVoucher,
   useNextVoucherNumber,
@@ -190,6 +192,7 @@ const VehicleExpensesEntry: React.FC = () => {
   const config = useVehicleExpenseConfig()
   const accounts = useAccountsList()
   const nextNumber = useNextVoucherNumber('PAYMENT', todayIso())
+  const settings = useAccountsSettings()
   const editVoucher = useVoucher(editId || undefined)
   const create = useCreateVehicleExpenseVoucher()
   const update = useUpdateVehicleExpenseVoucher()
@@ -203,7 +206,7 @@ const VehicleExpensesEntry: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<VoucherDetail | null>(null)
   const [vehicleSearch, setVehicleSearch] = useState('')
-  const idempotency = useRef<string>(crypto.randomUUID())
+  const idempotency = useRef<string>(newId())
   const prefilled = useRef<string>('')
 
   const [filters, setFilters] = useState<ManageFilters>(blankFilters)
@@ -357,7 +360,7 @@ const VehicleExpensesEntry: React.FC = () => {
     setLastSaved(null)
     setVehicleSearch('')
     setPartySearch('')
-    idempotency.current = crypto.randomUUID()
+    idempotency.current = newId()
     prefilled.current = ''
     if (editId) {
       const nextParams = new URLSearchParams(params)
@@ -381,6 +384,9 @@ const VehicleExpensesEntry: React.FC = () => {
     const next: Record<string, string> = {}
     if (!form.vehicleId) next.vehicleId = 'Select a vehicle.'
     if (!form.date) next.date = 'Date is required.'
+    if (!editId && settings.data?.voucher_number_mode === 'MANUAL' && !nextNumber.data?.voucher_no) {
+      next.voucher = 'A voucher number is required before saving.'
+    }
     if (!form.party.trim()) next.party = 'Payment To is required.'
     if (!form.category) next.category = 'Choose an expense category.'
     if (!form.accountId) next.accountId = 'Choose an expense account.'
@@ -395,6 +401,9 @@ const VehicleExpensesEntry: React.FC = () => {
   }
 
   const payload = (): import('../types').VehicleExpenseEntryPayload => ({
+    voucher_no: !editId && settings.data?.voucher_number_mode === 'MANUAL'
+      ? nextNumber.data?.voucher_no
+      : undefined,
     voucher_date: form.date,
     party_name: form.party.trim(),
     head_id: form.headId || selectedCategory?.head_id || '',
@@ -430,7 +439,7 @@ const VehicleExpensesEntry: React.FC = () => {
         })
       }
       if (!editId) {
-        idempotency.current = crypto.randomUUID()
+        idempotency.current = newId()
         setForm({
           ...blankForm(),
           category: form.category,

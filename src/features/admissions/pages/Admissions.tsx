@@ -46,6 +46,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { useFeeStructures } from '../../fees/hooks/useFees'
 import {
   useAdmissionAction,
   useAdmissions,
@@ -103,6 +104,7 @@ const EMPTY_DIALOG: ActionDialogState = { open: false, row: null, action: null, 
 
 export default function Admissions() {
   const navigate = useNavigate()
+  const feeStructures = useFeeStructures()
 
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState<string>('')
@@ -421,13 +423,29 @@ export default function Admissions() {
           </Typography>
           <Stack spacing={2}>
             {dialog.action === 'agree_fee' && (
-              <TextField
-                label="Fee structure"
-                value={feeStructureId}
-                onChange={(e) => setFeeStructureId(e.target.value)}
-                helperText="The fee structure to agree for this student."
-                size="small"
-              />
+              <>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="fee-structure-label">Fee structure</InputLabel>
+                  <Select
+                    labelId="fee-structure-label"
+                    label="Fee structure"
+                    value={feeStructureId}
+                    onChange={(e) => setFeeStructureId(e.target.value)}
+                    disabled={feeStructures.isLoading || !(feeStructures.data ?? []).length}
+                  >
+                    {(feeStructures.data ?? []).map((structure) => (
+                      <MenuItem key={structure.id} value={structure.id}>
+                        {structure.name} ({structure.code}) — ₹{Number(structure.total).toLocaleString('en-IN')}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                {!feeStructures.isLoading && !(feeStructures.data ?? []).length && (
+                  <Typography variant="caption" color="error">
+                    No fee structures are configured. Create one in the Fees module first.
+                  </Typography>
+                )}
+              </>
             )}
             {dialog.action === 'enrol' && (
               <>
@@ -549,6 +567,7 @@ export default function Admissions() {
       </Dialog>
 
       <Snackbar
+        sx={{ zIndex: 1400 }}
         open={Boolean(snack)}
         autoHideDuration={4000}
         onClose={() => setSnack(null)}

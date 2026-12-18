@@ -13,7 +13,7 @@ export const ACCOUNTS_KEY = ['accounts'] as const
 
 /** Cache like the other modules (30s); mutations invalidate the accounts key,
  * so edits still refresh immediately without a reload-style refetch on navigation. */
-const FRESH = { staleTime: 30_000, refetchOnMount: false as const }
+const FRESH = { staleTime: 30_000, refetchOnMount: 'always' as const }
 
 export const ACCOUNTS_CAPABILITIES = {
   view: 'accounts.view',
@@ -297,9 +297,9 @@ export function useAccountsMutation<TBody = Record<string, unknown>, TResult = u
   const qc = useQueryClient()
   return useMutation({
     mutationFn: action,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ACCOUNTS_KEY })
-      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ACCOUNTS_KEY })
+      await qc.invalidateQueries({ queryKey: ['me', 'context'] })
     },
     onError: (error: unknown) => {
       if (import.meta.env.DEV) console.warn(`[accounts] ${message} failed`, error)

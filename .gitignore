@@ -36,3 +36,8 @@ legacy/
 # Build artifacts
 .ruff_cache/
 .mimocode/
+
+# LAN share app local data
+share-login-app/users.json
+share-login-app/session-secret.json
+share-login-app/*.tmp

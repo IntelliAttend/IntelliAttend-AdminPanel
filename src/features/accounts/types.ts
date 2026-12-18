@@ -448,6 +448,7 @@ export interface VehicleExpenseReport {
 }
 
 export interface VehicleExpenseEntryPayload {
+  voucher_no?: string
   voucher_date: string
   party_name: string
   head_id: string
@@ -1077,6 +1078,7 @@ export interface FuelReportBranches {
 }
 
 export interface FuelEntryPayload {
+  voucher_no?: string
   voucher_date: string
   party_name: string
   head_id: string

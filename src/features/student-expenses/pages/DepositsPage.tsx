@@ -207,7 +207,6 @@ function DepositEntryDialog({
   paymentModes: string[]
 }) {
   const [student, setStudent] = useState<StudentOption | null>(null)
-  const [manualName, setManualName] = useState('')
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '')
   const [depositType, setDepositType] = useState('REFUNDABLE')
   const [amount, setAmount] = useState('')
@@ -222,14 +221,14 @@ function DepositEntryDialog({
   const save = async () => {
     setError(null)
     const amt = Number(amount)
-    if (!student && !manualName.trim()) { setError('Select a student or enter the student name.'); return }
+    if (!student) { setError('Select a student account before recording a deposit. Create the student through Admissions first.'); return }
     if (!amt || amt <= 0) { setError('Enter a valid amount.'); return }
     setSaving(true)
     try {
       const body: Record<string, unknown> = {
         student_id: student?.student_id ?? undefined,
         admission_no: student?.admission_no ?? undefined,
-        student_name: student?.name ?? manualName.trim(),
+        student_name: student?.name,
         category_id: categoryId || undefined,
         deposit_type: depositType,
         amount: amt,
@@ -256,9 +255,7 @@ function DepositEntryDialog({
         <ErrorAlert message={error} />
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
           <Grid size={{xs: 12}}><StudentSelect value={student} options={students} onChange={setStudent} /></Grid>
-          {!student && (
-            <Grid size={{xs: 12}}><TextField label="Student Name (if not in list)" size="small" fullWidth value={manualName} onChange={(e) => setManualName(e.target.value)} /></Grid>
-          )}
+
           <Grid size={{xs: 12, sm: 6}}>
             <TextField select label="Deposit Category" size="small" fullWidth value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}

@@ -79,7 +79,7 @@ export default function PortalUsersPage() {
         subtitle="Student Expenses Portal login accounts for this institution"
         actions={
           <Stack direction="row" spacing={1} alignItems="center">
-            <Tooltip title="Refresh"><IconButton aria-label="Refresh" size="small" onClick={refresh} disabled={isFetching}><RefreshCw size={16} /></IconButton></Tooltip>
+            <Tooltip title="Refresh"><span><IconButton aria-label="Refresh" size="small" onClick={refresh} disabled={isFetching}><RefreshCw size={16} /></IconButton></span></Tooltip>
             <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>New Portal User</Button>
           </Stack>
         }

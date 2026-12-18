@@ -37,10 +37,11 @@ import { PERSONAS } from '../types'
 import type { Persona, RoleAssignment } from '../types'
 
 const errorMessage = (error: unknown): string => {
-  const err = error as { response?: { data?: { detail?: unknown } } }
+  const err = error as { response?: { status?: number; data?: { detail?: unknown } } }
   const detail = err.response?.data?.detail
   if (typeof detail === 'string') return detail
   if (detail) return JSON.stringify(detail)
+  if (err.response?.status === 409) return 'This change conflicts with existing data. Refresh and try again.'
   return 'Request failed'
 }
 

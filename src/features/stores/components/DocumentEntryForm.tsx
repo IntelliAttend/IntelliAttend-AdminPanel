@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { newId } from '@shared/utils/id'
 import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -57,7 +58,7 @@ const ADJUSTMENT_TYPES = [
 ]
 
 const blankLine = (): LineRow => ({
-  key: crypto.randomUUID(),
+  key: newId(),
   item_id: '',
   batch_no: 'DEFAULT',
   quantity: '',
@@ -105,7 +106,7 @@ export default function DocumentEntryForm({
   }[documentType] as keyof ReturnType<typeof useStoresCapabilities>
   const canSave = Boolean(caps[permissionKey])
 
-  const idempotency = useRef(crypto.randomUUID())
+  const idempotency = useRef(newId())
   const [form, setForm] = useState({
     document_date: todayIso(),
     location_id: '',
@@ -201,7 +202,7 @@ export default function DocumentEntryForm({
     set('location_id', document.location_id ?? '')
     setLines(
       document.items.map((item) => ({
-        key: crypto.randomUUID(),
+        key: newId(),
         item_id: item.item_id,
         batch_no: item.batch_no || 'DEFAULT',
         quantity: String(item.quantity),
@@ -266,7 +267,7 @@ export default function DocumentEntryForm({
             tax: Number(line.tax || 0),
           })),
       })
-      idempotency.current = crypto.randomUUID()
+      idempotency.current = newId()
       setSnack({
         severity: 'success',
         message: result.duplicate

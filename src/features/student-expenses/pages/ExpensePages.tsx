@@ -64,7 +64,6 @@ function TxnEntry({ txnType }: { txnType: string }) {
   const config = useSeConfig()
   const meta = TYPE_META[txnType]
   const [student, setStudent] = useState<StudentOption | null>(null)
-  const [manualName, setManualName] = useState('')
   const [txnDate, setTxnDate] = useState(todayIso())
   const [paymentMode, setPaymentMode] = useState('CASH')
   const [paymentStatus, setPaymentStatus] = useState('PAID')
@@ -102,7 +101,7 @@ function TxnEntry({ txnType }: { txnType: string }) {
 
   const save = async (openReceipt: boolean) => {
     setError(null)
-    if (!student && !manualName.trim()) { setError('Select a student or enter the student name.'); return }
+    if (!student) { setError('Select a student account before recording an expense. Create the student through Admissions first.'); return }
     if (lines.some((l) => !l.item_name.trim() || Number(l.quantity) <= 0 || Number(l.rate) < 0)) {
       setError('Each line needs an item name, quantity above zero and a valid rate.')
       return
@@ -113,7 +112,7 @@ function TxnEntry({ txnType }: { txnType: string }) {
       const created = await createMut.mutateAsync({
         student_id: student?.student_id ?? undefined,
         admission_no: student?.admission_no ?? undefined,
-        student_name: student?.name ?? manualName.trim(),
+        student_name: student?.name,
         transaction_type: txnType,
         category_code: categoryCode || categories[0]?.code || 'GENERAL',
         category_name: categories.find((c) => c.code === (categoryCode || categories[0]?.code))?.name,
@@ -147,7 +146,7 @@ function TxnEntry({ txnType }: { txnType: string }) {
   }
 
   const reset = () => {
-    setStudent(null); setManualName(''); setAmountReset(); setNarration('')
+    setStudent(null); setAmountReset(); setNarration('')
     setLines([{ item_id: '', item_name: '', quantity: '1', rate: '', discount: '0', tax: '0' }])
     setSaved(null)
   }
@@ -175,9 +174,6 @@ function TxnEntry({ txnType }: { txnType: string }) {
         <Paper variant="outlined" sx={{ p: 2.5 }}>
           <Grid container spacing={2}>
             <Grid size={{xs: 12, md: 6}}><StudentSelect value={student} options={config.data?.students ?? []} onChange={setStudent} /></Grid>
-            {!student && (
-              <Grid size={{xs: 12, md: 6}}><TextField label="Student Name (if not in list)" size="small" fullWidth value={manualName} onChange={(e) => setManualName(e.target.value)} /></Grid>
-            )}
             <Grid size={{xs: 12, sm: 6, md: 3}}>
               <IntelliDateField label="Date" type="date" size="small" fullWidth value={txnDate} onChange={(e) => setTxnDate(e.target.value)} InputLabelProps={{ shrink: true }} />
             </Grid>

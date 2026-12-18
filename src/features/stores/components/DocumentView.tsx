@@ -222,6 +222,7 @@ export default function DocumentView({
 
       <SectionCard>
         {list.isError && <Alert severity="error" sx={{ mb: 1.5 }}>{errorMessage(list.error)}</Alert>}
+        <Box sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -270,6 +271,7 @@ export default function DocumentView({
             ))}
           </TableBody>
         </Table>
+        </Box>
         <TablePagination
           component="div"
           count={list.data?.total ?? 0}

@@ -244,7 +244,6 @@ function PaybackEntryDialog({
   onClose: () => void
 }) {
   const [student, setStudent] = useState<StudentOption | null>(null)
-  const [manualName, setManualName] = useState('')
   const [refundCategory, setRefundCategory] = useState(categories[0]?.name ?? 'Deposit Refund')
   const [amount, setAmount] = useState('')
   const [refundDate, setRefundDate] = useState(todayIso())
@@ -272,7 +271,7 @@ function PaybackEntryDialog({
   const save = async () => {
     setError(null)
     const amt = Number(amount)
-    if (!student && !manualName.trim()) { setError('Select a student or enter the student name.'); return }
+    if (!student) { setError('Select a student account before recording a payback. Create the student through Admissions first.'); return }
     if (!amt || amt <= 0) { setError('Enter a valid amount.'); return }
     if (!reason.trim()) { setError('Reason is required for a payback.'); return }
     setSaving(true)
@@ -280,7 +279,7 @@ function PaybackEntryDialog({
       await createMut.mutateAsync({
         student_id: student?.student_id ?? undefined,
         admission_no: student?.admission_no ?? undefined,
-        student_name: student?.name ?? manualName.trim(),
+        student_name: student?.name,
         refund_category: refundCategory,
         amount: amt,
         refund_date: refundDate,
@@ -305,9 +304,6 @@ function PaybackEntryDialog({
         <ErrorAlert message={error} />
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
           <Grid size={{xs: 12}}><StudentSelect value={student} options={students} onChange={onStudentChange} /></Grid>
-          {!student && (
-            <Grid size={{xs: 12}}><TextField label="Student Name (if not in list)" size="small" fullWidth value={manualName} onChange={(e) => setManualName(e.target.value)} /></Grid>
-          )}
           {student && (
             <Grid size={{xs: 12}}>
               <Stack direction="row" spacing={1} alignItems="center">

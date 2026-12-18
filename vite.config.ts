@@ -38,5 +38,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    test: {
+      exclude: ['tests/ui/**', '**/node_modules/**', '**/dist/**'],
+    },
   }
 })

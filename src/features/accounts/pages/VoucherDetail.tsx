@@ -64,13 +64,14 @@ const modeLabel = (mode: string) => MODE_LABELS[mode] ?? mode.replaceAll('_', ' 
 
 const errorMessage = (error: unknown): string => {
   const err = error as {
-    response?: { data?: { detail?: string | { error_code?: string; message?: string } } }
+    response?: { status?: number; data?: { detail?: string | { error_code?: string; message?: string } } }
     message?: string
   }
   const detail = err.response?.data?.detail
   if (typeof detail === 'string') return detail.replaceAll('_', ' ')
   if (detail?.message) return detail.message
   if (detail?.error_code) return detail.error_code.replaceAll('_', ' ')
+  if (err.response?.status === 409) return 'This change conflicts with existing data. Refresh and try again.'
   return err.message ?? 'Something went wrong.'
 }
 
