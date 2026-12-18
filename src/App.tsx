@@ -341,7 +341,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (!live()) return
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (role === 'super_admin') navigate('/platform/id-cards')
+            if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
             else if (axis === 'academic' || axis === 'admin') {
               if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
                 navigate('/dashboard/examinations')
@@ -460,7 +460,7 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  if (role === 'super_admin') return <Navigate to="/dashboard/infrastructure/platform" replace />
   if (axis === 'academic' || axis === 'admin') {
     if (isExamBranch(permissions) && !hasAdminConsoleRead(permissions)) {
       return <Navigate to="/dashboard/examinations" replace />
@@ -484,10 +484,18 @@ const RootRedirector = () => {
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
 const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
-  // Platform operators have no tenant context — tenant dashboards must be
-  // unreachable, even by typing the URL directly.
+  // Platform operators have no tenant context — TENANT dashboards must be
+  // unreachable, even by typing the URL directly. The Platform Console under
+  // /dashboard/infrastructure is tenant-free and is exactly where a super
+  // admin belongs; bouncing them to ID cards made provisioning unreachable.
   const role = useAuthStore((state) => state.role)
-  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  const featureLocation = useLocation()
+  if (
+    role === 'super_admin' &&
+    !featureLocation.pathname.startsWith('/dashboard/infrastructure')
+  ) {
+    return <Navigate to="/dashboard/infrastructure/platform" replace />
+  }
   return (
     <ErrorBoundary>
       <ProtectedRoute requiredAxis={requiredAxis}>
