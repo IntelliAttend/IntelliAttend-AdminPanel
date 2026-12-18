@@ -16,6 +16,9 @@ export interface StudentRecord {
   year?: number;
   enrollment_year?: number;
   status?: string;
+  /** ADMIN-004: concurrency token returned by the detail endpoint. */
+  updated_at?: string;
+  expected_updated_at?: string;
 
   // Extended profile fields
   phone?: string;
@@ -314,6 +317,9 @@ export const useUpdateSessionAttendance = () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'], exact: false });
       queryClient.invalidateQueries({ queryKey: ['admin', 'all-sessions-attendance'], exact: false });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'], exact: false });
+      // FACULTY-003: the faculty dashboard consumes these caches too.
+      queryClient.invalidateQueries({ queryKey: ['faculty'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['student'], exact: false });
     },
   });
 };

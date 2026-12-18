@@ -8,6 +8,7 @@ import {
   Toolbar,
   List,
   Button,
+  Stack,
   Typography,
   TextField,
   InputAdornment,
@@ -446,7 +447,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       return next
     })
   }
-  const { data: meContext } = useMeContext()
+  const { data: meContext, isLoading: meLoading, isError: meError, refetch: refetchMe } = useMeContext()
   // Resolved permissions are the single authorization source. The store holds
   // the same resolved set (from /auth/permissions) and only bridges first paint.
   const permissions = meContext?.permissions ?? storedPermissions
@@ -581,6 +582,49 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // `report:view` requirement, so an Examination Branch user (who legitimately
   // lacks it) is shown "Page not available" for their own account page.
   const isPersonalProfileRoute = location.pathname.endsWith('/profile')
+
+  // UI-034: distinguish the five gates instead of one generic message, and
+  // never treat a failed/unresolved context fetch as "allowed".
+  const gateReason = (() => {
+    const path = location.pathname
+    if (meLoading) return 'loading'
+    if (meError || !meContext) return 'context-unavailable'
+    if (!pathModuleAllowed(path, meContext.modules)) return 'module'
+    if (!pathFeatureAllowed(path, meContext.surfaces)) return 'surface'
+    if (!pathFeatureFlagAllowed(path, meContext.feature_flags)) return 'feature-flag'
+    if (!pathCapabilityAllowed(path, meContext.capability_denied)) return 'capability'
+    // Preserve the any-of resolved-permission gate (e.g. Examination routes
+    // that define only requiredResolvedPermissions) alongside the all-of gate.
+    if (!permissionsAllowed || !resolvedPermissionsAllowed) return 'permission'
+    return null
+  })()
+
+  const gateMessage: Record<string, { title: string; body: string }> = {
+    'context-unavailable': {
+      title: 'Access information unavailable',
+      body: 'We could not confirm your institution’s settings. Retry rather than assuming access is denied.',
+    },
+    module: {
+      title: 'Module not enabled',
+      body: 'Your institution has not purchased this module. Ask your institution admin to enable it.',
+    },
+    surface: {
+      title: 'Surface switched off',
+      body: 'Your institution admin has turned this surface off.',
+    },
+    'feature-flag': {
+      title: 'Feature not enabled',
+      body: 'This feature is part of an add-on that is not active for your institution.',
+    },
+    capability: {
+      title: 'Capability disabled',
+      body: 'Your platform operator has disabled this capability for your persona.',
+    },
+    permission: {
+      title: 'Permission required',
+      body: 'Your role does not include the permission needed for this page.',
+    },
+  }
 
   const [drawerNotifications, setDrawerNotifications] = useState<any[]>([])
 
@@ -1072,14 +1116,26 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
               >
-                {children ?? ((isPersonalProfileRoute || role === 'super_admin' || (pathModuleAllowed(location.pathname, meContext?.modules) && pathFeatureAllowed(location.pathname, meContext?.surfaces) && pathFeatureFlagAllowed(location.pathname, meContext?.feature_flags) && pathCapabilityAllowed(location.pathname, meContext?.capability_denied) && permissionsAllowed && resolvedPermissionsAllowed)) ? <Outlet /> : (
-                  <Box p={4}>
-                    <Typography variant="h6" gutterBottom>Page not available</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      This page is disabled for your institution, or your role does not have access to it.
-                    </Typography>
-                  </Box>
-                ))}
+                <Box>
+                  {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
+                    <Box p={4}><ContentLoader /></Box>
+                  ) : (
+                    <Box p={4}>
+                      <Typography variant="h6" gutterBottom>
+                        {gateMessage[gateReason]?.title ?? 'Page not available'}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
+                      </Typography>
+                      <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                        {gateReason === 'context-unavailable' && (
+                          <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
+                        )}
+                        <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
+                      </Stack>
+                    </Box>
+                  ))}
+                </Box>
               </motion.div>
             </AnimatePresence>
           </Box>

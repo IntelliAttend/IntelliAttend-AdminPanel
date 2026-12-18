@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { Upload, Rocket, RefreshCw } from 'lucide-react';
 import { Reveal } from '@shared/components/Reveal';
+import { normaliseApiError } from '@shared/lib/apiError';
 import apiClient from '../../../config/apiClient';
 import { usePushUpdateAll, useSmartBoards } from '../../../hooks/useApi';
 
@@ -38,6 +39,7 @@ export default function UpdateManagement() {
   const [versions, setVersions] = useState<UpdateVersion[]>([]);
   const [uploading, setUploading] = useState(false);
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' | 'info' } | null>(null);
+  const [versionsError, setVersionsError] = useState<string | null>(null);
 
   const { data: boards, refetch: refetchBoards } = useSmartBoards();
   const pushAllMutation = usePushUpdateAll();
@@ -46,8 +48,10 @@ export default function UpdateManagement() {
     try {
       const { data } = await apiClient.get('/api/v1/board/versions');
       setVersions(data);
+      setVersionsError(null);
     } catch (error) {
-      console.error('Failed to load versions:', error);
+      // UI-005: a fetch failure is not an empty version list.
+      setVersionsError(normaliseApiError(error, 'Could not load update versions'));
     }
   }, []);
 
@@ -272,7 +276,15 @@ export default function UpdateManagement() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {versions.length === 0 ? (
+                {versionsError ? (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      <Alert severity="error" action={<Button size="small" onClick={loadVersions}>Retry</Button>}>
+                        {versionsError}
+                      </Alert>
+                    </TableCell>
+                  </TableRow>
+                ) : versions.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={3} align="center">
                       No updates uploaded yet

@@ -28,6 +28,13 @@ export interface AuthState {
   avatarUrl: string | null
   /** Granular permissions from /api/v1/auth/permissions */
   permissions: string[]
+  /**
+   * UI-029: bumped on every auth event and on sign-out. Async bootstrap work
+   * captures an epoch and drops its result if the epoch changed underneath it,
+   * so a late fetch cannot resurrect a previous identity in the same tab.
+   */
+  authEpoch: number
+  bumpAuthEpoch: () => number
   setUser: (user: User | null) => void
   setRole: (role: UserRoleValue | null) => void
   setToken: (token: string | null) => void
@@ -42,34 +49,38 @@ export interface AuthState {
 
 export type UserRole = AuthState['role']
 
-export const useAuthStore = create<AuthState>((set) => ({
-  user: JSON.parse(localStorage.getItem('ia_admin_user') || 'null'),
-  role: (localStorage.getItem('ia_admin_role') as AuthState['role']) || null,
+// SECURITY-005: identity, role, permissions and avatar are held in memory
+// only. Script-readable storage is an XSS token/authority theft surface; the
+// durable credential is the httpOnly session cookie, not these values.
+export const useAuthStore = create<AuthState>((set, get) => ({
+  user: null,
+  role: null,
   // Tokens are memory-only: the durable credential is the httpOnly
   // ia_session cookie (set via POST /auth/session). The dev mock token is
   // the sole exception so the dummy-Firebase bypass survives reloads.
   token: null,
-  // If there is a cached user in localStorage, start in loading=true so that
-  // ProtectedRoute shows a spinner instead of immediately evaluating stale claims
-  // before onIdTokenChanged has had a chance to confirm/refresh the session.
-  loading: !!localStorage.getItem('ia_admin_user'),
+  // No cached identity is trusted. Firebase's onIdTokenChanged decides.
+  loading: false,
   // Not ready until the first Firebase onIdTokenChanged callback has resolved.
   authReady: false,
   sessionExpired: false,
   claims: undefined,
-  avatarUrl: localStorage.getItem('ia_admin_avatar') || null,
-  permissions: JSON.parse(localStorage.getItem('ia_admin_permissions') || '[]'),
+  avatarUrl: null,
+  permissions: [],
+  authEpoch: 0,
+  bumpAuthEpoch: (): number => {
+    const next: number = get().authEpoch + 1
+    set({ authEpoch: next })
+    return next
+  },
   setUser: (user) => {
     const prevUser = useAuthStore.getState().user
     if (prevUser && user && prevUser.uid !== user.uid) {
       resetQueryCache()
     }
-    localStorage.setItem('ia_admin_user', JSON.stringify(user))
     set({ user })
   },
   setRole: (role) => {
-    if (role) localStorage.setItem('ia_admin_role', role)
-    else localStorage.removeItem('ia_admin_role')
     set({ role })
   },
   setToken: (token) => {
@@ -82,15 +93,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   setSessionExpired: (expired) => set({ sessionExpired: expired }),
   setClaims: (claims) => set({ claims }),
   setAvatarUrl: (url) => {
-    if (url) localStorage.setItem('ia_admin_avatar', url)
-    else localStorage.removeItem('ia_admin_avatar')
     set({ avatarUrl: url })
   },
   setPermissions: (permissions) => {
-    localStorage.setItem('ia_admin_permissions', JSON.stringify(permissions))
     set({ permissions })
   },
   logout: () => {
+    // UI-029: invalidate any in-flight bootstrap completions immediately.
+    get().bumpAuthEpoch()
     // Explicit-logout marker: the Firebase session may outlive the store
     // reset (signOut racing navigation), and AuthBootloader must not
     // silently resurrect a session the user just ended.
@@ -105,10 +115,22 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch { /* logout must never throw */ }
     resetQueryCache()
     localStorage.removeItem('ia_admin_token')
+    // Legacy keys from older builds are cleared so a downgrade cannot
+    // resurrect script-readable identity/authority.
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')
     localStorage.removeItem('ia_admin_avatar')
     localStorage.removeItem('ia_admin_permissions')
+    // UI-035: clear per-user scope and transient stores so the next person on
+    // a shared browser cannot inherit the previous user's org unit, messages
+    // or timetable selections. Theme preference is intentionally kept.
+    localStorage.removeItem('ia_active_org_unit')
+    localStorage.removeItem('ia_notifications_store')
+    localStorage.removeItem('ia_faculty_notifications')
+    localStorage.removeItem('ia_student_notifications')
+    localStorage.removeItem('ia_admin_timetable_section')
+    localStorage.removeItem('ia_admin_timetable_year')
+    localStorage.removeItem('admissions:wizard:draft:new')
     set({
       user: null,
       role: null,

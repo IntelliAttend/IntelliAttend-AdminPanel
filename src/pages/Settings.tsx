@@ -10,12 +10,14 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
+import { useTabParam } from '@shared/hooks/useTabParam'
 import { useThemeMode } from '@shared/theme/ThemeContext'
 import { useAuthStore } from '@store/authStore'
 import { useEffectiveAxis } from '@hooks/useMeContext'
 import { useInstitutionSettings, useUpdateInstitutionSettings } from '@hooks/useApi'
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
+import { normaliseApiError } from '@shared/lib/apiError'
 
 const Settings: React.FC = () => {
   const theme = useTheme()
@@ -46,7 +48,7 @@ const Settings: React.FC = () => {
   const LABEL_KEYS = new Set(['label_department', 'label_program', 'label_section', 'label_term'])
   const isDirty = useRef(false)
 
-  const [activeTab, setActiveTab] = useState(0)
+  const [activeTab, setActiveTab] = useTabParam(0)
   const [settings, setSettings] = useState<any>({
     lockout_hours: 48,
     defaulter_threshold: 75,
@@ -59,6 +61,7 @@ const Settings: React.FC = () => {
 
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [, setAvatarNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -104,6 +107,7 @@ const Settings: React.FC = () => {
   const handleSave = async () => {
     setSaving(true)
     setSuccess(false)
+    setSaveError(null)
     try {
       const values: Record<string, unknown> = {}
       for (const key of ALLOWED_SETTINGS) {
@@ -120,7 +124,9 @@ const Settings: React.FC = () => {
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (error) {
-      console.error('Failed to save settings:', error)
+      // UI-004: a failed save must be visible. Previously only console.error
+      // ran, so the spinner stopped and the user believed it had worked.
+      setSaveError(normaliseApiError(error, 'Failed to save settings'))
     } finally {
       setSaving(false)
     }
@@ -579,6 +585,15 @@ const Settings: React.FC = () => {
         </Button>
       </Box>
       </Reveal>
+
+      {/* Save failure — UI-004 */}
+      {saveError && (
+        <Alert severity="error" sx={{ borderRadius: 2, fontSize: '0.82rem', mb: 2 }} action={
+          <Button color="inherit" size="small" onClick={handleSave}>Retry</Button>
+        }>
+          {saveError}
+        </Alert>
+      )}
 
       {/* Success Alert */}
       <AnimatePresence>

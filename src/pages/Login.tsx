@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, type UserRole } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
 import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac';
 import { AuthUI } from '@/components/ui/auth-ui';
@@ -117,6 +117,7 @@ const Login: React.FC = () => {
       // Step 3: Fetch role from backend
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
+      let backendAxis = '';
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
@@ -127,6 +128,7 @@ const Login: React.FC = () => {
         if (response.ok) {
           const data = await response.json();
           backendRole = data.role || '';
+          backendAxis = data.axis || '';
         } else {
           // Backend returned error — try Firebase custom claims as fallback
           const tokenResult = await fbUser.getIdTokenResult(true);
@@ -154,10 +156,11 @@ const Login: React.FC = () => {
         }
       }
 
-      // Step 4: Gate on known roles
-      if (!['admin', 'super_admin', 'faculty', 'student', 'hod', 'principal'].includes(backendRole)) {
+      // UI-036: role names are tenant-defined. There is no hardcoded
+      // "known roles" list; the backend already decided this account is valid.
+      if (!backendRole) {
         await auth.signOut();
-        setError('Access denied. Unknown role.');
+        setError('Access denied. No application role for this account.');
         return;
       }
 
@@ -166,7 +169,7 @@ const Login: React.FC = () => {
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);
-      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
+      setRole(backendRole as UserRole);
       setClaims({ role: backendRole });
 
       // Step 5b: Fetch granular permissions (authoritative, resolved set)
@@ -197,16 +200,26 @@ const Login: React.FC = () => {
         })
       } catch { /* cookie will be set by the bootloader on next token event */ }
 
-      // Step 6: Redirect based on role. A pure Examination Branch role gets
-      // its dedicated experience instead of the general academic dashboard.
-      if (backendRole === 'super_admin') navigate('/platform/id-cards');
-      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
-      else if (backendRole === 'student') navigate('/dashboard/student');
-      else if (backendRole === 'hod') navigate('/dashboard/hod');
-      else if (backendRole === 'principal') navigate('/dashboard/oversight');
-      else if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
+      // UI-036: the server-provided axis and resolved permissions decide the
+      // destination. Institution-defined roles are not compared to a fixed list.
+      const axisRoutes: Record<string, string> = {
+        infra: '/dashboard/infrastructure',
+        faculty: '/dashboard/faculty',
+        student: '/dashboard/student',
+        hod: '/dashboard/hod',
+        oversight: '/dashboard/oversight',
+        operational: '/dashboard/academic',
+        board: '/dashboard/academic',
+        academic: '/dashboard/academic',
+        admin: '/dashboard/academic',
+      };
+      if (backendAxis === 'platform' || backendRole === 'super_admin') {
+        navigate('/dashboard/infrastructure/platform');
+      } else if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions)) {
         navigate('/dashboard/examinations');
-      else navigate('/dashboard/academic');
+      } else {
+        navigate(axisRoutes[backendAxis] || axisRoutes[backendRole] || '/dashboard/academic');
+      }
     } catch (err: unknown) {
       console.error('Login Error:', err);
       setError(toFriendlyLoginError(err));

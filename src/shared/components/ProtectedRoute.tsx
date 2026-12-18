@@ -5,11 +5,12 @@ import { Box, CircularProgress } from '@mui/material'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
-  allowedRoles?: unknown[]
+  /** UX-only role hint. The backend remains the authority on every write. */
+  allowedRoles?: string[]
   requiredAxis?: string
 }
 
-export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) => {
+export const ProtectedRoute = ({ children, allowedRoles, requiredAxis }: ProtectedRouteProps) => {
   // authReady is the critical guard: it's false until onIdTokenChanged fires
   // for the first time. Without it, ProtectedRoute evaluates claims while they
   // are still undefined (because Firebase hasn't resolved yet), causing a
@@ -30,6 +31,13 @@ export const ProtectedRoute = ({ children, requiredAxis }: ProtectedRouteProps) 
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  // SECURITY-010: client gates are UX only — editability of the store cannot
+  // grant authority because every backend mutation checks permissions. Still,
+  // an declared allowedRoles hint must not be silently ignored.
+  if (allowedRoles?.length && role !== 'super_admin' && !allowedRoles.includes(role ?? '')) {
+    return <Navigate to="/403" replace />
   }
 
   if (requiredAxis) {

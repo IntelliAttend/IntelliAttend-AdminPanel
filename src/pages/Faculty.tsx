@@ -8,6 +8,7 @@ import { Trash2, Copy, Check, Search, Users, ShieldCheck, UserPlus, Building2, B
 import { type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { ConfirmDestructiveDialog } from '@shared/components/ConfirmDestructiveDialog'
 import {
   useFaculty, useCreateFaculty, useDeleteFaculty,
 } from '../hooks/useApi'
@@ -59,6 +60,7 @@ const Faculty: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [pendingDeactivate, setPendingDeactivate] = useState<{ id: string; name: string } | null>(null)
   const [createForm, setCreateForm] = useState<Record<string, string>>({
     name: '', email: '', phone: '', employee_id: '', designation: '', department_id: '',
   })
@@ -139,17 +141,21 @@ const Faculty: React.FC = () => {
 
   const handleDelete = (e: React.MouseEvent, id: string, name: string) => {
     e.stopPropagation()
-    if (window.confirm(`Deactivate ${name}?`)) {
-      deleteMutation.mutate(id, {
-        onSuccess: () => {
-          setSnackbar({ message: 'Faculty deactivated', severity: 'success' })
-          refetch()
-        },
-        onError: () => {
-          setSnackbar({ message: 'Failed to deactivate faculty', severity: 'error' })
-        },
-      })
-    }
+    setPendingDeactivate({ id, name })
+  }
+
+  const confirmDeactivate = () => {
+    if (!pendingDeactivate) return
+    deleteMutation.mutate(pendingDeactivate.id, {
+      onSuccess: () => {
+        setSnackbar({ message: 'Faculty deactivated', severity: 'success' })
+        refetch()
+      },
+      onError: () => {
+        setSnackbar({ message: 'Failed to deactivate faculty', severity: 'error' })
+      },
+    })
+    setPendingDeactivate(null)
   }
 
   const columns: GridColDef[] = [
@@ -725,6 +731,18 @@ const Faculty: React.FC = () => {
       )}
 
       {/* ── Snackbar ─────────────────────────────────────────────────── */}
+      {/* UI-007: shared destructive-action confirmation */}
+      <ConfirmDestructiveDialog
+        open={pendingDeactivate !== null}
+        title="Deactivate faculty account"
+        targetName={pendingDeactivate?.name || ''}
+        consequence="The account will be deactivated immediately and the member will lose access. Existing records are retained."
+        confirmLabel="Deactivate"
+        loading={deleteMutation.isPending}
+        onCancel={() => setPendingDeactivate(null)}
+        onConfirm={confirmDeactivate}
+      />
+
       {snackbar && (
         <Snackbar
           open={!!snackbar}

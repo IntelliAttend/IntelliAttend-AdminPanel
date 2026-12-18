@@ -35,8 +35,9 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useCreateNotification } from '../hooks/useNotifications'
+import { useDepartments, useSections } from '../../../hooks/useApi'
 import { Reveal } from '@shared/components/Reveal'
-import type { NotificationPriority, NotificationType, SourceType, NotificationMaster } from '../types'
+import type { NotificationPriority, NotificationType, SourceType } from '../types'
 
 const brandTeal = '#0d9488'
 
@@ -82,16 +83,17 @@ const TEMPLATES = [
   },
 ]
 
-const DEPARTMENTS = ['CSE', 'AIML', 'ECE', 'IT', 'EEE', 'MECH', 'CIVIL']
-const SECTIONS = ['CSE-1A', 'CSE-1B', 'AIML-2A', 'AIML-2B', 'ECE-1A', 'ECE-1B', 'IT-1A']
-
 const NotificationCreate: React.FC = () => {
   const navigate = useNavigate()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.08) : '#e2e8f0'
   const createMutation = useCreateNotification()
+  // UI-016: targets come from this tenant's own data, never a hardcoded list.
+  const departments = useDepartments()
+  const sections = useSections()
   const [success, setSuccess] = useState(false)
+  const [dispatchError, setDispatchError] = useState<string | null>(null)
 
   const [form, setForm] = useState({
     title: '',
@@ -101,8 +103,8 @@ const NotificationCreate: React.FC = () => {
     source_type: 'admin' as SourceType,
     requires_acknowledgement: false,
     target_scope: 'institution',
-    target_dept: 'CSE',
-    target_section: 'CSE-1A',
+    target_dept: '',
+    target_section: '',
   })
 
   const buildTargetSpec = () => {
@@ -127,93 +129,36 @@ const NotificationCreate: React.FC = () => {
   }
 
   const handleSubmit = async () => {
+    // UI-016: success means the SERVER accepted the dispatch. A failed API
+    // call is an error with retry — never a fake success written only to this
+    // browser's localStorage (other devices would never receive it).
+    setDispatchError(null)
     try {
-      try {
-        await createMutation.mutateAsync({
-          title: form.title,
-          body: form.body,
-          priority: form.priority,
-          notification_type: form.notification_type,
-          source_type: form.source_type,
-          target_spec: buildTargetSpec(),
-          requires_acknowledgement: form.requires_acknowledgement,
-        })
-      } catch (err) {
-        console.warn('API notification dispatch fell back to local store', err)
-      }
-
-      // 1. Admin Master Store
-      const newAdminItem = {
-        id: `notif-${Date.now()}`,
+      await createMutation.mutateAsync({
         title: form.title,
         body: form.body,
         priority: form.priority,
         notification_type: form.notification_type,
         source_type: form.source_type,
-        status: 'ACTIVE',
-        created_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() + 86400000 * 7).toISOString(),
         target_spec: buildTargetSpec(),
         requires_acknowledgement: form.requires_acknowledgement,
-      } as NotificationMaster
-
-      try {
-        const rawAdmin = localStorage.getItem('ia_notifications_store')
-        const existingAdmin = rawAdmin ? JSON.parse(rawAdmin) : []
-        localStorage.setItem('ia_notifications_store', JSON.stringify([newAdminItem, ...existingAdmin]))
-        window.dispatchEvent(new Event('ia_notifications_updated'))
-      } catch (e) {
-        console.error('Failed to save to admin notifications store', e)
-      }
-
-      // 2. Faculty Inbox Store
-      try {
-        const rawFaculty = localStorage.getItem('ia_faculty_notifications')
-        const existingFaculty = rawFaculty ? JSON.parse(rawFaculty) : []
-        const facultyItem = {
-          id: `fac-notif-${Date.now()}`,
-          title: form.title,
-          category: form.notification_type === 'attendance' ? 'Attendance' : form.notification_type === 'academic' ? 'Department' : 'System',
-          message: form.body,
-          time: 'Just now',
-          read: false,
-          priority: form.priority === 'P1' ? 'high' : form.priority === 'P2' ? 'medium' : 'low',
-          actionLabel: form.notification_type === 'academic' ? 'View Circular' : 'Check Updates'
-        }
-        localStorage.setItem('ia_faculty_notifications', JSON.stringify([facultyItem, ...existingFaculty]))
-        window.dispatchEvent(new Event('ia_faculty_notifications_updated'))
-      } catch (e) {
-        console.error('Failed to sync with faculty notifications', e)
-      }
-
-      // 3. Student Inbox Store
-      try {
-        const rawStudent = localStorage.getItem('ia_student_notifications')
-        const existingStudent = rawStudent ? JSON.parse(rawStudent) : []
-        const studentItem = {
-          id: `stu-notif-${Date.now()}`,
-          title: form.title,
-          message: form.body,
-          type: form.notification_type,
-          priority: form.priority,
-          time: 'Just now',
-          read: false,
-          created_at: new Date().toISOString()
-        }
-        localStorage.setItem('ia_student_notifications', JSON.stringify([studentItem, ...existingStudent]))
-        window.dispatchEvent(new Event('ia_student_notifications_updated'))
-      } catch (e) {
-        console.error('Failed to sync with student notifications', e)
-      }
-
+      })
       setSuccess(true)
       setTimeout(() => navigate('../notifications'), 1200)
-    } catch {
-      // error handled
+    } catch (err: any) {
+      setDispatchError(
+        err?.response?.data?.detail || err?.response?.data?.message ||
+        err?.message || 'Notification could not be dispatched. Please retry.'
+      )
     }
   }
 
-  const isFormValid = form.title.trim() !== '' && form.body.trim() !== ''
+  const deptName = departments.data?.find(d => d.id === form.target_dept)?.name || form.target_dept
+  const sectionName = sections.data?.find(s => s.id === form.target_section)?.name || form.target_section
+  const isFormValid =
+    form.title.trim() !== '' && form.body.trim() !== '' &&
+    (form.target_scope !== 'department' || !!form.target_dept) &&
+    (form.target_scope !== 'section' || !!form.target_section)
 
   return (
     <Box sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -516,11 +461,14 @@ const NotificationCreate: React.FC = () => {
                         '& fieldset': { border: 'none' }
                       }}
                     >
-                      {DEPARTMENTS.map((d) => (
-                        <MenuItem key={d} value={d} sx={{ fontSize: '0.82rem' }}>
-                          Department of {d}
+                      {(departments.data || []).map((d) => (
+                        <MenuItem key={d.id} value={d.id} sx={{ fontSize: '0.82rem' }}>
+                          Department of {d.name}
                         </MenuItem>
                       ))}
+                      {departments.isLoading && (
+                        <MenuItem disabled sx={{ fontSize: '0.82rem' }}>Loading departments…</MenuItem>
+                      )}
                     </Select>
                   </Box>
                 )}
@@ -545,11 +493,14 @@ const NotificationCreate: React.FC = () => {
                         '& fieldset': { border: 'none' }
                       }}
                     >
-                      {SECTIONS.map((s) => (
-                        <MenuItem key={s} value={s} sx={{ fontSize: '0.82rem' }}>
-                          Section: {s}
+                      {(sections.data || []).map((s) => (
+                        <MenuItem key={s.id} value={s.id} sx={{ fontSize: '0.82rem' }}>
+                          Section: {s.name}
                         </MenuItem>
                       ))}
+                      {sections.isLoading && (
+                        <MenuItem disabled sx={{ fontSize: '0.82rem' }}>Loading sections…</MenuItem>
+                      )}
                     </Select>
                   </Box>
                 )}
@@ -690,7 +641,7 @@ const NotificationCreate: React.FC = () => {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Check size={14} color="#10b981" />
                   <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.74rem' }}>
-                    Audience: <strong>{form.target_scope === 'institution' ? 'All Campus Users' : form.target_scope === 'department' ? `Dept: ${form.target_dept}` : form.target_scope === 'section' ? `Sec: ${form.target_section}` : form.target_scope}</strong>
+                    Audience: <strong>{form.target_scope === 'institution' ? 'All Campus Users' : form.target_scope === 'department' ? `Dept: ${deptName || '—'}` : form.target_scope === 'section' ? `Sec: ${sectionName || '—'}` : form.target_scope}</strong>
                   </Typography>
                 </Box>
               </Box>
@@ -707,6 +658,15 @@ const NotificationCreate: React.FC = () => {
                 boxShadow: 'none'
               }}
             >
+              {dispatchError && (
+                <Alert
+                  severity="error"
+                  sx={{ mb: 2, borderRadius: 2 }}
+                  action={<Button color="inherit" size="small" onClick={handleSubmit}>Retry</Button>}
+                >
+                  {dispatchError}
+                </Alert>
+              )}
               <Button
                 variant="contained"
                 fullWidth

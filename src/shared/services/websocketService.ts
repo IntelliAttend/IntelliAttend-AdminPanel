@@ -1,3 +1,4 @@
+import apiClient, { API_BASE_URL } from '../../config/apiClient'
 import { useAuthStore } from '../../store/authStore'
 
 export type SessionWsEvent =
@@ -32,7 +33,17 @@ class WebSocketService {
 
   private constructor() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    this.url = import.meta.env.VITE_WS_URL ?? `${wsProtocol}//${window.location.host}/ws`
+    // Derive from the API host when VITE_WS_URL is not configured. Using the
+    // SPA host here points at Vite (port 5173 in dev) and the socket never
+    // reaches the backend.
+    let derived = `${wsProtocol}//${window.location.host}/ws`
+    if (API_BASE_URL) {
+      try {
+        const u = new URL(API_BASE_URL, window.location.origin)
+        derived = `${wsProtocol}//${u.host}/ws`
+      } catch { /* keep the SPA-host fallback */ }
+    }
+    this.url = import.meta.env.VITE_WS_URL || derived
 
     // ── Lifecycle listeners ────────────────────────────────────────
     document.addEventListener('visibilitychange', this._onVisibilityChange)
@@ -164,15 +175,16 @@ class WebSocketService {
     }
 
     try {
-      let connectUrl: string
-      if (this.sessionId) {
-        const params = new URLSearchParams({ session_id: this.sessionId })
-        if (this.token) params.set('token', this.token)
-        params.set('token_type', 'firebase')
-        connectUrl = `${this.url}?${params.toString()}`
-      } else {
-        connectUrl = `${this.url}${this.token ? `?token=${this.token}` : ''}`
-      }
+      // SECURITY-004: never put the long-lived Firebase token in the URL.
+      // Exchange it for a short-lived, one-time ticket via the authenticated
+      // API client; the socket resolves identity/tenant from that ticket.
+      const { data } = await apiClient.post<{ ticket: string }>(
+        '/api/v1/auth/ws-ticket',
+        { session_id: this.sessionId || undefined },
+      )
+      const params = new URLSearchParams({ ticket: data.ticket })
+      if (this.sessionId) params.set('session_id', this.sessionId)
+      const connectUrl = `${this.url}?${params.toString()}`
 
       this.ws = new WebSocket(connectUrl)
 

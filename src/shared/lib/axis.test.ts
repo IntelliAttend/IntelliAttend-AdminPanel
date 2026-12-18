@@ -25,3 +25,14 @@ describe('axis resolution', () => {
     expect(resolveAxis('faculty', undefined)).toBe('faculty')
   })
 })
+
+describe('UI-031 tenant-owned role names', () => {
+  it('falls back to a usable axis for institution-defined roles', () => {
+    expect(mapRoleToAxis('campus_coordinator')).toBe('academic')
+    expect(mapRoleToAxis(null)).toBe('unknown')
+  })
+
+  it('keeps the server axis authoritative for custom roles', () => {
+    expect(resolveAxis('campus_coordinator', {}, 'student')).toBe('student')
+  })
+})

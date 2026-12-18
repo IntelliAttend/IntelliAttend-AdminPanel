@@ -5,20 +5,44 @@
  * admission enquiry (state: draft) in that institution; the office then
  * works it through the usual wizard. Rate-limited server-side.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Card, Container, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
-import { useParams } from 'react-router-dom'
-import { usePublicApply, usePublicPortalInfo } from '../hooks/useAdmissions'
+import { useParams, useSearchParams } from 'react-router-dom'
+import {
+  usePublicApply, usePublicLinkInfo, usePublicParentComplete, usePublicParentOtp,
+  usePublicPortalInfo,
+} from '../hooks/useAdmissions'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 
 export default function PublicApplyPage() {
   const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get('token') || ''
   const info = usePublicPortalInfo(slug)
   const apply = usePublicApply(slug ?? '')
+  const link = usePublicLinkInfo(token)
+  const sendOtp = usePublicParentOtp()
+  const complete = usePublicParentComplete()
   const [form, setForm] = useState<Record<string, string>>({})
   const [submitted, setSubmitted] = useState<string | null>(null)
+  const [otp, setOtp] = useState('')
+  const [devCode, setDevCode] = useState<string | null>(null)
+  const [completionError, setCompletionError] = useState<string | null>(null)
+  const [completionDone, setCompletionDone] = useState<string | null>(null)
+
+  // Parent mode: prefill the SAME form with the office's saved draft. The
+  // guardian number was already verified and locked in the admin wizard.
+  useEffect(() => {
+    if (!link.data?.admission) return
+    const values: Record<string, string> = {}
+    for (const [key, value] of Object.entries(link.data.admission)) {
+      if (typeof value === 'string' || typeof value === 'number') values[key] = String(value)
+    }
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the shared form from the signed link's saved draft */
+    setForm((prev) => ({ ...values, ...prev }))
+  }, [link.data])
 
   const set = (k: string, v: string) => setForm((prev) => ({ ...prev, [k]: v }))
   const sections = useMemo(() => {
@@ -35,6 +59,28 @@ export default function PublicApplyPage() {
     }
     return info.data?.institution_class_levels ?? []
   }, [form.programme_id, info.data])
+
+  if (token && link.isLoading) {
+    return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading your application…</Typography></Container>
+  }
+  if (token && (link.isError || !link.data)) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 8 }}>
+        <Alert severity="error">This parent link is invalid or expired. Ask the office for a new one.</Alert>
+      </Container>
+    )
+  }
+  if (completionDone) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 8 }}>
+        <Card sx={{ p: 4, textAlign: 'center' }}>
+          <Typography variant="h5" fontWeight={700} sx={{ mb: 1 }}>Details submitted</Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Thank you. Your details have been saved to the application.</Typography>
+          <Typography variant="h4" fontWeight={800} color="primary.main">{completionDone}</Typography>
+        </Card>
+      </Container>
+    )
+  }
 
   if (info.isLoading) {
     return <Container maxWidth="sm" sx={{ py: 8 }}><Typography>Loading…</Typography></Container>
@@ -67,6 +113,18 @@ export default function PublicApplyPage() {
 
   const submit = async () => {
     try {
+      if (token) {
+        if (!otp.trim()) {
+          setCompletionError('Enter the WhatsApp OTP sent to your phone before saving.')
+          return
+        }
+        // Draft data is already in `form`; the OTP gates the final save.
+        const payload = { ...form, otp }
+        delete (payload as Record<string, unknown>)._error
+        const out = await complete.mutateAsync({ token, payload })
+        setCompletionDone(out.application_no)
+        return
+      }
       const out = await apply.mutateAsync({
         student_name: form.student_name,
         dob: form.dob || null,
@@ -94,27 +152,37 @@ export default function PublicApplyPage() {
       })
       setSubmitted(out.application_no)
     } catch (e) {
-      setForm((prev) => ({ ...prev, _error: apiErrorDetail(e, 'Submission failed. Please try again.') }))
+      const message = apiErrorDetail(e, 'Submission failed. Please try again.')
+      if (token) setCompletionError(message)
+      else setForm((prev) => ({ ...prev, _error: message }))
     }
   }
 
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
       <Typography variant="h4" fontWeight={800} sx={{ mb: 1 }}>
-        Apply to {info.data.institution_name}
+        {token ? 'Complete your application' : `Apply to ${info.data.institution_name}`}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Fill in the student and guardian details. The office will verify documents and confirm next steps.
+        {token
+          ? `${link.data?.admission?.student_name ?? ''} · ${link.data?.application_no ?? ''} — the office saved the first details. Your guardian number is verified and locked; fill the rest and confirm with the WhatsApp OTP when saving.`
+          : 'Fill in the student and guardian details. The office will verify documents and confirm next steps.'}
       </Typography>
 
       {form._error && <Alert severity="error" sx={{ mb: 2 }}>{form._error}</Alert>}
+      {completionError && <Alert severity="error" sx={{ mb: 2 }}>{completionError}</Alert>}
+      {token && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          The saved draft is already filled in. Edit the remaining details, then verify with the code sent to {String(link.data?.admission?.guardian_phone ?? 'your guardian phone')}.
+        </Alert>
+      )}
 
       <Card sx={{ p: 3 }}>
         <Stack spacing={2}>
-          <TextField label="Student name *" value={form.student_name ?? ''} onChange={(e) => set('student_name', e.target.value)} fullWidth />
+          <TextField label="Student name *" value={form.student_name ?? ''} onChange={(e) => set('student_name', e.target.value)} fullWidth disabled={Boolean(token)} />
           <Stack direction="row" spacing={2}>
-            <TextField label="Date of birth" type="date" value={form.dob ?? ''} onChange={(e) => set('dob', e.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
-            <TextField select label="Gender" value={form.gender ?? ''} onChange={(e) => set('gender', e.target.value)} fullWidth>
+            <TextField label="Date of birth" type="date" value={form.dob ?? ''} onChange={(e) => set('dob', e.target.value)} InputLabelProps={{ shrink: true }} fullWidth disabled={Boolean(token)} />
+            <TextField select label="Gender" value={form.gender ?? ''} onChange={(e) => set('gender', e.target.value)} fullWidth disabled={Boolean(token)}>
               <MenuItem value="">—</MenuItem>
               <MenuItem value="F">Female</MenuItem>
               <MenuItem value="M">Male</MenuItem>
@@ -136,12 +204,12 @@ export default function PublicApplyPage() {
             <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Guardian</Typography>
             <Stack spacing={2}>
               <Stack direction="row" spacing={2}>
-                <TextField label="Guardian name" value={form.guardian_name ?? ''} onChange={(e) => set('guardian_name', e.target.value)} fullWidth />
-                <TextField label="Relation" value={form.guardian_relation ?? ''} onChange={(e) => set('guardian_relation', e.target.value)} placeholder="Father / Mother" fullWidth />
+                <TextField label="Guardian name" value={form.guardian_name ?? ''} onChange={(e) => set('guardian_name', e.target.value)} fullWidth disabled={Boolean(token)} />
+                <TextField label="Relation" value={form.guardian_relation ?? ''} onChange={(e) => set('guardian_relation', e.target.value)} placeholder="Father / Mother" fullWidth disabled={Boolean(token)} />
               </Stack>
               <Stack direction="row" spacing={2}>
-                <TextField label="Guardian phone" value={form.guardian_phone ?? ''} onChange={(e) => set('guardian_phone', e.target.value)} fullWidth />
-                <TextField label="Guardian email" value={form.guardian_email ?? ''} onChange={(e) => set('guardian_email', e.target.value)} fullWidth />
+                <TextField label="Guardian phone" value={form.guardian_phone ?? ''} onChange={(e) => set('guardian_phone', e.target.value)} fullWidth disabled={Boolean(token)} helperText={token ? 'Verified in the office and locked' : undefined} />
+                <TextField label="Guardian email" value={form.guardian_email ?? ''} onChange={(e) => set('guardian_email', e.target.value)} fullWidth disabled={Boolean(token)} />
               </Stack>
             </Stack>
           </Box>
@@ -198,9 +266,37 @@ export default function PublicApplyPage() {
               </Stack>
             </Box>
           )}
-          <Button variant="contained" size="large" disabled={!form.student_name?.trim() || apply.isPending}
-            onClick={() => void submit()}>
-            {apply.isPending ? 'Submitting…' : 'Submit application'}
+          {token && (
+            <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Confirm with WhatsApp OTP</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Verify your own device before the details are saved. The code goes to the guardian number on record.
+              </Typography>
+              <Stack direction="row" spacing={2}>
+                <Button
+                  variant="outlined"
+                  disabled={sendOtp.isPending}
+                  onClick={() => void sendOtp.mutateAsync(token)
+                    .then((r) => setDevCode(r.dev_code ?? null))
+                    .catch((e) => setCompletionError(apiErrorDetail(e, 'Could not send the code.')))}
+                >
+                  {sendOtp.isPending ? 'Sending…' : 'Send OTP'}
+                </Button>
+                <TextField label="OTP code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} fullWidth />
+              </Stack>
+              {devCode && <Alert severity="success" sx={{ mt: 1 }}>DEV code: {devCode}</Alert>}
+            </Box>
+          )}
+          <Button
+            variant="contained"
+            size="large"
+            disabled={!form.student_name?.trim() || apply.isPending || complete.isPending
+              || (Boolean(token) && otp.trim().length < 6)}
+            onClick={() => void submit()}
+          >
+            {apply.isPending || complete.isPending
+              ? 'Saving…'
+              : token ? 'Verify OTP and save details' : 'Submit application'}
           </Button>
         </Stack>
       </Card>

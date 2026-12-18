@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
+import { normaliseApiError } from '@shared/lib/apiError'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
@@ -100,9 +101,10 @@ interface SectionExcelCardProps {
   headerBg: string
   brandTeal: string
   studentFilter: 'active' | 'detained' | 'all'
+  onExportError: (err: unknown) => void
 }
 
-const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectionName, border, headerBg, brandTeal, studentFilter }) => (
+const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectionName, border, headerBg, brandTeal, studentFilter, onExportError }) => (
   <Card sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
     <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
@@ -113,7 +115,7 @@ const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectio
           sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
         <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
           <IconButton size="small" onClick={() => {
-            generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
+            generateStyledExcel(sectionData as any, studentFilter).catch(onExportError)
           }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
             <Download size={14} />
           </IconButton>
@@ -197,6 +199,10 @@ const Reports: React.FC = () => {
   const [previewFormat, setPreviewFormat] = useState<'pdf' | 'excel'>('pdf')
 
   const [dateAnchorEl, setDateAnchorEl] = useState<HTMLElement | null>(null)
+
+  // UI-022: export failures must be visible, not console-only.
+  const showExportError = (err: unknown) =>
+    setError(normaliseApiError(err, 'The export could not be generated.'))
 
   // ── Excel preview: windowed sections + scroll reveal ────────────────────────
   const scrollElRef = useRef<HTMLDivElement | null>(null)
@@ -554,9 +560,8 @@ const Reports: React.FC = () => {
       } else {
         await generateMultiSectionExcel(sectionDetails, studentFilter)
       }
-    } catch (err: any) {
-      console.error('[Excel Export]', err)
-      setError(err.response?.data?.detail || err.message || 'Failed to generate Excel')
+    } catch (err: unknown) {
+      showExportError(err)
     } finally { setDownloading(false) }
   }
 
@@ -1083,7 +1088,7 @@ const Reports: React.FC = () => {
                       disabled={downloading || selectedSections.length === 0}
                       onClick={() => {
                         if (previewFormat === 'pdf') {
-                          generateAttendancePdf(individualSummaries).catch(console.error)
+                          generateAttendancePdf(individualSummaries).catch(showExportError)
                         } else {
                           handleDownload()
                         }
@@ -1362,6 +1367,7 @@ const Reports: React.FC = () => {
                                           headerBg={headerBg}
                                           brandTeal={brandTeal}
                                           studentFilter={studentFilter}
+                                          onExportError={showExportError}
                                         />
                                       </motion.div>
                                     </Box>
@@ -1390,7 +1396,7 @@ const Reports: React.FC = () => {
                               ).then((details) => {
                                 if (details.length === 1) generateStyledExcel(details[0], studentFilter)
                                 else generateMultiSectionExcel(details, studentFilter)
-                              }).catch(console.error)
+                              }).catch(showExportError)
                             }}
                             startIcon={<Download size={14} />}
                             sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' } }}
@@ -1479,7 +1485,7 @@ const Reports: React.FC = () => {
                           if (!studentDetails) return
                           const data = buildDetailedData()
                           if (!data) return
-                          generateDetailedAttendancePdf(data).catch(console.error)
+                          generateDetailedAttendancePdf(data).catch(showExportError)
                         }}
                         startIcon={downloading ? <CircularProgress size={14} color="inherit" /> : <Download size={14} />}
                         sx={{ borderRadius: 2, py: 1, fontWeight: 600, fontSize: '0.82rem', textTransform: 'none', bgcolor: brandTeal, '&:hover': { bgcolor: '#0f766e' }, '&:disabled': { opacity: 0.5 } }}

@@ -12,7 +12,10 @@ export function mapRoleToAxis(role: string | null): string {
     case 'watchman': return 'operational'
     case 'institution_admin': return 'infra'
     case 'board': return 'board'
-    default: return 'unknown'
+    // UI-031: institutions define their own role names. The server-provided
+    // axis wins in resolveAxis(); this is only a legacy fallback, so an
+    // unknown label must land somewhere usable rather than 'unknown'.
+    default: return 'academic'
   }
 }
 

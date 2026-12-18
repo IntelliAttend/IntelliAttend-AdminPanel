@@ -25,7 +25,9 @@ const AddRoomDialog: React.FC<AddRoomDialogProps> = ({ open, onClose }) => {
     setFloor('');
     setGeofenceRadius(200);
     setError(null);
-    handleClose();
+    // UI-001: call the parent close prop. Recursing into this function here
+    // overflowed the stack on every successful create/save.
+    onClose();
   };
 
   const handleSubmit = async () => {

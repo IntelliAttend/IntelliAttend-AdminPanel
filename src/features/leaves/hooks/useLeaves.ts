@@ -34,12 +34,16 @@ export const useReviewLeave = () => {
     mutationFn: async ({
       requestId,
       action,
+      comment,
     }: {
       requestId: string
       action: 'approve' | 'reject'
+      comment?: string
     }) => {
       const { data } = await apiClient.patch(`/api/v2/admin/leaves/${requestId}/review`, {
         action,
+        // UI-017: persist the reviewer's note instead of dropping it.
+        comment,
       })
       return data
     },

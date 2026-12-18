@@ -105,18 +105,9 @@ export default function Fees() {
     return dues.filter((d) => d.student_id.toLowerCase().includes(term))
   }, [dues, search])
 
-  const totals = useMemo(
-    () =>
-      dues.reduce(
-        (acc, d) => ({
-          agreed: acc.agreed + d.agreed,
-          paid: acc.paid + d.paid,
-          due: acc.due + d.due,
-        }),
-        { agreed: 0, paid: 0, due: 0 },
-      ),
-    [dues],
-  )
+  // UI-015: use server-side totals over all matching students. The dues array
+  // is page-capped, so summing it locally undercounts beyond the page size.
+  const totals = duesResp?.totals ?? { agreed: 0, paid: 0, due: 0 }
 
   const doCollect = async () => {
     if (!selected) return
@@ -459,7 +450,12 @@ export default function Fees() {
                           </TableRow>
                         </TableHead>
                         <TableBody>
-                          {ledger.receipts.map((r) => (
+                          {/* UI-042: newest first, independent of server order */}
+                          {[...ledger.receipts]
+                            .sort((a, b) =>
+                              String(b.received_at ?? '').localeCompare(String(a.received_at ?? '')),
+                            )
+                            .map((r) => (
                             <TableRow key={r.id}>
                               <TableCell>
                                 <Typography variant="body2" fontFamily="monospace">{r.number}</Typography>

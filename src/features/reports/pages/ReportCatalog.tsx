@@ -38,7 +38,7 @@ import {
 } from '@mui/material'
 import { Download, FileSpreadsheet, Play, Table2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
-import { useAuthStore } from '@store/authStore'
+import apiClient from '../../../config/apiClient'
 import {
   useReportColumns,
   useReportDefinitions,
@@ -69,18 +69,12 @@ export default function ReportCatalog() {
   const download = async (fmt: 'csv' | 'xlsx') => {
     if (!selected) return
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1/reporting/${selected}/export?fmt=${fmt}`,
-        {
-          credentials: 'include',
-          headers: {
-            'X-IA-Session': '1',
-            Authorization: `Bearer ${useAuthStore.getState().token ?? ''}`,
-          },
-        },
+      // UI-021: go through the shared client so auth refresh, CSRF header
+      // and active org-unit scope are applied like every other export.
+      const { data: blob } = await apiClient.get<Blob>(
+        `/api/v1/reporting/${selected}/export`,
+        { params: { fmt }, responseType: 'blob' },
       )
-      if (!response.ok) throw new Error('export failed')
-      const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url

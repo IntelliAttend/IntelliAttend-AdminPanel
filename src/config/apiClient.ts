@@ -13,6 +13,7 @@
  *   now handled by React Router or store-driven guard components.
  */
 import axios from 'axios';
+import { detailToString } from '@shared/lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { getActiveScope } from './scope';
 
@@ -60,6 +61,16 @@ apiClient.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
+
+    // UI-003: normalise structured FastAPI detail to a string ONCE at the
+    // boundary. Every component that renders err.response.data.detail then
+    // receives a safe string instead of an array/object.
+    if (error?.response?.data?.detail != null && typeof error.response.data.detail !== 'string') {
+      error.response.data.detail = detailToString(
+        error.response.data.detail,
+        'Request failed',
+      );
+    }
 
     // 401 — session expired or token invalid
     // Don't act on auth-check endpoints (they intentionally return 401 for
