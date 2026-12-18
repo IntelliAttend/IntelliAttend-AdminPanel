@@ -427,8 +427,8 @@ const KitchenMembers: React.FC = () => {
         </>
       )}
 
-      <Dialog open={generateOpen} onClose={() => setGenerateOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Generate meal counts</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={generateOpen} onClose={() => setGenerateOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-1">Generate meal counts</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             fullWidth
@@ -458,8 +458,8 @@ const KitchenMembers: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={recordOpen} onClose={() => setRecordOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Record meal count</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={recordOpen} onClose={() => setRecordOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">Record meal count</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             select

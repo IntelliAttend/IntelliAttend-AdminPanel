@@ -165,7 +165,7 @@ const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({ open, onClose
     setAutofillLocked((prev) => (prev[field] ? { ...prev, [field]: false } : prev))
 
   return (
-    <Dialog
+    <Dialog aria-labelledby="dialog-title-1"
       open={open}
       onClose={handleClose}
       fullWidth
@@ -179,7 +179,7 @@ const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({ open, onClose
         },
       }}
     >
-      <DialogTitle sx={{ px: { xs: 3, sm: 4 }, pt: 3, pb: 2.5 }}>
+      <DialogTitle id="dialog-title-1" sx={{ px: { xs: 3, sm: 4 }, pt: 3, pb: 2.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
           <Box
             sx={{

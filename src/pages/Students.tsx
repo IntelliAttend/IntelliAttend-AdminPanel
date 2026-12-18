@@ -656,7 +656,7 @@ const Students: React.FC = () => {
       </Reveal>
 
       {/* ── Add Student Dialog ───────────────────────────────────────── */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={addDialogOpen}
         onClose={() => setAddDialogOpen(false)}
         maxWidth="sm"
@@ -669,7 +669,7 @@ const Students: React.FC = () => {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
           Onboard Student
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
@@ -777,9 +777,9 @@ const Students: React.FC = () => {
       </Dialog>
 
       {credentials && (
-        <Dialog open onClose={() => setCredentials(null)} maxWidth="xs" fullWidth
+        <Dialog aria-labelledby="dialog-title-2" open onClose={() => setCredentials(null)} maxWidth="xs" fullWidth
           PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
-          <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem' }}>Student Account Created</DialogTitle>
+          <DialogTitle id="dialog-title-2" sx={{ fontWeight: 600, fontSize: '1rem' }}>Student Account Created</DialogTitle>
           <DialogContent sx={{ px: 3 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.82rem' }}>
               Share these temporary credentials with the student. They are shown once and cannot be retrieved again.

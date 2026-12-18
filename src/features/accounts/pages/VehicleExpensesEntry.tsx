@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
@@ -833,7 +834,7 @@ const VehicleExpensesEntry: React.FC = () => {
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <IntelliDateField
                       fullWidth
                       size="small"
                       type="date"
@@ -912,7 +913,7 @@ const VehicleExpensesEntry: React.FC = () => {
                           label="Payment To"
                           placeholder="Choose from history or type a new name"
                           error={Boolean(errors.party)}
-                          helperText={errors.party || 'Previously used payees are suggested.'}
+                          helperText={errors.party || 'Settings parties appear first, then previously used payees.'}
                         />
                       )}
                     />
@@ -1105,7 +1106,7 @@ const VehicleExpensesEntry: React.FC = () => {
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField
+                <IntelliDateField
                   fullWidth
                   size="small"
                   type="date"
@@ -1116,7 +1117,7 @@ const VehicleExpensesEntry: React.FC = () => {
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField
+                <IntelliDateField
                   fullWidth
                   size="small"
                   type="date"
@@ -1269,7 +1270,7 @@ const VehicleExpensesEntry: React.FC = () => {
         <>
           <Grid container spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField
+              <IntelliDateField
                 fullWidth
                 size="small"
                 type="date"
@@ -1280,7 +1281,7 @@ const VehicleExpensesEntry: React.FC = () => {
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField
+              <IntelliDateField
                 fullWidth
                 size="small"
                 type="date"
@@ -1406,8 +1407,8 @@ const VehicleExpensesEntry: React.FC = () => {
         </>
       )}
 
-      <Dialog open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Cancel {cancelTarget?.voucher_no}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Cancel {cancelTarget?.voucher_no}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Cancelling reverses the ledger entries and marks the linked vehicle expense CANCELLED. This cannot be undone.

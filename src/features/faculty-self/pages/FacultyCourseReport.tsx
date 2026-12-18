@@ -881,7 +881,7 @@ const FacultyCourseReport = () => {
           </Card>
 
           {/* Session Details Modal — click a green date */}
-          <Dialog
+          <Dialog aria-labelledby="dialog-title-1"
             open={Boolean(selectedDate)}
             onClose={() => setSelectedDate(null)}
             maxWidth="sm"
@@ -890,7 +890,7 @@ const FacultyCourseReport = () => {
           >
             {selectedDate && (
               <>
-                <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <DialogTitle id="dialog-title-1" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
                   <Box
                     sx={{
                       p: 1,
@@ -994,14 +994,14 @@ const FacultyCourseReport = () => {
           </Dialog>
 
           {/* At Risk Students Modal */}
-          <Dialog
+          <Dialog aria-labelledby="dialog-title-2"
             open={showAtRiskModal}
             onClose={() => setShowAtRiskModal(false)}
             maxWidth="sm"
             fullWidth
             PaperProps={{ sx: { borderRadius: 3.5 } }}
           >
-            <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <DialogTitle id="dialog-title-2" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{ p: 1, borderRadius: 2.5, bgcolor: alpha('#EF4444', 0.1), color: '#EF4444', display: 'flex' }}>
                 <AlertTriangle size={20} />
               </Box>

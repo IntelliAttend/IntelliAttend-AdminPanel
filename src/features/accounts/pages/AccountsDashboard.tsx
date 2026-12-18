@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Button, Grid, LinearProgress, TextField, Typography } from '@mui/material'
+import { Box, Button, Grid, LinearProgress, Typography } from '@mui/material'
 import { RefreshCw } from 'lucide-react'
 import { useAccountsDashboard } from '../hooks/useAccounts'
 import {
@@ -26,8 +26,7 @@ const isoDate = (date: Date) => {
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate()
-  const [range, setRange] = useState({ date_from: '', date_to: '' })
-  const dashboard = useAccountsDashboard(range)
+  const dashboard = useAccountsDashboard()
   const data = dashboard.data
   const vehicles = data?.vehicle_expenses
 
@@ -76,33 +75,15 @@ const Dashboard: React.FC = () => {
         title="Accounts Dashboard"
         subtitle="Consolidated cash, bank, income and expense position from the posted ledger."
         actions={
-          <>
-            <TextField
-              size="small"
-              type="date"
-              label="Date from"
-              value={range.date_from}
-              onChange={(event) => setRange((current) => ({ ...current, date_from: event.target.value }))}
-              InputLabelProps={{ shrink: true }}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label="Date to"
-              value={range.date_to}
-              onChange={(event) => setRange((current) => ({ ...current, date_to: event.target.value }))}
-              InputLabelProps={{ shrink: true }}
-            />
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<RefreshCw size={15} />}
-              onClick={() => void dashboard.refetch()}
-              disabled={dashboard.isFetching}
-            >
-              Refresh
-            </Button>
-          </>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<RefreshCw size={15} />}
+            onClick={() => void dashboard.refetch()}
+            disabled={dashboard.isFetching}
+          >
+            Refresh
+          </Button>
         }
       />
       <ErrorNote error={dashboard.error} />
@@ -264,6 +245,8 @@ const Dashboard: React.FC = () => {
                     </Box>
                     <LinearProgress
                       variant="determinate"
+                      aria-label={`Cash flow for ${point.period}: ${money(point.value)}`}
+                      aria-valuetext={`${money(point.value)} in ${point.period}`}
                       value={Math.round((Math.abs(point.value) / maxFlow) * 100)}
                       color={point.value >= 0 ? 'success' : 'error'}
                       sx={{ height: 6, borderRadius: 3, mt: 0.5 }}
@@ -289,8 +272,10 @@ const Dashboard: React.FC = () => {
         </Grid>
       </Grid>
 
+      {/* QE-023: explicit en-IN locale (was ambient-locale, e.g. US format) */}
       <Typography variant="caption" color="text.secondary">
-        Balances are derived from append-only ledger entries. Last updated {new Date().toLocaleString()}.
+        Balances are derived from append-only ledger entries. Last updated{' '}
+        {new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.
       </Typography>
     </Box>
   )

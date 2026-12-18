@@ -117,7 +117,7 @@ const StudentResources = () => {
         if (previewUrl) {
           if (openExternalUrl) URL.revokeObjectURL(openExternalUrl)
           setOpenExternalUrl(previewUrl)
-          window.open(previewUrl, '_blank')
+          window.open(previewUrl, '_blank', 'noopener,noreferrer')
           setSnack({ msg: 'Opening preview...', severity: 'success' })
         } else {
           setSnack({ msg: 'Could not extract preview from Pages file', severity: 'error' })
@@ -126,7 +126,7 @@ const StudentResources = () => {
         setSnack({ msg: 'Failed to open Pages file', severity: 'error' })
       }
     } else {
-      window.open(url, '_blank')
+      window.open(url, '_blank', 'noopener,noreferrer')
       setSnack({ msg: 'Opening file...', severity: 'success' })
     }
   }, [previewResource, openExternalUrl, getPresignedUrl])
@@ -479,7 +479,7 @@ const StudentResources = () => {
                       </Box>
 
                       <Tooltip title="Download file" arrow>
-                        <IconButton
+                        <IconButton aria-label="Download file"
                           size="small"
                           onClick={(e) => handleRowDownload(e, resource.id)}
                           disabled={downloadingId === resource.id}

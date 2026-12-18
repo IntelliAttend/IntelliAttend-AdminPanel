@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -516,6 +517,9 @@ const ManageFuel: React.FC = () => {
         subtitle="Search, group, review and export every fuel transaction posted through Fuel Entry."
         actions={
           <>
+            <Button size="small" variant="outlined" onClick={() => navigate('/dashboard/accounts/fuel-management/manage-fuel/masters')}>
+              Fuel Masters
+            </Button>
             <Button size="small" variant="outlined" onClick={() => navigate('/dashboard/accounts/fuel-entry')}>
               Fuel Entry
             </Button>
@@ -557,7 +561,7 @@ const ManageFuel: React.FC = () => {
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <TextField
+          <IntelliDateField
             size="small"
             type="date"
             label="From Date"
@@ -566,7 +570,7 @@ const ManageFuel: React.FC = () => {
             InputLabelProps={{ shrink: true }}
             sx={{ width: 165 }}
           />
-          <TextField
+          <IntelliDateField
             size="small"
             type="date"
             label="To Date"
@@ -902,8 +906,8 @@ const ManageFuel: React.FC = () => {
         )}
       </Paper>
 
-      <Dialog open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Cancel {cancelTarget?.voucher_no}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Cancel {cancelTarget?.voucher_no}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Cancelling reverses the ledger entries and voids the linked fuel entry. The transaction history is kept.

@@ -35,17 +35,20 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Banknote, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, Printer, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
 import {
   useCollectFee,
   useDues,
+  useFeeCatalogue,
   useFeeLedger,
   useFeeStructures,
   useRequestFeeRefund,
 } from '../hooks/useFees'
+import { useMeContext } from '@hooks/useMeContext'
+import { openFeeReceiptPdf } from '../utils/feeReceiptPdf'
 
 const money = (n: number | null | undefined) =>
   (n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -59,12 +62,18 @@ export default function Fees() {
   const [mode, setMode] = useState('cash')
   const [period, setPeriod] = useState('')
   const [reason, setReason] = useState('')
+  const [chequeNo, setChequeNo] = useState('')
+  const [bankName, setBankName] = useState('')
+  const [chequeDate, setChequeDate] = useState('')
+  const [firmId, setFirmId] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
   const { data: dues = [], isLoading } = useDues()
   const { data: ledger, isLoading: ledgerLoading } = useFeeLedger(selected ?? undefined)
   const { data: structures = [] } = useFeeStructures()
+  const { data: firms = [] } = useFeeCatalogue()
   const collect = useCollectFee()
+  const { data: me } = useMeContext()
   const requestRefund = useRequestFeeRefund()
 
   const filtered = useMemo(() => {
@@ -94,16 +103,29 @@ export default function Fees() {
       return
     }
     try {
-      await collect.mutateAsync({
+      if (mode === 'cheque' && (!chequeNo.trim() || !bankName.trim())) {
+        setSnack({ message: 'Cheque number and bank name are required for a cheque payment.', severity: 'error' })
+        return
+      }
+      const receipt = await collect.mutateAsync({
         studentId: selected,
         amount: value,
         mode,
         periodLabel: period.trim() || undefined,
+        chequeNo: mode === 'cheque' ? chequeNo.trim() : undefined,
+        bankName: mode === 'cheque' ? bankName.trim() : undefined,
+        chequeDate: mode === 'cheque' ? chequeDate || undefined : undefined,
+        firmId: firmId || undefined,
       })
       setCollectOpen(false)
       setAmount('')
       setPeriod('')
+      setChequeNo('')
+      setBankName('')
+      setChequeDate('')
+      setFirmId('')
       setSnack({ message: 'Receipt issued.', severity: 'success' })
+      openFeeReceiptPdf(receipt, me?.institution, { studentName: selected })
     } catch (e: unknown) {
       setSnack({
         message:
@@ -361,6 +383,7 @@ export default function Fees() {
                             <TableCell align="right">Amount</TableCell>
                             <TableCell>Mode</TableCell>
                             <TableCell>Period</TableCell>
+                            <TableCell align="right">Print</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
@@ -374,6 +397,16 @@ export default function Fees() {
                               <TableCell align="right">{money(r.amount)}</TableCell>
                               <TableCell>{r.mode}</TableCell>
                               <TableCell>{r.period_label ?? '—'}</TableCell>
+                              <TableCell align="right">
+                                <Button
+                                  size="small"
+                                  variant="text"
+                                  startIcon={<Printer size={14} />}
+                                  onClick={() => openFeeReceiptPdf(r, me?.institution, { studentName: selected ?? undefined })}
+                                >
+                                  Print
+                                </Button>
+                              </TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
@@ -393,8 +426,8 @@ export default function Fees() {
       )}
 
       {/* collect */}
-      <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Collect fee</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-1">Collect fee</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">
@@ -418,6 +451,43 @@ export default function Fees() {
                 ))}
               </Select>
             </FormControl>
+            {mode === 'cheque' && (
+              <>
+                <TextField
+                  label="Cheque No"
+                  value={chequeNo}
+                  onChange={(e) => setChequeNo(e.target.value)}
+                  size="small"
+                  required
+                />
+                <TextField
+                  label="Bank Name"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  size="small"
+                  required
+                />
+                <TextField
+                  label="Cheque Date"
+                  type="date"
+                  value={chequeDate}
+                  onChange={(e) => setChequeDate(e.target.value)}
+                  size="small"
+                  InputLabelProps={{ shrink: true }}
+                />
+              </>
+            )}
+            <FormControl size="small">
+              <InputLabel>Firm</InputLabel>
+              <Select label="Firm" value={firmId} onChange={(e) => setFirmId(e.target.value)}>
+                <MenuItem value="">Unassigned</MenuItem>
+                {firms.map((firm) => (
+                  <MenuItem key={firm.id} value={firm.id}>
+                    {firm.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <TextField
               label="Period"
               value={period}
@@ -436,8 +506,8 @@ export default function Fees() {
       </Dialog>
 
       {/* refund */}
-      <Dialog open={refundOpen} onClose={() => setRefundOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Request a refund</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={refundOpen} onClose={() => setRefundOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-2">Request a refund</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">

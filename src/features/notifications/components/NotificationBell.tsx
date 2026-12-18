@@ -20,9 +20,11 @@ export const NotificationBell = ({ onClick }: NotificationBellProps) => {
   const { unreadCount, bellRinging } = useNotificationStore()
 
   return (
-    <Tooltip title={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}>
+    <Tooltip title={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications, 0 unread'}>
       <IconButton
-        aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
+        // QE-013: accessible name contains the visible badge count
+        // (label-content-name-mismatch otherwise, e.g. "0" vs "Notifications").
+        aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications, 0 unread'}
         onClick={onClick}
         color="inherit"
         sx={{

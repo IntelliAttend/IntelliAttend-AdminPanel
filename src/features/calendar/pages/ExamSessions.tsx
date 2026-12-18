@@ -136,8 +136,8 @@ const ExamSessions: React.FC = () => {
                         <Chip size="small" label={session.status} sx={{ fontSize: '0.62rem', height: 20, bgcolor: alpha(brand, 0.12), color: brand }} />
                       </TableCell>
                       <TableCell>
-                        <Tooltip title="Edit"><IconButton size="small" onClick={() => openForm(session)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
-                        <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteMutation.mutate(session.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                        <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => openForm(session)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
+                        <Tooltip title="Delete"><IconButton aria-label="Delete" size="small" onClick={() => deleteMutation.mutate(session.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -148,8 +148,8 @@ const ExamSessions: React.FC = () => {
         </Card>
       </Reveal>
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit exam session' : 'Add exam session'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit exam session' : 'Add exam session'}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <TextField label="Exam name" value={form.exam_name} onChange={(e) => setField('exam_name', e.target.value)} fullWidth size="small" />

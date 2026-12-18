@@ -5,7 +5,9 @@ import path from 'path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const PROXY_TARGET = env.VITE_PROXY_TARGET || 'https://api.intelliattend.app'
+  // QE-020: default to the LOCAL backend, never production. Point
+  // VITE_PROXY_TARGET at staging (api-stage) explicitly when needed.
+  const PROXY_TARGET = env.VITE_PROXY_TARGET || 'http://localhost:8000'
   const isLocal = PROXY_TARGET.startsWith('http://')
 
   return {

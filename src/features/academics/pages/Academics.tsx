@@ -302,8 +302,8 @@ export default function Academics() {
         </Reveal>
       )}
 
-      <Dialog open={scaleOpen} onClose={() => setScaleOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>New grade scale</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={scaleOpen} onClose={() => setScaleOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">New grade scale</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField

@@ -623,9 +623,9 @@ const AcademicCalendar: React.FC = () => {
                                   )}
                                 </Typography>
                               </Box>
-                              <Tooltip title="Edit"><IconButton size="small" onClick={() => editAgendaItem(item)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
+                              <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => editAgendaItem(item)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
                               {item.origin === 'day_task' && (
-                                <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTaskMutation.mutate(item.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                                <Tooltip title="Delete"><IconButton aria-label="Delete" size="small" onClick={() => deleteTaskMutation.mutate(item.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                               )}
                             </Box>
                           ))}
@@ -750,8 +750,8 @@ const AcademicCalendar: React.FC = () => {
                           {h.declared_by || '—'}<br />v{h.version_no || 1}
                         </TableCell>
                         <TableCell sx={{ borderColor: border }}>
-                          <Tooltip title="Edit"><IconButton size="small" onClick={() => openWizard(h)} sx={{ color: brandTeal }}><Pencil size={13} /></IconButton></Tooltip>
-                          <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteMutation.mutate(h.id)} sx={{ color: '#ef4444' }}><Trash2 size={13} /></IconButton></Tooltip>
+                          <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => openWizard(h)} sx={{ color: brandTeal }}><Pencil size={13} /></IconButton></Tooltip>
+                          <Tooltip title="Delete"><IconButton aria-label="Delete" size="small" onClick={() => deleteMutation.mutate(h.id)} sx={{ color: '#ef4444' }}><Trash2 size={13} /></IconButton></Tooltip>
                         </TableCell>
                       </TableRow>
                     )
@@ -763,8 +763,8 @@ const AcademicCalendar: React.FC = () => {
         </Card>
       </Reveal>
 
-      <Dialog open={wizardOpen} onClose={() => setWizardOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit declaration' : 'Declare Holidays'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={wizardOpen} onClose={() => setWizardOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit declaration' : 'Declare Holidays'}</DialogTitle>
         <DialogContent>
           <Stepper activeStep={step} sx={{ mb: 3, mt: 1 }}>
             {STEP_LABELS.map((l) => <Step key={l}><StepLabel sx={{ '& .MuiStepLabel-label': { fontSize: '0.72rem' } }}>{l}</StepLabel></Step>)}

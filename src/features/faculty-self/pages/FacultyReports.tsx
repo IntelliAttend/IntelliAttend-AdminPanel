@@ -23,6 +23,7 @@ import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '@features/reports/utils/generatePdf'
 import { generateDetailedAttendancePdf } from '@features/reports/utils/pdf/detailedPdf'
 import { generateStyledExcel, generateMultiSectionExcel, type SectionExcelData } from '@features/reports/utils/excel/generateExcel'
+import { useMeContext } from '@hooks/useMeContext'
 
 
 interface DailySummary {
@@ -101,9 +102,10 @@ interface SectionExcelCardProps {
   headerBg: string
   brandTeal: string
   studentFilter: 'active' | 'detained' | 'all'
+  institutionName?: string
 }
 
-const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectionName, border, headerBg, brandTeal, studentFilter }) => (
+const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectionName, border, headerBg, brandTeal, studentFilter, institutionName }) => (
   <Card sx={{ borderRadius: 2, boxShadow: 'none', border: `1px solid ${border}`, overflow: 'hidden' }}>
     <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: alpha(brandTeal, 0.04) }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem', color: brandTeal }}>
@@ -114,7 +116,7 @@ const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectio
           sx={{ height: 20, fontSize: '0.62rem', fontWeight: 600, bgcolor: alpha(brandTeal, 0.1), color: brandTeal, border: 'none', '& .MuiChip-label': { px: 0.75 } }} />
         <Tooltip title={`Download ${sectionData.selectedSectionId}`}>
           <IconButton size="small" onClick={() => {
-            generateStyledExcel(sectionData as any, studentFilter).catch(console.error)
+            generateStyledExcel({ ...(sectionData as any), institution_name: institutionName ?? (sectionData as any).institution_name }, studentFilter).catch(console.error)
           }} sx={{ color: brandTeal, '&:hover': { bgcolor: alpha(brandTeal, 0.1) } }}>
             <Download size={14} />
           </IconButton>
@@ -165,6 +167,8 @@ const SectionExcelCard: React.FC<SectionExcelCardProps> = ({ sectionData, sectio
 )
 
 const FacultyReports: React.FC = () => {
+  const { data: me } = useMeContext()
+  const institutionName = me?.institution?.name
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   // Faculty's own sections (scoped) — same SectionRecord shape the admin
@@ -562,7 +566,7 @@ const FacultyReports: React.FC = () => {
           const res = await apiClient.get('/api/v1/faculty/reports/student-details', {
             params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
           })
-          return res.data as SectionExcelData
+          return { ...(res.data as SectionExcelData), institution_name: institutionName }
         }),
       )
 
@@ -1379,6 +1383,7 @@ const FacultyReports: React.FC = () => {
                                           headerBg={headerBg}
                                           brandTeal={brandTeal}
                                           studentFilter={studentFilter}
+                                          institutionName={institutionName}
                                         />
                                       </motion.div>
                                     </Box>
@@ -1402,7 +1407,7 @@ const FacultyReports: React.FC = () => {
                                   const res = await apiClient.get('/api/v1/faculty/reports/student-details', {
                                     params: { section_id: sectionId, start_date: startDate, end_date: endDate, student_filter: studentFilter },
                                   })
-                                  return res.data as SectionExcelData
+                                  return { ...(res.data as SectionExcelData), institution_name: institutionName }
                                 }),
                               ).then((details) => {
                                 if (details.length === 1) generateStyledExcel(details[0], studentFilter)

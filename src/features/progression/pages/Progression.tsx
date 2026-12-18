@@ -283,8 +283,8 @@ export default function Progression() {
       </Reveal>
 
       {/* promote */}
-      <Dialog open={promoteOpen} onClose={() => setPromoteOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Propose a promotion</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={promoteOpen} onClose={() => setPromoteOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">Propose a promotion</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -332,8 +332,8 @@ export default function Progression() {
       </Dialog>
 
       {/* transfer */}
-      <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Propose a mid-course transfer</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={transferOpen} onClose={() => setTransferOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2">Propose a mid-course transfer</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -380,8 +380,8 @@ export default function Progression() {
       </Dialog>
 
       {/* bulk */}
-      <Dialog open={bulkOpen} onClose={() => setBulkOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Bulk promote a section</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={bulkOpen} onClose={() => setBulkOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-3">Bulk promote a section</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Every student in the section gets their own promotion, so you can still reject

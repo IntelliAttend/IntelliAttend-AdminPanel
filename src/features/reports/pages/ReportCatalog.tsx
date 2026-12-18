@@ -38,6 +38,7 @@ import {
 } from '@mui/material'
 import { Download, FileSpreadsheet, Play, Table2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import apiClient from '@config/apiClient'
 import {
   useReportColumns,
   useReportDefinitions,
@@ -68,12 +69,13 @@ export default function ReportCatalog() {
   const download = async (fmt: 'csv' | 'xlsx') => {
     if (!selected) return
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1/reporting/${selected}/export?fmt=${fmt}`,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('ia_admin_token') ?? ''}` } },
+      // QE-021/QE-001: shared client — Authorization + X-Org-Unit interceptors,
+      // 15s timeout, and URL-encoded report code (was a raw fetch bypass).
+      const response = await apiClient.get(
+        `/api/v1/reporting/${encodeURIComponent(selected)}/export`,
+        { params: { fmt }, responseType: 'blob' },
       )
-      if (!response.ok) throw new Error('export failed')
-      const blob = await response.blob()
+      const blob = response.data as Blob
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -273,8 +275,8 @@ export default function ReportCatalog() {
         </Reveal>
       )}
 
-      <Dialog open={viewOpen} onClose={() => setViewOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Save a view</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={viewOpen} onClose={() => setViewOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">Save a view</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Your own column selection for this report.

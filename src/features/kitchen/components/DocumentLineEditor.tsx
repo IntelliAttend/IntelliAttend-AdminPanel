@@ -81,7 +81,7 @@ export default function DocumentLineEditor<T extends Record<string, unknown>>({
             })}
             <Tooltip title="Remove line">
               <span>
-                <IconButton
+                <IconButton aria-label="Remove line"
                   size="small"
                   color="error"
                   onClick={() => remove(index)}

@@ -517,13 +517,13 @@ const FacultySessionDetail = () => {
                   {isEditing ? (
                     <>
                       <Tooltip title="Save changes">
-                        <IconButton size="small" onClick={handleSaveEditing} disabled={updateAttendance.isPending}
+                        <IconButton aria-label="Save changes" size="small" onClick={handleSaveEditing} disabled={updateAttendance.isPending}
                           sx={{ color: 'success.main', '&:hover': { color: 'success.dark' } }}>
                           <Check size={18} />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Discard changes">
-                        <IconButton size="small" onClick={handleCancelEditing} disabled={updateAttendance.isPending}
+                        <IconButton aria-label="Discard changes" size="small" onClick={handleCancelEditing} disabled={updateAttendance.isPending}
                           sx={{ color: 'error.main', '&:hover': { color: 'error.dark' } }}>
                           <X size={18} />
                         </IconButton>
@@ -531,7 +531,7 @@ const FacultySessionDetail = () => {
                     </>
                   ) : (
                     <Tooltip title="Edit attendance">
-                      <IconButton size="small" onClick={handleStartEditing}>
+                      <IconButton aria-label="Edit attendance" size="small" onClick={handleStartEditing}>
                         <Pencil size={18} color="#A8A29E" />
                       </IconButton>
                     </Tooltip>

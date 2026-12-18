@@ -50,8 +50,8 @@ const EditRoomDialog: React.FC<EditRoomDialogProps> = ({ open, onClose, room }) 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>Edit Room</DialogTitle>
+    <Dialog aria-labelledby="dialog-title-1" open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Edit Room</DialogTitle>
       <DialogContent>
         {error && (
           <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>{error}</Alert>

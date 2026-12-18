@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
+import { clearActiveScope } from '../config/scope'
 
 export type UserRoleValue =
   | 'admin'
@@ -14,6 +15,7 @@ export type UserRoleValue =
   | 'institution_admin'
   | 'board'
   | 'warden'
+  | 'student_expenses_admin'
   | 'hostel_admin'
   | 'kitchen_manager'
   | 'store_keeper'
@@ -82,7 +84,11 @@ export type UserRole = AuthState['role']
 export const useAuthStore = create<AuthState>((set) => ({
   user: JSON.parse(localStorage.getItem('ia_admin_user') || 'null'),
   role: (localStorage.getItem('ia_admin_role') as AuthState['role']) || null,
-  token: localStorage.getItem('ia_admin_token') || null,
+  // QE-001: the bearer token is NEVER persisted to localStorage — it lives in
+  // memory only. Firebase Auth owns session persistence (its own storage);
+  // AuthBootloader re-obtains the ID token via onIdTokenChanged on every
+  // load and calls setToken(). Any legacy stored token is purged in main.tsx.
+  token: null,
   // If there is a cached user in localStorage, start in loading=true so that
   // ProtectedRoute shows a spinner instead of immediately evaluating stale claims
   // before onIdTokenChanged has had a chance to confirm/refresh the session.
@@ -117,8 +123,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ role })
   },
   setToken: (token) => {
-    if (token) localStorage.setItem('ia_admin_token', token)
-    else localStorage.removeItem('ia_admin_token')
+    // QE-001: memory-only. Also purge any legacy persisted token so upgraded
+    // browsers stop carrying a bearer token in script-readable storage.
+    localStorage.removeItem('ia_admin_token')
     set({ token })
   },
   setLoading: (loading) => set({ loading }),
@@ -136,6 +143,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
   logout: () => {
     resetQueryCache()
+    clearActiveScope() // QE-001c: no stale org-unit for the next account
     localStorage.removeItem('ia_admin_token')
     localStorage.removeItem('ia_admin_user')
     localStorage.removeItem('ia_admin_role')

@@ -15,8 +15,12 @@ import {
 import AddRoomDialog from '../components/AddRoomDialog';
 import EditRoomDialog from '../components/EditRoomDialog';
 import { useTheme } from '@mui/material/styles';
+import { useMeContext } from '@hooks/useMeContext';
 
 const RoomManagement: React.FC = () => {
+  // QE-007: caller's real institution slug from server context (was hard-coded 'mrcet').
+  const { data: meContext } = useMeContext();
+  const institutionSlug = meContext?.institution?.slug;
   const theme = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -82,13 +86,17 @@ const RoomManagement: React.FC = () => {
       setDeptFormError('Please fill in all fields.');
       return;
     }
+    if (!institutionSlug) {
+      setDeptFormError('Institution context is still loading — please retry in a moment.');
+      return;
+    }
     try {
       setDeptFormError(null);
       await createDept.mutateAsync({
         id: deptForm.id.trim(),
         name: deptForm.name.trim(),
         code: deptForm.code.trim().toUpperCase(),
-        institution_id: 'mrcet',
+        institution_id: institutionSlug,
       });
       setAddDeptOpen(false);
       setDeptForm({ id: '', name: '', code: '' });
@@ -156,12 +164,12 @@ const RoomManagement: React.FC = () => {
       renderCell: (params) => (
         <Stack direction="row" spacing={0.5}>
           <Tooltip title="Edit">
-            <IconButton size="small" onClick={() => setEditRoom(params.row as RoomRecord)}>
+            <IconButton aria-label="Edit" size="small" onClick={() => setEditRoom(params.row as RoomRecord)}>
               <Pencil size={14} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Archive">
-            <IconButton size="small" onClick={() => setConfirmDeleteRoom(params.row.id as string)} sx={{ color: theme.palette.error.main }}>
+            <IconButton aria-label="Archive" size="small" onClick={() => setConfirmDeleteRoom(params.row.id as string)} sx={{ color: theme.palette.error.main }}>
               <Trash2 size={14} />
             </IconButton>
           </Tooltip>
@@ -184,12 +192,12 @@ const RoomManagement: React.FC = () => {
       renderCell: (params) => (
         <Stack direction="row" spacing={0.5}>
           <Tooltip title="Edit">
-            <IconButton size="small" onClick={() => setEditDept(params.row as DepartmentRecord)}>
+            <IconButton aria-label="Edit" size="small" onClick={() => setEditDept(params.row as DepartmentRecord)}>
               <Pencil size={14} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Delete">
-            <IconButton size="small" onClick={() => setConfirmDeleteDept(params.row.id as string)} sx={{ color: theme.palette.error.main }}>
+            <IconButton aria-label="Delete" size="small" onClick={() => setConfirmDeleteDept(params.row.id as string)} sx={{ color: theme.palette.error.main }}>
               <Trash2 size={14} />
             </IconButton>
           </Tooltip>
@@ -372,8 +380,8 @@ const RoomManagement: React.FC = () => {
       <EditRoomDialog open={!!editRoom} onClose={() => setEditRoom(null)} room={editRoom} />
 
       {confirmDeleteRoom && (
-        <Dialog open onClose={() => setConfirmDeleteRoom(null)} maxWidth="xs">
-          <DialogTitle sx={{ fontWeight: 700 }}>Archive Room?</DialogTitle>
+        <Dialog aria-labelledby="dialog-title-1" open onClose={() => setConfirmDeleteRoom(null)} maxWidth="xs">
+          <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Archive Room?</DialogTitle>
           <DialogContent>
             <Typography variant="body2">
               This will soft-delete the room. It won't appear in active lists but data is preserved.
@@ -394,8 +402,8 @@ const RoomManagement: React.FC = () => {
       )}
 
       {/* Dialogs: Departments */}
-      <Dialog open={addDeptOpen} onClose={() => setAddDeptOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>Add New Department</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={addDeptOpen} onClose={() => setAddDeptOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 800 }}>Add New Department</DialogTitle>
         <DialogContent dividers>
           {deptFormError && <Alert severity="error" sx={{ mb: 2 }}>{deptFormError}</Alert>}
           <Stack spacing={2} sx={{ mt: 1 }}>
@@ -433,8 +441,8 @@ const RoomManagement: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={!!editDept} onClose={() => setEditDept(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>Edit Department</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={!!editDept} onClose={() => setEditDept(null)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-3" sx={{ fontWeight: 800 }}>Edit Department</DialogTitle>
         <DialogContent dividers>
           {deptFormError && <Alert severity="error" sx={{ mb: 2 }}>{deptFormError}</Alert>}
           {editDept && (
@@ -473,8 +481,8 @@ const RoomManagement: React.FC = () => {
       </Dialog>
 
       {confirmDeleteDept && (
-        <Dialog open onClose={() => setConfirmDeleteDept(null)} maxWidth="xs">
-          <DialogTitle sx={{ fontWeight: 700 }}>Delete Department?</DialogTitle>
+        <Dialog aria-labelledby="dialog-title-4" open onClose={() => setConfirmDeleteDept(null)} maxWidth="xs">
+          <DialogTitle id="dialog-title-4" sx={{ fontWeight: 700 }}>Delete Department?</DialogTitle>
           <DialogContent>
             <Typography variant="body2">
               Are you sure you want to permanently delete this department? This action cannot be undone.

@@ -230,8 +230,8 @@ const HostelAllocations: React.FC = () => {
         </TableContainer>
       )}
 
-      <Dialog open={allocateOpen} onClose={() => setAllocateOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Allocate a seat</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={allocateOpen} onClose={() => setAllocateOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Allocate a seat</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <FormControl fullWidth size="small">
             <InputLabel id="allocate-seat">Available seat</InputLabel>
@@ -287,8 +287,8 @@ const HostelAllocations: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(releaseId)} onClose={() => setReleaseId(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Release seat</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(releaseId)} onClose={() => setReleaseId(null)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-2">Release seat</DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
           <TextField
             fullWidth

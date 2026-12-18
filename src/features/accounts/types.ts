@@ -1,5 +1,37 @@
 /** Accounts Management API shapes. Mirrors backend/app/modules/accounts. */
 
+export type NegativeBalanceAction = 'ALLOW' | 'WARN' | 'BLOCK'
+export type DuplicateReferenceBehavior = 'OFF' | 'WARN' | 'BLOCK'
+export type MandatoryFieldRule = 'OFF' | 'ALL' | 'NON_CASH'
+
+export interface PaymentModeDef {
+  value: string
+  label: string
+  enabled: boolean
+}
+
+export interface VoucherEntryRules {
+  voucher_number_mode: 'AUTO' | 'MANUAL'
+  allow_manual_override: boolean
+  allow_future_dates: boolean
+  allow_past_dates: boolean
+  past_date_limit_days: number
+  period_lock_date: string | null
+  payment_modes: PaymentModeDef[]
+  default_cash_account_id: string | null
+  default_bank_account_id: string | null
+  approval_threshold: number
+  print_voucher_after_save: boolean
+  restrict_heads_to_admins: boolean
+  negative_balance_action: NegativeBalanceAction
+  duplicate_reference_behavior: DuplicateReferenceBehavior
+  require_reference_no: MandatoryFieldRule
+  require_narration: MandatoryFieldRule
+  require_attachment: MandatoryFieldRule
+  voucher_prefixes: Record<string, string>
+  voucher_sequence_start: number
+}
+
 export interface AccountsSettings {
   institution_id: string
   financial_year_start_month: number
@@ -8,9 +40,24 @@ export interface AccountsSettings {
   default_cash_account_id: string | null
   default_bank_account_id: string | null
   voucher_number_format: string
+  voucher_number_mode?: 'AUTO' | 'MANUAL'
   payment_modes: string[]
+  payment_mode_defs?: PaymentModeDef[]
+  payment_parties?: string[]
   allow_past_dates: boolean
   past_date_limit_days: number
+  voucher_prefixes?: Record<string, string>
+  voucher_sequence_start?: number
+  allow_manual_override?: boolean
+  allow_future_dates?: boolean
+  period_lock_date?: string | null
+  negative_balance_action?: NegativeBalanceAction
+  duplicate_reference_behavior?: DuplicateReferenceBehavior
+  require_reference_no?: MandatoryFieldRule
+  require_narration?: MandatoryFieldRule
+  require_attachment?: MandatoryFieldRule
+  print_voucher_after_save?: boolean
+  restrict_heads_to_admins?: boolean
 }
 
 export interface AccountHead {
@@ -70,6 +117,9 @@ export interface Voucher {
   status: VoucherStatus
   payment_mode: string
   party_name?: string | null
+  payee_type_id?: string | null
+  payee_type_name?: string | null
+  payee_type_code?: string | null
   reference_no?: string | null
   description?: string | null
   head_id?: string | null
@@ -101,6 +151,7 @@ export interface Voucher {
   fuel_reading?: number | null
   fuel_rate?: number | null
   fuel_status?: string | null
+  fuel?: LinkedFuelEntry | null
 }
 
 export interface VoucherAttachment {
@@ -113,6 +164,7 @@ export interface VoucherAttachment {
 }
 
 export interface VoucherDetail extends Voucher {
+  warnings?: string[]
   campus_id: string | null
   reference_no: string | null
   description: string | null
@@ -182,9 +234,11 @@ export interface VoucherPage {
 }
 
 export interface VoucherEntryPayload {
+  voucher_no?: string
   voucher_type: VoucherType
   voucher_date: string
   party_name: string
+  payee_type_id?: string | null
   head_id: string
   account_id: string
   cash_account_id: string
@@ -210,6 +264,26 @@ export interface PartySuggestion {
   last_used: string | null
 }
 
+export interface PayeeType {
+  id: string
+  name: string
+  code: string
+  description: string | null
+  is_active: boolean
+  is_default: boolean
+  display_order: number
+  usage_count?: number | null
+}
+
+export interface PayeeTypePayload {
+  name: string
+  code?: string
+  description?: string | null
+  is_active?: boolean
+  is_default?: boolean
+  display_order?: number
+}
+
 export interface NextVoucherNumber {
   voucher_no: string
   voucher_number_format: string
@@ -226,6 +300,8 @@ export interface VoucherConfig {
   voucher_types: VoucherConfigOption[]
   statuses: VoucherConfigOption[]
   payment_modes: string[]
+  voucher_number_mode?: 'AUTO' | 'MANUAL'
+  entry_rules?: VoucherEntryRules
   groupable_columns: string[]
 }
 
@@ -437,9 +513,199 @@ export interface Cheque {
   date: string
   amount: number
   party_name: string | null
-  status: 'TO_BE_CLEARED' | 'SENT_FOR_CLEARANCE' | 'CLEARED' | 'BOUNCED' | 'CANCELLED'
+  status: ChequeStatus
   deposit_date: string | null
   clearance_date: string | null
+}
+
+export type ChequeStatus =
+  | 'RECEIVED'
+  | 'PENDING_CLEARANCE'
+  | 'TO_BE_CLEARED'
+  | 'SENT_FOR_CLEARANCE'
+  | 'CLEARED'
+  | 'BOUNCED'
+  | 'CANCELLED'
+  | 'ON_HOLD'
+
+export interface PendingCheque {
+  id: string
+  admission_no: string | null
+  student_id: string | null
+  student_name: string | null
+  ack_no: string | null
+  ack_date: string | null
+  cheque_no: string
+  cheque_date: string
+  clearance_date: string | null
+  bank_name: string
+  amount: number
+  narration: string | null
+  firm_id: string | null
+  firm: string | null
+  status: ChequeStatus
+  sent_for_clearance_date: string | null
+  expected_clearance_date: string | null
+  deposit_date: string | null
+  returned_date: string | null
+  return_reason: string | null
+  return_remarks: string | null
+  cheque_voucher_id: string | null
+  fee_receipt_id: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface SentCheque extends PendingCheque {
+  receipt_no: string | null
+  cheque_reason: string | null
+}
+
+export interface SentChequeSummary {
+  awaiting_count: number
+  awaiting_amount: number
+  cleared_count: number
+  cleared_amount: number
+  bounced_count: number
+  bounced_amount: number
+  on_hold_count: number
+  by_status: Record<string, { count: number; amount: number }>
+}
+
+export interface SentChequeList {
+  items: SentCheque[]
+  total: number
+  total_amount: number
+  page: number
+  page_size: number
+  as_on: string
+  firm_id: string | null
+  summary: SentChequeSummary
+  bank_wise: Array<ChequeGroupRow & { bank: string }>
+}
+
+export interface ChequeReceipt {
+  id: string
+  number: string
+  receipt_date: string
+  student_id: string
+  student_name: string | null
+  admission_no: string | null
+  head: string | null
+  firm: string | null
+  amount: number
+  mode: string
+  status: string
+  cancelled_at: string | null
+  cheque_no: string | null
+  bank_name: string | null
+  cheque_date: string | null
+  acknowledgement_number: string | null
+  clearance_date: string | null
+}
+
+export interface ClearanceResult {
+  updated: number
+  total_amount: number
+  cleared_on: string
+  receipts: Array<{
+    id: string
+    number: string
+    amount: number
+    cheque_id: string
+    cheque_no: string
+  }>
+}
+
+export interface ReturnResult {
+  updated: number
+  total_amount: number
+  returned_on: string
+  return_reason: string
+}
+
+export interface ChequeSentFilters extends ChequeFilters {
+  bank_name?: string
+}
+
+export interface PendingChequeSummary {
+  pending_count: number
+  pending_amount: number
+  submitted_count: number
+  submitted_amount: number
+  cleared_count: number
+  cleared_amount: number
+  bounced_count: number
+  bounced_amount: number
+  on_hold_count: number
+  by_status: Record<string, { count: number; amount: number }>
+}
+
+export interface ChequeGroupRow {
+  count: number
+  amount: number
+}
+
+export interface PendingChequeList {
+  items: PendingCheque[]
+  total: number
+  total_amount: number
+  page: number
+  page_size: number
+  as_on: string
+  firm_id: string | null
+  summary: PendingChequeSummary
+  firm_wise: Array<ChequeGroupRow & { firm: string }>
+  bank_wise: Array<ChequeGroupRow & { bank: string }>
+  date_wise: Array<ChequeGroupRow & { date: string }>
+}
+
+export interface ChequeHistoryItem {
+  id: string
+  cheque_id: string
+  cheque_no: string
+  bank_name: string
+  amount: number
+  cheque_date: string
+  firm: string | null
+  student_name: string | null
+  from_status: string | null
+  to_status: string
+  submission_date: string | null
+  reason: string | null
+  actor_id: string | null
+  occurred_at: string
+}
+
+export interface ChequeHistoryPage {
+  items: ChequeHistoryItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface ChequeDetail extends PendingCheque {
+  history: Array<{
+    id: string
+    from_status: string | null
+    to_status: string
+    submission_date: string | null
+    return_reason: string | null
+    receipt_id: string | null
+    reason: string | null
+    actor_id: string | null
+    occurred_at: string
+  }>
+}
+
+export interface ChequeFilters {
+  as_on: string
+  firm_id: string
+  search?: string
+  sort_by?: string
+  sort_dir?: 'asc' | 'desc'
+  page?: number
+  page_size?: number
 }
 
 export interface ReportRow {
@@ -452,6 +718,109 @@ export interface ReportRow {
   debit: number
   credit: number
   balance: number
+}
+
+export interface LedgerReportFilters {
+  branch: string
+  head_id: string
+  account_id: string
+  date_from: string
+  date_to: string
+  search?: string
+  sort_by?: string
+  sort_dir?: 'asc' | 'desc'
+  page?: number
+  page_size?: number
+}
+
+export interface LedgerReportRow {
+  id: string
+  date: string
+  voucher_id: string
+  voucher_no: string
+  transaction_type: string
+  voucher_status: string
+  reference_no: string | null
+  particulars: string
+  narration: string | null
+  party_name: string | null
+  branch: string | null
+  account_id: string
+  account: string
+  account_code: string
+  head: string
+  category: string
+  nature: 'DEBIT' | 'CREDIT'
+  debit: number
+  credit: number
+  running_signed: number
+  running_natural: number
+  source_domain: string
+  reversal_of: string | null
+  posted_at: string | null
+}
+
+export interface LedgerReport {
+  meta: {
+    institution_name: string
+    branch: string
+    head: string
+    account: string
+    account_code: string | null
+    nature: 'DEBIT' | 'CREDIT' | null
+    date_from: string | null
+    date_to: string | null
+    generated_at: string
+    generated_by: string
+  }
+  filters: Record<string, string | number | null>
+  items: LedgerReportRow[]
+  total: number
+  page: number
+  page_size: number
+  opening_balance: number
+  total_debit: number
+  total_credit: number
+  net_movement: number
+  closing_balance: number
+}
+
+export interface LedgerTransactionTrace {
+  entry: {
+    id: string
+    date: string
+    account: string
+    head: string
+    debit: number
+    credit: number
+    narration: string | null
+    source_domain: string
+    reference_no: string | null
+    reversal_of: string | null
+  }
+  voucher: {
+    id: string
+    voucher_no: string
+    voucher_date: string
+    voucher_type: string
+    status: string
+    reference_no: string | null
+    party_name: string | null
+    payee_type_name?: string | null
+    description: string | null
+    branch: string | null
+    created_by: string | null
+    posted_at: string | null
+  }
+  lines: Array<{
+    id: string
+    account_id: string
+    account: string
+    head_id: string
+    debit: number
+    credit: number
+    narration: string | null
+  }>
 }
 
 export interface ReportResult {
@@ -491,7 +860,16 @@ export interface AuditEvent {
 export const VOUCHER_TYPES: VoucherType[] = ['PAYMENT', 'RECEIPT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE']
 export const HEAD_CATEGORIES = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'CAPITAL'] as const
 export const ACCOUNT_TYPES: AccountType[] = ['CASH', 'BANK', 'RECEIVABLE', 'PAYABLE', 'GENERAL']
-export const CHEQUE_STATES = ['TO_BE_CLEARED', 'SENT_FOR_CLEARANCE', 'CLEARED', 'BOUNCED', 'CANCELLED'] as const
+export const CHEQUE_STATES = [
+  'RECEIVED',
+  'PENDING_CLEARANCE',
+  'TO_BE_CLEARED',
+  'SENT_FOR_CLEARANCE',
+  'CLEARED',
+  'BOUNCED',
+  'CANCELLED',
+  'ON_HOLD',
+] as const
 export const REPORT_TYPES = ['ledger', 'cash_incomes', 'bank_expenses', 'receipts_payments', 'fuel'] as const
 
 export interface FuelEntryConfig {
@@ -523,12 +901,30 @@ export interface FuelEntryConfig {
   }>
   payment_modes: string[]
   fuel_types: string[]
+  fuel_stations?: string[]
+  fuel_categories?: string[]
   default_cash_account_id: string | null
   default_bank_account_id: string | null
   allow_past_dates: boolean
   past_date_limit_days: number
   financial_year_start: string
   next_voucher_number: string
+}
+
+export interface FuelMasterRow {
+  id: string
+  value: string
+  is_active: boolean
+  sort_order: number
+}
+
+export interface FuelMastersConfig {
+  types: FuelMasterRow[]
+  stations: FuelMasterRow[]
+  categories: FuelMasterRow[]
+  payment_modes: string[]
+  rates: Array<{ fuel_type: string; last_date: string | null; entries: number; avg_rate: number }>
+  vehicle_fuel_types: string[]
 }
 
 export interface FuelEntryReport {
@@ -578,6 +974,106 @@ export interface FuelEntryReport {
     payment_mode: string
     status: string
   }>
+}
+
+export interface FuelReportFilters {
+  branch: string
+  head_id: string
+  account_id: string
+  date_from: string
+  date_to: string
+  vehicle_id?: string
+  fuel_type?: string
+  fuel_station?: string
+  driver?: string
+  limit?: number
+}
+
+export interface FuelReportRow {
+  id: string
+  voucher_no: string
+  date: string
+  branch: string
+  vehicle_no: string | null
+  vehicle_name: string | null
+  vehicle_type: string | null
+  fuel_type: string | null
+  quantity: number
+  previous_reading: number
+  reading: number
+  distance: number
+  consumption: number | null
+  cost: number
+  debit_account: string | null
+  debit_head: string | null
+  credit_account: string | null
+  payment_mode: string
+  remarks: string | null
+  status: string
+}
+
+export interface FuelReportGroup {
+  key: string
+  label: string
+  count: number
+  quantity: number
+  total: number
+  avg_cost_per_litre: number
+  cash_total: number
+  bank_total: number
+}
+
+export interface FuelReport {
+  filters: Record<string, string | number | null | undefined>
+  meta: {
+    institution_name: string
+    branch: string
+    head: string
+    account: string
+    account_head: string | null
+    vehicle?: string
+    fuel_type?: string
+    fuel_station?: string
+    driver?: string
+    date_from: string | null
+    date_to: string | null
+    generated_at: string
+    generated_by: string
+  }
+  summary: {
+    count: number
+    total_quantity: number
+    total_amount: number
+    avg_cost_per_litre: number
+    total_distance?: number
+    average_mileage?: number
+    cash_total: number
+    bank_total: number
+  }
+  rows: FuelReportRow[]
+  truncated: boolean
+  branch_wise: FuelReportGroup[]
+  account_wise: FuelReportGroup[]
+  date_wise: FuelReportGroup[]
+  monthly: FuelReportGroup[]
+  vehicle_wise: FuelReportGroup[]
+  station_wise?: FuelReportGroup[]
+  driver_wise?: FuelReportGroup[]
+  payment_mode_wise: FuelReportGroup[]
+  consumption: Array<{
+    vehicle_no: string
+    quantity: number
+    previous_reading: number
+    reading: number
+    distance: number
+    consumption: number | null
+    cost: number
+  }>
+}
+
+export interface FuelReportBranches {
+  branches: Array<{ value: string; label: string }>
+  default_branch: string
 }
 
 export interface FuelEntryPayload {

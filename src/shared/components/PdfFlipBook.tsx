@@ -102,7 +102,7 @@ function buildPageNodes(container: HTMLElement, title: string, category: string,
     page.className = 'pfb-page'
     page.innerHTML = `
       <div class="pfb-page-img-wrap">
-        <img class="pfb-page-img" src="${src}" alt="PDF page ${index + 1}">
+        <img class="pfb-page-img" src="${escapeHtml(src)}" alt="PDF page ${index + 1}">
         <div class="pfb-page-num">${index + 1}</div>
       </div>`
     container.appendChild(page)
@@ -150,6 +150,20 @@ export default function PdfFlipBook({ resource, getPresignedUrl, onClose }: PdfF
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  // QE-008/perf: Playfair Display + Lora are only used by this component's
+  // injected cover/page styles — load them on mount instead of pulling
+  // them in the render-blocking initial stylesheet for every user.
+  useEffect(() => {
+    const id = 'pfb-display-fonts'
+    if (document.getElementById(id)) return
+    const link = document.createElement('link')
+    link.id = id
+    link.rel = 'stylesheet'
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;900&family=Lora:ital,wght@0,400;0,600;1,400&display=swap'
+    document.head.appendChild(link)
+  }, [])
 
   useEffect(() => {
     const onChange = () => {

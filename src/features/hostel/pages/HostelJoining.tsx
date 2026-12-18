@@ -187,8 +187,8 @@ const HostelJoining: React.FC = () => {
         </Paper>
       )}
 
-      <Dialog open={Boolean(selectedPlan)} onClose={() => setSelectedPlan(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Confirm package issue</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(selectedPlan)} onClose={() => setSelectedPlan(null)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-1">Confirm package issue</DialogTitle>
         <DialogContent sx={{ pt: '24px !important', overflowX: 'hidden' }}>
           <Typography variant="body1">{selectedPlan?.name}</Typography>
           <Typography variant="h5" color="primary" sx={{ mt: 1 }}>{money(selectedPlan?.price || 0)}</Typography>

@@ -998,11 +998,11 @@ const { slots: slotDefinitions } = useSlotDefinitions()
       )}
 
       {/* ── Slot Detail Dialog ───────────────────────────────────────── */}
-      <Dialog open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth
         PaperProps={{ sx: { borderRadius: 4, p: 1 } }}>
         {detailSlot && (
           <>
-            <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <DialogTitle id="dialog-title-1" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box sx={{ p: 1, borderRadius: 2.5, bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex' }}>
                 <BookOpen size={20} />
               </Box>

@@ -57,23 +57,18 @@ const SmartBoardDownload: React.FC = () => {
       previousTagRef.current = newTag
 
       setRelease({
-        tagName: newTag || 'v2.4.1',
-        name: data.name || 'IntelliAttend SmartBoard Client v2.4.1',
+        tagName: newTag || 'unknown',
+        name: data.name || 'IntelliAttend SmartBoard Client',
         publishedAt: data.published_at || new Date().toISOString(),
-        body: data.body || '• Enhanced RFID tag reader synchronization\n• Real-time broadcast overlay optimization\n• Auto-reconnect heartbeat resilience',
-        assets: data.assets || [{ name: 'IntelliAttend-SmartBoard-Setup.exe', size: 48500000, download_url: BACKEND_DOWNLOAD_URL, content_type: 'application/octet-stream' }],
-        commitHash: data.commit_hash || '7f98d41',
+        body: data.body || '',
+        assets: data.assets || [{ name: 'IntelliAttend-SmartBoard-Setup.exe', size: 0, download_url: BACKEND_DOWNLOAD_URL, content_type: 'application/octet-stream' }],
+        commitHash: data.commit_hash || '',
       })
     } catch {
-      // Mock fallback data so UI remains previewable & functional
-      setRelease({
-        tagName: 'v2.4.1',
-        name: 'IntelliAttend SmartBoard Client v2.4.1',
-        publishedAt: new Date().toISOString(),
-        body: '• Enhanced RFID tag reader synchronization\n• Real-time broadcast overlay optimization\n• Auto-reconnect heartbeat resilience',
-        assets: [{ name: 'IntelliAttend-SmartBoard-Setup.exe', size: 48500000, download_url: '#', content_type: 'application/octet-stream' }],
-        commitHash: '7f98d41',
-      })
+      // QE-021: no mock fallback — a failed fetch must look failed, never
+      // like a real release. The error Alert + Retry below handles this.
+      setError('Could not load the latest SmartBoard release information.')
+      setRelease(null)
     } finally {
       setLoading(false)
     }
@@ -91,7 +86,7 @@ const SmartBoardDownload: React.FC = () => {
   }
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    return new Date(dateStr).toLocaleDateString('en-IN', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
@@ -7,6 +8,10 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   Grid,
   IconButton,
@@ -35,9 +40,9 @@ import {
   useAccountsSettings,
   useCreateVoucherEntry,
   useNextVoucherNumber,
+  usePayeeTypes,
   useUpdateVoucher,
   useVoucher,
-  useVoucherParties,
 } from '../hooks/useAccounts'
 import { ErrorNote, PageHeader, SectionCard } from '../components/AccountsUi'
 import { money } from '../utils/format'
@@ -46,7 +51,7 @@ import { VOUCHER_TYPES } from '../types'
 import type {
   Account,
   AccountHead,
-  PartySuggestion,
+  PayeeType,
   VoucherDetail,
   VoucherEntryPayload,
   VoucherType,
@@ -117,7 +122,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 interface FormState {
   type: VoucherType
   date: string
-  party: string
+  payeeTypeId: string
   headId: string
   accountId: string
   cashAccountId: string
@@ -133,7 +138,7 @@ interface FormState {
 const blankForm = (): FormState => ({
   type: 'PAYMENT',
   date: todayIso(),
-  party: '',
+  payeeTypeId: '',
   headId: '',
   accountId: '',
   cashAccountId: '',
@@ -167,11 +172,13 @@ const VoucherEntry: React.FC = () => {
 
   const [form, setForm] = useState<FormState>(blankForm)
   const [files, setFiles] = useState<File[]>([])
-  const [partySearch, setPartySearch] = useState('')
-  const parties = useVoucherParties(partySearch)
+  const payeeTypes = usePayeeTypes(false)
+  const payeeOptions: PayeeType[] = useMemo(() => payeeTypes.data ?? [], [payeeTypes.data])
   const nextNumber = useNextVoucherNumber(form.type, form.date)
+  const [voucherNoOverride, setVoucherNoOverride] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [snack, setSnack] = useState<SnackbarMessage | null>(null)
+  const [discardConfirm, setDiscardConfirm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [printAfterSave, setPrintAfterSave] = useState(false)
   const [lastSaved, setLastSaved] = useState<VoucherDetail | null>(null)
@@ -180,6 +187,19 @@ const VoucherEntry: React.FC = () => {
   const defaults = useRef<FormState>(blankForm())
 
   const settingsData = settings.data
+  const manualNumberRequired = settingsData?.voucher_number_mode === 'MANUAL'
+  const manualOverrideAllowed = settingsData?.allow_manual_override ?? true
+  const modeOptions = useMemo(() => {
+    const defs = (settingsData?.payment_mode_defs ?? []).filter((d) => d.enabled)
+    if (defs.length) return defs.map((d) => ({ value: d.value, label: d.label || d.value }))
+    if (settingsData?.payment_modes?.length) {
+      return settingsData.payment_modes.map((value) => ({
+        value,
+        label: MODE_OPTIONS.find((o) => o.value === value)?.label ?? value.replaceAll('_', ' '),
+      }))
+    }
+    return MODE_OPTIONS
+  }, [settingsData])
   const headRows = useMemo(
     () => (heads.data ?? []).filter((head) => head.is_active),
     [heads.data],
@@ -210,7 +230,7 @@ const VoucherEntry: React.FC = () => {
     const next: FormState = {
       type: detail.voucher_type,
       date: detail.voucher_date.slice(0, 10),
-      party: detail.party_name ?? '',
+      payeeTypeId: detail.payee_type_id ?? '',
       headId: business?.head_id ?? '',
       accountId: business?.account_id ?? '',
       cashAccountId: cashLine?.account_id ?? '',
@@ -227,6 +247,13 @@ const VoucherEntry: React.FC = () => {
     prefilled.current = true
   }, [editVoucher.data])
 
+  const printDefaultApplied = useRef(false)
+  useEffect(() => {
+    if (!settingsData || printDefaultApplied.current) return
+    setPrintAfterSave(settingsData.print_voucher_after_save ?? true)
+    printDefaultApplied.current = true
+  }, [settingsData])
+
   // New-entry defaults: cash/bank account from settings and its matching mode.
   useEffect(() => {
     if (isEdit || prefilled.current || !settingsData) return
@@ -234,11 +261,32 @@ const VoucherEntry: React.FC = () => {
       if (current.cashAccountId) return current
       const cashId = settingsData.default_cash_account_id ?? ''
       const bankId = settingsData.default_bank_account_id ?? ''
-      if (current.mode === 'CASH' && cashId) return { ...current, cashAccountId: cashId }
-      if (BANK_MODES.has(current.mode) && bankId) return { ...current, cashAccountId: bankId }
-      return current
+      const next =
+        current.mode === 'CASH' && cashId
+          ? { ...current, cashAccountId: cashId }
+          : BANK_MODES.has(current.mode) && bankId
+            ? { ...current, cashAccountId: bankId }
+            : current
+      // Prefilled defaults are not user edits — keep the dirty baseline in sync
+      // so a pristine form does not trigger the leave-confirmation.
+      defaults.current = next
+      return next
     })
   }, [isEdit, settingsData])
+
+  // Default Payee Type from Voucher Settings (only for new, untouched vouchers).
+  useEffect(() => {
+    if (isEdit || prefilled.current || payeeTypes.isLoading || payeeOptions.length === 0) return
+    const selected = payeeOptions.find((option) => option.id === form.payeeTypeId)
+    if (selected) return
+    const fallback = payeeOptions.find((option) => option.is_default) ?? payeeOptions[0]
+    if (!fallback) return
+    setForm((current) => {
+      const next = { ...current, payeeTypeId: fallback.id }
+      defaults.current = next
+      return next
+    })
+  }, [isEdit, payeeTypes.isLoading, payeeOptions, form.payeeTypeId])
 
   // Keep the selected cash/bank account compatible with the mode.
   useEffect(() => {
@@ -285,9 +333,18 @@ const VoucherEntry: React.FC = () => {
   const selectedHead = headRows.find((head) => head.id === form.headId) ?? null
   const selectedAccount = accountRows.find((account) => account.id === form.accountId) ?? null
   const selectedCash = accountRows.find((account) => account.id === form.cashAccountId) ?? null
-  const partyOptions: PartySuggestion[] = parties.data ?? []
   const hasPartyField = PARTY_REQUIRED_TYPES.has(form.type)
   const needsHead = !['CONTRA', 'JOURNAL'].includes(form.type)
+
+  // Account field is hidden in the simplified UI; auto-select a valid account to keep submission working.
+  useEffect(() => {
+    if (isEdit && prefilled.current) return
+    setForm((current) => {
+      if (current.accountId && businessOptions.some((a) => a.id === current.accountId)) return current
+      const pick = businessOptions[0]
+      return pick ? { ...current, accountId: pick.id } : current
+    })
+  }, [businessOptions, isEdit])
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(defaults.current) || files.length > 0,
@@ -318,7 +375,7 @@ const VoucherEntry: React.FC = () => {
     setForm((current) => ({
       ...current,
       type,
-      party: PARTY_REQUIRED_TYPES.has(type) ? current.party : '',
+      payeeTypeId: PARTY_REQUIRED_TYPES.has(type) ? current.payeeTypeId : '',
       headId: ['CONTRA', 'JOURNAL'].includes(type) ? '' : current.headId,
       accountId: '',
       cashAccountId:
@@ -358,7 +415,8 @@ const VoucherEntry: React.FC = () => {
     const next: Record<string, string> = {}
     if (!form.date) next.date = 'Voucher date is required.'
     if (!form.type) next.type = 'Transaction type is required.'
-    if (hasPartyField && !form.party.trim()) next.party = 'Payment To is required.'
+    // Payment To is not used; the selected Payee Type supplies the party name.
+    if (hasPartyField && !form.payeeTypeId) next.payeeTypeId = 'Select a Payee Type.'
     if (needsHead && !form.headId) next.headId = 'Select a Head of Account.'
     if (!form.accountId) {
       next.accountId =
@@ -403,7 +461,10 @@ const VoucherEntry: React.FC = () => {
     } else if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim())) {
       next.amount = 'Use up to two decimal places.'
     }
-    if (next.date && form.date) delete next.date
+    if (!isEdit && manualNumberRequired && !voucherNoOverride.trim()) {
+      next.voucherNo = 'Enter the voucher number manually (required by Accounts Settings).'
+    }
+    // Date/mandatory-field restrictions were removed from Accounts Settings.
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -421,7 +482,7 @@ const VoucherEntry: React.FC = () => {
     setFiles([])
     setErrors({})
     setLastSaved(null)
-    setPrintAfterSave(false)
+    setPrintAfterSave(settingsData?.print_voucher_after_save ?? true)
     idempotency.current = crypto.randomUUID()
   }
 
@@ -437,7 +498,7 @@ const VoucherEntry: React.FC = () => {
         setForm({
           type: detail.voucher_type,
           date: detail.voucher_date.slice(0, 10),
-          party: detail.party_name ?? '',
+          payeeTypeId: detail.payee_type_id ?? '',
           headId: business?.head_id ?? '',
           accountId: business?.account_id ?? '',
           cashAccountId: cashLine?.account_id ?? '',
@@ -457,7 +518,10 @@ const VoucherEntry: React.FC = () => {
       navigate('/dashboard/accounts/vouchers')
       return
     }
-    if (dirty && !window.confirm('Discard the unsaved voucher entry?')) return
+    if (dirty) {
+      setDiscardConfirm(true)
+      return
+    }
     resetForm()
     setSnack({ severity: 'info', message: 'Form cleared.' })
   }
@@ -486,9 +550,11 @@ const VoucherEntry: React.FC = () => {
         })
       }
       const payload: VoucherEntryPayload = {
+        voucher_no: !isEdit && voucherNoOverride.trim() ? voucherNoOverride.trim() : undefined,
         voucher_type: form.type,
         voucher_date: form.date,
-        party_name: form.party.trim(),
+        party_name: (payeeOptions.find((o)=>o.id===form.payeeTypeId)?.name ?? '').trim(),
+        payee_type_id: form.payeeTypeId || null,
         head_id: form.headId,
         account_id: form.accountId,
         cash_account_id: form.cashAccountId,
@@ -506,11 +572,16 @@ const VoucherEntry: React.FC = () => {
         ? await update.mutateAsync({ id: editId as string, body: payload })
         : await create.mutateAsync(payload)
       setLastSaved(saved)
+      const warningText = saved.warnings?.length ? ` ${saved.warnings.join(' ')}` : ''
+      const pendingText =
+        saved.status === 'PENDING_APPROVAL'
+          ? ' It exceeds the approval threshold and is saved as Pending Approval — an admin must approve it before posting.'
+          : ''
       setSnack({
-        severity: 'success',
+        severity: saved.warnings?.length ? 'warning' : 'success',
         message: saved.duplicate
           ? `Voucher ${saved.voucher_no} was already saved — duplicate prevented.`
-          : `Voucher ${saved.voucher_no} saved successfully for ₹${Number(saved.total_debit).toLocaleString('en-IN')}.`,
+          : `Voucher ${saved.voucher_no} saved successfully for ₹${Number(saved.total_debit).toLocaleString('en-IN')}.${pendingText}${warningText}`,
       })
       if (printAfterSave) {
         openVoucherPdf(saved, me?.institution)
@@ -592,7 +663,7 @@ const VoucherEntry: React.FC = () => {
                 color="inherit"
                 size="small"
                 startIcon={<FileText size={14} />}
-                onClick={() => openVoucherPdf(lastSaved, me?.institution)}
+                onClick={() => void openVoucherPdf(lastSaved, me?.institution)}
               >
                 Print
               </Button>
@@ -634,18 +705,20 @@ const VoucherEntry: React.FC = () => {
                   label="Voucher Number"
                   value={
                     isEdit
-                      ? editVoucher.data?.voucher_no ?? '—'
-                      : nextNumber.data?.voucher_no ??
-                        (nextNumber.isLoading ? 'Generating…' : '—')
+                      ? editVoucher.data?.voucher_no ?? ''
+                      : voucherNoOverride || nextNumber.data?.voucher_no || ''
                   }
+                  onChange={(event) => setVoucherNoOverride(event.target.value)}
+                  error={Boolean(errors.voucherNo)}
+                  disabled={busy || isEdit || (!manualNumberRequired && !manualOverrideAllowed)}
+                  placeholder={nextNumber.isLoading ? 'Generating…' : nextNumber.data?.voucher_no || 'Auto-generated'}
                   InputProps={{
-                    readOnly: true,
                     endAdornment: (
                       <IconButton
                         size="small"
-                        aria-label="Refresh voucher number"
-                        onClick={() => void nextNumber.refetch()}
-                        disabled={isEdit}
+                        aria-label="Regenerate voucher number"
+                        disabled={isEdit || (!manualNumberRequired && !manualOverrideAllowed)}
+                        onClick={() => { setVoucherNoOverride(''); void nextNumber.refetch() }}
                       >
                         <RefreshCw size={14} />
                       </IconButton>
@@ -654,14 +727,21 @@ const VoucherEntry: React.FC = () => {
                   helperText={
                     isEdit
                       ? 'Voucher number is fixed after creation.'
-                      : nextNumber.data?.financial_year
-                        ? `Financial year ${nextNumber.data.financial_year} • final number is assigned on save`
-                        : 'Final number is assigned on save'
+                      : errors.voucherNo ||
+                        (voucherNoOverride
+                          ? 'Manual number will be used as entered. Clear it to use the auto number.'
+                          : manualNumberRequired
+                            ? 'Enter manually — required by Accounts Settings.'
+                            : !manualOverrideAllowed
+                              ? 'Auto-generated — manual override is disabled by Accounts Settings.'
+                              : nextNumber.data?.financial_year
+                                ? `Auto-generated for ${nextNumber.data.financial_year} • edit to enter manually`
+                                : 'Auto-generated on save • edit to enter manually')
                   }
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <IntelliDateField
                   fullWidth
                   size="small"
                   type="date"
@@ -670,26 +750,8 @@ const VoucherEntry: React.FC = () => {
                   onChange={(event) => set('date', event.target.value)}
                   disabled={busy}
                   error={Boolean(errors.date)}
-                  helperText={
-                    errors.date ||
-                    (settingsData
-                      ? settingsData.allow_past_dates
-                        ? `Past dates allowed up to ${settingsData.past_date_limit_days || 'unlimited'} days • future dates blocked`
-                        : 'Past and future dates are blocked by Accounts Settings'
-                      : undefined)
-                  }
+                  helperText={errors.date || undefined}
                   InputLabelProps={{ shrink: true }}
-                  inputProps={{
-                    max: todayIso(),
-                    min:
-                      settingsData?.allow_past_dates && settingsData.past_date_limit_days > 0
-                        ? new Date(
-                            Date.now() - settingsData.past_date_limit_days * 86400000,
-                          )
-                            .toISOString()
-                            .slice(0, 10)
-                        : todayIso(),
-                  }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -700,50 +762,73 @@ const VoucherEntry: React.FC = () => {
                   value={form.reference}
                   onChange={(event) => set('reference', event.target.value)}
                   disabled={busy}
+                  error={Boolean(errors.reference)}
+                  helperText={errors.reference || 'Cheque / UTR / bill number'}
                   placeholder="Cheque / UTR / bill number"
                 />
               </Grid>
             </Grid>
           </SectionCard>
 
-          <SectionCard title="2. Payment Information">
+          <SectionCard title="2. Transaction Amount">
             <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Amount"
+                  value={form.amount}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    if (/^\d*\.?\d{0,2}$/.test(value)) set('amount', value)
+                  }}
+                  disabled={busy}
+                  error={Boolean(errors.amount)}
+                  helperText={
+                    errors.amount ||
+                    (Number(form.amount) > 0
+                      ? `${amountInWords(Number(form.amount))}`
+                      : 'Enter the amount in INR.')
+                  }
+                  InputProps={{ startAdornment: <Typography sx={{ mr: 0.5, color: 'text.secondary' }}>₹</Typography> }}
+                  inputProps={{ inputMode: 'decimal', autoComplete: 'off' }}
+                />
+              </Grid>
+
               {hasPartyField && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <Autocomplete
-                    freeSolo
-                    options={partyOptions}
-                    loading={parties.isLoading}
-                    getOptionLabel={(option) =>
-                      typeof option === 'string' ? option : option.name
-                    }
-                    inputValue={form.party}
-                    onInputChange={(_, value, reason) => {
-                      set('party', value)
-                      if (reason === 'input' || reason === 'clear') setPartySearch(value)
-                    }}
-                    onChange={(_, value) => {
-                      const name = typeof value === 'string' ? value : value?.name ?? ''
-                      set('party', name)
-                      setPartySearch(name)
-                    }}
+                    options={payeeOptions}
+                    loading={payeeTypes.isLoading}
+                    value={payeeOptions.find((option) => option.id === form.payeeTypeId) ?? null}
+                    getOptionLabel={(option) => `${option.name} (${option.code})`}
+                    isOptionEqualToValue={(option, value) => option.id === value.id}
+                    onChange={(_, value) => set('payeeTypeId', value?.id ?? '')}
                     disabled={busy}
+                    noOptionsText={
+                      payeeTypes.isError
+                        ? 'Could not load Payee Types — retry.'
+                        : 'No Payee Types configured. Add them in Accounts Settings → Voucher Settings.'
+                    }
                     renderInput={(params) => (
                       <TextField
                         {...params}
                         size="small"
-                        label="Payment To"
-                        placeholder="Search a previous party or type a new name"
-                        error={Boolean(errors.party)}
+                        label="Payee Type"
+                        placeholder="Search payee types"
+                        error={Boolean(errors.payeeTypeId) || payeeTypes.isError}
                         helperText={
-                          errors.party ||
-                          'Existing parties are suggested from the voucher history; manual entry is allowed.'
+                          errors.payeeTypeId ||
+                          (payeeTypes.isError
+                            ? 'Failed to load Payee Types.'
+                            : 'Managed in Accounts Settings → Voucher Settings.')
                         }
                       />
                     )}
                   />
                 </Grid>
               )}
+              {/* Payment To is not used; the selected Payee Type supplies the party name on submit. */}
               {needsHead && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <Autocomplete
@@ -774,35 +859,7 @@ const VoucherEntry: React.FC = () => {
                   />
                 </Grid>
               )}
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Autocomplete
-                  options={businessOptions}
-                  value={selectedAccount}
-                  getOptionLabel={accountLabel}
-                  onChange={(_, value) => set('accountId', value?.id ?? '')}
-                  disabled={busy || (needsHead && !form.headId)}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      size="small"
-                      label={
-                        form.type === 'CONTRA'
-                          ? 'From Cash/Bank Account'
-                          : form.type === 'JOURNAL'
-                            ? 'Debit Account'
-                            : 'Account'
-                      }
-                      error={Boolean(errors.accountId)}
-                      helperText={
-                        errors.accountId ||
-                        (needsHead && !form.headId
-                          ? 'Select a head first.'
-                          : 'Ledger accounts are filtered by the selected head.')
-                      }
-                    />
-                  )}
-                />
-              </Grid>
+              {/* Account field hidden from UI (auto-selected from head) to keep voucher creation valid */}
               {!HIDDEN_MODE_TYPES.has(form.type) && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
@@ -819,13 +876,9 @@ const VoucherEntry: React.FC = () => {
                       'Modes are configurable in Accounts Settings.'
                     }
                   >
-                    {(settingsData?.payment_modes?.length
-                      ? settingsData.payment_modes
-                      : MODE_OPTIONS.map((option) => option.value)
-                    ).map((value) => (
-                      <MenuItem key={value} value={value}>
-                        {MODE_OPTIONS.find((option) => option.value === value)?.label ??
-                          value.replaceAll('_', ' ')}
+                    {modeOptions.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -887,7 +940,7 @@ const VoucherEntry: React.FC = () => {
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
+                    <IntelliDateField
                       fullWidth
                       size="small"
                       type="date"
@@ -915,32 +968,13 @@ const VoucherEntry: React.FC = () => {
                   </Grid>
                 </>
               )}
+
             </Grid>
           </SectionCard>
 
-          <SectionCard title="3. Transaction Amount">
+          <SectionCard title="3. Narration">
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 5 }}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Amount"
-                  value={form.amount}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    if (/^\d*\.?\d{0,2}$/.test(value)) set('amount', value)
-                  }}
-                  disabled={busy}
-                  error={Boolean(errors.amount)}
-                  helperText={
-                    errors.amount ||
-                    (Number(form.amount) > 0 ? amountInWords(Number(form.amount)) : 'Enter the voucher amount in INR.')
-                  }
-                  InputProps={{ startAdornment: <Typography sx={{ mr: 0.5, color: 'text.secondary' }}>₹</Typography> }}
-                  inputProps={{ inputMode: 'decimal', autoComplete: 'off' }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 7 }}>
+              <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
                   multiline
@@ -950,14 +984,24 @@ const VoucherEntry: React.FC = () => {
                   value={form.narration}
                   onChange={(event) => set('narration', event.target.value)}
                   disabled={busy}
+                  error={Boolean(errors.narration)}
                   inputProps={{ maxLength: 2000 }}
-                  helperText={`${form.narration.length}/2000 — describe the purpose of this voucher.`}
+                  helperText={
+                    errors.narration ||
+                    `${form.narration.length}/2000 — describe the purpose of this voucher.`
+                  }
                 />
               </Grid>
             </Grid>
           </SectionCard>
 
           <SectionCard title="4. Supporting Documents">
+
+            {errors.attachment && (
+              <Typography variant="caption" color="error" sx={{ display: 'block', mb: 1 }}>
+                {errors.attachment}
+              </Typography>
+            )}
             <AttachmentField
               files={files}
               onFilesChange={setFiles}
@@ -999,7 +1043,7 @@ const VoucherEntry: React.FC = () => {
                 value={isEdit ? editVoucher.data?.voucher_no ?? '—' : nextNumber.data?.voucher_no ?? '—'}
               />
               <SummaryRow label="Date" value={form.date || '—'} />
-              <SummaryRow label="Payment to" value={form.party || '—'} />
+              <SummaryRow label="Payee type" value={payeeOptions.find((p) => p.id === form.payeeTypeId)?.name ?? '—'} />
               <SummaryRow label="Head" value={selectedHead?.name ?? '—'} />
               <SummaryRow label="Account" value={selectedAccount?.name ?? '—'} />
               <SummaryRow
@@ -1048,7 +1092,7 @@ const VoucherEntry: React.FC = () => {
                 variant="text"
                 startIcon={<Printer size={16} />}
                 onClick={() => {
-                  if (lastSaved) openVoucherPdf(lastSaved, me?.institution)
+                  if (lastSaved) void openVoucherPdf(lastSaved, me?.institution)
                   else setSnack({
                     severity: 'info',
                     message: 'Save the voucher first, then print it from here or the voucher detail page.',
@@ -1068,6 +1112,29 @@ const VoucherEntry: React.FC = () => {
       </Grid>
 
       <ActionSnackbar snack={snack} onClose={() => setSnack(null)} />
+
+      <Dialog aria-labelledby="dialog-title-1" open={discardConfirm} onClose={() => setDiscardConfirm(false)} maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Discard unsaved voucher entry?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            Unsaved changes will be lost. The form will return to a blank entry.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDiscardConfirm(false)}>Keep Editing</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setDiscardConfirm(false)
+              resetForm()
+              setSnack({ severity: 'info', message: 'Form cleared.' })
+            }}
+          >
+            Discard Changes
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

@@ -345,8 +345,8 @@ const HostelGuestBeds: React.FC = () => {
         </Paper>
       )}
 
-      <Dialog open={tempDialog} onClose={() => setTempDialog(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Request temporary bed</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={tempDialog} onClose={() => setTempDialog(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Request temporary bed</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField select label="Eligible bed" value={tempSeat} onChange={(e) => setTempSeat(e.target.value)} InputLabelProps={{ shrink: true }}>
             {(eligible.data || []).map((row) => <MenuItem key={row.seat_id} value={row.seat_id}>{row.room_number} / {row.seat_code} · {row.source}</MenuItem>)}
@@ -359,8 +359,8 @@ const HostelGuestBeds: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={guestDialog} onClose={() => setGuestDialog(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Register guest</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={guestDialog} onClose={() => setGuestDialog(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">Register guest</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField label="Full name" value={guestForm.full_name} onChange={(e) => setGuestForm({ ...guestForm, full_name: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label="Contact number" value={guestForm.contact_number} onChange={(e) => setGuestForm({ ...guestForm, contact_number: e.target.value })} InputLabelProps={{ shrink: true }} />
@@ -377,8 +377,8 @@ const HostelGuestBeds: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={allocationDialog} onClose={() => setAllocationDialog(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Allocate bed to guest</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={allocationDialog} onClose={() => setAllocationDialog(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-3">Allocate bed to guest</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField select label="Guest" value={allocationForm.guest_id} onChange={(e) => setAllocationForm({ ...allocationForm, guest_id: e.target.value })} InputLabelProps={{ shrink: true }}>
             {(guests.data || []).map((row: GuestRecord) => <MenuItem key={row.id} value={row.id}>{row.full_name}</MenuItem>)}

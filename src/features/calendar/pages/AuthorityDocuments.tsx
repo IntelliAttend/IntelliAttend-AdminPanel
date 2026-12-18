@@ -155,8 +155,8 @@ const AuthorityDocuments: React.FC = () => {
         </Card>
       </Reveal>
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>Record official notice</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>Record official notice</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <Box sx={{ display: 'flex', gap: 1 }}>

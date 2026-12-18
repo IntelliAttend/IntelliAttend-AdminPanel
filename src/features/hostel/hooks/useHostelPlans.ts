@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
+import { validatePlanImage } from '@shared/utils/uploadValidation'
 import type {
   HostelInventoryRow,
   HostelItem,
@@ -12,8 +13,8 @@ import type {
 const PLAN_KEY = ['hostel', 'plans'] as const
 
 const QUERY_OPTIONS = {
-  staleTime: 0,
-  refetchOnMount: 'always' as const,
+  staleTime: 30_000,
+  refetchOnMount: false as const,
 }
 
 const list = <T>(path: string) => async () => {
@@ -88,6 +89,10 @@ export const useHostelPlanWrite = () => {
 export const useUploadPlanImage = () => {
   const queryClient = useQueryClient()
   return async (planId: string, file: File) => {
+    // QE-012: enforce the documented limits client-side (mirrors backend
+    // 2 MiB + image content-type check; backend stays authoritative).
+    const validationError = validatePlanImage(file)
+    if (validationError) throw new Error(validationError)
     const formData = new FormData()
     formData.append('file', file)
     const { data } = await apiClient.put(`/api/v1/hostel/plans/${planId}/image`, formData, {

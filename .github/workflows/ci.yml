@@ -10,7 +10,7 @@
 # Two tiers, to keep the monthly Actions budget for what actually ships:
 #
 #   LIGHT (every PR, plus pushes to school-dev):
-#     lint (eslint .) + type check (npx tsc -b)
+#     lint (eslint .) + type check (npx tsc -b) + unit tests (vitest run) [QE-010]
 #   HEAVY (only on a push to school-main, i.e. the promotion):
 #     build (.env.production from secrets) + secret scan
 #
@@ -78,6 +78,27 @@ jobs:
       - name: Type Check
         run: npx tsc -b
 
+  test:
+    name: Unit tests (vitest run)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref_name == 'school-dev')
+    runs-on: [self-hosted, Linux, adminpanel-runner]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # QE-010: the suite used to run nowhere in CI, so a red test blocked
+      # nothing. It must pass on the light tier like lint/type-check.
+      - name: Unit tests
+        run: npm test
+
   build:
     name: Build (production config)
     if: github.event_name == 'push' && github.ref_name == 'school-main'
@@ -99,6 +120,7 @@ jobs:
           printf '%s\n' \
             "VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}" \
             "VITE_WS_URL=${{ secrets.VITE_WS_URL }}" \
+            "VITE_WS_AUTH=ticket" \
             "VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}" \
             "VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}" \
             "VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}" \
@@ -109,6 +131,16 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # QE-008: fail the promotion build if the entry chunk (or any chunk)
+      # regresses past the measured bundle budget.
+      - name: Bundle budget
+        run: npm run check:bundle
+
+      # RC-01a: fail if the release artifact contains the legacy WS token
+      # URL construction, mock-auth strings, source maps, or localhost API.
+      - name: Release artifact guard
+        run: npm run check:dist
 
       # Kept only for manual inspection; deploy.yml rebuilds from source.
       # It must not be able to fail CI (artifact quota once turned a healthy

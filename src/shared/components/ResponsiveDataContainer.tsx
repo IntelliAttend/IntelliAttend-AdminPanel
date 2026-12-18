@@ -54,7 +54,11 @@ export function ResponsiveDataContainer<T extends { id: string | number }>({
               bgcolor: alpha(theme.palette.text.primary, 0.03),
               borderBottom: `1px solid ${theme.palette.divider}`,
             },
-            '& .MuiDataGrid-cell:focus': { outline: 'none' },
+            // QE-014: visible focus instead of suppressing the outline.
+            '& .MuiDataGrid-cell:focus': {
+              outline: `2px solid ${theme.palette.primary.main}`,
+              outlineOffset: -2,
+            },
             ...dataGridProps.sx,
           }}
         />
@@ -74,6 +78,20 @@ export function ResponsiveDataContainer<T extends { id: string | number }>({
               <Box
                 key={row.id}
                 onClick={() => onRowClickNav?.(row)}
+                // QE-014: keyboard-operable when the card is actionable.
+                {...(onRowClickNav
+                  ? {
+                      role: 'button',
+                      tabIndex: 0,
+                      'aria-label': 'View details',
+                      onKeyDown: (e: React.KeyboardEvent) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onRowClickNav(row)
+                        }
+                      },
+                    }
+                  : {})}
                 sx={{ cursor: onRowClickNav ? 'pointer' : 'default' }}
               >
                 {renderMobileCard({ row, onClick: () => onRowClickNav?.(row) })}

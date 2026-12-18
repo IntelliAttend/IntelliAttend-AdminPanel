@@ -443,8 +443,8 @@ const HostelPlans: React.FC<HostelPlansProps> = ({ embedded = false }) => {
       )}
 
       {/* Plan dialog */}
-      <Dialog open={planDialog.open} onClose={() => setPlanDialog({ open: false, plan: null })} fullWidth maxWidth="sm">
-        <DialogTitle>{planDialog.plan ? 'Edit plan' : 'Add plan'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={planDialog.open} onClose={() => setPlanDialog({ open: false, plan: null })} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">{planDialog.plan ? 'Edit plan' : 'Add plan'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField label="Plan name" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label="Code" value={planForm.code} disabled={Boolean(planDialog.plan)} onChange={(e) => setPlanForm({ ...planForm, code: e.target.value.toUpperCase() })} InputLabelProps={{ shrink: true }} />
@@ -459,8 +459,8 @@ const HostelPlans: React.FC<HostelPlansProps> = ({ embedded = false }) => {
       </Dialog>
 
       {/* Item dialog */}
-      <Dialog open={itemDialog.open} onClose={() => setItemDialog({ open: false, item: null })} fullWidth maxWidth="sm">
-        <DialogTitle>{itemDialog.item ? 'Edit item' : 'Add item'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={itemDialog.open} onClose={() => setItemDialog({ open: false, item: null })} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">{itemDialog.item ? 'Edit item' : 'Add item'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField label="Item name" value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label="Code" value={itemForm.code} disabled={Boolean(itemDialog.item)} onChange={(e) => setItemForm({ ...itemForm, code: e.target.value.toUpperCase() })} InputLabelProps={{ shrink: true }} />
@@ -479,8 +479,8 @@ const HostelPlans: React.FC<HostelPlansProps> = ({ embedded = false }) => {
       </Dialog>
 
       {/* Stock dialog */}
-      <Dialog open={stockDialog.open} onClose={() => setStockDialog({ open: false, itemId: '', name: '' })} fullWidth maxWidth="xs">
-        <DialogTitle>Set stock · {stockDialog.name}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={stockDialog.open} onClose={() => setStockDialog({ open: false, itemId: '', name: '' })} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-3">Set stock · {stockDialog.name}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField label="Quantity on hand" type="number" value={stockForm.quantity_on_hand} onChange={(e) => setStockForm({ ...stockForm, quantity_on_hand: e.target.value })} InputLabelProps={{ shrink: true }} inputProps={{ min: 0 }} />
           <TextField label="Reorder level" type="number" value={stockForm.reorder_level} onChange={(e) => setStockForm({ ...stockForm, reorder_level: e.target.value })} InputLabelProps={{ shrink: true }} inputProps={{ min: 0 }} />
@@ -492,8 +492,8 @@ const HostelPlans: React.FC<HostelPlansProps> = ({ embedded = false }) => {
       </Dialog>
 
       {/* Plan items dialog */}
-      <Dialog open={Boolean(itemsPlan)} onClose={() => setItemsPlan(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Plan items · {activePlan?.name}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-4" open={Boolean(itemsPlan)} onClose={() => setItemsPlan(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-4">Plan items · {activePlan?.name}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {(activePlan?.items || []).map((line) => (
             <Box key={line.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>

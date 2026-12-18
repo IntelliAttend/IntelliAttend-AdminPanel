@@ -302,7 +302,7 @@ const FacultyLeave = () => {
                     <TableCell align="right" sx={{ py: 1.5 }}>
                       {req.status === 'pending' ? (
                         <Tooltip title="Cancel Request">
-                          <IconButton
+                          <IconButton aria-label="Cancel Request"
                             size="small"
                             disabled={cancelLeave.isPending}
                             onClick={() => handleCancelLeave(req.id)}

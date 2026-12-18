@@ -33,11 +33,15 @@ export const ThemeContextProvider = ({ children }: { children: React.ReactNode }
       createTheme({
         palette: {
           mode,
-          primary: { main: '#14B8A6', light: '#F0FDFA', dark: '#0F766E', contrastText: '#FFFFFF' },
+          // QE-015 contrast: previous mains failed WCAG AA with white text
+          // (primary #14B8A6 = 2.49:1). Darkened steps keep the same hues and
+          // pass ≥4.5:1 vs white — primary 5.47:1, success 5.02:1,
+          // warning 5.02:1, error 4.83:1 (computed from these hex values).
+          primary: { main: '#0F766E', light: '#F0FDFA', dark: '#0F766E', contrastText: '#FFFFFF' },
           secondary: { main: '#A3E635', light: '#F7FEE7', dark: '#4D7C0F', contrastText: '#0F172A' },
-          error: { main: '#EF4444' },
-          success: { main: '#2DD4BF' },
-          warning: { main: '#F59E0B' },
+          error: { main: '#DC2626', contrastText: '#FFFFFF' },
+          success: { main: '#15803D', contrastText: '#FFFFFF' },
+          warning: { main: '#B45309', contrastText: '#FFFFFF' },
           background: {
             default: mode === 'light' ? '#F8FAFC' : '#050505',
             paper: mode === 'light' ? '#FFFFFF' : '#121212',

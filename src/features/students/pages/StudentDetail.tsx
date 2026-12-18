@@ -324,7 +324,7 @@ const StudentDetail: React.FC = () => {
                   sx={{ textTransform: 'capitalize', fontWeight: 750 }}
                 />
                 <Tooltip title="Refresh data">
-                  <IconButton onClick={() => refetch()}>
+                  <IconButton aria-label="Refresh data" onClick={() => refetch()}>
                     <RefreshCw size={20} />
                   </IconButton>
                 </Tooltip>
@@ -434,8 +434,8 @@ const StudentDetail: React.FC = () => {
       </Reveal>
 
       {/* Edit Student Profile Dialog */}
-      <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+      <Dialog aria-labelledby="dialog-title-1" open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           Edit Profile — {student?.name || student?.full_name}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
@@ -560,8 +560,8 @@ const StudentDetail: React.FC = () => {
       </Dialog>
 
       {/* Confirmation Dialogs */}
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
-        <DialogTitle sx={{ fontWeight: 700 }}>Archive Student Record?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={confirmDelete} onClose={() => setConfirmDelete(false)}>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 700 }}>Archive Student Record?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             Are you sure you want to archive {student?.name}? The student will be set to inactive and hidden from active rosters. This operation is fully reversible.
@@ -575,8 +575,8 @@ const StudentDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmDeviceReset} onClose={() => setConfirmDeviceReset(false)}>
-        <DialogTitle sx={{ fontWeight: 700 }}>Clear Device Binding?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={confirmDeviceReset} onClose={() => setConfirmDeviceReset(false)}>
+        <DialogTitle id="dialog-title-3" sx={{ fontWeight: 700 }}>Clear Device Binding?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             Clear registered active device for {student?.name}? The student will be prompted to re-authenticate their device upon next login.
@@ -590,8 +590,8 @@ const StudentDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmStatusToggle} onClose={() => setConfirmStatusToggle(false)}>
-        <DialogTitle sx={{ fontWeight: 700 }}>
+      <Dialog aria-labelledby="dialog-title-4" open={confirmStatusToggle} onClose={() => setConfirmStatusToggle(false)}>
+        <DialogTitle id="dialog-title-4" sx={{ fontWeight: 700 }}>
           {student?.status === 'active' ? 'Deactivate Student Account?' : 'Activate Student Account?'}
         </DialogTitle>
         <DialogContent>
@@ -608,8 +608,8 @@ const StudentDetail: React.FC = () => {
       </Dialog>
 
       {/* Send Notification Dialog */}
-      <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+      <Dialog aria-labelledby="dialog-title-5" open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-5" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           Send Notification — {student?.name || student?.full_name}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>

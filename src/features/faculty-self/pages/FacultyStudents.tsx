@@ -213,7 +213,7 @@ const FacultyStudents = () => {
     }
 
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`
-    window.open(mailtoUrl, '_blank')
+    window.open(mailtoUrl, '_blank', 'noopener,noreferrer')
     setMailStudent(null)
     setSnack(`Official email notice dispatched to ${recipientName} (${recipientEmail}).`)
   }
@@ -708,7 +708,7 @@ const FacultyStudents = () => {
                     <TableCell align="right" sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
                         <Tooltip title="Send Direct Email" arrow placement="top">
-                          <IconButton
+                          <IconButton aria-label="Send Direct Email"
                             size="small"
 onClick={(e) => { e.stopPropagation(); handleOpenEmailDialog(s) }}
                             sx={{
@@ -730,7 +730,7 @@ onClick={(e) => { e.stopPropagation(); handleOpenEmailDialog(s) }}
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Contact Guardian" arrow placement="top">
-                          <IconButton
+                          <IconButton aria-label="Contact Guardian"
                             size="small"
 onClick={(e) => { e.stopPropagation(); setParentStudent(s) }}
                             sx={{

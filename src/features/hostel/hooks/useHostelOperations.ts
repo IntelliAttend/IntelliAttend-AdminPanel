@@ -16,8 +16,8 @@ const OP_KEY = ['hostel', 'operations'] as const
 const ATT_KEY = ['hostel', 'attendance'] as const
 
 const QUERY_OPTIONS = {
-  staleTime: 0,
-  refetchOnMount: 'always' as const,
+  staleTime: 30_000,
+  refetchOnMount: false as const,
 }
 
 const list = <T>(path: string) => async () => {

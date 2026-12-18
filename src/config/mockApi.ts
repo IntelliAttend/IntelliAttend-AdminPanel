@@ -1,8 +1,13 @@
 import MockAdapter from 'axios-mock-adapter';
 import apiClient from './apiClient';
 
-// Only create the mock if we are bypassing the real backend (e.g., using the dev bypass token)
-const isMockUser = localStorage.getItem('ia_admin_token') === 'mock-token';
+// DEV ONLY (QE-003): this module is not imported by main.tsx, and the gate
+// additionally requires a dev build (`import.meta.env.DEV` is statically
+// false in production, eliminating the branch). The token is memory-only
+// now (QE-001), so key off the dev-bypass user instead of localStorage.
+const isMockUser =
+  import.meta.env.DEV &&
+  (localStorage.getItem('ia_admin_user')?.includes('mock-user') ?? false);
 
 if (isMockUser) {
   const mock = new MockAdapter(apiClient, { delayResponse: 300 }); // 300ms realistic responsive delay

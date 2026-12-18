@@ -125,7 +125,7 @@ const PlanningGrids: React.FC = () => {
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>{grid.code}</Typography>
                   </Box>
                   {grid.is_default && <Chip size="small" label="default" sx={{ fontSize: '0.58rem', height: 18 }} />}
-                  <Tooltip title="Edit"><IconButton size="small" onClick={(e) => { e.stopPropagation(); openGridForm(grid) }} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
+                  <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={(e) => { e.stopPropagation(); openGridForm(grid) }} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
                 </Box>
               ))}
             </Stack>
@@ -163,8 +163,8 @@ const PlanningGrids: React.FC = () => {
                         <TableCell sx={{ fontSize: '0.78rem' }}>{period.start_time}–{period.end_time}</TableCell>
                         <TableCell><Chip size="small" label={period.kind} sx={{ fontSize: '0.6rem', height: 20, bgcolor: alpha(brand, 0.12), color: brand }} /></TableCell>
                         <TableCell>
-                          <Tooltip title="Edit"><IconButton size="small" onClick={() => openPeriodForm(period)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
-                          <Tooltip title="Delete"><IconButton size="small" onClick={() => deletePeriod.mutate({ gridId: selected.id, periodId: period.id })} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                          <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => openPeriodForm(period)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
+                          <Tooltip title="Delete"><IconButton aria-label="Delete" size="small" onClick={() => deletePeriod.mutate({ gridId: selected.id, periodId: period.id })} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -176,8 +176,8 @@ const PlanningGrids: React.FC = () => {
         </Box>
       </Reveal>
 
-      <Dialog open={gridDialog} onClose={() => setGridDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingGrid ? 'Edit grid' : 'Add grid'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={gridDialog} onClose={() => setGridDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingGrid ? 'Edit grid' : 'Add grid'}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <TextField label="Code" value={gridForm.code} onChange={(e) => setGridForm({ ...gridForm, code: e.target.value })} fullWidth size="small" />
@@ -194,8 +194,8 @@ const PlanningGrids: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={periodDialog} onClose={() => setPeriodDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingPeriod ? 'Edit period' : 'Add period'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={periodDialog} onClose={() => setPeriodDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-2" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingPeriod ? 'Edit period' : 'Add period'}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <Box sx={{ display: 'flex', gap: 1 }}>

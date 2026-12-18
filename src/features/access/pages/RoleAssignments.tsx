@@ -246,8 +246,8 @@ const RoleAssignments: React.FC = () => {
         </TableContainer>
       </Paper>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{editing ? 'Edit role assignment' : 'Assign a role'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">{editing ? 'Edit role assignment' : 'Assign a role'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           {!editing && (
             <>

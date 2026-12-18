@@ -39,8 +39,8 @@ const ReassignBoardDialog: React.FC<ReassignBoardDialogProps> = ({ open, onClose
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>Reassign Board</DialogTitle>
+    <Dialog aria-labelledby="dialog-title-1" open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Reassign Board</DialogTitle>
       <DialogContent>
         {error && (
           <Alert severity="error" sx={{ mb: 2, borderRadius: 1.5 }}>{error}</Alert>

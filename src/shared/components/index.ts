@@ -9,3 +9,5 @@ export { ResponsiveDataContainer } from './ResponsiveDataContainer'
 export { Can } from './Can'
 export { default as AttachmentField } from './AttachmentField'
 export { useCan, useCanAll, useCanAny } from '@shared/hooks/useCan'
+
+export { IntelliDateField } from './IntelliDateField'

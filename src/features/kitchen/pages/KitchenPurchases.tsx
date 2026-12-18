@@ -477,8 +477,8 @@ const KitchenPurchases: FC = () => {
       )}
 
       {/* Purchase plan approval */}
-      <Dialog open={Boolean(approvePlan)} onClose={() => setApprovePlan(null)} fullWidth maxWidth="md">
-        <DialogTitle>Approve purchase plan</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(approvePlan)} onClose={() => setApprovePlan(null)} fullWidth maxWidth="md">
+        <DialogTitle id="dialog-title-1">Approve purchase plan</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Alert severity="info">
             Edit the approved quantity for each line. Requested quantities are used as the default.
@@ -520,8 +520,8 @@ const KitchenPurchases: FC = () => {
       </Dialog>
 
       {/* Purchase plan rejection */}
-      <Dialog open={Boolean(rejectPlan)} onClose={() => setRejectPlan(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Reject purchase plan</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(rejectPlan)} onClose={() => setRejectPlan(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">Reject purchase plan</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField
             fullWidth
@@ -540,8 +540,8 @@ const KitchenPurchases: FC = () => {
       </Dialog>
 
       {/* New purchase plan */}
-      <Dialog open={planOpen} onClose={() => setPlanOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New purchase plan</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={planOpen} onClose={() => setPlanOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-3">New purchase plan</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
@@ -589,8 +589,8 @@ const KitchenPurchases: FC = () => {
       </Dialog>
 
       {/* New receipt */}
-      <Dialog open={receiptOpen} onClose={() => setReceiptOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New goods receipt</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-4" open={receiptOpen} onClose={() => setReceiptOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-4">New goods receipt</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField

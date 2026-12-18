@@ -1,7 +1,7 @@
 import { useAuthStore, mapRoleToAxis, mapPersonaToAxis } from '@features/auth/store/authStore'
 import { API_BASE_URL } from '@config/apiClient'
 import { useEffectiveAxis } from '@hooks/useMeContext'
-import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
+import { Button, CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { auth } from '@shared/lib/firebase'
@@ -10,155 +10,239 @@ import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
-import { useEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 
-// ─── Static page imports ────────────────────────────────────────────────────────
-import Login from '@features/auth/pages/Login'
-import Dashboard from '@features/dashboard/pages/Dashboard'
-import Access from '@features/access/pages/Access'
-import PlatformConsole from '@features/platform/pages/PlatformConsole'
-import SetupWizard from '@features/platform/pages/SetupWizard'
-import R2StorageScreen from '@features/platform/pages/R2StorageScreen'
-import Admissions from '@features/admissions/pages/Admissions'
-import Fees from '@features/fees/pages/Fees'
-import Exams from '@features/exams/pages/Exams'
-import ExitRequests from '@features/exit/pages/ExitRequests'
-import Progression from '@features/progression/pages/Progression'
-import Academics from '@features/academics/pages/Academics'
-import Discipline from '@features/discipline/pages/Discipline'
-import Messaging from '@features/messaging/pages/Messaging'
-import Transport from '@features/transport/pages/Transport'
-import Integrations from '@features/integrations/pages/Integrations'
-import ReportCatalog from '@features/reports/pages/ReportCatalog'
-import Students from '@features/students/pages/Students'
-import StudentDetail from '@features/students/pages/StudentDetail'
-import Faculty from '@features/faculty/pages/Faculty'
-import FacultyDetail from '@features/faculty/pages/FacultyDetail'
-import Classes from '@features/classes/pages/Classes'
-import SectionDetail from '@features/classes/pages/SectionDetail'
-import Timetable from '@features/classes/pages/Timetable'
-import AcademicCalendar from '@features/calendar/pages/Calendar'
-import AuthorityDocuments from '@features/calendar/pages/AuthorityDocuments'
-import ExamSeries from '@features/calendar/pages/ExamSeries'
-import ExamSessions from '@features/calendar/pages/ExamSessions'
-import ScheduledActions from '@features/calendar/pages/ScheduledActions'
-import PlanningGrids from '@features/calendar/pages/PlanningGrids'
-import SlotDefinitions from '@features/classes/pages/SlotDefinitions'
-import Sessions from '@features/sessions/pages/Sessions'
-import SessionDetail from '@features/sessions/pages/SessionDetail'
-import AdminAttendance from '@features/sessions/pages/AdminAttendance'
-import Security from '@features/security/pages/Security'
-import Settings from '@features/settings/pages/Settings'
-import Profile from '@features/profile/pages/Profile'
-import NotificationsList from '@features/notifications/pages/NotificationsList'
-import NotificationCreate from '@features/notifications/pages/NotificationCreate'
-import NotificationPreferences from '@features/notifications/pages/NotificationPreferences'
-import SmartBoards from '@features/smartboards/pages/SmartBoards'
-import SmartBoardDetail from '@features/smartboards/pages/SmartBoardDetail'
-import SmartBoardNotify from '@features/smartboards/pages/SmartBoardNotify'
-import SmartBoardDownload from '@features/smartboards/pages/SmartBoardDownload'
-import EmergencyDispatch from '@features/smartboards/pages/EmergencyDispatch'
-import MediaPush from '@features/media-push/pages/MediaPush'
-import UpdateManagement from '@features/updates/pages/UpdateManagement'
-import Resources from '@features/resources/pages/FacultyResources'
-import Storage from '@features/resources/pages/Storage'
-import InfrastructureDashboard from '@features/infrastructure/pages/InfrastructureDashboard'
-import RoomManagement from '@features/infrastructure/pages/RoomManagement'
-import BoardAssignment from '@features/infrastructure/pages/BoardAssignment'
-import PlatformDashboard from '@features/platform/pages/PlatformDashboard'
-import InstitutionsPage from '@features/platform/pages/InstitutionsPage'
-import InstitutionDetailPage from '@features/platform/pages/InstitutionDetailPage'
-import OnboardingWizard from '@features/platform/pages/OnboardingWizard'
-import CatalogPage from '@features/platform/pages/CatalogPage'
-import AuditPage from '@features/platform/pages/AuditPage'
-import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
-import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
-import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
-import FacultySessions from '@features/faculty-self/pages/FacultySessions'
-import FacultyStudents from '@features/faculty-self/pages/FacultyStudents'
-import FacultyAttendance from '@features/faculty-self/pages/FacultyAttendance'
-import FacultyAbsentees from '@features/faculty-self/pages/FacultyAbsentees'
-import FacultyCourseReport from '@features/faculty-self/pages/FacultyCourseReport'
-import FacultyReports from '@features/faculty-self/pages/FacultyReports'
-import FacultyLeave from '@features/faculty-self/pages/FacultyLeave'
-import FacultyNotifications from '@features/faculty-self/pages/FacultyNotifications'
-import FacultyCurriculum from '@features/faculty-self/pages/FacultyCurriculum'
-import FacultySupport from '@features/faculty-self/pages/FacultySupport'
-import StudentDashboard from '@features/student-self/pages/StudentDashboard'
-import StudentResourcesSelf from '@features/student-self/pages/StudentResources'
-import StudentTimetable from '@features/student-self/pages/StudentTimetable'
-import StudentAttendance from '@features/student-self/pages/StudentAttendance'
-import StudentLeave from '@features/student-self/pages/StudentLeave'
-import StudentNotifications from '@features/student-self/pages/StudentNotifications'
-import StudentProgress from '@features/student-self/pages/StudentProgress'
-import Curriculum from '@features/curriculum/pages/Curriculum'
-import Allocation from '@features/allocation/pages/Allocation'
-import Reports from '@features/reports/pages/Reports'
-import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
-import RoleAssignments from '@features/access/pages/RoleAssignments'
-import HostelOverview from '@features/hostel/pages/HostelOverview'
-import HostelAttendance from '@features/hostel/pages/HostelAttendance'
-import HostelGuestBeds from '@features/hostel/pages/HostelGuestBeds'
-import HostelJoining from '@features/hostel/pages/HostelJoining'
-import HostelPlans from '@features/hostel/pages/HostelPlans'
-import HostelMasters from '@features/hostel/pages/HostelMasters'
-import HostelAvailability from '@features/hostel/pages/HostelAvailability'
-import HostelAllocations from '@features/hostel/pages/HostelAllocations'
-import KitchenDashboard from '@features/kitchen/pages/KitchenDashboard'
-import KitchenMasters from '@features/kitchen/pages/KitchenMasters'
-import KitchenMembers from '@features/kitchen/pages/KitchenMembers'
-import KitchenMenus from '@features/kitchen/pages/KitchenMenus'
-import KitchenRecipes from '@features/kitchen/pages/KitchenRecipes'
-import KitchenPlanning from '@features/kitchen/pages/KitchenPlanning'
-import KitchenStock from '@features/kitchen/pages/KitchenStock'
-import KitchenPurchases from '@features/kitchen/pages/KitchenPurchases'
-import KitchenOperations from '@features/kitchen/pages/KitchenOperations'
-import KitchenReports from '@features/kitchen/pages/KitchenReports'
-import KitchenSnacks from '@features/kitchen/pages/KitchenSnacks'
-import AccountsDashboard from '@features/accounts/pages/AccountsDashboard'
-import AccountsChart from '@features/accounts/pages/AccountsChart'
-import Vouchers from '@features/accounts/pages/Vouchers'
-import ManageVouchers from '@features/accounts/pages/ManageVouchers'
-import VoucherEntry from '@features/accounts/pages/VoucherEntry'
-import VoucherForm from '@features/accounts/pages/VoucherForm'
-import VoucherDetail from '@features/accounts/pages/VoucherDetail'
-import Ledger from '@features/accounts/pages/Ledger'
-import Vehicles from '@features/accounts/pages/Vehicles'
-import VehicleExpensesEntry from '@features/accounts/pages/VehicleExpensesEntry'
-import Fuel from '@features/accounts/pages/Fuel'
-import FuelEntry from '@features/accounts/pages/FuelEntry'
-import ManageFuel from '@features/accounts/pages/ManageFuel'
-import Cheques from '@features/accounts/pages/Cheques'
-import AccountsReports from '@features/accounts/pages/Reports'
-import AccountsSettings from '@features/accounts/pages/Settings'
-import AccountsAudit from '@features/accounts/pages/Audit'
+// ─── Page imports — lazy per route (QE-008) ───────────────────────────────────
+// ─── Route-level code splitting (QE-008) ────────────────────────────────────
+// Every page component below is React.lazy-loaded: the initial bundle ships
+// only the shell + login route chunk; each axis/page chunk loads on demand.
+// `lazyPage` tolerates default-only, named-only and multi-export page
+// modules, and the demo route is dev-only (eliminated from prod builds).
+function lazyPage(
+  load: () => Promise<Record<string, unknown>>,
+  exportName?: string,
+) {
+  return lazy(async () => {
+    const mod = await load()
+    const comp = (exportName ? mod[exportName] : mod.default) ?? mod.default
+    return { default: comp as React.ComponentType<Record<string, unknown>> }
+  })
+}
+
+const Login = lazyPage(() => import('@features/auth/pages/Login'))
+const Dashboard = lazyPage(() => import('@features/dashboard/pages/Dashboard'))
+const Access = lazyPage(() => import('@features/access/pages/Access'))
+const PlatformConsole = lazyPage(() => import('@features/platform/pages/PlatformConsole'))
+const SetupWizard = lazyPage(() => import('@features/platform/pages/SetupWizard'))
+const R2StorageScreen = lazyPage(() => import('@features/platform/pages/R2StorageScreen'))
+const Admissions = lazyPage(() => import('@features/admissions/pages/Admissions'))
+const Fees = lazyPage(() => import('@features/fees/pages/Fees'))
+const Exams = lazyPage(() => import('@features/exams/pages/Exams'))
+const ExitRequests = lazyPage(() => import('@features/exit/pages/ExitRequests'))
+const Progression = lazyPage(() => import('@features/progression/pages/Progression'))
+const Academics = lazyPage(() => import('@features/academics/pages/Academics'))
+const Discipline = lazyPage(() => import('@features/discipline/pages/Discipline'))
+const Messaging = lazyPage(() => import('@features/messaging/pages/Messaging'))
+const Transport = lazyPage(() => import('@features/transport/pages/Transport'))
+const Integrations = lazyPage(() => import('@features/integrations/pages/Integrations'))
+const ReportCatalog = lazyPage(() => import('@features/reports/pages/ReportCatalog'))
+const Students = lazyPage(() => import('@features/students/pages/Students'))
+const StudentDetail = lazyPage(() => import('@features/students/pages/StudentDetail'))
+const Faculty = lazyPage(() => import('@features/faculty/pages/Faculty'))
+const FacultyDetail = lazyPage(() => import('@features/faculty/pages/FacultyDetail'))
+const Classes = lazyPage(() => import('@features/classes/pages/Classes'))
+const SectionDetail = lazyPage(() => import('@features/classes/pages/SectionDetail'))
+const Timetable = lazyPage(() => import('@features/classes/pages/Timetable'))
+const AcademicCalendar = lazyPage(() => import('@features/calendar/pages/Calendar'))
+const AuthorityDocuments = lazyPage(() => import('@features/calendar/pages/AuthorityDocuments'))
+const ExamSeries = lazyPage(() => import('@features/calendar/pages/ExamSeries'))
+const ExamSessions = lazyPage(() => import('@features/calendar/pages/ExamSessions'))
+const ScheduledActions = lazyPage(() => import('@features/calendar/pages/ScheduledActions'))
+const PlanningGrids = lazyPage(() => import('@features/calendar/pages/PlanningGrids'))
+const SlotDefinitions = lazyPage(() => import('@features/classes/pages/SlotDefinitions'))
+const Sessions = lazyPage(() => import('@features/sessions/pages/Sessions'))
+const SessionDetail = lazyPage(() => import('@features/sessions/pages/SessionDetail'))
+const AdminAttendance = lazyPage(() => import('@features/sessions/pages/AdminAttendance'))
+const Security = lazyPage(() => import('@features/security/pages/Security'))
+const Settings = lazyPage(() => import('@features/settings/pages/Settings'))
+const Profile = lazyPage(() => import('@features/profile/pages/Profile'))
+const NotificationsList = lazyPage(() => import('@features/notifications/pages/NotificationsList'))
+const NotificationCreate = lazyPage(() => import('@features/notifications/pages/NotificationCreate'))
+const NotificationPreferences = lazyPage(() => import('@features/notifications/pages/NotificationPreferences'))
+const SmartBoards = lazyPage(() => import('@features/smartboards/pages/SmartBoards'))
+const SmartBoardDetail = lazyPage(() => import('@features/smartboards/pages/SmartBoardDetail'))
+const SmartBoardNotify = lazyPage(() => import('@features/smartboards/pages/SmartBoardNotify'))
+const SmartBoardDownload = lazyPage(() => import('@features/smartboards/pages/SmartBoardDownload'))
+const EmergencyDispatch = lazyPage(() => import('@features/smartboards/pages/EmergencyDispatch'))
+const MediaPush = lazyPage(() => import('@features/media-push/pages/MediaPush'))
+const UpdateManagement = lazyPage(() => import('@features/updates/pages/UpdateManagement'))
+const Resources = lazyPage(() => import('@features/resources/pages/FacultyResources'))
+const Storage = lazyPage(() => import('@features/resources/pages/Storage'))
+const InfrastructureDashboard = lazyPage(() => import('@features/infrastructure/pages/InfrastructureDashboard'))
+const RoomManagement = lazyPage(() => import('@features/infrastructure/pages/RoomManagement'))
+const BoardAssignment = lazyPage(() => import('@features/infrastructure/pages/BoardAssignment'))
+const PlatformDashboard = lazyPage(() => import('@features/platform/pages/PlatformDashboard'))
+const InstitutionsPage = lazyPage(() => import('@features/platform/pages/InstitutionsPage'))
+const InstitutionDetailPage = lazyPage(() => import('@features/platform/pages/InstitutionDetailPage'))
+const OnboardingWizard = lazyPage(() => import('@features/platform/pages/OnboardingWizard'))
+const CatalogPage = lazyPage(() => import('@features/platform/pages/CatalogPage'))
+const AuditPage = lazyPage(() => import('@features/platform/pages/AuditPage'))
+const FacultyDashboard = lazyPage(() => import('@features/faculty-self/pages/FacultyDashboard'))
+const FacultyResourcesSelf = lazyPage(() => import('@features/faculty-self/pages/FacultyResources'))
+const FacultyTimetable = lazyPage(() => import('@features/faculty-self/pages/FacultyTimetable'))
+const FacultySessions = lazyPage(() => import('@features/faculty-self/pages/FacultySessions'))
+const FacultyStudents = lazyPage(() => import('@features/faculty-self/pages/FacultyStudents'))
+const FacultyAttendance = lazyPage(() => import('@features/faculty-self/pages/FacultyAttendance'))
+const FacultyAbsentees = lazyPage(() => import('@features/faculty-self/pages/FacultyAbsentees'))
+const FacultyCourseReport = lazyPage(() => import('@features/faculty-self/pages/FacultyCourseReport'))
+const FacultyReports = lazyPage(() => import('@features/faculty-self/pages/FacultyReports'))
+const FacultyLeave = lazyPage(() => import('@features/faculty-self/pages/FacultyLeave'))
+const FacultyNotifications = lazyPage(() => import('@features/faculty-self/pages/FacultyNotifications'))
+const FacultyCurriculum = lazyPage(() => import('@features/faculty-self/pages/FacultyCurriculum'))
+const FacultySupport = lazyPage(() => import('@features/faculty-self/pages/FacultySupport'))
+const StudentDashboard = lazyPage(() => import('@features/student-self/pages/StudentDashboard'))
+const StudentResourcesSelf = lazyPage(() => import('@features/student-self/pages/StudentResources'))
+const StudentTimetable = lazyPage(() => import('@features/student-self/pages/StudentTimetable'))
+const StudentAttendance = lazyPage(() => import('@features/student-self/pages/StudentAttendance'))
+const StudentLeave = lazyPage(() => import('@features/student-self/pages/StudentLeave'))
+const StudentNotifications = lazyPage(() => import('@features/student-self/pages/StudentNotifications'))
+const StudentProgress = lazyPage(() => import('@features/student-self/pages/StudentProgress'))
+const Curriculum = lazyPage(() => import('@features/curriculum/pages/Curriculum'))
+const Allocation = lazyPage(() => import('@features/allocation/pages/Allocation'))
+const Reports = lazyPage(() => import('@features/reports/pages/Reports'))
+const LeaveApprovals = lazyPage(() => import('@features/leaves/pages/LeaveApprovals'))
+const RoleAssignments = lazyPage(() => import('@features/access/pages/RoleAssignments'))
+const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
+const HostelAttendance = lazyPage(() => import('@features/hostel/pages/HostelAttendance'))
+const HostelGuestBeds = lazyPage(() => import('@features/hostel/pages/HostelGuestBeds'))
+const HostelJoining = lazyPage(() => import('@features/hostel/pages/HostelJoining'))
+const HostelPlans = lazyPage(() => import('@features/hostel/pages/HostelPlans'))
+const HostelMasters = lazyPage(() => import('@features/hostel/pages/HostelMasters'))
+const HostelAvailability = lazyPage(() => import('@features/hostel/pages/HostelAvailability'))
+const HostelAllocations = lazyPage(() => import('@features/hostel/pages/HostelAllocations'))
+const KitchenDashboard = lazyPage(() => import('@features/kitchen/pages/KitchenDashboard'))
+const KitchenMasters = lazyPage(() => import('@features/kitchen/pages/KitchenMasters'))
+const KitchenMembers = lazyPage(() => import('@features/kitchen/pages/KitchenMembers'))
+const KitchenMenus = lazyPage(() => import('@features/kitchen/pages/KitchenMenus'))
+const KitchenRecipes = lazyPage(() => import('@features/kitchen/pages/KitchenRecipes'))
+const KitchenPlanning = lazyPage(() => import('@features/kitchen/pages/KitchenPlanning'))
+const KitchenStock = lazyPage(() => import('@features/kitchen/pages/KitchenStock'))
+const KitchenPurchases = lazyPage(() => import('@features/kitchen/pages/KitchenPurchases'))
+const KitchenOperations = lazyPage(() => import('@features/kitchen/pages/KitchenOperations'))
+const KitchenReports = lazyPage(() => import('@features/kitchen/pages/KitchenReports'))
+const KitchenSnacks = lazyPage(() => import('@features/kitchen/pages/KitchenSnacks'))
+const AccountsDashboard = lazyPage(() => import('@features/accounts/pages/AccountsDashboard'))
+const AccountsChart = lazyPage(() => import('@features/accounts/pages/AccountsChart'))
+const ManageVouchers = lazyPage(() => import('@features/accounts/pages/ManageVouchers'))
+const VoucherEntry = lazyPage(() => import('@features/accounts/pages/VoucherEntry'))
+const VoucherForm = lazyPage(() => import('@features/accounts/pages/VoucherForm'))
+const VoucherDetail = lazyPage(() => import('@features/accounts/pages/VoucherDetail'))
+const Ledger = lazyPage(() => import('@features/accounts/pages/Ledger'))
+const Vehicles = lazyPage(() => import('@features/accounts/pages/Vehicles'))
+const VehicleExpensesEntry = lazyPage(() => import('@features/accounts/pages/VehicleExpensesEntry'))
+const Fuel = lazyPage(() => import('@features/accounts/pages/Fuel'))
+const FuelEntry = lazyPage(() => import('@features/accounts/pages/FuelEntry'))
+const ManageFuel = lazyPage(() => import('@features/accounts/pages/ManageFuel'))
+const FuelReport = lazyPage(() => import('@features/accounts/pages/FuelReport'))
+const Cheques = lazyPage(() => import('@features/accounts/pages/Cheques'))
+const ToBeClearedCheques = lazyPage(() => import('@features/accounts/pages/ToBeClearedCheques'))
+const SentForClearanceCheques = lazyPage(() => import('@features/accounts/pages/SentForClearanceCheques'))
+const FuelMasters = lazyPage(() => import('@features/accounts/pages/FuelMasters'))
+const StoresDashboard = lazyPage(() => import('@features/stores/pages/StoresDashboard'))
+const PurchaseEntry = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseEntry')
+const PurchaseReturnEntry = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseReturnEntry')
+const PurchaseReturns = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseReturns')
+const PurchaseView = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseView')
+const SaleEntry = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleEntry')
+const SaleReturnEntry = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleReturnEntry')
+const SaleReturns = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleReturns')
+const SaleView = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleView')
+const ManageInwards = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'ManageInwards')
+const OutwardEntry = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'OutwardEntry')
+const OutwardView = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'OutwardView')
+const AdjustmentEntry = lazyPage(() => import('@features/stores/pages/StockPages'), 'AdjustmentEntry')
+const AdjustmentView = lazyPage(() => import('@features/stores/pages/StockPages'), 'AdjustmentView')
+const ItemCategories = lazyPage(() => import('@features/stores/pages/StockPages'), 'ItemCategories')
+const ItemManagement = lazyPage(() => import('@features/stores/pages/StockPages'), 'ItemManagement')
+const LowStock = lazyPage(() => import('@features/stores/pages/StockPages'), 'LowStock')
+const StockOverview = lazyPage(() => import('@features/stores/pages/StockPages'), 'StockOverview')
+const StockTransfers = lazyPage(() => import('@features/stores/pages/StockPages'), 'StockTransfers')
+const StoresManagementReports = lazyPage(() => import('@features/stores/pages/StoresReports'), 'StoresManagementReports')
+const StoresReports = lazyPage(() => import('@features/stores/pages/StoresReports'), 'StoresReports')
+const StudentExpensesDashboard = lazyPage(() => import('@features/student-expenses/pages/StudentExpensesDashboard'))
+const StudentsPage = lazyPage(() => import('@features/student-expenses/pages/StudentsPage'))
+const DepositsPage = lazyPage(() => import('@features/student-expenses/pages/DepositsPage'))
+const CafeteriaEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'CafeteriaEntry')
+const CafeteriaView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'CafeteriaView')
+const HostelEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'HostelEntry')
+const HostelView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'HostelView')
+const MessEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'MessEntry')
+const MessView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'MessView')
+const PaybacksPage = lazyPage(() => import('@features/student-expenses/pages/PaybacksPage'))
+const MessAttendancePage = lazyPage(() => import('@features/student-expenses/pages/MessAttendancePage'))
+const StudentExpensesReportsPage = lazyPage(() => import('@features/student-expenses/pages/ReportsPage'))
+const ExpenseCategoriesPage = lazyPage(() => import('@features/student-expenses/pages/CategoriesPage'))
+const StudentExpensesPortalLayout = lazyPage(() => import('@features/student-expenses-portal/components/PortalLayout'))
+const StudentExpensesLogin = lazyPage(() => import('@features/student-expenses-portal/pages/StudentExpensesLogin'))
+const PortalDashboard = lazyPage(() => import('@features/student-expenses-portal/pages/PortalDashboard'))
+const MessAttendanceAutomaticPage = lazyPage(() => import('@features/student-expenses-portal/pages/MessAttendanceAutomaticPage'))
+const PortalUsersPage = lazyPage(() => import('@features/student-expenses-portal/pages/PortalUsersPage'))
+const AccountsReports = lazyPage(() => import('@features/accounts/pages/Reports'))
+const AccountsSettings = lazyPage(() => import('@features/accounts/pages/Settings'))
+const AccountsAudit = lazyPage(() => import('@features/accounts/pages/Audit'))
 import type { SmartBoardRecord } from '@hooks/useApi'
 
 // ─── HOD feature imports ───────────────────────────────────────────────────
-import HodDashboard from '@features/hod/pages/HodDashboard'
-import DepartmentStudents from '@features/hod/pages/DepartmentStudents'
-import DepartmentFaculty from '@features/hod/pages/DepartmentFaculty'
-import DepartmentFacultyDetail from '@features/hod/pages/DepartmentFacultyDetail'
-import PrincipalSecurity from '@features/principal/pages/PrincipalSecurity'
-import PageFlipDemo from './pages/PageFlipDemo'
-import DepartmentAllocation from '@features/hod/pages/DepartmentAllocation'
-import DepartmentSessions from '@features/hod/pages/DepartmentSessions'
-import DepartmentSessionDetail from '@features/hod/pages/DepartmentSessionDetail'
-import DepartmentTimetable from '@features/hod/pages/DepartmentTimetable'
-import DepartmentReports from '@features/hod/pages/DepartmentReports'
+const HodDashboard = lazyPage(() => import('@features/hod/pages/HodDashboard'))
+const DepartmentStudents = lazyPage(() => import('@features/hod/pages/DepartmentStudents'))
+const DepartmentFaculty = lazyPage(() => import('@features/hod/pages/DepartmentFaculty'))
+const DepartmentFacultyDetail = lazyPage(() => import('@features/hod/pages/DepartmentFacultyDetail'))
+const PrincipalSecurity = lazyPage(() => import('@features/principal/pages/PrincipalSecurity'))
+const PageFlipDemo = lazyPage(() => (import.meta.env.DEV ? import('./pages/PageFlipDemo') : Promise.reject(new Error('dev-only route'))))
+const DepartmentAllocation = lazyPage(() => import('@features/hod/pages/DepartmentAllocation'))
+const DepartmentSessions = lazyPage(() => import('@features/hod/pages/DepartmentSessions'))
+const DepartmentSessionDetail = lazyPage(() => import('@features/hod/pages/DepartmentSessionDetail'))
+const DepartmentTimetable = lazyPage(() => import('@features/hod/pages/DepartmentTimetable'))
+const DepartmentReports = lazyPage(() => import('@features/hod/pages/DepartmentReports'))
 
 // ─── Principal feature imports ─────────────────────────────────────────────
-import PrincipalDashboard from '@features/principal/pages/PrincipalDashboard'
-import AllDepartments from '@features/principal/pages/AllDepartments'
-import DepartmentDetail from '@features/principal/pages/DepartmentDetail'
-import AllFaculty from '@features/principal/pages/AllFaculty'
-import AllStudents from '@features/principal/pages/AllStudents'
-import CollegeReports from '@features/principal/pages/CollegeReports'
+const PrincipalDashboard = lazyPage(() => import('@features/principal/pages/PrincipalDashboard'))
+const AllDepartments = lazyPage(() => import('@features/principal/pages/AllDepartments'))
+const DepartmentDetail = lazyPage(() => import('@features/principal/pages/DepartmentDetail'))
+const AllFaculty = lazyPage(() => import('@features/principal/pages/AllFaculty'))
+const AllStudents = lazyPage(() => import('@features/principal/pages/AllStudents'))
+const CollegeReports = lazyPage(() => import('@features/principal/pages/CollegeReports'))
+
+// Bounded fetch for the auth bootstrap: a hung request must degrade into the
+// existing per-call fallbacks instead of blocking authReady forever.
+const AUTH_FETCH_TIMEOUT_MS = 10000
+async function fetchWithTimeout(input: string, init: RequestInit | undefined, ms = AUTH_FETCH_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ms)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const AUTH_TOKEN_TIMEOUT_MS = 15000
 
 // ─── Full-screen loader — used during initial auth handshake ─────────────────
 const GlobalLoader = () => {
   const theme = useTheme()
+  const logout = useAuthStore((state) => state.logout)
+  const [slow, setSlow] = useState(false)
+
+  // Auth is still gated on authReady (protected content is never shown early),
+  // but if Firebase/backend bootstrap stalls we surface a recovery path
+  // instead of an indefinite spinner.
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 20000)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <Box
       sx={{
@@ -176,6 +260,30 @@ const GlobalLoader = () => {
       <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500, letterSpacing: '0.02em' }}>
         Initializing IntelliAttend...
       </Typography>
+      {slow && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, mt: 1 }}>
+          <Typography variant="body2" sx={{ color: '#64748b', textAlign: 'center', maxWidth: 420 }}>
+            This is taking longer than usual. Your connection may be slow — retry, or sign in again.
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button size="small" variant="outlined" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => {
+                logout()
+                window.location.href = window.location.pathname.startsWith('/student-expenses')
+                  ? '/student-expenses/login'
+                  : '/login'
+              }}
+            >
+              Go to sign-in
+            </Button>
+          </Box>
+        </Box>
+      )}
     </Box>
   )
 }
@@ -194,8 +302,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     setLoading(true)
 
-    // DEV BYPASS
-    if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+    // DEV BYPASS — dev-server only. `import.meta.env.DEV` is statically
+    // replaced with `false` in production builds, so Rollup eliminates this
+    // branch (and the mock-permission list) from the deployed bundle (QE-003).
+    if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
       setTimeout(() => {
         setLoading(false)
         setAuthReady(true)
@@ -235,18 +345,24 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/') {
+        if (!localStorage.getItem('ia_admin_user') && locationRef.current !== '/login' && locationRef.current !== '/student-expenses/login' && locationRef.current !== '/') {
           logout()
-          navigate('/login')
+          navigate(locationRef.current.startsWith('/student-expenses') ? '/student-expenses/login' : '/login')
         }
       }, 100)
       return;
     }
 
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      let authTimedOut = false
       if (user) {
         try {
-          const tokenResult = await getIdTokenResult(user)
+          const tokenResult = await Promise.race([
+            getIdTokenResult(user),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('AUTH_TOKEN_TIMEOUT')), AUTH_TOKEN_TIMEOUT_MS),
+            ),
+          ])
           const claims = tokenResult.claims as Record<string, unknown>
           setToken(tokenResult.token)
           setUser(user)
@@ -257,7 +373,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // If no role in claims, fetch from backend
           if (!role) {
             try {
-              const res = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
+              const res = await fetchWithTimeout(`${API_BASE_URL}/api/v1/auth/status`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: tokenResult.token }),
@@ -277,7 +393,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           let effectiveRole = role
           let effectiveAxis = (claims.clearance_axis as string) || mapRoleToAxis(role)
           try {
-            const accessRes = await fetch(`${API_BASE_URL}/api/v1/access/me`, {
+            const accessRes = await fetchWithTimeout(`${API_BASE_URL}/api/v1/access/me`, {
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
             if (accessRes.ok) {
@@ -304,7 +420,7 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
 
           // Fetch granular permissions from the backend
           try {
-            const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
+            const permRes = await fetchWithTimeout(`${API_BASE_URL}/api/v1/auth/permissions`, {
               method: 'GET',
               headers: { Authorization: `Bearer ${tokenResult.token}` },
             })
@@ -357,8 +473,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           // of staying stranded on the error page. Use `effectiveAxis` (resolved
           // above, persona-aware) — the render-time axis can be stale here.
           const currentPath = locationRef.current
-          if (currentPath === '/login' || currentPath === '/' || currentPath === '/403') {
-            if (effectiveAxis === 'academic' || effectiveAxis === 'admin') navigate('/dashboard/academic')
+          if (currentPath === '/login' || currentPath === '/student-expenses/login' || currentPath === '/' || currentPath === '/403') {
+            if (effectiveRole === 'student_expenses_admin' || role === 'student_expenses_admin') navigate('/student-expenses/dashboard')
+            else if (effectiveAxis === 'academic' || effectiveAxis === 'admin') navigate('/dashboard/academic')
             else if (effectiveAxis === 'infra') navigate(effectiveRole === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (effectiveAxis === 'faculty') navigate('/dashboard/faculty')
             else if (effectiveAxis === 'student') navigate('/dashboard/student')
@@ -370,20 +487,28 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             else if (effectiveRole || role) navigate('/dashboard/academic')
           }
         } catch (error) {
+          if (error instanceof Error && error.message === 'AUTH_TOKEN_TIMEOUT') {
+            // Slow Firebase token resolution: stay gated (authReady untouched)
+            // so GlobalLoader's retry/recovery state appears instead of
+            // evaluating routes against stale localStorage claims.
+            authTimedOut = true
+          }
           console.error('Token resolution failed', error)
         }
       } else {
-        if (locationRef.current !== '/login') {
+        if (locationRef.current !== '/login' && locationRef.current !== '/student-expenses/login') {
           logout()
-          navigate('/login')
+          navigate(locationRef.current.startsWith('/student-expenses') ? '/student-expenses/login' : '/login')
         }
       }
       // CRITICAL: setLoading(false) + setAuthReady(true) must both fire whether
       // the user was found or not. ProtectedRoute blocks all route evaluation
       // until authReady === true, preventing the race condition where claims are
       // still undefined but loading has already flipped to false.
-      setLoading(false)
-      setAuthReady(true)
+      if (!authTimedOut) {
+        setLoading(false)
+        setAuthReady(true)
+      }
     })
     return () => unsubscribe()
   }, [navigate, logout, setClaims, setContextualAccess, setPermissions, setLoading, setAuthReady, setRole, setToken, setUser])
@@ -469,6 +594,7 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
+  if (role === 'student_expenses_admin') return <Navigate to="/student-expenses/dashboard" replace />
   if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
   if (axis === 'infra') return <Navigate to={role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure'} replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
@@ -524,12 +650,35 @@ function App() {
           <AuthBootloader>
             <SessionExpiredGuard>
             <WebSocketInitializer>
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}><CircularProgress /></Box>}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/student-expenses/login" element={<StudentExpensesLogin />} />
+              <Route path="/student-expenses" element={<StudentExpensesPortalLayout />}>
+                <Route index element={<PortalDashboard />} />
+                <Route path="dashboard" element={<PortalDashboard />} />
+                <Route path="students" element={<StudentsPage />} />
+                <Route path="deposit-entry" element={<DepositsPage />} />
+                <Route path="deposit-receipts" element={<DepositsPage />} />
+                <Route path="cafeteria-entry" element={<CafeteriaEntry />} />
+                <Route path="cafeteria-view" element={<CafeteriaView />} />
+                <Route path="hostel-entry" element={<HostelEntry />} />
+                <Route path="hostel-view" element={<HostelView />} />
+                <Route path="mess-entry" element={<MessEntry />} />
+                <Route path="mess-view" element={<MessView />} />
+                <Route path="mess-attendance" element={<MessAttendancePage />} />
+                <Route path="mess-attendance-automatic" element={<MessAttendanceAutomaticPage />} />
+                <Route path="payback-entry" element={<PaybacksPage />} />
+                <Route path="payback-view" element={<PaybacksPage />} />
+                <Route path="reports" element={<StudentExpensesReportsPage />} />
+                <Route path="monthly-reports" element={<StudentExpensesReportsPage initialTab={1} />} />
+                <Route path="mess-attendance-reports" element={<StudentExpensesReportsPage initialTab={2} />} />
+                <Route path="users" element={<PortalUsersPage />} />
+              </Route>
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
-              <Route path="/pageflip-demo" element={<PageFlipDemo />} />
+              <Route path="/pageflip-demo" element={import.meta.env.DEV ? <PageFlipDemo /> : <Navigate to="/404" replace />} />
 
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
@@ -640,7 +789,8 @@ function App() {
                 <Route index element={<AccountsDashboard />} />
                 <Route path="dashboard" element={<AccountsDashboard />} />
                 <Route path="chart" element={<AccountsChart />} />
-                <Route path="vouchers" element={<Vouchers />} />
+                <Route path="settings/chart" element={<AccountsChart />} />
+                <Route path="vouchers" element={<ManageVouchers />} />
                 <Route path="vouchers/manage" element={<ManageVouchers />} />
                 <Route path="vouchers/entry" element={<VoucherEntry />} />
                 <Route path="vouchers/new" element={<VoucherForm />} />
@@ -655,10 +805,76 @@ function App() {
                 <Route path="fuel/entry" element={<FuelEntry />} />
                 <Route path="fuel-management/manage-fuel" element={<ManageFuel />} />
                 <Route path="fuel/manage" element={<ManageFuel />} />
+                <Route path="fuel-management/manage-fuel/masters" element={<FuelMasters />} />
+                <Route path="fuel/masters" element={<FuelMasters />} />
+                <Route path="fuel-management/fuel-report" element={<FuelReport />} />
+                <Route path="fuel/report" element={<FuelReport />} />
                 <Route path="cheques" element={<Cheques />} />
+                <Route path="cheque-management/to-be-cleared" element={<ToBeClearedCheques />} />
+                <Route path="cheques/to-be-cleared" element={<ToBeClearedCheques />} />
+                <Route path="cheque-management/sent-for-clearance" element={<SentForClearanceCheques />} />
+                <Route path="cheques/sent-for-clearance" element={<SentForClearanceCheques />} />
                 <Route path="reports" element={<AccountsReports />} />
                 <Route path="settings" element={<AccountsSettings />} />
                 <Route path="audit" element={<AccountsAudit />} />
+              </Route>
+
+              {/* ── Stores management ─────────────────────────────────────── */}
+              <Route
+                path="/dashboard/stores"
+                element={
+                  <FeatureLayout
+                    requiredAxis={['accounts', 'academic']}
+                    requiredCapabilities={['stores.view']}
+                  />
+                }
+              >
+                <Route index element={<StoresDashboard />} />
+                <Route path="purchases" element={<PurchaseView />} />
+                <Route path="purchases/entry" element={<PurchaseEntry />} />
+                <Route path="purchases/returns" element={<PurchaseReturns />} />
+                <Route path="purchases/returns/entry" element={<PurchaseReturnEntry />} />
+                <Route path="sales" element={<SaleView />} />
+                <Route path="sales/entry" element={<SaleEntry />} />
+                <Route path="sales/returns" element={<SaleReturns />} />
+                <Route path="sales/returns/entry" element={<SaleReturnEntry />} />
+                <Route path="outward" element={<OutwardView />} />
+                <Route path="outward/entry" element={<OutwardEntry />} />
+                <Route path="inwards" element={<ManageInwards />} />
+                <Route path="stock" element={<StockOverview />} />
+                <Route path="low-stock" element={<LowStock />} />
+                <Route path="adjustments" element={<AdjustmentView />} />
+                <Route path="adjustments/entry" element={<AdjustmentEntry />} />
+                <Route path="transfers" element={<StockTransfers />} />
+                <Route path="categories" element={<ItemCategories />} />
+                <Route path="items" element={<ItemManagement />} />
+                <Route path="reports" element={<StoresReports />} />
+                <Route path="management-reports" element={<StoresManagementReports />} />
+              </Route>
+
+              {/* ── Student Expenses management ───────────────────────────── */}
+              <Route
+                path="/dashboard/student-expenses"
+                element={
+                  <FeatureLayout
+                    requiredAxis={['accounts', 'academic']}
+                    requiredCapabilities={['student-expenses.view']}
+                  />
+                }
+              >
+                <Route index element={<StudentExpensesDashboard />} />
+                <Route path="students" element={<StudentsPage />} />
+                <Route path="deposits" element={<DepositsPage />} />
+                <Route path="cafeteria" element={<CafeteriaView />} />
+                <Route path="cafeteria/entry" element={<CafeteriaEntry />} />
+                <Route path="hostel-expenses" element={<HostelView />} />
+                <Route path="hostel-expenses/entry" element={<HostelEntry />} />
+                <Route path="mess-expenses" element={<MessView />} />
+                <Route path="mess-expenses/entry" element={<MessEntry />} />
+                <Route path="paybacks" element={<PaybacksPage />} />
+                <Route path="mess-attendance" element={<MessAttendancePage />} />
+                <Route path="categories" element={<ExpenseCategoriesPage />} />
+                <Route path="reports" element={<StudentExpensesReportsPage />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
@@ -810,6 +1026,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
+            </Suspense>
             </WebSocketInitializer>
             </SessionExpiredGuard>
           </AuthBootloader>

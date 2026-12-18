@@ -124,8 +124,8 @@ export default function Access() {
         Your data is preserved and returns when the module is enabled again.
       </Alert>
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Edit institution identity</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Edit institution identity</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {[

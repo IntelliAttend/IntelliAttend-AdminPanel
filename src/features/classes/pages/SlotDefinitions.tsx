@@ -513,7 +513,9 @@ const SlotDefinitions: React.FC = () => {
     // filteredClasses, so the dragged subject always maps to an existing row — we relocate
     // that row instead of deleting it and creating a new one.
     const traceRequest = (method: string, url: string, payload: Record<string, unknown>) => {
-      console.debug(`[savePlan] ${method} ${url}`, payload)
+      // QE-024: never log request payloads in production (was ungated).
+      void payload
+      if (import.meta.env.DEV) console.debug(`[savePlan] ${method} ${url}`)
     }
 
     try {
@@ -567,16 +569,15 @@ const SlotDefinitions: React.FC = () => {
       void refetchClasses().catch(() => undefined)
     } catch (err) {
       const anyError = err as { config?: { method?: string; url?: string }; response?: { status?: number; data?: unknown } }
-      console.error(
-        'Failed to update slot:',
-        {
+      // QE-024: ungated response-data/error dumps removed; DEV gets the detail.
+      if (import.meta.env.DEV) {
+        console.error('Failed to update slot:', {
           method: anyError?.config?.method?.toUpperCase(),
           url: anyError?.config?.url,
           status: anyError?.response?.status,
           response: anyError?.response?.data,
-        },
-        err,
-      )
+        }, err)
+      }
       setSnackbar({ message: 'Failed to update slot', severity: 'error' })
     } finally {
       setPlanSaving(false)
@@ -1063,7 +1064,7 @@ const SlotDefinitions: React.FC = () => {
         </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, width: { xs: '100%', md: 'auto' }, justifyContent: { xs: 'stretch', md: 'flex-end' } }}>
           <Tooltip title="Refresh blueprint">
-            <IconButton
+            <IconButton aria-label="Refresh blueprint"
               onClick={fetchSlots}
               sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 1.25 }}
             >
@@ -1332,7 +1333,7 @@ const SlotDefinitions: React.FC = () => {
                       }}
                     >
                       <Tooltip title="Edit Hours">
-                        <IconButton
+                        <IconButton aria-label="Edit Hours"
                           size="small"
                           onClick={() => handleEditClick(col)}
                           sx={{
@@ -1347,7 +1348,7 @@ const SlotDefinitions: React.FC = () => {
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Remove Period">
-                        <IconButton
+                        <IconButton aria-label="Remove Period"
                           size="small"
                           color="error"
                           onClick={() => handleDelete(col.period_number)}
@@ -1804,6 +1805,18 @@ const SlotDefinitions: React.FC = () => {
                       <Box
                         key={course.code}
                         draggable
+                        // QE-014: keyboard path — focus + Enter/Space picks up
+                        // the subject (same toggle as click).
+                        tabIndex={0}
+                        role="button"
+                        aria-pressed={isPickedUp}
+                        aria-label={`Pick up ${course.code}`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.currentTarget.click()
+                          }
+                        }}
                         onClick={() => {
                           if (isPickedUp) {
                             setDraggedCourse(null)
@@ -1929,14 +1942,14 @@ const SlotDefinitions: React.FC = () => {
       </AnimatePresence>
 
       {/* Add / Edit Dialog */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={open}
         onClose={() => setOpen(false)}
         maxWidth="sm"
         fullWidth
         PaperProps={{ sx: { borderRadius: 4 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           {editing ? 'Edit Blueprint Block' : 'Add New Blueprint Block'}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
@@ -2013,14 +2026,14 @@ const SlotDefinitions: React.FC = () => {
       </Dialog>
 
       {/* Dialog for add / edit timetable slot — opened when a subject card is dropped on the grid */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-2"
         open={timetableOpen}
         onClose={handleTimetableSlotClose}
         maxWidth="sm"
         fullWidth
         PaperProps={{ sx: { borderRadius: 4 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           {timetableEditing ? 'Edit Timetable Slot' : 'Add New Timetable Slot'}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>

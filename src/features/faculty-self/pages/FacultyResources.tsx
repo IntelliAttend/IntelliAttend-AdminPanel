@@ -293,7 +293,7 @@ const FacultyResources = () => {
         if (previewUrl) {
           if (openExternalUrl) URL.revokeObjectURL(openExternalUrl)
           setOpenExternalUrl(previewUrl)
-          window.open(previewUrl, '_blank')
+          window.open(previewUrl, '_blank', 'noopener,noreferrer')
           setSnack({ msg: 'Opening preview...', severity: 'success' })
         } else {
           setSnack({ msg: 'Could not extract preview from Pages file', severity: 'error' })
@@ -302,7 +302,7 @@ const FacultyResources = () => {
         setSnack({ msg: 'Failed to open Pages file', severity: 'error' })
       }
     } else {
-      window.open(url, '_blank')
+      window.open(url, '_blank', 'noopener,noreferrer')
       setSnack({ msg: 'Opening file...', severity: 'success' })
     }
   }, [previewResource, openExternalUrl, getPresignedUrl])
@@ -352,7 +352,8 @@ const FacultyResources = () => {
       const msg = detail || rawBody || err?.message || 'Unknown error'
       const status = resp?.status ? ` (HTTP ${resp.status})` : ''
       const traceSuffix = traceId ? ` — trace ${traceId}` : ''
-      console.error('[upload]', selectedFile?.name, { detail: msg, status: resp?.status, traceId, raw: err })
+      // QE-024: log derived, non-sensitive fields only (never the raw error/payload).
+      console.error('[upload]', selectedFile?.name, { detail: msg, status: resp?.status, traceId })
       setSnack({ msg: `Upload failed: ${msg}${status}${traceSuffix}`, severity: 'error' })
     }
   }
@@ -607,7 +608,7 @@ const FacultyResources = () => {
                     <TableCell align="right" sx={{ py: 1.5, minWidth: 100, whiteSpace: 'nowrap' }}>
                       <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.75 }}>
                         <Tooltip title="Preview file">
-                          <IconButton
+                          <IconButton aria-label="Preview file"
                             size="small"
                             onClick={() => handleOpenPreview(r)}
                             sx={{ color: brandTeal, bgcolor: alpha(brandTeal, 0.08), '&:hover': { bgcolor: alpha(brandTeal, 0.16) } }}
@@ -617,7 +618,7 @@ const FacultyResources = () => {
                         </Tooltip>
 
                         <Tooltip title="Push to SmartBoard">
-                          <IconButton
+                          <IconButton aria-label="Push to SmartBoard"
                             size="small"
                             onClick={() => setPushOpen(r)}
                             sx={{ color: brandTeal, bgcolor: alpha(brandTeal, 0.08), '&:hover': { bgcolor: alpha(brandTeal, 0.16) } }}
@@ -628,7 +629,7 @@ const FacultyResources = () => {
 
                         {canDelete && (
                           <Tooltip title="Delete file">
-                            <IconButton
+                            <IconButton aria-label="Delete file"
                               size="small"
                               onClick={() => setDeleteTarget(r)}
                               sx={{

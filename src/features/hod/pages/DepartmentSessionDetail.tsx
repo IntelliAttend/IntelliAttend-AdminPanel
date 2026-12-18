@@ -100,7 +100,7 @@ const DepartmentSessionDetail = () => {
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip label={session.status} color={statusColors[session.status] || 'default'} size="medium" sx={{ textTransform: 'capitalize', fontWeight: 750 }} />
               <Chip label={session.session_type} variant="outlined" size="medium" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
-              <Tooltip title="Refresh"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
+              <Tooltip title="Refresh"><IconButton aria-label="Refresh" onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
             </Stack>
           )}
         </Box>

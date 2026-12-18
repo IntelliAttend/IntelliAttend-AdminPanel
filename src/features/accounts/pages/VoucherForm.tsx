@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate } from 'react-router-dom'
 import {
   Box,
@@ -73,7 +74,7 @@ const VoucherForm: React.FC = () => {
           <TextField select size="small" label="Voucher type" value={voucherType} onChange={(e) => setVoucherType(e.target.value as VoucherType)} sx={{ minWidth: 170 }}>
             {VOUCHER_TYPES.map((type) => <MenuItem key={type} value={type}>{type.replaceAll('_', ' ')}</MenuItem>)}
           </TextField>
-          <TextField size="small" type="date" label="Date" InputLabelProps={{ shrink: true }} value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} />
+          <IntelliDateField size="small" type="date" label="Date" InputLabelProps={{ shrink: true }} value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} />
           <TextField select size="small" label="Payment mode" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} sx={{ minWidth: 150 }}>
             {['CASH', 'BANK', 'UPI', 'CHEQUE', 'OTHER'].map((mode) => <MenuItem key={mode} value={mode}>{mode}</MenuItem>)}
           </TextField>

@@ -497,8 +497,8 @@ const KitchenSnacks = () => {
       )}
 
       {/* Snack menu dialog */}
-      <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>{menuEditing ? 'Edit snack menu' : 'New snack menu'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={menuOpen} onClose={() => setMenuOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle id="dialog-title-1">{menuEditing ? 'Edit snack menu' : 'New snack menu'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField size="small" label="Menu name" value={menuForm.name} onChange={(event) => setMenuForm({ ...menuForm, name: event.target.value })} required />
           <FormControl size="small" fullWidth>
@@ -552,8 +552,8 @@ const KitchenSnacks = () => {
       </Dialog>
 
       {/* Snack recipe dialog */}
-      <Dialog open={recipeOpen} onClose={() => setRecipeOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>New snack recipe</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={recipeOpen} onClose={() => setRecipeOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle id="dialog-title-2">New snack recipe</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <TextField size="small" label="Snack name" value={recipeForm.name} onChange={(event) => setRecipeForm({ ...recipeForm, name: event.target.value })} />
           <TextField size="small" label="Code" value={recipeForm.code} onChange={(event) => setRecipeForm({ ...recipeForm, code: event.target.value })} />
@@ -580,8 +580,8 @@ const KitchenSnacks = () => {
       </Dialog>
 
       {/* Expected counts dialog */}
-      <Dialog open={countOpen} onClose={() => setCountOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Expected students by session</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={countOpen} onClose={() => setCountOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-3">Expected students by session</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {MEAL_TYPES.map((code) => (
             <TextField

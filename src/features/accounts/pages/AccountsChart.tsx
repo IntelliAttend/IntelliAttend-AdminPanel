@@ -16,13 +16,15 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Plus } from 'lucide-react'
+import { Delete, Plus } from 'lucide-react'
 import {
   useAccountHeads,
   useAccountsCapabilities,
+  useAccountsSettings,
   useAccountsList,
   useCreateAccount,
   useCreateHead,
+  useDeleteAccount,
 } from '../hooks/useAccounts'
 import {
   AccountsTable,
@@ -40,19 +42,25 @@ const emptyAccount = {
   opening_balance: '0', opening_nature: 'DEBIT' as string, is_active: true,
 }
 
-const Chart: React.FC = () => {
+const Chart: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [tab, setTab] = useState(0)
   const [headDialog, setHeadDialog] = useState(false)
   const [accountDialog, setAccountDialog] = useState(false)
   const [headForm, setHeadForm] = useState(emptyHead)
   const [accountForm, setAccountForm] = useState(emptyAccount)
   const [formError, setFormError] = useState<unknown>(null)
+  const [removeAccount, setRemoveAccount] = useState<Account | null>(null)
+  const [removeBusy, setRemoveBusy] = useState(false)
 
   const heads = useAccountHeads()
   const accounts = useAccountsList()
-  const { canManageLedger } = useAccountsCapabilities()
+  const { canManageLedger, canManageSettings } = useAccountsCapabilities()
+  const chartSettings = useAccountsSettings()
+  const headsRestricted =
+    chartSettings.data?.restrict_heads_to_admins === true && !canManageSettings
   const createHead = useCreateHead()
   const createAccount = useCreateAccount()
+  const deleteAccount = useDeleteAccount()
 
   const headColumns: Array<Column<AccountHead>> = [
     { key: 'code', header: 'Code', render: (row) => <strong>{row.code}</strong> },
@@ -108,18 +116,49 @@ const Chart: React.FC = () => {
     }
   }
 
+  const confirmRemoveAccount = async () => {
+    if (!removeAccount) return
+    setRemoveBusy(true)
+    try {
+      await deleteAccount.mutateAsync(removeAccount.id)
+      setRemoveAccount(null)
+    } catch (error) {
+      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      if (detail && typeof detail === 'object' && (detail as { error_code?: string }).error_code === 'ACCOUNT_IN_USE') {
+        setFormError(new Error('This account is referenced by vouchers, ledger entries, or other records and cannot be removed.'))
+      } else {
+        setFormError(error)
+      }
+    } finally {
+      setRemoveBusy(false)
+    }
+  }
+
   return (
     <Box>
-      <PageHeader
-        title="Chart of Accounts"
-        subtitle="Heads and ledgers that every voucher and report draws from."
-        actions={canManageLedger ? (
-          <>
-            <Button size="small" variant="outlined" startIcon={<Plus size={15} />} onClick={() => setHeadDialog(true)}>Add head</Button>
-            <Button size="small" variant="contained" startIcon={<Plus size={15} />} onClick={() => setAccountDialog(true)}>Add account</Button>
-          </>
-        ) : undefined}
-      />
+      {!embedded && (
+        <PageHeader
+          title="Chart of Accounts"
+          subtitle="Heads and ledgers that every voucher and report draws from."
+          actions={canManageLedger ? (
+            <>
+              <Button size="small" variant="outlined" startIcon={<Plus size={15} />} onClick={() => setHeadDialog(true)} disabled={headsRestricted}>Add head</Button>
+              <Button size="small" variant="contained" startIcon={<Plus size={15} />} onClick={() => setAccountDialog(true)} disabled={headsRestricted}>Add account</Button>
+            </>
+          ) : undefined}
+        />
+      )}
+      {headsRestricted && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+          Creating new Heads / Sub-Accounts is restricted to Administrators by Accounts Settings.
+        </Typography>
+      )}
+      {embedded && canManageLedger && (
+        <Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={15} />} onClick={() => setHeadDialog(true)} disabled={headsRestricted}>Add head</Button>
+          <Button size="small" variant="contained" startIcon={<Plus size={15} />} onClick={() => setAccountDialog(true)} disabled={headsRestricted}>Add account</Button>
+        </Box>
+      )}
       <ErrorNote error={heads.error ?? accounts.error ?? formError} />
 
       <Paper variant="outlined">
@@ -131,13 +170,29 @@ const Chart: React.FC = () => {
           {tab === 0 ? (
             <AccountsTable columns={headColumns} rows={heads.data ?? []} rowKey={(row) => row.id} empty="No heads defined yet." />
           ) : (
-            <AccountsTable columns={accountColumns} rows={accounts.data ?? []} rowKey={(row) => row.id} empty="No accounts defined yet." />
+            <AccountsTable
+              columns={accountColumns}
+              rows={accounts.data ?? []}
+              rowKey={(row) => row.id}
+              empty="No accounts defined yet."
+              actions={(row) => (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  startIcon={<Delete size={14} />}
+                  onClick={() => setRemoveAccount(row)}
+                >
+                  Remove
+                </Button>
+              )}
+            />
           )}
         </Box>
       </Paper>
 
-      <Dialog open={headDialog} onClose={() => setHeadDialog(false)} fullWidth maxWidth="sm">
-        <DialogTitle>New account head</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={headDialog} onClose={() => setHeadDialog(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">New account head</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField label="Code" value={headForm.code} onChange={(e) => setHeadForm({ ...headForm, code: e.target.value })} required />
           <TextField label="Name" value={headForm.name} onChange={(e) => setHeadForm({ ...headForm, name: e.target.value })} required />
@@ -159,8 +214,8 @@ const Chart: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={accountDialog} onClose={() => setAccountDialog(false)} fullWidth maxWidth="sm">
-        <DialogTitle>New account</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={accountDialog} onClose={() => setAccountDialog(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">New account</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField label="Code" value={accountForm.code} onChange={(e) => setAccountForm({ ...accountForm, code: e.target.value })} required />
           <TextField label="Name" value={accountForm.name} onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })} required />
@@ -185,6 +240,26 @@ const Chart: React.FC = () => {
         <DialogActions>
           <Button onClick={() => setAccountDialog(false)}>Cancel</Button>
           <Button variant="contained" onClick={() => void submitAccount()} disabled={createAccount.isPending}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog aria-labelledby="dialog-title-3" open={removeAccount !== null} onClose={() => setRemoveAccount(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-3">Remove account</DialogTitle>
+        <DialogContent>
+          {removeAccount ? (
+            <>
+              <Typography>Remove account &quot;{removeAccount.name}&quot;?</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                The account will be soft-deleted (is_active = false). All vouchers, ledger entries, opening records, audit records, and accounting history are preserved. Removal is blocked if the account is referenced by vouchers, ledger entries, or other records.
+              </Typography>
+            </>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRemoveAccount(null)}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={() => void confirmRemoveAccount()} disabled={removeBusy}>
+            {removeBusy ? 'Removing…' : 'Remove'}
+          </Button>
         </DialogActions>
       </Dialog>
     </Box>

@@ -56,7 +56,7 @@ const DepartmentFacultyDetail = () => {
           {!isLoading && member && (
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip label={member.status || 'active'} size="medium" color={member.status === 'active' ? 'success' : 'default'} variant="outlined" sx={{ fontWeight: 600 }} />
-              <Tooltip title="Refresh"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
+              <Tooltip title="Refresh"><IconButton aria-label="Refresh" onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
             </Stack>
           )}
         </Box>

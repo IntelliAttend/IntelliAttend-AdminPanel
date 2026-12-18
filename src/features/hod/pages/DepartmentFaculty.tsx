@@ -183,7 +183,7 @@ const DepartmentFaculty = () => {
       sortable: false,
       renderCell: (params) => (
         <Tooltip title="Deactivate">
-          <IconButton size="small" onClick={(e: any) => handleDelete(e, params.row.id, params.row.name)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
+          <IconButton aria-label="Deactivate" size="small" onClick={(e: any) => handleDelete(e, params.row.id, params.row.name)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
             <Trash2 size={14} />
           </IconButton>
         </Tooltip>
@@ -287,8 +287,8 @@ const DepartmentFaculty = () => {
       </Reveal>
 
       {/* Add Faculty Dialog */}
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
-        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>Add Faculty Member</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>Add Faculty Member</DialogTitle>
         <DialogContent sx={{ px: 3 }}>
           <Grid container spacing={2} sx={{ mt: 0.5 }}>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -319,8 +319,8 @@ const DepartmentFaculty = () => {
 
       {/* Credentials Dialog */}
       {credentials && (
-        <Dialog open={!!credentials} onClose={() => setCredentials(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
-          <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem' }}>Faculty Account Created</DialogTitle>
+        <Dialog aria-labelledby="dialog-title-2" open={!!credentials} onClose={() => setCredentials(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
+          <DialogTitle id="dialog-title-2" sx={{ fontWeight: 600, fontSize: '1rem' }}>Faculty Account Created</DialogTitle>
           <DialogContent sx={{ px: 3 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.82rem' }}>Share these temporary credentials with the faculty member:</Typography>
             <Box sx={{ p: 2, borderRadius: 2, bgcolor: headerBg, border: `1px solid ${border}`, display: 'flex', flexDirection: 'column', gap: 1 }}>

@@ -144,7 +144,7 @@ const ExamSeries: React.FC = () => {
                         <Chip size="small" label={`${row.status} v${row.version_no}`} sx={{ fontSize: '0.62rem', height: 20, bgcolor: alpha(brand, 0.12), color: brand }} />
                       </TableCell>
                       <TableCell>
-                        <Tooltip title="Publish new version"><IconButton size="small" onClick={() => openForm(row)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
+                        <Tooltip title="Publish new version"><IconButton aria-label="Publish new version" size="small" onClick={() => openForm(row)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -155,8 +155,8 @@ const ExamSeries: React.FC = () => {
         </Card>
       </Reveal>
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>
+      <Dialog aria-labelledby="dialog-title-1" open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>
           {editingId ? 'Publish new version' : 'Add exam series'}
         </DialogTitle>
         <DialogContent>

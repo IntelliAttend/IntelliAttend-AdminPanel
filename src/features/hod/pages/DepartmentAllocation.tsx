@@ -12,6 +12,7 @@ import {
   useCreateAllocation, useBulkAllocate, useDeleteAllocation,
   useFacultyList, useSections, useSubjects
 } from '../../../hooks/useApi'
+import { useMeContext } from '@hooks/useMeContext'
 
 interface AllocationRow {
   id: string
@@ -35,6 +36,9 @@ const SEMESTERS = [
 ]
 
 const DepartmentAllocation = () => {
+  // QE-007: caller's real institution slug from server context (was hard-coded 'mrcet').
+  const { data: meContext } = useMeContext()
+  const institutionSlug = meContext?.institution?.slug
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const brandTeal = '#0d9488'
@@ -112,9 +116,13 @@ const DepartmentAllocation = () => {
       setFormError('Faculty, Course, and Section are required.')
       return
     }
+    if (!institutionSlug) {
+      setFormError('Institution context is still loading — please retry in a moment.')
+      return
+    }
     try {
       await createAllocation.mutateAsync({
-        institution_id: 'mrcet',
+        institution_id: institutionSlug,
         faculty_id: formFaculty,
         course_code: formCourse,
         section_id: formSection,
@@ -138,9 +146,13 @@ const DepartmentAllocation = () => {
       setFormError('Faculty, Course, and at least one Section are required.')
       return
     }
+    if (!institutionSlug) {
+      setFormError('Institution context is still loading — please retry in a moment.')
+      return
+    }
     try {
       await bulkAllocate.mutateAsync({
-        institution_id: 'mrcet',
+        institution_id: institutionSlug,
         faculty_id: bulkFaculty,
         course_code: bulkCourse,
         section_ids: bulkSections,
@@ -195,7 +207,7 @@ const DepartmentAllocation = () => {
       field: 'actions', headerName: '', width: 80, sortable: false, filterable: false,
       renderCell: (params) => (
         <Tooltip title="Deactivate">
-          <IconButton size="small" color="error" onClick={() => handleDelete(params.row.id)}>
+          <IconButton aria-label="Deactivate" size="small" color="error" onClick={() => handleDelete(params.row.id)}>
             <Trash2 size={16} />
           </IconButton>
         </Tooltip>
@@ -255,8 +267,8 @@ const DepartmentAllocation = () => {
       </Reveal>
 
       {/* Add Allocation Dialog */}
-      <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 700 }}>Add Faculty Allocation</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Add Faculty Allocation</DialogTitle>
         <DialogContent dividers>
           {formError && <Alert severity="error" sx={{ mb: 2 }}>{formError}</Alert>}
           <Grid container spacing={2}>
@@ -297,8 +309,8 @@ const DepartmentAllocation = () => {
       </Dialog>
 
       {/* Bulk Allocate Dialog */}
-      <Dialog open={bulkDialogOpen} onClose={() => setBulkDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 700 }}>Bulk Allocate Faculty to Sections</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={bulkDialogOpen} onClose={() => setBulkDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 700 }}>Bulk Allocate Faculty to Sections</DialogTitle>
         <DialogContent dividers>
           {formError && <Alert severity="error" sx={{ mb: 2 }}>{formError}</Alert>}
           <Grid container spacing={2}>

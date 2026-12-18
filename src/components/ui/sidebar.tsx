@@ -1,13 +1,12 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { motion } from "framer-motion";
 import { Reveal } from '@shared/components/Reveal'
 import logoSquare from '@assets/logo_square.png'
 import {
+  ChevronDown,
+  ChevronRight,
   ChevronsUpDown,
   LogOut,
-  Settings,
-  UserCircle,
 } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Link, useLocation } from "react-router-dom";
@@ -21,55 +20,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const sidebarVariants = {
-  open: {
-    width: "15rem",
-  },
-  closed: {
-    width: "3.05rem",
-  },
-};
 
-const contentVariants = {
-  open: { display: "block", opacity: 1 },
-  closed: { display: "block", opacity: 1 },
-};
-
-const variants = {
-  open: {
-    x: 0,
-    opacity: 1,
-    transition: {
-      x: { stiffness: 1000, velocity: -100 },
-    },
-  },
-  closed: {
-    x: -20,
-    opacity: 0,
-    transition: {
-      x: { stiffness: 100 },
-    },
-  },
-};
-
-const transitionProps = {
-  type: "tween",
-  ease: "easeOut",
-  duration: 0.2,
-  staggerChildren: 0.1,
-};
-
-const staggerVariants = {
-  open: {
-    transition: { staggerChildren: 0.03, delayChildren: 0.02 },
-  },
-};
 
 
 export interface SidebarRoute {
   text: string;
   icon: React.ReactNode;
   path: string;
+  /** Collapsible submenu rendered under the parent entry. */
+  children?: SidebarRoute[];
 }
 
 export interface SessionNavBarProps {
@@ -77,47 +36,46 @@ export interface SessionNavBarProps {
   userEmail?: string;
   userName?: string;
   onLogout?: () => void;
-  settingsPath?: string;
-  profilePath?: string;
   avatarUrl?: string | null;
-  /** Keep the sidebar expanded at all times instead of collapsing to an icon rail */
+  /** @deprecated Sidebar is always static/expanded; prop kept for call-site compatibility. */
   persistent?: boolean;
   /** Hide the sidebar completely */
   hidden?: boolean;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false }: SessionNavBarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(!persistent);
+export function SessionNavBar({ routes, userEmail, userName, onLogout, avatarUrl, hidden = false }: SessionNavBarProps) {
+  // Static sidebar: always expanded (15rem) — never collapses or animates.
+  const isCollapsed = false;
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({});
   const location = useLocation();
   const pathname = location.pathname;
+  const isPathActive = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const { mode } = useThemeMode();
   const isDark = mode === 'dark';
-  
+
   if (hidden) {
     return null;
   }
   
   return (
-    <motion.div
+    <div
       className={cn(
-        "sidebar fixed left-0 z-[1300] h-full shrink-0 border-r",
+        // Static sidebar: fixed width, never animates or collapses.
+        "sidebar relative z-[1300] h-screen shrink-0 overflow-hidden border-r",
         isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
       )}
-      initial={isCollapsed ? "closed" : "open"}
-      animate={isCollapsed ? "closed" : "open"}
-      variants={sidebarVariants}
-      transition={transitionProps as any}
-      onMouseEnter={persistent ? undefined : () => setIsCollapsed(false)}
-      onMouseLeave={persistent ? undefined : () => setIsCollapsed(true)}
+      style={{ width: "15rem" }}
     >
-      <motion.div
+      <div
         className={cn(
-          "relative z-40 flex h-full shrink-0 flex-col transition-all",
+          "relative z-40 flex h-full shrink-0 flex-col",
           isDark ? "bg-[#121212] text-gray-300" : "bg-white text-gray-700"
         )}
-        variants={contentVariants}
       >
-        <motion.ul variants={staggerVariants} className="flex h-full flex-col">
+        {/* QE-013: this container is navigation chrome, not a list — the
+            actual route list is the <ul> below. (Was <ul> with <div> children
+            and stray <li>s inside buttons, failing axe list/listitem.) */}
+        <nav aria-label="Primary" className="flex h-full flex-col">
           <div className="flex grow flex-col items-center">
             <div className={cn(
               "flex h-[64px] w-full shrink-0 items-center justify-center border-b p-2",
@@ -125,86 +83,107 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
             )}>
               <div className="flex w-full items-center justify-center gap-3 overflow-hidden px-2">
                 <img src={logoSquare} alt="Logo" className="h-9 w-9 shrink-0 object-contain" />
-                <motion.li
-                  variants={variants}
+                <span
                   className="flex w-fit items-center"
                 >
                   {!isCollapsed && (
-                    <span className="whitespace-nowrap text-[1.25rem] font-[900] tracking-[-0.04em] text-[#14B8A6]">
+                    <span className="whitespace-nowrap text-[1.25rem] font-[900] tracking-[-0.04em] text-[#0F766E]">
                       IntelliAttend
                     </span>
                   )}
-                </motion.li>
+                </span>
               </div>
             </div>
 
             <div className=" flex h-full w-full flex-col">
               <div className="flex grow flex-col gap-4">
                 <ScrollArea className="h-16 grow p-2">
-                  <div className={cn("flex w-full flex-col gap-1")}>
+                  <ul className={cn("flex w-full flex-col gap-1 list-none m-0 p-0")}>
                     {routes.map((route, index) => {
-                      // Only highlight if the pathname matches exactly, or starts with it (basic logic)
-                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                      const children = route.children ?? [];
+                      const childActive = children.some((child) => isPathActive(child.path));
+                      const isActive = isPathActive(route.path) || childActive;
+                      const hasChildren = children.length > 0;
+                      const expanded = hasChildren && (expandedMenus[route.text] ?? childActive);
+                      const rowClass = cn(
+                        "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
+                        isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                        isActive
+                          ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-[#0F766E]")
+                          : (isDark ? "text-gray-400" : "text-gray-700")
+                      );
                       return (
-                        <Reveal key={index} as="div" delay={0.08 + index * 0.09} y={8}>
-                        <Link
-                          to={route.path}
-                          className={cn(
-                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
-                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                            isActive 
-                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                              : (isDark ? "text-gray-400" : "text-gray-700")
+                        <Reveal key={index} as="li" delay={0.08 + index * 0.09} y={8}>
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              aria-expanded={expanded}
+                              title={route.text}
+                              onClick={() =>
+                                setExpandedMenus((current) => ({ ...current, [route.text]: !expanded }))
+                              }
+                              className={rowClass}
+                            >
+                              <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                {route.icon}
+                              </div>
+                              <span className="flex w-full items-center">
+                                {!isCollapsed && (
+                                  <>
+                                    <p className="ml-3 text-sm font-medium">{route.text}</p>
+                                    <span className="ml-auto">
+                                      {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                    </span>
+                                  </>
+                                )}
+                              </span>
+                            </button>
+                          ) : (
+                            <Link to={route.path} title={route.text} className={rowClass}>
+                              <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                {route.icon}
+                              </div>
+                              <span>
+                                {!isCollapsed && (
+                                  <p className="ml-3 text-sm font-medium">{route.text}</p>
+                                )}
+                              </span>
+                            </Link>
                           )}
-                        >
-                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                            {route.icon}
-                          </div>
-                          <motion.li variants={variants}>
-                            {!isCollapsed && (
-                              <p className="ml-3 text-sm font-medium">{route.text}</p>
-                            )}
-                          </motion.li>
-                        </Link>
+                          {hasChildren && expanded && !isCollapsed && (
+                            <ul className="mt-0.5 flex flex-col gap-0.5 list-none m-0 p-0">
+                              {children.map((child) => {
+                                const childIsActive = isPathActive(child.path);
+                                return (
+                                  <li key={child.path}>
+                                  <Link
+                                    to={child.path}
+                                    title={child.text}
+                                    className={cn(
+                                      "flex h-9 w-full flex-row items-center rounded-lg py-1.5 pl-8 pr-2 transition",
+                                      isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                                      childIsActive
+                                        ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-[#0F766E]")
+                                        : (isDark ? "text-gray-400" : "text-gray-600")
+                                    )}
+                                  >
+                                    <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                      {child.icon}
+                                    </div>
+                                    <p className="ml-2.5 text-[13px] font-medium">{child.text}</p>
+                                  </Link>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
                         </Reveal>
                       );
                     })}
-                  </div>
+                  </ul>
                 </ScrollArea>
               </div>
               <div className="flex flex-col p-2">
-                {(() => {
-                  const isProfileAxis = settingsPath?.includes('/faculty') || settingsPath?.includes('/academic')
-                    || profilePath?.includes('/faculty') || profilePath?.includes('/academic')
-                    || pathname.startsWith('/dashboard/faculty') || pathname.startsWith('/dashboard/academic');
-                  const bottomNavPath = isProfileAxis ? profilePath : settingsPath;
-                  const isBottomNavActive = pathname === bottomNavPath || (bottomNavPath !== '/' && pathname.startsWith(bottomNavPath));
-                  return (
-                    <Link
-                      to={bottomNavPath}
-                      className={cn(
-                        "mt-auto flex h-10 w-full flex-row items-center rounded-lg px-2 py-2 transition",
-                        isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                        isBottomNavActive
-                          ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                          : (isDark ? "text-gray-400" : "text-gray-700")
-                      )}
-                    >
-                      {isProfileAxis ? (
-                        <UserCircle className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <Settings className="h-4 w-4 shrink-0" />
-                      )}
-                      <motion.li variants={variants}>
-                        {!isCollapsed && (
-                          <p className="ml-3 text-sm font-medium">
-                            {isProfileAxis ? "Profile" : "Settings"}
-                          </p>
-                        )}
-                      </motion.li>
-                    </Link>
-                  );
-                })()}
                 <div className="mt-2">
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger className="w-full outline-none">
@@ -221,8 +200,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             {userName ? userName.charAt(0).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
-                        <motion.li
-                          variants={variants}
+                        <span
                           className="flex w-full items-center gap-2 overflow-hidden"
                         >
                           {!isCollapsed && (
@@ -234,7 +212,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                               <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
                             </>
                           )}
-                        </motion.li>
+                        </span>
                       </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent 
@@ -278,8 +256,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               </div>
             </div>
           </div>
-        </motion.ul>
-      </motion.div>
-    </motion.div>
+        </nav>
+      </div>
+    </div>
   );
 }

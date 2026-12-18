@@ -1607,14 +1607,14 @@ const AdminAttendance: React.FC = () => {
       </Dialog>
 
       {/* ── Defaulters modal ─────────────────────────────────── */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={defaulterModalOpen}
         onClose={() => setDefaulterModalOpen(false)}
         maxWidth="sm"
         fullWidth
         PaperProps={{ sx: { borderRadius: 2.5, overflow: 'hidden' } }}
       >
-        <DialogTitle sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: border, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: headerBg }}>
+        <DialogTitle id="dialog-title-1" sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: border, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: headerBg }}>
           <Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Defaulters</Typography>
             <Typography variant="caption" color="text.secondary">

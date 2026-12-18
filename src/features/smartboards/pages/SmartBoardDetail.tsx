@@ -261,7 +261,7 @@ const SmartBoardDetail: React.FC = () => {
             ) : null}
             {!isLoading && board && (
               <Tooltip title="Refresh data">
-                <IconButton onClick={() => refetch()} size="small"
+                <IconButton aria-label="Refresh data" onClick={() => refetch()} size="small"
                   sx={{ color: 'text.secondary', '&:hover': { color: brandTeal } }}>
                   <RefreshCw size={18} />
                 </IconButton>
@@ -608,8 +608,8 @@ const SmartBoardDetail: React.FC = () => {
       </Reveal>
 
       {/* ─── Dialogs ─────────────────────────────────────────────────────── */}
-      <Dialog open={powerDialog.open} onClose={() => { setPowerDialog({ open: false, command: 'shutdown' }); setPowerReason(''); setPowerDelay(60); }} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: powerDialog.command === 'shutdown' ? 'error.main' : 'warning.main' }}>
+      <Dialog aria-labelledby="dialog-title-1" open={powerDialog.open} onClose={() => { setPowerDialog({ open: false, command: 'shutdown' }); setPowerReason(''); setPowerDelay(60); }} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700, color: powerDialog.command === 'shutdown' ? 'error.main' : 'warning.main' }}>
           {powerDialog.command === 'shutdown' ? 'Shut Down' : 'Restart'} SmartBoard?
         </DialogTitle>
         <DialogContent>
@@ -634,8 +634,8 @@ const SmartBoardDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={deleteDialog} onClose={() => setDeleteDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: 'error.main' }}>Delete SmartBoard?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={deleteDialog} onClose={() => setDeleteDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 700, color: 'error.main' }}>Delete SmartBoard?</DialogTitle>
         <DialogContent>
           <Alert severity="error" sx={{ mt: 1, borderRadius: 1.5 }}>
             This will deactivate <strong>{board?.device_name || board?.board_id}</strong>.
@@ -650,8 +650,8 @@ const SmartBoardDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={disableDialog} onClose={() => setDisableDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: 'warning.main' }}>Disable SmartBoard?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={disableDialog} onClose={() => setDisableDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-3" sx={{ fontWeight: 700, color: 'warning.main' }}>Disable SmartBoard?</DialogTitle>
         <DialogContent>
           <Alert severity="warning" sx={{ mt: 1, borderRadius: 1.5 }}>
             Disabling <strong>{board?.device_name || board?.board_id}</strong> will:
@@ -671,8 +671,8 @@ const SmartBoardDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={resetDialog} onClose={() => { setResetDialog(false); setResetCredentials(null); setShowResetPassword(false); setResetCopied(false); }} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>
+      <Dialog aria-labelledby="dialog-title-4" open={resetDialog} onClose={() => { setResetDialog(false); setResetCredentials(null); setShowResetPassword(false); setResetCopied(false); }} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-4" sx={{ fontWeight: 700 }}>
           {resetCredentials ? 'New Credentials Generated' : 'Reset SmartBoard Credentials?'}
         </DialogTitle>
         <DialogContent>

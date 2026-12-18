@@ -1,0 +1,13 @@
+# Cloudflare Pages security headers (QE-005) — owned by this repo.
+# CSP allows only what the app demonstrably needs: same-origin + Google Fonts
+# (fonts.googleapis.com / fonts.gstatic.com), Firebase Auth REST endpoints,
+# blob:/data: object URLs for generated PDFs/exports, and wss: for realtime.
+# frame-ancestors 'none' + X-Frame-Options block clickjacking.
+# NOTE: verify these take effect on the deployed Pages project (preview
+# deployment) — repo config alone cannot prove hosting behaviour.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com wss: ws: https://api.intelliattend.app https://api-stage.intelliattend.app http://localhost:8000 ws://localhost:8000; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

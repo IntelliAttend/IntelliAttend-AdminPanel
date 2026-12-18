@@ -9,7 +9,7 @@
  * destroyed in-memory Zustand state and caused the 403 infinite-loop bug.
  */
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Box,
   Typography,
@@ -23,10 +23,12 @@ import {
 } from '@mui/material'
 import { LogIn, Clock } from 'lucide-react'
 import { useAuthStore } from '@store/authStore'
+import { loginPathForPathname } from '@shared/lib/authRouting'
 
 export const SessionExpiredGuard = ({ children }: { children: React.ReactNode }) => {
   const { sessionExpired, setSessionExpired } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
   const theme = useTheme()
 
   // Safety net: if somehow the user navigates to /login manually, clear the flag
@@ -36,7 +38,7 @@ export const SessionExpiredGuard = ({ children }: { children: React.ReactNode })
 
   const handleSignInAgain = () => {
     setSessionExpired(false)
-    navigate('/login', { replace: true })
+    navigate(loginPathForPathname(location.pathname), { replace: true })
   }
 
   return (
@@ -46,6 +48,7 @@ export const SessionExpiredGuard = ({ children }: { children: React.ReactNode })
       {/* Session Expired Dialog — only shown when a 401 occurs */}
       <Dialog
         open={sessionExpired}
+        aria-labelledby="session-expired-title"
         disableEscapeKeyDown
         PaperProps={{
           sx: {
@@ -66,7 +69,7 @@ export const SessionExpiredGuard = ({ children }: { children: React.ReactNode })
           },
         }}
       >
-        <DialogTitle sx={{ pb: 1 }}>
+        <DialogTitle id="session-expired-title" sx={{ pb: 1 }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, pt: 1 }}>
             <Box
               sx={{

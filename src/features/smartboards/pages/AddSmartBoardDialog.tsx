@@ -133,8 +133,8 @@ const AddSmartBoardDialog: React.FC<AddSmartBoardDialogProps> = ({ open, onClose
   const activeRooms = rooms?.filter((r: RoomRecord) => r.status === 'active') || [];
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4, boxShadow: '0 8px 32px rgba(0,0,0,0.08)' } }}>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', pb: 1, pt: 3, px: 4 }}>
+    <Dialog aria-labelledby="dialog-title-1" open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4, boxShadow: '0 8px 32px rgba(0,0,0,0.08)' } }}>
+      <DialogTitle id="dialog-title-1" sx={{ fontWeight: 800, fontSize: '1.25rem', pb: 1, pt: 3, px: 4 }}>
         {activeStep === 3 ? 'SmartBoard Provisioned' : 'Add SmartBoard'}
       </DialogTitle>
 

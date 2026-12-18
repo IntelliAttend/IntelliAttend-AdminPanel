@@ -654,7 +654,7 @@ const LeaveApprovals: React.FC = () => {
       </Reveal>
 
       {/* ── Decision Confirmation Dialog ─────────────────────────────── */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={actionDialog.open}
         onClose={() => setActionDialog({ open: false, item: null, type: 'approve', remarks: '' })}
         maxWidth="xs"
@@ -667,7 +667,7 @@ const LeaveApprovals: React.FC = () => {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
           {actionDialog.type === 'approve' ? 'Sanction Leave Request' : 'Decline Leave Request'}
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>

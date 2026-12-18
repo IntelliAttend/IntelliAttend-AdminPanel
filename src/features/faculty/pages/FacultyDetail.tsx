@@ -179,7 +179,7 @@ const FacultyDetail: React.FC = () => {
                   sx={{ textTransform: 'capitalize' }}
                 />
                 <Tooltip title="Refresh data">
-                  <IconButton onClick={() => refetch()}>
+                  <IconButton aria-label="Refresh data" onClick={() => refetch()}>
                     <RefreshCw size={20} />
                   </IconButton>
                 </Tooltip>
@@ -231,8 +231,8 @@ const FacultyDetail: React.FC = () => {
       </Box>
       </Reveal>
 
-      <Dialog open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+      <Dialog aria-labelledby="dialog-title-1" open={notifOpen} onClose={() => setNotifOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           Send Notification — {member?.name}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
@@ -309,8 +309,8 @@ const FacultyDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>Edit Faculty</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 800, px: 3, pt: 3 }}>Edit Faculty</DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField label="Full Name" value={editForm.name || ''} onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))} fullWidth />

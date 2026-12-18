@@ -13,6 +13,7 @@
  *   now handled by React Router or store-driven guard components.
  */
 import axios from 'axios';
+import { getIdToken } from '@firebase/auth';
 import { useAuthStore } from '../store/authStore';
 import { auth } from './firebase';
 import { getActiveScope } from './scope';
@@ -50,17 +51,52 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// ── Single-flight token refresh (QE-017) ───────────────────────────────────
+// Concurrent 401s share one forced Firebase refresh instead of stampeding
+// getIdToken(true) and logging the user out mid-task on a refreshable token.
+let refreshInFlight: Promise<string | null> | null = null;
+function refreshTokenOnce(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        if (!auth.currentUser) return null;
+        const fresh = await getIdToken(auth.currentUser, true);
+        useAuthStore.getState().setToken(fresh); // memory-only (QE-001)
+        return fresh;
+      } catch {
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
 // ── Response interceptor: handle errors globally ───────────────────────────
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
+    const config = error.config as (typeof error.config & { _retriedOnce?: boolean }) | undefined;
 
     // 401 — session expired or token invalid
     // Don't act on auth-check endpoints (they intentionally return 401 for
     // invalid tokens) and don't act if we've already signalled expiry.
     const isAuthCheck = url.includes('/auth/status') || url.includes('/auth/verify');
+    if (status === 401 && !isAuthCheck && config && !config._retriedOnce) {
+      // First try ONE forced refresh + retry of the original request. A 401
+      // means the request was rejected before processing, so replaying it
+      // once with the fresh token cannot double-apply a mutation.
+      const fresh = await refreshTokenOnce();
+      if (fresh) {
+        config._retriedOnce = true;
+        config.headers = config.headers ?? {};
+        config.headers.Authorization = `Bearer ${fresh}`;
+        return apiClient(config);
+      }
+    }
     if (status === 401 && !isAuthCheck) {
       const store = useAuthStore.getState();
       if (!store.sessionExpired) {
@@ -68,8 +104,10 @@ apiClient.interceptors.response.use(
         // and shows a modal asking the user to sign in again. We DO NOT call
         // window.location.href here, which would destroy React state and cause
         // the 403-loop bug.
-        store.setSessionExpired(true);
+        // logout() resets the store (including sessionExpired), so flag the
+        // expiry AFTER it: SessionExpiredGuard must still see the reason.
         store.logout();
+        store.setSessionExpired(true);
         auth.signOut().catch(() => {});
       }
     }

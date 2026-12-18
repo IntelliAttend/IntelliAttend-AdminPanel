@@ -316,8 +316,8 @@ export default function Exams() {
         </Reveal>
       )}
 
-      <Dialog open={seatOpen} onClose={() => setSeatOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Allocate seats</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={seatOpen} onClose={() => setSeatOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-1">Allocate seats</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             Room ids, comma separated. Seats are filled in roll-number order, and the

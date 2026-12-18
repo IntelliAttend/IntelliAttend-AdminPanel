@@ -27,6 +27,7 @@ import OrgStructureScreen from './OrgStructureScreen'
 import RolesScreen from './RolesScreen'
 import GroupsTokensScreen from './GroupsTokensScreen'
 import PlanEditorScreen from './PlanEditorScreen'
+import { downloadCsvReport } from '@shared/utils/csv'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -46,9 +47,9 @@ const STATUS_COLORS: Record<string, 'success' | 'warning' | 'error' | 'info' | '
 }
 
 const FIELD_GROUPS: Array<{ title: string; fields: string[] }> = [
-  { title: 'Identity', fields: ['name', 'legal_name', 'display_name', 'institution_type', 'timezone'] },
+  { title: 'Identity', fields: ['name', 'legal_name', 'display_name', 'logo_url', 'institution_type', 'timezone'] },
   { title: 'Affiliation', fields: ['affiliation_board', 'affiliation_code'] },
-  { title: 'Location & contact', fields: ['address_line1', 'city', 'state', 'postal_code', 'country', 'contact_email', 'contact_phone'] },
+  { title: 'Location & contact', fields: ['address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country', 'contact_email', 'contact_phone'] },
 ]
 
 const AUDIT_LABELS: Record<string, string> = {
@@ -83,12 +84,16 @@ function PanelState({ loading, error, empty, onRetry, children, emptyTitle, empt
 function downloadCsv(name: string, rows: any[]) {
   if (!rows.length) return
   const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
-  const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])).join(','))].join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url; a.download = name; a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+  downloadCsvReport({
+    filename: name,
+    title: name.replace(/\.csv$/i, '').replace(/[-_]/g, ' '),
+    generatedAt: new Date().toLocaleString(),
+    columns: cols,
+    rows: rows.map((r) => cols.map((c) => {
+      const v = r[c]
+      return typeof v === 'object' && v !== null ? JSON.stringify(v) : (v as string | number | boolean | null | undefined)
+    })),
+  })
 }
 
 function Field({ label, value, onChange, type = 'text', select, options }: {
@@ -338,7 +343,7 @@ export default function PlatformConsole() {
                 title="Recent platform activity"
                 subtitle="Most recent audited operator actions"
                 sx={{ flex: 1 }}
-                actions={<Tooltip title="Refresh"><IconButton size="small" onClick={() => dashboard.refetch()}><span>↻</span></IconButton></Tooltip>}
+                actions={<Tooltip title="Refresh"><IconButton aria-label="Refresh" size="small" onClick={() => dashboard.refetch()}><span>↻</span></IconButton></Tooltip>}
               >
                 {list(d.recent_activity).length === 0 ? (
                   <EmptyState title="No activity yet" message="Operator actions will appear here as they happen." icon="◷" />
@@ -435,7 +440,7 @@ export default function PlatformConsole() {
                             <Typography variant="subtitle2" gutterBottom>{group.title}</Typography>
                             <Stack direction="row" flexWrap="wrap" gap={1.5}>
                               {group.fields.map((key) => (
-                                <Box key={key} sx={{ width: key === 'address_line1' ? '100%' : 230 }}>
+                                <Box key={key} sx={{ width: ['address_line1', 'address_line2', 'logo_url'].includes(key) ? '100%' : 230 }}>
                                   {key === 'institution_type' ? (
                                     <Field label="Institution type" select value={form[key] ?? inst?.[key]}
                                       options={['k12', 'college', 'university', 'coaching']} onChange={(v) => setForm({ ...form, [key]: v })} />
@@ -900,8 +905,8 @@ export default function PlatformConsole() {
       </Box>
 
       {/* ONBOARD DIALOG */}
-      <Dialog open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Onboard a tenant</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={onboardOpen} onClose={() => setOnboardOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Onboard a tenant</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Field label="Institution name" value={onboard.name} onChange={(v) => setOnboard({
@@ -934,8 +939,8 @@ export default function PlatformConsole() {
       </Dialog>
 
       {/* LIFECYCLE CONFIRM */}
-      <Dialog open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{human(confirm?.action ?? '')}?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={!!confirm} onClose={() => setConfirm(null)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-2">{human(confirm?.action ?? '')}?</DialogTitle>
         <DialogContent>
           <TextField label="Reason (recommended)" value={confirm?.reason ?? ''} multiline minRows={2} fullWidth
             onChange={(e) => setConfirm(confirm ? { ...confirm, reason: e.target.value } : null)} />

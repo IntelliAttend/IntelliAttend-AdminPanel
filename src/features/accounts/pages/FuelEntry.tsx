@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
@@ -132,6 +133,7 @@ interface FormState {
   reference: string
   fuelType: string
   quantity: string
+  rate: string
   amount: string
   reading: string
   previousReading: string
@@ -153,6 +155,7 @@ function blankForm(): FormState {
     reference: '',
     fuelType: 'DIESEL',
     quantity: '',
+    rate: '',
     amount: '',
     reading: '',
     previousReading: '',
@@ -264,7 +267,12 @@ const FuelEntry: React.FC = () => {
     ),
     [accountRows, form.mode],
   )
-  const partyOptions = parties.data ?? []
+  const partyOptions = [
+    ...(parties.data ?? []),
+    ...(configData?.fuel_stations ?? [])
+      .filter((station) => !(parties.data ?? []).some((party) => party.name === station))
+      .map((station) => ({ name: station, last_used: null })),
+  ]
   const quantity = Number(form.quantity) || 0
   const amount = Number(form.amount) || 0
   const previous = Number(form.previousReading) || selectedVehicle?.totals.last_reading || 0
@@ -356,6 +364,7 @@ const FuelEntry: React.FC = () => {
       reference: detail.reference_no ?? '',
       fuelType: detail.fuel?.fuel_type ?? 'DIESEL',
       quantity: String(detail.fuel?.quantity_litres ?? ''),
+      rate: String(detail.fuel?.rate_per_litre ?? ''),
       amount: String(detail.total_debit),
       reading: String(detail.fuel?.current_reading ?? ''),
       previousReading: String(detail.fuel?.previous_reading ?? ''),
@@ -641,7 +650,7 @@ const FuelEntry: React.FC = () => {
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <IntelliDateField
                       fullWidth size="small" type="date" label="Date" value={form.date}
                       onChange={(event) => set('date', event.target.value)}
                       error={Boolean(errors.date)} helperText={errors.date || 'Financial year and past-date rules apply.'}
@@ -794,8 +803,30 @@ const FuelEntry: React.FC = () => {
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <TextField fullWidth size="small" type="number" label="Fuel Qty (litres)" value={form.quantity}
-                      onChange={(event) => set('quantity', event.target.value)}
+                      onChange={(event) => {
+                        const quantity = event.target.value
+                        setForm((current) => ({
+                          ...current,
+                          quantity,
+                          amount: current.rate
+                            ? (Number(quantity || 0) * Number(current.rate)).toFixed(2)
+                            : current.amount,
+                        }))
+                      }}
                       error={Boolean(errors.quantity)} helperText={errors.quantity || 'Decimal or whole litres.'}
+                      inputProps={{ step: '0.01', min: '0' }} />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <TextField fullWidth size="small" type="number" label="Rate / Litre" value={form.rate}
+                      onChange={(event) => {
+                        const rate = event.target.value
+                        setForm((current) => ({
+                          ...current,
+                          rate,
+                          amount: (Number(current.quantity || 0) * Number(rate || 0)).toFixed(2),
+                        }))
+                      }}
+                      helperText="Total = quantity × rate"
                       inputProps={{ step: '0.01', min: '0' }} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
@@ -824,8 +855,11 @@ const FuelEntry: React.FC = () => {
                       <Typography variant="h6" sx={{ fontWeight: 700 }}>
                         {consumption !== null ? `${consumption.toFixed(2)} km/L` : '—'}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {current > previous ? `${(current - previous).toFixed(2)} km travelled on ${quantity.toFixed(2)} L` : 'Enter a higher current reading to calculate.'}
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        Distance travelled: {current > previous ? `${(current - previous).toFixed(2)} km` : '0.00 km'}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        Mileage: {consumption !== null ? `${consumption.toFixed(2)} km/L` : 'N/A'}
                       </Typography>
                     </Paper>
                   </Grid>
@@ -906,12 +940,12 @@ const FuelEntry: React.FC = () => {
                 InputProps={{ startAdornment: <Search size={15} style={{ marginRight: 6 }} /> }} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField fullWidth size="small" type="date" label="Date from" value={filters.date_from}
+              <IntelliDateField fullWidth size="small" type="date" label="Date from" value={filters.date_from}
                 onChange={(event) => setFilters((current) => ({ ...current, date_from: event.target.value, page: 0 }))}
                 InputLabelProps={{ shrink: true }} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField fullWidth size="small" type="date" label="Date to" value={filters.date_to}
+              <IntelliDateField fullWidth size="small" type="date" label="Date to" value={filters.date_to}
                 onChange={(event) => setFilters((current) => ({ ...current, date_to: event.target.value, page: 0 }))}
                 InputLabelProps={{ shrink: true }} />
             </Grid>
@@ -982,12 +1016,12 @@ const FuelEntry: React.FC = () => {
         <>
           <Grid container spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField fullWidth size="small" type="date" label="Date from" value={reportFilters.date_from}
+              <IntelliDateField fullWidth size="small" type="date" label="Date from" value={reportFilters.date_from}
                 onChange={(event) => setReportFilters((current) => ({ ...current, date_from: event.target.value }))}
                 InputLabelProps={{ shrink: true }} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField fullWidth size="small" type="date" label="Date to" value={reportFilters.date_to}
+              <IntelliDateField fullWidth size="small" type="date" label="Date to" value={reportFilters.date_to}
                 onChange={(event) => setReportFilters((current) => ({ ...current, date_to: event.target.value }))}
                 InputLabelProps={{ shrink: true }} />
             </Grid>
@@ -1088,8 +1122,8 @@ const FuelEntry: React.FC = () => {
         </>
       )}
 
-      <Dialog open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Cancel {cancelTarget?.voucher_no}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Cancel {cancelTarget?.voucher_no}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Cancelling reverses the ledger entries and voids the linked fuel entry. This cannot be undone.

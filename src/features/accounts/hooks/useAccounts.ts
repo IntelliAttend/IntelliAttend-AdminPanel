@@ -2,12 +2,18 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { useAuthStore } from '@store/authStore'
 import { accountsApi } from '../api'
-import type { FuelEntryPayload, VehicleExpenseEntryPayload, VoucherEntryPayload } from '../types'
+import type {
+  ChequeSentFilters,
+  FuelEntryPayload,
+  VehicleExpenseEntryPayload,
+  VoucherEntryPayload,
+} from '../types'
 
 export const ACCOUNTS_KEY = ['accounts'] as const
 
-/** Master data must refresh on tab switches — the app-level client keeps it stale for 5 minutes. */
-const FRESH = { staleTime: 0, refetchOnMount: 'always' as const }
+/** Cache like the other modules (30s); mutations invalidate the accounts key,
+ * so edits still refresh immediately without a reload-style refetch on navigation. */
+const FRESH = { staleTime: 30_000, refetchOnMount: false as const }
 
 export const ACCOUNTS_CAPABILITIES = {
   view: 'accounts.view',
@@ -34,6 +40,10 @@ export const ACCOUNTS_CAPABILITIES = {
   fuelPrint: 'accounts.fuel.print',
   fuelExport: 'accounts.fuel.export',
   chequeReconcile: 'accounts.cheque.reconcile',
+  chequeView: 'accounts.cheque.view',
+  chequeSubmit: 'accounts.cheque.submit',
+  chequeExport: 'accounts.cheque.export',
+  chequeClear: 'accounts.cheque.clear',
   reportView: 'accounts.report.view',
   reportExport: 'accounts.report.export',
   settingsManage: 'accounts.settings.manage',
@@ -70,6 +80,10 @@ export function useAccountsCapabilities() {
     canPrintFuel: has(ACCOUNTS_CAPABILITIES.fuelPrint),
     canExportFuel: has(ACCOUNTS_CAPABILITIES.fuelExport),
     canReconcileCheque: has(ACCOUNTS_CAPABILITIES.chequeReconcile),
+    canViewCheque: has(ACCOUNTS_CAPABILITIES.chequeView),
+    canSubmitCheque: has(ACCOUNTS_CAPABILITIES.chequeSubmit),
+    canExportCheque: has(ACCOUNTS_CAPABILITIES.chequeExport),
+    canClearCheque: has(ACCOUNTS_CAPABILITIES.chequeClear),
     canViewReport: has(ACCOUNTS_CAPABILITIES.reportView),
     canExportReport: has(ACCOUNTS_CAPABILITIES.reportExport),
     canManageSettings: has(ACCOUNTS_CAPABILITIES.settingsManage),
@@ -91,8 +105,26 @@ export const useAccountsSettings = () =>
 export const useAccountHeads = () =>
   useAccountsQuery('heads', accountsApi.heads)
 
-export const useAccountsList = () =>
-  useAccountsQuery('accounts', accountsApi.accounts)
+export const useAccountsList = (headId?: string) =>
+  useAccountsQuery('accounts', () => accountsApi.accounts(headId), {
+    queryKey: [...ACCOUNTS_KEY, 'accounts', headId ?? 'all'],
+  })
+
+export const useLedgerBranches = () =>
+  useAccountsQuery('ledger-branches', accountsApi.ledgerBranches)
+
+export const useLedgerReport = (filters: import('../types').LedgerReportFilters | null) =>
+  useAccountsQuery('ledger-report', () => accountsApi.ledgerReport(filters!), {
+    queryKey: [...ACCOUNTS_KEY, 'ledger-report', filters],
+    enabled: Boolean(filters),
+    retry: false,
+  })
+
+export const useLedgerTransaction = (id: string | null) =>
+  useAccountsQuery('ledger-transaction', () => accountsApi.ledgerTransaction(id ?? ''), {
+    queryKey: [...ACCOUNTS_KEY, 'ledger-transaction', id],
+    enabled: Boolean(id),
+  })
 
 export const useAccountsDashboard = (
   filters: Record<string, string | undefined> = {},
@@ -127,6 +159,11 @@ export const useVoucherParties = (search: string) =>
     queryKey: [...ACCOUNTS_KEY, 'voucher-parties', search],
   })
 
+export const usePayeeTypes = (includeInactive = false) =>
+  useAccountsQuery('payee-types', () => accountsApi.payeeTypes({ include_inactive: includeInactive }), {
+    queryKey: [...ACCOUNTS_KEY, 'payee-types', includeInactive],
+  })
+
 export const useVoucherConfig = () =>
   useAccountsQuery('voucher-config', accountsApi.voucherConfig)
 
@@ -154,6 +191,9 @@ export const useFuelEntries = (vehicleNumber?: string) =>
 export const useFuelEntryConfig = () =>
   useAccountsQuery('fuel-entry-config', accountsApi.fuelEntryConfig)
 
+export const useFuelMasters = () =>
+  useAccountsQuery('fuel-masters', accountsApi.fuelMasters)
+
 export const useFuelEntryList = (filters: Record<string, string | number | undefined>) =>
   useAccountsQuery('fuel-entry-list', () => accountsApi.fuelEntryList(filters), {
     queryKey: [...ACCOUNTS_KEY, 'fuel-entry-list', filters],
@@ -164,6 +204,22 @@ export const useFuelEntrySummary = (filters: Record<string, string | number | un
     queryKey: [...ACCOUNTS_KEY, 'fuel-entry-summary', filters],
   })
 
+export const useFuelReportBranches = () =>
+  useAccountsQuery('fuel-report-branches', accountsApi.fuelReportBranches)
+
+export const useFuelReport = (
+  filters: import('../types').FuelReportFilters | null,
+) =>
+  useAccountsQuery(
+    'fuel-report',
+    () => accountsApi.fuelReportGenerate(filters as import('../types').FuelReportFilters),
+    {
+      queryKey: [...ACCOUNTS_KEY, 'fuel-report', filters],
+      enabled: Boolean(filters),
+      retry: false,
+    },
+  )
+
 export const useFuelEntryReport = (filters: Record<string, string | undefined>) =>
   useAccountsQuery('fuel-entry-report', () => accountsApi.fuelEntryReport(filters), {
     queryKey: [...ACCOUNTS_KEY, 'fuel-entry-report', filters],
@@ -172,6 +228,48 @@ export const useFuelEntryReport = (filters: Record<string, string | undefined>) 
 export const useCheques = (status?: string) =>
   useAccountsQuery('cheques', () => accountsApi.cheques(status), {
     queryKey: [...ACCOUNTS_KEY, 'cheques', status ?? 'all'],
+  })
+
+export const useChequeFirms = () =>
+  useAccountsQuery('cheque-firms', accountsApi.chequeFirms)
+
+export const useChequeStudents = (search: string) =>
+  useAccountsQuery('cheque-students', () => accountsApi.chequeStudents(search), {
+    queryKey: [...ACCOUNTS_KEY, 'cheque-students', search],
+  })
+
+export const useToBeClearedCheques = (filters: import('../types').ChequeFilters) =>
+  useAccountsQuery('to-be-cleared-cheques', () => accountsApi.toBeClearedCheques(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'to-be-cleared-cheques', filters],
+  })
+
+export const useChequeDetail = (id: string | null) =>
+  useAccountsQuery('cheque-detail', () => accountsApi.chequeDetail(id ?? ''), {
+    queryKey: [...ACCOUNTS_KEY, 'cheque-detail', id],
+    enabled: Boolean(id),
+  })
+
+export const useClearanceHistory = (
+  filters: Record<string, string | number | undefined>,
+  enabled = true,
+) =>
+  useAccountsQuery('clearance-history', () => accountsApi.clearanceHistory(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'clearance-history', filters],
+    enabled,
+  })
+
+export const useSentForClearanceCheques = (filters: ChequeSentFilters) =>
+  useAccountsQuery('sent-for-clearance-cheques', () => accountsApi.sentForClearanceCheques(filters), {
+    queryKey: [...ACCOUNTS_KEY, 'sent-for-clearance-cheques', filters],
+  })
+
+export const useChequeReturnReasons = () =>
+  useAccountsQuery('cheque-return-reasons', accountsApi.chequeReturnReasons)
+
+export const useChequeReceipt = (id: string | null) =>
+  useAccountsQuery('cheque-receipt', () => accountsApi.chequeReceipt(id ?? ''), {
+    queryKey: [...ACCOUNTS_KEY, 'cheque-receipt', id],
+    enabled: Boolean(id),
   })
 
 export const useAccountsReport = (type: string, filters: Record<string, string | undefined>) =>
@@ -211,6 +309,7 @@ export function useAccountsMutation<TBody = Record<string, unknown>, TResult = u
 
 export const useCreateHead = () => useAccountsMutation(accountsApi.createHead, 'create head')
 export const useCreateAccount = () => useAccountsMutation(accountsApi.createAccount, 'create account')
+export const useDeleteAccount = () => useAccountsMutation(accountsApi.deleteAccount, 'delete account')
 export const useUpdateSettings = () => useAccountsMutation(accountsApi.updateSettings, 'update settings')
 export const useCreateVoucher = () => useAccountsMutation(accountsApi.createVoucher, 'create voucher')
 export const useCreateVoucherEntry = () =>
@@ -268,4 +367,29 @@ export const useTransitionCheque = () =>
       accountsApi.transitionCheque(input.id, input.body),
     'transition cheque',
   )
+export const useReceiveCheque = () => useAccountsMutation(accountsApi.receiveCheque, 'receive cheque')
+export const useSendChequesForClearance = () =>
+  useAccountsMutation(accountsApi.sendChequesForClearance, 'send cheques for clearance')
+export const useUpdateChequeStatus = () =>
+  useAccountsMutation(
+    (input: { id: string; body: Record<string, unknown> }) =>
+      accountsApi.updateChequeStatus(input.id, input.body),
+    'update cheque status',
+  )
+export const useCreateFuelMaster = () =>
+  useAccountsMutation(accountsApi.createFuelMaster, 'create fuel master')
+export const useUpdateFuelMaster = () =>
+  useAccountsMutation(
+    (input: { id: string; body: { value?: string; is_active?: boolean; sort_order?: number } }) =>
+      accountsApi.updateFuelMaster(input.id, input.body),
+    'update fuel master',
+  )
+export const useToggleFuelMaster = () =>
+  useAccountsMutation(accountsApi.toggleFuelMaster, 'toggle fuel master')
+export const useDeleteFuelMaster = () =>
+  useAccountsMutation(accountsApi.deleteFuelMaster, 'delete fuel master')
+export const useGenerateChequeReceipts = () =>
+  useAccountsMutation(accountsApi.generateChequeReceipts, 'generate cheque receipt')
+export const useReturnCheques = () =>
+  useAccountsMutation(accountsApi.returnCheques, 'return cheque')
 export const useSaveNotificationSetting = () => useAccountsMutation(accountsApi.saveNotificationSetting, 'save notification')

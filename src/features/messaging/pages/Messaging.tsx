@@ -188,8 +188,8 @@ export default function Messaging() {
         </Card>
       </Reveal>
 
-      <Dialog open={dndOpen} onClose={() => setDndOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Add to do-not-disturb</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={dndOpen} onClose={() => setDndOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle id="dialog-title-1">Add to do-not-disturb</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -215,8 +215,8 @@ export default function Messaging() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={sendOpen} onClose={() => setSendOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Send a message</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={sendOpen} onClose={() => setSendOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2">Send a message</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField

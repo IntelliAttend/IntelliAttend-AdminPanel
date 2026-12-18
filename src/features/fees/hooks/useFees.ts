@@ -141,6 +141,10 @@ export const useCollectFee = () => {
       agreementId,
       periodLabel,
       receivedFrom,
+      chequeNo,
+      bankName,
+      chequeDate,
+      firmId,
     }: {
       studentId: string
       amount: number
@@ -149,6 +153,10 @@ export const useCollectFee = () => {
       agreementId?: string
       periodLabel?: string
       receivedFrom?: string
+      chequeNo?: string
+      bankName?: string
+      chequeDate?: string
+      firmId?: string
     }) => {
       const { data } = await apiClient.post(`${FEES}/receipts`, {
         student_id: studentId,
@@ -158,6 +166,10 @@ export const useCollectFee = () => {
         agreement_id: agreementId ?? null,
         period_label: periodLabel ?? null,
         received_from: receivedFrom ?? null,
+        cheque_no: chequeNo || null,
+        bank_name: bankName || null,
+        cheque_date: chequeDate || null,
+        firm_id: firmId || null,
       })
       return data as FeeReceipt
     },

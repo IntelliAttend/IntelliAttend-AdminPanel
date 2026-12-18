@@ -98,8 +98,9 @@ const Login: React.FC = () => {
     const password = (formData.get('password') as string) || '';
 
     try {
-      // DEV BYPASS
-      if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+      // DEV BYPASS — dev-server only (see App.tsx / QE-003). Statically
+      // eliminated from production builds via `import.meta.env.DEV`.
+      if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
         let mockRole = 'admin';
         if (email.includes('faculty')) mockRole = 'faculty';
         else if (email.includes('student')) mockRole = 'student';
@@ -158,6 +159,7 @@ const Login: React.FC = () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: idToken }),
+          signal: AbortSignal.timeout(10000), // QE-021: bounded bootstrap
         });
 
         if (response.ok) {
@@ -187,6 +189,7 @@ const Login: React.FC = () => {
         const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${idToken}` },
+          signal: AbortSignal.timeout(10000), // QE-021
         });
         if (permRes.ok) {
           const permData = await permRes.json();
@@ -226,6 +229,7 @@ const Login: React.FC = () => {
       try {
         const accessRes = await fetch(`${API_BASE_URL}/api/v1/access/me`, {
           headers: { Authorization: `Bearer ${idToken}` },
+          signal: AbortSignal.timeout(10000), // QE-021
         });
         if (accessRes.ok) {
           const access = await accessRes.json();

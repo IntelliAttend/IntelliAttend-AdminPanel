@@ -594,7 +594,7 @@ const Faculty: React.FC = () => {
       </Reveal>
 
       {/* ── Add Faculty Dialog ───────────────────────────────────────── */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         maxWidth="sm"
@@ -607,7 +607,7 @@ const Faculty: React.FC = () => {
           }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
           Add Faculty Member
         </DialogTitle>
         <DialogContent sx={{ px: 3 }}>
@@ -681,14 +681,14 @@ const Faculty: React.FC = () => {
 
       {/* ── Generated Credentials Dialog ─────────────────────────────── */}
       {credentials && (
-        <Dialog
+        <Dialog aria-labelledby="dialog-title-2"
           open={!!credentials}
           onClose={() => setCredentials(null)}
           maxWidth="xs"
           fullWidth
           PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
         >
-          <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem' }}>Faculty Account Created</DialogTitle>
+          <DialogTitle id="dialog-title-2" sx={{ fontWeight: 600, fontSize: '1rem' }}>Faculty Account Created</DialogTitle>
           <DialogContent sx={{ px: 3 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.82rem' }}>
               Share these temporary credentials with the faculty member:

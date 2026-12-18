@@ -418,8 +418,8 @@ const KitchenRecipes: React.FC = () => {
         pageSize={25}
       />
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>New recipe</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle id="dialog-title-1">New recipe</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
@@ -504,8 +504,8 @@ const KitchenRecipes: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(editRecipe)} onClose={() => setEditRecipe(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Edit recipe metadata</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(editRecipe)} onClose={() => setEditRecipe(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">Edit recipe metadata</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
@@ -575,13 +575,13 @@ const KitchenRecipes: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-3"
         open={Boolean(versionRecipeId)}
         onClose={() => setVersionRecipeId(null)}
         fullWidth
         maxWidth="lg"
       >
-        <DialogTitle>Versions · {detail.data?.name || 'Recipe'}</DialogTitle>
+        <DialogTitle id="dialog-title-3">Versions · {detail.data?.name || 'Recipe'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           {detail.isLoading && <Typography variant="body2">Loading recipe…</Typography>}
           {detail.isError && <Alert severity="error">{apiErrorMessage(detail.error)}</Alert>}

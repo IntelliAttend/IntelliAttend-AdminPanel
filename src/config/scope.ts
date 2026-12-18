@@ -14,6 +14,17 @@ export function getActiveScope(): string | null {
   }
 }
 
+/** Clear the active scope (e.g. on logout, so a stale org-unit never
+ *  bleeds into the next account on the same browser — QE-001c). */
+export function clearActiveScope(): void {
+  try {
+    localStorage.removeItem(SCOPE_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new Event('ia_scope_changed'))
+}
+
 export function setActiveScope(unitId: string | null): void {
   try {
     if (unitId) localStorage.setItem(SCOPE_KEY, unitId)

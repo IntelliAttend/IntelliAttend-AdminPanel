@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../../config/apiClient';
+import { validateMediaFile } from '@shared/utils/uploadValidation';
 import type {
   MediaPushActionResult,
   MediaPushRequest,
@@ -12,6 +13,9 @@ import type {
 export const useUploadMedia = () => {
   return useMutation({
     mutationFn: async (file: File): Promise<MediaPushUploadResponse> => {
+      // QE-012: mirror backend media_push artifact policy (50 MB, media exts).
+      const validationError = validateMediaFile(file, ['mp4', 'webm', 'mov', 'avi', 'jpg', 'jpeg', 'png', 'gif', 'webp']);
+      if (validationError) throw new Error(validationError);
       const formData = new FormData();
       formData.append('file', file);
       const { data } = await apiClient.post('/api/v2/admin/media-push/upload', formData, {

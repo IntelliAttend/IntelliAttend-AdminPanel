@@ -442,10 +442,10 @@ const StudentTimetable = () => {
       )}
       </Reveal>
 
-      <Dialog open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4, p: 1 } }}>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(detailSlot)} onClose={() => setDetailSlot(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4, p: 1 } }}>
         {detailSlot && (
           <>
-            <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <DialogTitle id="dialog-title-1" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box
                 sx={{
                   p: 1,

@@ -22,8 +22,8 @@ const HOSTEL_KEY = ['hostel'] as const
  * five minutes. Hostel masters must refresh when switching tabs or returning
  * from the overview, so override those defaults for every hostel query. */
 const HOSTEL_QUERY_OPTIONS = {
-  staleTime: 0,
-  refetchOnMount: 'always' as const,
+  staleTime: 30_000,
+  refetchOnMount: false as const,
 }
 
 const list = <T>(path: string) => async () => {

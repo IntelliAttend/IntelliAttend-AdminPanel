@@ -473,13 +473,13 @@ const KitchenPlanning: React.FC = () => {
         </Box>
       )}
 
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={Boolean(detailPlanId)}
         onClose={() => setDetailPlanId(null)}
         fullWidth
         maxWidth="lg"
       >
-        <DialogTitle>
+        <DialogTitle id="dialog-title-1">
           Meal plan · {detail.data?.plan_date || ''} · {detail.data ? mealLabel(detail.data.meal_type) : ''}
         </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
@@ -570,8 +570,8 @@ const KitchenPlanning: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New meal plan</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-2">New meal plan</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
             <TextField
@@ -675,8 +675,8 @@ const KitchenPlanning: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={purchaseConfirmOpen} onClose={() => setPurchaseConfirmOpen(false)}>
-        <DialogTitle>Create purchase plan from shortages?</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={purchaseConfirmOpen} onClose={() => setPurchaseConfirmOpen(false)}>
+        <DialogTitle id="dialog-title-3">Create purchase plan from shortages?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             A draft purchase plan will be created for shortages from {dateFrom || todayIso()}

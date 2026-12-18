@@ -498,8 +498,8 @@ const KitchenOperations: FC = () => {
       )}
 
       {/* New issue */}
-      <Dialog open={issueOpen} onClose={() => setIssueOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New stock issue</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={issueOpen} onClose={() => setIssueOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-1">New stock issue</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
@@ -584,8 +584,8 @@ const KitchenOperations: FC = () => {
       </Dialog>
 
       {/* New consumption */}
-      <Dialog open={consumptionOpen} onClose={() => setConsumptionOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New consumption</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={consumptionOpen} onClose={() => setConsumptionOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-2">New consumption</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <TextField
@@ -655,8 +655,8 @@ const KitchenOperations: FC = () => {
       </Dialog>
 
       {/* New wastage */}
-      <Dialog open={wastageOpen} onClose={() => setWastageOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>New wastage</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={wastageOpen} onClose={() => setWastageOpen(false)} fullWidth maxWidth="lg">
+        <DialogTitle id="dialog-title-3">New wastage</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Alert severity="warning">
             Linking a posted consumption record records wastage as already posted; no second stock deduction occurs.

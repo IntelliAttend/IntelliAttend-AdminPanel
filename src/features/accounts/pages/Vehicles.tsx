@@ -105,8 +105,8 @@ const Vehicles: React.FC = () => {
         empty="No vehicles registered."
       />
 
-      <Dialog open={vehicleOpen} onClose={() => setVehicleOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Add vehicle</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={vehicleOpen} onClose={() => setVehicleOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Add vehicle</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField
             label="Vehicle number"

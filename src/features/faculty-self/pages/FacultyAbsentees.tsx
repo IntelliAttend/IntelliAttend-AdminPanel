@@ -411,7 +411,7 @@ const FacultyAbsentees = () => {
     }
 
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`
-    window.open(mailtoUrl, '_blank')
+    window.open(mailtoUrl, '_blank', 'noopener,noreferrer')
     setMailAbsentee(null)
     setSnack(`Email notice dispatched to ${recipientName} (${recipientEmail}).`)
   }

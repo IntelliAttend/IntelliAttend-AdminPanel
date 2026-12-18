@@ -160,7 +160,7 @@ const BoardAssignment: React.FC = () => {
                       </Box>
                       <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: online ? '#16A34A' : '#A8A29E', flexShrink: 0 }} />
                       <Tooltip title="Reassign to different room">
-                        <IconButton size="small" onClick={() => setReassignBoard(board)} sx={{ color: 'primary.main' }}>
+                        <IconButton aria-label="Reassign to different room" size="small" onClick={() => setReassignBoard(board)} sx={{ color: 'primary.main' }}>
                           <ArrowRightLeft size={14} />
                         </IconButton>
                       </Tooltip>

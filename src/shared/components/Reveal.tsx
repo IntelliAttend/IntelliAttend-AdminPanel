@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { CSSProperties, ElementType, ReactNode } from 'react'
 
 // Static motion wrappers for the HTML tags Reveal can render as. Created once
@@ -55,13 +55,16 @@ export function Reveal({
 }: RevealProps) {
   const MotionTag =
     (typeof as === 'string' && MOTION_TAGS[as]) || motion.div
+  // QE-015: honour prefers-reduced-motion — render content in its final
+  // state with no entrance animation for users who requested reduced motion.
+  const reduceMotion = useReducedMotion()
 
   return (
     <MotionTag
       className={className}
       style={style}
-      initial={{ opacity: 0, y, filter: `blur(${blur}px)` }}
-      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      initial={reduceMotion ? false : { opacity: 0, y, filter: `blur(${blur}px)` }}
+      animate={reduceMotion ? undefined : { opacity: 1, y: 0, filter: 'blur(0px)' }}
       transition={{ duration, delay, ease: 'easeOut' }}
     >
       {children}

@@ -34,7 +34,7 @@ GitHub repo → **Settings** → **Secrets and variables** → **Actions**
 | Secret name                       | Value                                                        |
 |-----------------------------------|--------------------------------------------------------------|
 | `VITE_API_BASE_URL`               | `https://api-stage.intelliattend.app`                |
-| `VITE_FIREBASE_API_KEY`           | `AIzaSyBazEmYqABDjU9627m5AaVH47piSsB78G8`                  |
+| `VITE_FIREBASE_API_KEY`           | `REPLACE_WITH_YOUR_FIREBASE_API_KEY`                  |
 | `VITE_FIREBASE_AUTH_DOMAIN`       | `intelliattend-a2564.firebaseapp.com`                        |
 | `VITE_FIREBASE_PROJECT_ID`        | `intelliattend-a2564`                                        |
 | `VITE_FIREBASE_STORAGE_BUCKET`    | `intelliattend-a2564.firebasestorage.app`                    |
@@ -92,7 +92,7 @@ Create `.env` in the project root for local development:
 
 ```
 VITE_API_BASE_URL=http://localhost:8000
-VITE_FIREBASE_API_KEY=AIzaSyBazEmYqABDjU9627m5AaVH47piSsB78G8
+VITE_FIREBASE_API_KEY=REPLACE_WITH_YOUR_FIREBASE_API_KEY
 VITE_FIREBASE_AUTH_DOMAIN=intelliattend-a2564.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=intelliattend-a2564
 VITE_FIREBASE_STORAGE_BUCKET=intelliattend-a2564.firebasestorage.app

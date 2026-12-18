@@ -1,11 +1,14 @@
 import React, { useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import {
   Box, Button, MenuItem, Paper, TextField, Typography,
 } from '@mui/material'
 import { Download, RefreshCw } from 'lucide-react'
 import { useAccountsCapabilities, useAccountsList, useAccountsReport } from '../hooks/useAccounts'
+import { useMeContext } from '@hooks/useMeContext'
 import { AccountsTable, ErrorNote, type Column, PageHeader, SectionCard } from '../components/AccountsUi'
 import { money } from '../utils/format'
+import { downloadCsvReport } from '@shared/utils/csv'
 import { REPORT_TYPES } from '../types'
 import type { ReportRow } from '../types'
 
@@ -15,6 +18,7 @@ const Reports: React.FC = () => {
   const accounts = useAccountsList()
   const report = useAccountsReport(type, filters)
   const { canExportReport } = useAccountsCapabilities()
+  const { data: me } = useMeContext()
 
   const columns: Array<Column<ReportRow>> = [
     { key: 'date', header: 'Date', render: (row) => row.date },
@@ -31,18 +35,29 @@ const Reports: React.FC = () => {
 
   const exportCsv = () => {
     const rows = report.data?.rows ?? []
-    const headers = ['Date', 'Voucher', 'Account', 'Head', 'Debit', 'Credit', 'Balance']
-    const escape = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`
-    const body = rows.map((row) => [
-      row.date, row.voucher, row.account, row.head, row.debit, row.credit, row.balance,
-    ].map(escape).join(','))
-    const blob = new Blob([[headers.join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `accounts-${type}-${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    const summary = report.data?.summary
+    downloadCsvReport({
+      filename: `accounts-${type}-${new Date().toISOString().slice(0, 10)}.csv`,
+      title: `${type.replaceAll('_', ' ')} report`,
+      institution: me?.institution?.name ?? undefined,
+      period: [filters.date_from, filters.date_to].filter(Boolean).length
+        ? `${filters.date_from || 'Beginning'} to ${filters.date_to || 'Today'}`
+        : undefined,
+      generatedAt: new Date().toLocaleString(),
+      generatedBy: undefined,
+      filters: [
+        ['Report Type', type.replaceAll('_', ' ')],
+        ...(filters.account_id ? [['Account', accounts.data?.find((a) => a.id === filters.account_id)?.name ?? filters.account_id]] as Array<[string, string]> : []),
+      ],
+      summary: summary ? [
+        ['Entries', summary.count],
+        ['Total Debit', summary.total_debit],
+        ['Total Credit', summary.total_credit],
+      ] : undefined,
+      columns: ['Date', 'Voucher / Ref', 'Account', 'Head', 'Debit', 'Credit', 'Balance'],
+      rows: rows.map((row) => [row.date, row.voucher, row.account, row.head, row.debit, row.credit, row.balance]),
+      totals: summary ? ['TOTAL', '', '', '', summary.total_debit, summary.total_credit, ''] : undefined,
+    })
   }
 
   return (
@@ -70,8 +85,8 @@ const Reports: React.FC = () => {
             <MenuItem value="">All accounts</MenuItem>
             {(accounts.data ?? []).map((account) => <MenuItem key={account.id} value={account.id}>{account.code} — {account.name}</MenuItem>)}
           </TextField>
-          <TextField size="small" type="date" label="From" InputLabelProps={{ shrink: true }} value={filters.date_from ?? ''} onChange={(e) => set('date_from', e.target.value)} />
-          <TextField size="small" type="date" label="To" InputLabelProps={{ shrink: true }} value={filters.date_to ?? ''} onChange={(e) => set('date_to', e.target.value)} />
+          <IntelliDateField size="small" type="date" label="From" InputLabelProps={{ shrink: true }} value={filters.date_from ?? ''} onChange={(e) => set('date_from', e.target.value)} />
+          <IntelliDateField size="small" type="date" label="To" InputLabelProps={{ shrink: true }} value={filters.date_to ?? ''} onChange={(e) => set('date_to', e.target.value)} />
         </Box>
         {report.data?.summary && (
           <Box sx={{ display: 'flex', gap: 4, mt: 2, flexWrap: 'wrap' }}>

@@ -373,7 +373,7 @@ const StudentAttendance = () => {
           )}
 
           {/* Session Details Modal */}
-          <Dialog
+          <Dialog aria-labelledby="dialog-title-1"
             open={Boolean(selectedCourse)}
             onClose={() => setSelectedCourse(undefined)}
             maxWidth="sm"
@@ -382,7 +382,7 @@ const StudentAttendance = () => {
           >
             {selectedCourse && (
               <>
-                <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <DialogTitle id="dialog-title-1" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
                   <Box
                     sx={{
                       p: 1,

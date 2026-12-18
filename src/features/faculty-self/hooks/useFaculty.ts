@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray } from '@shared/lib/responseGuards';
+import { validateMediaFile } from '@shared/utils/uploadValidation';
 import { useAuthStore } from '@store/authStore';
 import type {
   AbsentStreak,
@@ -117,6 +118,9 @@ export const useFacultyUploadResource = () => {
       // folder) give PDFs a generic `application/octet-stream` MIME type, which
       // backends that validate on content-type reject. Normalise known
       // extensions to their canonical MIME type before sending.
+      // QE-012: mirror backend resource artifact policy (50 MB) client-side.
+      const validationError = validateMediaFile(file, ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'zip', 'rar', '7z'])
+      if (validationError) throw new Error(validationError)
       const ext = (file.name.split('.').pop() || '').toLowerCase()
       const mimeByExt: Record<string, string> = {
         pdf: 'application/pdf',

@@ -6,16 +6,34 @@ import type {
   AccountHead,
   AuditEvent,
   Cheque,
+  ChequeDetail,
+  ChequeFilters,
+  ChequeHistoryPage,
+  ChequeReceipt,
+  ChequeSentFilters,
+  ClearanceResult,
   DashboardSnapshot,
   DraftVoucher,
   FuelEntry,
   FuelEntryConfig,
   FuelEntryPayload,
   FuelEntryReport,
+  FuelMastersConfig,
+  FuelReport,
+  FuelReportBranches,
+  FuelReportFilters,
+  LedgerReport,
+  LedgerReportFilters,
+  LedgerTransactionTrace,
   NextVoucherNumber,
   NotificationHistory,
+  PendingChequeList,
+  ReturnResult,
+  SentChequeList,
   NotificationSetting,
   PartySuggestion,
+  PayeeType,
+  PayeeTypePayload,
   ReportResult,
   VehicleExpenseConfig,
   VehicleExpenseEntryPayload,
@@ -40,7 +58,7 @@ async function get<T>(path: string, params?: Record<string, string | number | un
   return data
 }
 
-async function mutate<T>(method: 'post' | 'put', path: string, body: unknown): Promise<T> {
+async function mutate<T>(method: 'post' | 'put' | 'delete', path: string, body: unknown): Promise<T> {
   const { data } = await apiClient.request<T>({ method, url: `${ROOT}${path}`, data: body })
   return data
 }
@@ -82,8 +100,19 @@ export const accountsApi = {
 
   heads: () => get<AccountHead[]>('/account-heads'),
   createHead: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/account-heads', body),
-  accounts: () => get<Account[]>('/accounts'),
+  accounts: (headId?: string) => get<Account[]>('/accounts', { head_id: headId }),
+  ledgerBranches: () =>
+    get<{ branches: Array<{ value: string; label: string }>; default_branch: string }>('/ledger/branches'),
+  ledgerReport: (filters: LedgerReportFilters) =>
+    get<LedgerReport>('/ledger/report', { ...filters }),
+  ledgerExport: (format: 'excel' | 'pdf', filters: LedgerReportFilters) =>
+    download('/ledger/export', { format, ...filters }),
+  ledgerPrint: (filters: LedgerReportFilters) => download('/ledger/print', { ...filters }),
+  ledgerTransaction: (id: string) =>
+    get<LedgerTransactionTrace>(`/ledger/transaction/${encodeURIComponent(id)}`),
   createAccount: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/accounts', body),
+  deleteAccount: (id: string) =>
+    mutate<{ id: string; deleted: boolean }>('delete', `/accounts/${encodeURIComponent(id)}`, undefined),
 
   dashboard: (filters?: Record<string, string | undefined>) =>
     get<DashboardSnapshot>('/dashboard', filters),
@@ -102,6 +131,17 @@ export const accountsApi = {
     download(`/vouchers/export/${format}`, filters),
   voucherPdf: (id: string) => download(`/vouchers/${encodeURIComponent(id)}/pdf`),
   parties: (search?: string) => get<PartySuggestion[]>('/vouchers/parties', { search }),
+  payeeTypes: (params?: { include_inactive?: boolean; search?: string }) =>
+    get<PayeeType[]>('/payee-types', params as Record<string, string | number | undefined>),
+  createPayeeType: (body: PayeeTypePayload) => mutate<PayeeType>('post', '/payee-types', body),
+  updatePayeeType: (id: string, body: Partial<PayeeTypePayload>) =>
+    mutate<PayeeType>('put', `/payee-types/${encodeURIComponent(id)}`, body),
+  togglePayeeType: (id: string) =>
+    mutate<PayeeType>('post', `/payee-types/${encodeURIComponent(id)}/toggle`, {}),
+  defaultPayeeType: (id: string) =>
+    mutate<PayeeType>('post', `/payee-types/${encodeURIComponent(id)}/default`, {}),
+  deletePayeeType: (id: string) =>
+    mutate<{ id: string; deleted: boolean }>('delete', `/payee-types/${encodeURIComponent(id)}`, undefined),
   createVoucherEntry: (body: VoucherEntryPayload) =>
     mutate<VoucherDetail>('post', '/vouchers/entry', body),
   updateVoucher: (id: string, body: VoucherEntryPayload) =>
@@ -146,6 +186,13 @@ export const accountsApi = {
     get<FuelEntryReport>('/fuel-entry/report', filters),
   fuelEntryList: (filters: Record<string, string | number | undefined>) =>
     get<VoucherPage>('/fuel-entry/list', filters),
+  fuelReportBranches: () => get<FuelReportBranches>('/fuel-reports/branches'),
+  fuelReportGenerate: (filters: FuelReportFilters) =>
+    get<FuelReport>('/fuel-reports/generate', { ...filters }),
+  fuelReportExcel: (filters: FuelReportFilters) =>
+    download('/fuel-reports/excel', { ...filters }),
+  fuelReportPdf: (filters: FuelReportFilters) =>
+    download('/fuel-reports/pdf', { ...filters }),
   fuelEntrySummary: (filters: Record<string, string | number | undefined>) =>
     get<{
       count: number
@@ -173,6 +220,16 @@ export const accountsApi = {
     filters: Record<string, string | number | undefined>,
   ) => download(`/fuel-entry/export/${format}`, filters),
 
+  fuelMasters: () => get<FuelMastersConfig>('/fuel-masters'),
+  createFuelMaster: (body: { kind: string; value: string; sort_order?: number }) =>
+    mutate<{ id: string }>('post', '/fuel-masters', body),
+  updateFuelMaster: (id: string, body: { value?: string; is_active?: boolean; sort_order?: number }) =>
+    mutate<{ id: string }>('put', `/fuel-masters/${encodeURIComponent(id)}`, body),
+  toggleFuelMaster: (id: string) =>
+    mutate<{ id: string; is_active: boolean }>('post', `/fuel-masters/${encodeURIComponent(id)}/toggle`, {}),
+  deleteFuelMaster: (id: string) =>
+    mutate<{ id: string; deleted: boolean }>('delete', `/fuel-masters/${encodeURIComponent(id)}`, {}),
+
   fuelEntries: (vehicleNumber?: string) => get<FuelEntry[]>('/fuel-entries', { vehicle_number: vehicleNumber }),
   createFuelEntry: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/fuel-entries', body),
   approveFuelEntry: (id: string) => mutate<{ id: string }>('post', `/fuel-entries/${encodeURIComponent(id)}/approve`, {}),
@@ -181,6 +238,38 @@ export const accountsApi = {
   createCheque: (body: Record<string, unknown>) => mutate<{ id: string }>('post', '/cheques', body),
   transitionCheque: (id: string, body: Record<string, unknown>) =>
     mutate<{ id: string }>('post', `/cheques/${encodeURIComponent(id)}/transition`, body),
+
+  chequeFirms: () => get<Array<{ id: string; code: string; name: string }>>('/cheques/firms'),
+  chequeStudents: (search?: string) =>
+    get<Array<{ student_id: string; admission_no: string; name: string }>>('/cheques/students', { search }),
+  toBeClearedCheques: (filters: ChequeFilters) =>
+    get<PendingChequeList>('/cheques/to-be-cleared', { ...filters }),
+  chequeDetail: (id: string) => get<ChequeDetail>(`/cheques/${encodeURIComponent(id)}`),
+  clearanceHistory: (filters: Record<string, string | number | undefined>) =>
+    get<ChequeHistoryPage>('/cheques/clearance-history', filters),
+  receiveCheque: (body: Record<string, unknown>) =>
+    mutate<{ id: string; cheque_no: string; ack_no: string; status: string; amount: number }>('post', '/cheques/receive', body),
+  sendChequesForClearance: (body: { cheque_ids: string[]; sent_on?: string; remarks?: string }) =>
+    mutate<{ updated: number; total_amount: number; cheque_ids: string[]; sent_on: string }>('post', '/cheques/send-for-clearance', body),
+  updateChequeStatus: (id: string, body: Record<string, unknown>) =>
+    mutate<{ id: string; status: string }>('post', `/cheques/${encodeURIComponent(id)}/update-status`, body),
+  sentForClearanceCheques: (filters: ChequeSentFilters) =>
+    get<SentChequeList>('/cheques/sent-for-clearance', { ...filters }),
+  chequeReturnReasons: () => get<{ reasons: string[] }>('/cheques/return-reasons'),
+  chequeReceipt: (id: string) =>
+    get<ChequeReceipt>(`/cheques/receipt/${encodeURIComponent(id)}`),
+  chequeReceiptPdf: (id: string) =>
+    download(`/cheques/receipt/${encodeURIComponent(id)}/pdf`),
+  generateChequeReceipts: (body: { cheque_ids: string[]; cleared_on?: string; remarks?: string }) =>
+    mutate<ClearanceResult>('post', '/cheques/generate-receipt', body),
+  returnCheques: (body: { cheque_ids: string[]; returned_on?: string; return_reason: string; remarks?: string }) =>
+    mutate<ReturnResult>('post', '/cheques/returned', body),
+  exportCheques: (
+    format: 'excel' | 'pdf',
+    filters: ChequeFilters & { bank_name?: string; scope?: 'pending' | 'sent' },
+  ) => download('/cheques/export', { format, ...filters }),
+  printCheques: (filters: ChequeFilters & { bank_name?: string; scope?: 'pending' | 'sent' }) =>
+    download('/cheques/print', { ...filters }),
 
   report: (type: string, filters: Record<string, string | undefined>) =>
     get<ReportResult>(`/reports/${encodeURIComponent(type)}`, filters),

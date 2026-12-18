@@ -203,7 +203,7 @@ export function AuthUI({
     onSubmitSignIn ||
     ((e) => {
       e.preventDefault();
-      console.log("UI: Sign In form submitted (demo mode)");
+      if (import.meta.env.DEV) console.log("UI: Sign In form submitted (demo mode)");
     });
 
   return (

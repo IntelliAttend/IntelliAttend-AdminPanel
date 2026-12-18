@@ -245,13 +245,13 @@ const KitchenMenus: React.FC = () => {
         emptyText="No menus found for this hostel."
       />
 
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={Boolean(activeMenu)}
         onClose={() => setItemsMenuId(null)}
         fullWidth
         maxWidth="md"
       >
-        <DialogTitle>Menu items · {activeMenu?.name}</DialogTitle>
+        <DialogTitle id="dialog-title-1">Menu items · {activeMenu?.name}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '24px !important', overflowX: 'hidden' }}>
           <Typography variant="body2" color="text.secondary">
             {activeMenu

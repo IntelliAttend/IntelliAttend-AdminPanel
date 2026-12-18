@@ -633,7 +633,7 @@ export const PreviewPanelHeader = ({
             Download
           </Button>
           <Tooltip title="Open raw file in new tab" arrow>
-            <IconButton size="small" onClick={onOpenExternal} sx={{ color: 'text.secondary' }}>
+            <IconButton aria-label="Open raw file in new tab" size="small" onClick={onOpenExternal} sx={{ color: 'text.secondary' }}>
               <ExternalLink size={16} />
             </IconButton>
           </Tooltip>
@@ -668,22 +668,22 @@ export const PreviewPanelHeader = ({
       ) : (
         <>
           <Tooltip title="Download" arrow>
-            <IconButton size="small" onClick={onDownload} sx={{ color: 'text.secondary', '&:hover': { color: brandTeal } }}>
+            <IconButton aria-label="Download" size="small" onClick={onDownload} sx={{ color: 'text.secondary', '&:hover': { color: brandTeal } }}>
               <Download size={16} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Open raw file in new tab" arrow>
-            <IconButton size="small" onClick={onOpenExternal} sx={{ color: 'text.secondary' }}>
+            <IconButton aria-label="Open raw file in new tab" size="small" onClick={onOpenExternal} sx={{ color: 'text.secondary' }}>
               <ExternalLink size={16} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Fullscreen preview" arrow>
-            <IconButton size="small" onClick={onToggleFullscreen} sx={{ color: 'text.secondary', '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.08) } }}>
+            <IconButton aria-label="Fullscreen preview" size="small" onClick={onToggleFullscreen} sx={{ color: 'text.secondary', '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.08) } }}>
               <Maximize2 size={16} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Close preview" arrow>
-            <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+            <IconButton aria-label="Close preview" onClick={onClose} size="small" sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
               <X size={18} />
             </IconButton>
           </Tooltip>

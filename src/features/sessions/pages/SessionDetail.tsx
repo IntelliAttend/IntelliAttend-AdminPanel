@@ -428,7 +428,7 @@ const buildAttendanceSnapshot = useCallback(() => {
             <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
               <Chip label={session.status} color={statusColors[session.status] || 'default'} size="medium" sx={{ textTransform: 'capitalize', fontWeight: 750 }} />
               <Chip label={session.session_type} variant="outlined" size="medium" sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
-              <Tooltip title="Refresh data"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
+              <Tooltip title="Refresh data"><IconButton aria-label="Refresh data" onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
             </Stack>
           )}
         </Box>
@@ -876,7 +876,7 @@ const buildAttendanceSnapshot = useCallback(() => {
                     </Tooltip>
                     {isEditing && (
                       <Tooltip title="Discard changes">
-                        <IconButton
+                        <IconButton aria-label="Discard changes"
                           size="small"
                           onClick={handleCancelEditing}
                           disabled={updateAttendance.isPending}

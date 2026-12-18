@@ -1,18 +1,38 @@
 /** Printable A4 vouchers and voucher-list exports (client-side jsPDF). */
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { InstitutionIdentity } from '@hooks/useMeContext'
 import type { Voucher, VoucherDetail } from '../types'
+import {
+  PRINT_BORDER,
+  PRINT_LIGHT,
+  PRINT_NAVY,
+  PRINT_TEAL,
+  drawStandardFooter,
+  drawStandardHeader,
+  drawStandardWatermark,
+  loadColorPrintLogo,
+  loadInstitutionPrintLogo,
+  loadPrintLogo,
+  printAmountInWords,
+  printField as field,
+  printMoney,
+  printShortDate,
+  type PrintInstitution,
+} from '@shared/print/standardPrint'
 
-const BLUE: [number, number, number] = [21, 101, 192]
-const NAVY: [number, number, number] = [22, 48, 84]
-const GREY: [number, number, number] = [100, 116, 139]
-const LIGHT: [number, number, number] = [241, 245, 249]
-const BORDER: [number, number, number] = [203, 213, 225]
+export type PdfInstitution = PrintInstitution
+export const money = printMoney
+export const shortDate = printShortDate
+export const amountInWords = printAmountInWords
+
+const NAVY = PRINT_NAVY
+const LIGHT = PRINT_LIGHT
+const BORDER = PRINT_BORDER
+const TEAL = PRINT_TEAL
 
 const TYPE_LABEL: Record<string, string> = {
   PAYMENT: 'PAYMENT VOUCHER',
-  RECEIPT: 'RECEIPT VOUCHER',
+  RECEIPT: 'VOUCHER RECEIVED',
   CONTRA: 'CONTRA VOUCHER',
   JOURNAL: 'JOURNAL VOUCHER',
   DEBIT_NOTE: 'DEBIT NOTE',
@@ -29,153 +49,44 @@ const MODE_LABEL: Record<string, string> = {
   OTHER: 'Other',
 }
 
-export interface PdfInstitution {
-  name?: string | null
-  display_name?: string | null
-  code?: string | null
-  address?: InstitutionIdentity['address'] | null
-  contact?: InstitutionIdentity['contact'] | null
-}
-
-const money = (value: number): string =>
-  `Rs. ${new Intl.NumberFormat('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value || 0)}`
-
-const shortDate = (value: string | null | undefined): string => {
-  if (!value) return '—'
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
-const ONES = [
-  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-  'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
-  'Seventeen', 'Eighteen', 'Nineteen',
-]
-const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
-
-function belowHundred(value: number): string {
-  if (value < 20) return ONES[value]
-  return `${TENS[Math.floor(value / 10)]}${value % 10 ? ` ${ONES[value % 10]}` : ''}`
-}
-
-function belowThousand(value: number): string {
-  const hundred = Math.floor(value / 100)
-  const rest = value % 100
-  return [
-    hundred ? `${ONES[hundred]} Hundred` : '',
-    rest ? belowHundred(rest) : '',
-  ].filter(Boolean).join(' ')
-}
-
-export function amountInWords(amount: number): string {
-  const safe = Math.abs(Number(amount) || 0)
-  const rupees = Math.floor(safe)
-  const paise = Math.round((safe - rupees) * 100)
-  if (rupees === 0 && paise === 0) return 'Rupees Zero Only'
-
-  const parts: string[] = []
-  let remaining = rupees
-  const crore = Math.floor(remaining / 10000000)
-  remaining %= 10000000
-  const lakh = Math.floor(remaining / 100000)
-  remaining %= 100000
-  const thousand = Math.floor(remaining / 1000)
-  remaining %= 1000
-  if (crore) parts.push(`${belowThousand(crore)} Crore`)
-  if (lakh) parts.push(`${belowThousand(lakh)} Lakh`)
-  if (thousand) parts.push(`${belowThousand(thousand)} Thousand`)
-  if (remaining) parts.push(belowThousand(remaining))
-  const rupeeText = parts.length ? parts.join(' ') : 'Zero'
-  const paiseText = paise ? ` and ${belowHundred(paise)} Paise` : ''
-  return `Rupees ${rupeeText}${paiseText} Only`
-}
-
-function institutionLines(institution?: PdfInstitution | null): string[] {
-  const name = institution?.display_name || institution?.name || 'IntelliAttend'
-  const address = institution?.address
-  const addressLine = address
-    ? [address.line1, address.line2, address.city, address.state, address.postal_code]
-        .filter(Boolean)
-        .join(', ')
-    : ''
-  const contact = institution?.contact
-  const contactLine = contact
-    ? [contact.phone, contact.email].filter(Boolean).join('  •  ')
-    : ''
-  return [name, addressLine, contactLine].filter(Boolean)
-}
-
 function drawHeader(
   doc: jsPDF,
   institution: PdfInstitution | null | undefined,
   title: string,
   subtitle?: string,
+  sessionDate?: string | null,
 ): number {
-  const width = doc.internal.pageSize.getWidth()
-  const lines = institutionLines(institution)
-  doc.setFillColor(...BLUE)
-  doc.rect(0, 0, width, 24, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(16)
-  doc.text(lines[0] || 'IntelliAttend', 14, 11)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  if (lines[1]) doc.text(lines[1], 14, 16.5)
-  if (lines[2]) doc.text(lines[2], 14, 20.5)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
-  doc.text(title, width - 14, 11, { align: 'right' })
-  if (subtitle) {
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.text(subtitle, width - 14, 16.5, { align: 'right' })
-  }
-  return 31
+  return drawStandardHeader(doc, institution, title, subtitle, sessionDate)
 }
 
-function drawFooter(doc: jsPDF) {
-  const width = doc.internal.pageSize.getWidth()
-  const height = doc.internal.pageSize.getHeight()
-  doc.setDrawColor(...BORDER)
-  doc.setLineWidth(0.2)
-  doc.line(14, height - 12, width - 14, height - 12)
-  doc.setTextColor(...GREY)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7)
-  doc.text('IntelliAttend Accounts — system generated voucher', 14, height - 8)
-  doc.text(
-    `Generated ${new Date().toLocaleString('en-IN')}`,
-    width - 14,
-    height - 8,
-    { align: 'right' },
-  )
-}
-
-function field(
+/** Label : value row with ruled blank, exactly as the reference voucher slip. */
+function slipRow(
   doc: jsPDF,
   label: string,
   value: string,
   x: number,
+  colonX: number,
   y: number,
-  width: number,
-  options: { bold?: boolean } = {},
+  endX: number,
 ) {
-  doc.setTextColor(...GREY)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7)
-  doc.text(label.toUpperCase(), x, y)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(11)
   doc.setTextColor(...NAVY)
-  doc.setFont('helvetica', options.bold ? 'bold' : 'normal')
-  doc.setFontSize(options.bold ? 11 : 9.5)
-  const lines = doc.splitTextToSize(value || '—', width)
-  doc.text(lines, x, y + 4.5)
-  return 4.5 + lines.length * 4.2
+  doc.text(label, x, y)
+  doc.text(':', colonX, y)
+  doc.setFont('helvetica', 'bold')
+  const valueX = colonX + 3.5
+  const lines = doc.splitTextToSize(value || '—', endX - valueX)
+  doc.text(lines, valueX, y)
+  doc.setDrawColor(...NAVY)
+  doc.setLineWidth(0.3)
+  const firstLineEnd = valueX + doc.getTextWidth(String(lines[0] || ''))
+  doc.line(valueX, y + 1.8, lines.length > 1 ? Math.min(endX, firstLineEnd + 3) : endX, y + 1.8)
+  return y + lines.length * 5
+}
+
+function drawFooter(doc: jsPDF) {
+  drawStandardFooter(doc, 'IntelliAttend Accounts — system generated voucher')
 }
 
 function dueBusinessLine(voucher: VoucherDetail) {
@@ -189,91 +100,81 @@ export function generateVoucherPdf(
   voucher: VoucherDetail,
   institution?: PdfInstitution | null,
 ): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const width = doc.internal.pageSize.getWidth()
   const business = dueBusinessLine(voucher)
+  const cashBank = voucher.lines.find(
+    (line) => line.account_type === 'CASH' || line.account_type === 'BANK',
+  )
+  const isReceipt = voucher.voucher_type === 'RECEIPT'
   let y = drawHeader(
     doc,
     institution,
-    TYPE_LABEL[voucher.voucher_type] || 'VOUCHER',
-    `No. ${voucher.voucher_no}  •  ${shortDate(voucher.voucher_date)}`,
+    `${TYPE_LABEL[voucher.voucher_type] || 'VOUCHER'}`,
+    undefined,
+    voucher.voucher_date,
   )
+  drawStandardWatermark(doc)
 
-  doc.setFillColor(...LIGHT)
-  doc.setDrawColor(...BORDER)
-  doc.roundedRect(14, y, width - 28, 24, 2, 2, 'FD')
-  doc.setTextColor(...NAVY)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(16)
-  doc.text(money(voucher.total_debit), 18, y + 10)
-  doc.setFontSize(7.5)
-  doc.setTextColor(...GREY)
-  doc.text(amountInWords(voucher.total_debit), 18, y + 16)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  doc.setTextColor(...NAVY)
-  doc.text(
-    `Status: ${voucher.status.replaceAll('_', ' ')}`,
-    width - 18,
-    y + 10,
-    { align: 'right' },
-  )
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  doc.setTextColor(...GREY)
-  doc.text(
-    `Mode: ${MODE_LABEL[voucher.payment_mode] || voucher.payment_mode}`,
-    width - 18,
-    y + 16,
-    { align: 'right' },
-  )
-  y += 31
-
-  const half = (width - 28) / 2 - 4
-  const leftX = 14
-  const rightX = 14 + half + 8
-  let rowY = y
-  rowY += field(doc, 'Payment To', voucher.party_name || '—', leftX, rowY, half, { bold: true })
-  rowY += 2
-  rowY += field(doc, 'Head of Account', business?.head_name || '—', leftX, rowY, half)
-  rowY += 2
-  rowY += field(doc, 'Ledger Account', business?.account_name || '—', leftX, rowY, half)
-  let rightY = y
-  rightY += field(doc, 'Voucher Date', shortDate(voucher.voucher_date), rightX, rightY, half)
-  rightY += 2
-  rightY += field(
+  // Reference slip fields, filled from the voucher entry data.
+  const labelX = 14
+  const colonX = 52
+  const endX = 196
+  y += 5
+  y = slipRow(doc, 'Voucher No.', voucher.voucher_no, labelX, colonX, y, endX)
+  const dateText = voucher.voucher_date
+    ? voucher.voucher_date.slice(0, 10).split('-').reverse().join(' / ')
+    : '—'
+  slipRow(doc, 'Date', dateText, 202, 216, y - 3.5, width - 14)
+  y += 3.5
+  y = slipRow(doc, 'Payee Type', voucher.payee_type_name || '—', labelX, colonX, y, endX)
+  y += 3.5
+  y = slipRow(
     doc,
-    'Reference',
-    voucher.reference_no || '—',
-    rightX,
-    rightY,
-    half,
+    isReceipt ? 'Received From' : voucher.voucher_type === 'PAYMENT' ? 'Paid To' : 'Party',
+    voucher.party_name || '—',
+    labelX,
+    colonX,
+    y,
+    endX,
   )
-  rightY += 2
-  rightY += field(
+  y += 3.5
+  y = slipRow(doc, 'Amount (Rs.)', money(voucher.total_debit), labelX, colonX, y, endX)
+  y += 3.5
+  y = slipRow(doc, 'Amount In Words', amountInWords(voucher.total_debit), labelX, colonX, y, endX)
+  y += 3.5
+  y = slipRow(
     doc,
-    'Created By',
-    voucher.created_by_name || voucher.created_by || '—',
-    rightX,
-    rightY,
-    half,
+    'For',
+    voucher.description || [business?.head_name, business?.account_name].filter(Boolean).join(' — ') || '—',
+    labelX,
+    colonX,
+    y,
+    endX,
   )
-  y = Math.max(rowY, rightY) + 3
-
-  doc.setDrawColor(...BORDER)
-  doc.line(14, y, width - 14, y)
   y += 6
 
-  doc.setTextColor(...GREY)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7)
-  doc.text('NARRATION', 14, y)
-  doc.setTextColor(...NAVY)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  const narration = doc.splitTextToSize(voucher.description || '—', width - 28)
-  doc.text(narration, 14, y + 5)
-  y += 7 + narration.length * 4.2
+  // Remaining voucher-entry details in a compact three-column grid.
+  const colW = (width - 28 - 16) / 3
+  const colX = [14, 14 + colW + 8, 14 + (colW + 8) * 2]
+  let gridY = y
+  gridY += field(doc, 'Head of Account', business?.head_name || '—', colX[0], gridY, colW)
+  gridY += 1.5
+  gridY += field(doc, 'Ledger Account', business?.account_name || '—', colX[0], gridY, colW)
+  let gridY2 = y
+  gridY2 += field(doc, 'Debit Account', voucher.debit_account_name || business?.account_name || '—', colX[1], gridY2, colW)
+  gridY2 += 1.5
+  gridY2 += field(doc, 'Credit Account', voucher.credit_account_name || cashBank?.account_name || '—', colX[1], gridY2, colW)
+  let gridY3 = y
+  gridY3 += field(doc, 'Mode of Payment', MODE_LABEL[voucher.payment_mode] || voucher.payment_mode, colX[2], gridY3, colW)
+  gridY3 += 1.5
+  gridY3 += field(doc, 'Reference No.', voucher.reference_no || '—', colX[2], gridY3, colW)
+  gridY3 += 1.5
+  gridY3 += field(doc, 'Status', voucher.status.replaceAll('_', ' '), colX[2], gridY3, colW)
+  let gridY1b = gridY
+  gridY1b += 1.5
+  gridY1b += field(doc, 'Created By', voucher.created_by_name || voucher.created_by || '—', colX[0], gridY1b, colW)
+  y = Math.max(gridY1b, gridY2, gridY3) + 4
 
   autoTable(doc, {
     startY: y,
@@ -291,8 +192,8 @@ export function generateVoucherPdf(
       money(voucher.total_debit),
       money(voucher.total_credit),
     ]],
-    styles: { fontSize: 8, cellPadding: 2.2, textColor: NAVY },
-    headStyles: { fillColor: BLUE, textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 1.9, textColor: NAVY },
+    headStyles: { fillColor: [220, 233, 247], textColor: NAVY, fontStyle: 'bold' },
     footStyles: { fillColor: LIGHT, textColor: NAVY, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [250, 252, 255] },
     theme: 'grid',
@@ -300,33 +201,51 @@ export function generateVoucherPdf(
     tableLineWidth: 0.15,
   })
 
-  const afterTable = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 12
-  const signatureTop = Math.min(afterTable, doc.internal.pageSize.getHeight() - 42)
-  const signatureWidth = (width - 28) / 3
-  ;['Prepared By', 'Verified By', 'Authorised Signatory'].forEach((label, index) => {
-    const x = 14 + signatureWidth * index
-    doc.setDrawColor(...BORDER)
-    doc.line(x + 4, signatureTop + 12, x + signatureWidth - 8, signatureTop + 12)
-    doc.setTextColor(...GREY)
+  const afterTable = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 10
+  const signatureTop = afterTable + 4
+
+  // Amount box bottom-left (reference slip), signatures to its right.
+  doc.setDrawColor(...TEAL)
+  doc.setLineWidth(0.5)
+  doc.roundedRect(14, signatureTop - 2, 78, 15, 2, 2)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(13)
+  doc.setTextColor(...TEAL)
+  doc.text('Rs.', 19, signatureTop + 8.5)
+  doc.setFontSize(11)
+  doc.setTextColor(...NAVY)
+  doc.text(money(voucher.total_debit).replace('Rs. ', ''), 88, signatureTop + 8.5, { align: 'right' })
+
+  const signLabels = ['Prepared By', 'Verified By', isReceipt ? 'Received By' : 'Authorised Signatory']
+  const signX = 104
+  const slotW = (width - signX - 14) / signLabels.length
+  signLabels.forEach((label, index) => {
+    const x = signX + slotW * index
+    doc.setDrawColor(...NAVY)
+    doc.setLineWidth(0.35)
+    doc.line(x + 6, signatureTop + 8, x + slotW - 6, signatureTop + 8)
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.text(label, x + 4, signatureTop + 17)
+    doc.setFontSize(9)
+    doc.setTextColor(...NAVY)
+    doc.text(label, x + slotW / 2, signatureTop + 13.5, { align: 'center' })
   })
 
   drawFooter(doc)
   return doc
 }
 
-export function openVoucherPdf(voucher: VoucherDetail, institution?: PdfInstitution | null) {
+export async function openVoucherPdf(voucher: VoucherDetail, institution?: PdfInstitution | null) {
+  await Promise.all([loadPrintLogo(), loadColorPrintLogo(), loadInstitutionPrintLogo(institution?.logo_url)])
   const doc = generateVoucherPdf(voucher, institution)
   const url = doc.output('bloburl')
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-export function downloadVoucherPdf(
+export async function downloadVoucherPdf(
   voucher: VoucherDetail,
   institution?: PdfInstitution | null,
 ) {
+  await Promise.all([loadPrintLogo(), loadColorPrintLogo(), loadInstitutionPrintLogo(institution?.logo_url)])
   generateVoucherPdf(voucher, institution).save(
     `${voucher.voucher_no.replace(/[^A-Za-z0-9._-]/g, '-')}.pdf`,
   )
@@ -349,11 +268,12 @@ export function generateVoucherListPdf(
     'VOUCHER REGISTER',
     filterText || `All vouchers  •  ${totals.count} records  •  ${money(totals.amount)}`,
   )
+  drawStandardWatermark(doc)
   autoTable(doc, {
     startY: y,
     margin: { left: 10, right: 10 },
     head: [[
-      'S.No', 'Voucher No', 'Date', 'Type', 'Payment To', 'Head of Account',
+      'S.No', 'Voucher No', 'Date', 'Type', 'Payee Type', 'Payment To', 'Head of Account',
       'Account', 'Mode', 'Amount (Rs.)', 'Created By', 'Status',
     ]],
     body: rows.map((row, index) => [
@@ -361,6 +281,7 @@ export function generateVoucherListPdf(
       row.voucher_no,
       shortDate(row.voucher_date),
       row.voucher_type.replaceAll('_', ' '),
+      row.payee_type_name || '—',
       row.party_name || '—',
       row.head_name || '—',
       row.account_name || '—',
@@ -370,7 +291,7 @@ export function generateVoucherListPdf(
       row.status.replaceAll('_', ' '),
     ]),
     styles: { fontSize: 7, cellPadding: 1.6, textColor: NAVY, overflow: 'linebreak' },
-    headStyles: { fillColor: BLUE, textColor: [255, 255, 255], fontStyle: 'bold' },
+    headStyles: { fillColor: [220, 233, 247], textColor: NAVY, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [250, 252, 255] },
     columnStyles: {
       0: { cellWidth: 10, halign: 'center' },

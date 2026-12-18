@@ -21,6 +21,7 @@ import {
 import { Upload, Rocket, RefreshCw } from 'lucide-react';
 import { Reveal } from '@shared/components/Reveal';
 import apiClient from '../../../config/apiClient';
+import { validateBoardFirmware, isSafeVersionToken } from '@shared/utils/uploadValidation';
 import { usePushUpdateAll, useSmartBoards } from '../../../hooks/useApi';
 
 interface UpdateVersion {
@@ -59,6 +60,15 @@ export default function UpdateManagement() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // QE-012: .exe only, ≤50 MiB (backend middleware cap). Client-side is
+    // usability only — backend has no type/signature check yet (tracked).
+    const firmwareError = validateBoardFirmware(file);
+    if (firmwareError) {
+      setSnackbar({ message: firmwareError, severity: 'error' });
+      event.target.value = '';
+      return;
+    }
+
     setUploading(true);
     setSnackbar(null);
 
@@ -69,6 +79,11 @@ export default function UpdateManagement() {
 
     const hasPlus = rawVersion.includes('+');
     const version = hasPlus ? rawVersion.replace('+', '.') : rawVersion;
+    if (!isSafeVersionToken(version)) {
+      setSnackbar({ message: 'Could not parse a safe release version from the filename.', severity: 'error' });
+      event.target.value = '';
+      return;
+    }
     const flutterVersion = hasPlus ? rawVersion : '';
 
     const formData = new FormData();

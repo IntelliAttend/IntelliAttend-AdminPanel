@@ -631,7 +631,7 @@ const NotificationsList: React.FC = () => {
                     <TableCell align="right" sx={{ pr: 3 }}>
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                         <Tooltip title="View Details">
-                          <IconButton
+                          <IconButton aria-label="View Details"
                             size="small"
                             onClick={() => setSelectedNotif(notif)}
                             sx={{ color: 'text.secondary', '&:hover': { color: brandTeal, bgcolor: alpha(brandTeal, 0.08) } }}
@@ -642,7 +642,7 @@ const NotificationsList: React.FC = () => {
 
                         {notif.status === 'DRAFT' && (
                           <Tooltip title="Dispatch Broadcast Now">
-                            <IconButton
+                            <IconButton aria-label="Dispatch Broadcast Now"
                               size="small"
                               onClick={() => handleChangeStatus(notif.id, 'ACTIVE')}
                               sx={{ color: '#10b981', '&:hover': { bgcolor: alpha('#10b981', 0.08) } }}
@@ -654,7 +654,7 @@ const NotificationsList: React.FC = () => {
 
                         {notif.status === 'ACTIVE' && (
                           <Tooltip title="Expire Notice">
-                            <IconButton
+                            <IconButton aria-label="Expire Notice"
                               size="small"
                               onClick={() => handleChangeStatus(notif.id, 'EXPIRED')}
                               sx={{ color: '#f59e0b', '&:hover': { bgcolor: alpha('#f59e0b', 0.08) } }}
@@ -665,7 +665,7 @@ const NotificationsList: React.FC = () => {
                         )}
 
                         <Tooltip title="Delete Notice">
-                          <IconButton
+                          <IconButton aria-label="Delete Notice"
                             size="small"
                             onClick={() => handleDeleteNotification(notif.id)}
                             sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444', bgcolor: alpha('#ef4444', 0.08) } }}

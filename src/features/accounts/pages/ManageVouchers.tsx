@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate } from 'react-router-dom'
+import { useMeContext } from '@hooks/useMeContext'
 import {
   Alert,
   Box,
@@ -7,6 +9,10 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   IconButton,
   Menu,
@@ -38,25 +44,30 @@ import {
   Pencil,
   Plus,
   Printer,
+  RefreshCw,
   RotateCcw,
+  Ban,
   Search,
   X,
-  XCircle,
 } from 'lucide-react'
 import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionSnackbar'
 import { accountsApi, openBlob, saveBlob } from '../api'
 import {
+  useAccountHeads,
   useAccountsCapabilities,
+  useAccountsSettings,
   useCancelVoucher,
   useVoucherConfig,
   useVouchers,
 } from '../hooks/useAccounts'
 import { ErrorNote, PageHeader } from '../components/AccountsUi'
 import { money, shortDate } from '../utils/format'
+import { generateVoucherListPdf } from '../utils/voucherPdf'
+import { loadColorPrintLogo, loadInstitutionPrintLogo, loadPrintLogo } from '@shared/print/standardPrint'
 import type { Voucher } from '../types'
 
 type ColumnKey =
-  | 'voucher_no' | 'voucher_date' | 'party_name' | 'voucher_type'
+  | 'voucher_no' | 'voucher_date' | 'payee_type_name' | 'party_name' | 'voucher_type'
   | 'debit_account_name' | 'credit_account_name' | 'total_debit'
   | 'description' | 'payment_mode' | 'cheque_no' | 'cheque_date'
   | 'bank_name' | 'status' | 'actions'
@@ -112,15 +123,24 @@ const errorMessage = (error: unknown): string => {
 
 const ManageVouchers: React.FC = () => {
   const navigate = useNavigate()
+  const { data: me } = useMeContext()
   const config = useVoucherConfig()
+  const heads = useAccountHeads()
+  const settings = useAccountsSettings()
   const { canCreateVoucher, canEditVoucher, canCancelVoucher, canExportReport } =
     useAccountsCapabilities()
   const cancel = useCancelVoucher()
+
+  const modes = settings.data?.payment_modes?.length
+    ? settings.data.payment_modes
+    : Object.keys(MODE_LABELS)
 
   const [dateFrom, setDateFrom] = useState(monthStartIso())
   const [dateTo, setDateTo] = useState(todayIso())
   const [draftType, setDraftType] = useState('')
   const [draftStatus, setDraftStatus] = useState('')
+  const [draftHead, setDraftHead] = useState('')
+  const [draftMode, setDraftMode] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [applied, setApplied] = useState<Record<string, string | number | undefined>>(() => ({
     date_from: monthStartIso(),
@@ -131,6 +151,7 @@ const ManageVouchers: React.FC = () => {
     sort_dir: 'desc',
   }))
   const [dateError, setDateError] = useState('')
+  const [exportingPdf, setExportingPdf] = useState(false)
   const [snack, setSnack] = useState<SnackbarMessage | null>(null)
 
   const [hidden, setHidden] = useState<Set<ColumnKey>>(new Set())
@@ -144,6 +165,9 @@ const ManageVouchers: React.FC = () => {
   const [localSort, setLocalSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
   const [busyRow, setBusyRow] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<Voucher | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelError, setCancelError] = useState<string | null>(null)
   const dragStart = useRef<{ x: number; width: number; key: string } | null>(null)
 
   const filters = useMemo(
@@ -160,26 +184,30 @@ const ManageVouchers: React.FC = () => {
     [statuses],
   )
 
-  const cancelVoucher = useCallback(async (row: Voucher) => {
-    const reason = window.prompt(
-      `Cancel voucher ${row.voucher_no}?\n\nA reversal entry will be posted and the original voucher kept. Reason:`,
-    )
-    if (reason === null) return
-    if (!reason.trim()) {
-      setSnack({ severity: 'warning', message: 'A cancellation reason is required.' })
-      return
-    }
-    setBusyRow(`cancel-${row.id}`)
+  const cancelVoucher = useCallback((row: Voucher) => {
+    setCancelError(null)
+    setCancelReason('')
+    setCancelTarget(row)
+  }, [])
+
+  const confirmCancelVoucher = async () => {
+    if (!cancelTarget) return
+    const reason = cancelReason.trim()
+    if (!reason) { setCancelError('Reason is required.'); return }
+    setCancelError(null)
+    setBusyRow(`cancel-${cancelTarget.id}`)
     try {
-      await cancel.mutateAsync({ id: row.id, reason: reason.trim() })
-      setSnack({ severity: 'success', message: `${row.voucher_no} cancelled with a reversal entry.` })
+      await cancel.mutateAsync({ id: cancelTarget.id, reason })
+      setSnack({ severity: 'success', message: `${cancelTarget.voucher_no} cancelled with a reversal entry.` })
       await vouchers.refetch()
+      setCancelTarget(null)
+      setCancelReason('')
     } catch (error) {
-      setSnack({ severity: 'error', message: errorMessage(error) })
+      setCancelError(errorMessage(error))
     } finally {
       setBusyRow(null)
     }
-  }, [cancel, vouchers])
+  }
 
   const columns: GridColumn[] = useMemo(
     () => [
@@ -209,8 +237,15 @@ const ManageVouchers: React.FC = () => {
         serverSort: 'date',
       },
       {
+        key: 'payee_type_name',
+        header: 'Payee Type',
+        width: widths.payee_type_name ?? 130,
+        value: (row) => row.payee_type_name,
+        render: (row) => row.payee_type_name || '—',
+      },
+      {
         key: 'party_name',
-        header: 'Student / Party',
+        header: 'Payment To',
         width: widths.party_name ?? 170,
         value: (row) => row.party_name,
         render: (row) => row.party_name || '—',
@@ -334,9 +369,9 @@ const ManageVouchers: React.FC = () => {
               </IconButton>
             </Tooltip>
             {canCancelVoucher && row.status !== 'CANCELLED' && (
-              <Tooltip title="Cancel voucher">
-                <IconButton size="small" color="error" aria-label={`Cancel ${row.voucher_no}`} onClick={() => void cancelVoucher(row)}>
-                  <XCircle size={15} />
+              <Tooltip title="Cancel voucher.">
+                <IconButton size="small" color="error" aria-label="Cancel voucher." onClick={() => void cancelVoucher(row)}>
+                  <Ban size={15} />
                 </IconButton>
               </Tooltip>
             )}
@@ -388,6 +423,8 @@ const ManageVouchers: React.FC = () => {
       date_to: dateTo || undefined,
       voucher_type: draftType || undefined,
       voucher_status: draftStatus || undefined,
+      head_id: draftHead || undefined,
+      payment_mode: draftMode || undefined,
       search: searchInput.trim() || undefined,
       page: 1,
       page_size: Number(applied.page_size ?? 20),
@@ -405,9 +442,18 @@ const ManageVouchers: React.FC = () => {
     setDateTo(to)
     setDraftType('')
     setDraftStatus('')
+    setDraftHead('')
+    setDraftMode('')
     setSearchInput('')
     setDateError('')
-    setApplied({ date_from: from, date_to: to, page: 1, page_size: 20, sort_by: 'date', sort_dir: 'desc' })
+    setApplied({
+      date_from: from,
+      date_to: to,
+      page: 1,
+      page_size: 20,
+      sort_by: 'date',
+      sort_dir: 'desc',
+    })
     setGroupBy(null)
     setColumnSearch({})
     setLocalSort(null)
@@ -471,6 +517,38 @@ const ManageVouchers: React.FC = () => {
       setSnack({ severity: 'error', message: errorMessage(error) })
     } finally {
       setBusyRow(null)
+    }
+  }
+
+  const exportPdf = async () => {
+    if (!canExportReport) return
+    setExportingPdf(true)
+    try {
+      const rows: Voucher[] = []
+      let current = 1
+      let pages = 1
+      do {
+        const result = await accountsApi.vouchers({ ...filters, page: current, page_size: 100 })
+        rows.push(...result.items)
+        pages = result.pages
+        current += 1
+      } while (current <= pages && current <= 100)
+      if (!rows.length) {
+        setSnack({ severity: 'info', message: 'There are no vouchers to export for these filters.' })
+        return
+      }
+      await Promise.all([loadPrintLogo(), loadColorPrintLogo(), loadInstitutionPrintLogo(me?.institution?.logo_url)])
+      generateVoucherListPdf(
+        rows,
+        me?.institution,
+        filters,
+        { count: rows.length, amount: rows.reduce((sum, row) => sum + row.total_debit, 0) },
+      ).save(`Voucher_Register_${todayIso()}.pdf`)
+      setSnack({ severity: 'success', message: `Exported ${rows.length} vouchers to PDF.` })
+    } catch (error) {
+      setSnack({ severity: 'error', message: errorMessage(error) })
+    } finally {
+      setExportingPdf(false)
     }
   }
 
@@ -554,11 +632,17 @@ const ManageVouchers: React.FC = () => {
     <Box>
       <PageHeader
         title="Manage Vouchers"
-        subtitle="Search, group, review and export every voucher posted through Voucher Entry."
+        subtitle="Voucher register, filters, print, PDF/Excel export, cancellation and entry — all in one place."
         actions={
           <>
-            <Button size="small" variant="outlined" onClick={() => navigate('/dashboard/accounts/vouchers')}>
-              Voucher register
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<RefreshCw size={15} />}
+              onClick={() => void vouchers.refetch()}
+              disabled={vouchers.isFetching}
+            >
+              Refresh
             </Button>
             {canCreateVoucher && (
               <Button
@@ -581,7 +665,7 @@ const ManageVouchers: React.FC = () => {
           Search vouchers
         </Typography>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <TextField
+          <IntelliDateField
             size="small"
             type="date"
             label="From Date"
@@ -590,7 +674,7 @@ const ManageVouchers: React.FC = () => {
             InputLabelProps={{ shrink: true }}
             sx={{ width: 175 }}
           />
-          <TextField
+          <IntelliDateField
             size="small"
             type="date"
             label="To Date"
@@ -632,6 +716,36 @@ const ManageVouchers: React.FC = () => {
             ))}
           </TextField>
           <TextField
+            select
+            size="small"
+            label="Head of Account"
+            value={draftHead}
+            onChange={(event) => setDraftHead(event.target.value)}
+            sx={{ minWidth: 200 }}
+          >
+            <MenuItem value="">All heads</MenuItem>
+            {(heads.data ?? []).map((head) => (
+              <MenuItem key={head.id} value={head.id}>
+                {head.name} ({head.code})
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Mode"
+            value={draftMode}
+            onChange={(event) => setDraftMode(event.target.value)}
+            sx={{ minWidth: 150 }}
+          >
+            <MenuItem value="">All modes</MenuItem>
+            {modes.map((mode) => (
+              <MenuItem key={mode} value={mode}>
+                {modeLabel(mode)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
             size="small"
             label="Search voucher no / party"
             value={searchInput}
@@ -660,6 +774,19 @@ const ManageVouchers: React.FC = () => {
                 sx={{ height: 40 }}
               >
                 Excel Export
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title="Export only the filtered vouchers to a PDF register">
+            <span>
+              <Button
+                variant="outlined"
+                onClick={() => void exportPdf()}
+                disabled={exportingPdf || !canExportReport}
+                startIcon={exportingPdf ? <CircularProgress size={14} /> : <FileDown size={15} />}
+                sx={{ height: 40 }}
+              >
+                PDF Register
               </Button>
             </span>
           </Tooltip>
@@ -894,6 +1021,38 @@ const ManageVouchers: React.FC = () => {
       </Paper>
 
       <ActionSnackbar snack={snack} onClose={() => setSnack(null)} />
+
+      <Dialog aria-labelledby="dialog-title-1" open={cancelTarget !== null} onClose={() => { if (!cancel.isPending) { setCancelTarget(null); setCancelError(null) } }} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Cancel voucher {cancelTarget?.voucher_no}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Cancellation posts a reversal entry while retaining the original voucher.
+          </Typography>
+          {cancelError ? <Alert severity="error" sx={{ mb: 2 }}>{cancelError}</Alert> : null}
+          <TextField
+            label="Reason"
+            multiline
+            minRows={2}
+            fullWidth
+            required
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+            error={cancelTarget !== null && !cancelReason.trim()}
+            helperText="Required. This is stored with the reversal."
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => { setCancelTarget(null); setCancelError(null) }} disabled={cancel.isPending}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={cancelTarget === null || !cancelReason.trim() || cancel.isPending}
+            onClick={() => void confirmCancelVoucher()}
+          >
+            {cancel.isPending ? 'Confirming…' : 'Confirm Cancellation'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

@@ -489,14 +489,14 @@ const Classes: React.FC = () => {
           />
 
           {/* Add Section Dialog */}
-          <Dialog
+          <Dialog aria-labelledby="dialog-title-1"
             open={addSectionOpen}
             onClose={() => setAddSectionOpen(false)}
             maxWidth="sm"
             fullWidth
             PaperProps={{ sx: { borderRadius: 2.5, p: 0.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}
           >
-            <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
+            <DialogTitle id="dialog-title-1" sx={{ fontWeight: 600, fontSize: '1.05rem', pb: 1, pt: 2, px: 3 }}>
               Add Academic Section
             </DialogTitle>
             <DialogContent sx={{ px: 3 }}>
@@ -533,8 +533,8 @@ const Classes: React.FC = () => {
           </Dialog>
 
           {/* Delete Confirmation */}
-          <Dialog open={!!confirmDeleteSection} onClose={() => setConfirmDeleteSection(null)} maxWidth="xs" PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
-            <DialogTitle sx={{ fontWeight: 600, fontSize: '1rem', pb: 1, pt: 2, px: 3 }}>Delete Section?</DialogTitle>
+          <Dialog aria-labelledby="dialog-title-2" open={!!confirmDeleteSection} onClose={() => setConfirmDeleteSection(null)} maxWidth="xs" PaperProps={{ sx: { borderRadius: 2.5, bgcolor: isDark ? '#121212' : '#ffffff' } }}>
+            <DialogTitle id="dialog-title-2" sx={{ fontWeight: 600, fontSize: '1rem', pb: 1, pt: 2, px: 3 }}>Delete Section?</DialogTitle>
             <DialogContent sx={{ px: 3 }}>
               <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>This section must have no active student enrollments to be deleted.</Typography>
             </DialogContent>

@@ -222,8 +222,8 @@ export default function GroupsTokensScreen({
         </Table>
       </Panel>
 
-      <Dialog open={!!newToken} onClose={() => setNewToken(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>API token — shown once</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={!!newToken} onClose={() => setNewToken(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">API token — shown once</DialogTitle>
         <DialogContent>
           <Alert severity="warning" sx={{ mb: 2 }}>
             Copy this now. Only a hash is stored; the token cannot be retrieved again.

@@ -33,6 +33,7 @@ export interface InstitutionIdentity {
   country: string
   contact_email: string | null
   contact_phone: string | null
+  logo_url?: string | null
   fiscal_year_start_month: number
   progression_rule: string
   address: {
@@ -175,6 +176,8 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/hostel', 'hostel_seats'],
   ['/dashboard/kitchen', 'kitchen_inventory'],
   ['/dashboard/accounts', 'accounts'],
+  ['/dashboard/stores', 'stores'],
+  ['/dashboard/student-expenses', 'student_expenses'],
 ]
 
 export function moduleForPath(path: string): string | null {
@@ -267,6 +270,7 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   // Accounts — more specific paths first (matching is prefix-based).
   ['/dashboard/accounts/dashboard', 'accounts.dashboard.view'],
   ['/dashboard/accounts/chart', 'accounts.ledger.manage'],
+  ['/dashboard/accounts/settings/chart', 'accounts.ledger.manage'],
   ['/dashboard/accounts/vouchers/approve', 'accounts.voucher.approve'],
   ['/dashboard/accounts/vouchers/cancel', 'accounts.voucher.cancel'],
   ['/dashboard/accounts/vouchers/edit', 'accounts.voucher.edit'],
@@ -289,9 +293,41 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
   ['/dashboard/accounts/fuel/list', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel/manage', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel-management/manage-fuel', 'accounts.fuel.view'],
+  ['/dashboard/accounts/fuel-management/fuel-report', 'accounts.fuel.view'],
+  ['/dashboard/accounts/fuel/report', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel-entry', 'accounts.fuel.view'],
   ['/dashboard/accounts/fuel', 'accounts.fuel.manage'],
   ['/dashboard/accounts/cheques', 'accounts.cheque.reconcile'],
+  ['/dashboard/accounts/cheque-management/to-be-cleared', 'accounts.cheque.view'],
+  ['/dashboard/accounts/cheque-management/send-for-clearance', 'accounts.cheque.submit'],
+  ['/dashboard/accounts/cheque-management/sent-for-clearance', 'accounts.cheque.view'],
+  ['/dashboard/accounts/cheque-management/clear', 'accounts.cheque.clear'],
+  ['/dashboard/accounts/cheque-management/export', 'accounts.cheque.export'],
+  ['/dashboard/stores', 'stores.view'],
+  ['/dashboard/stores/items', 'stores.item.manage'],
+  ['/dashboard/stores/purchases', 'stores.purchase.manage'],
+  ['/dashboard/stores/purchases/approve', 'stores.purchase.approve'],
+  ['/dashboard/stores/sales', 'stores.sale.manage'],
+  ['/dashboard/stores/outward', 'stores.outward.manage'],
+  ['/dashboard/stores/inward', 'stores.inward.manage'],
+  ['/dashboard/stores/stock', 'stores.stock.manage'],
+  ['/dashboard/stores/reports', 'stores.report.view'],
+  ['/dashboard/stores/reports/export', 'stores.report.export'],
+  ['/dashboard/student-expenses/cafeteria/entry', 'student-expenses.manage'],
+  ['/dashboard/student-expenses/hostel-expenses/entry', 'student-expenses.manage'],
+  ['/dashboard/student-expenses/mess-expenses/entry', 'student-expenses.manage'],
+  ['/dashboard/student-expenses/deposits', 'student-expenses.deposit'],
+  ['/dashboard/student-expenses/paybacks/approve', 'student-expenses.payback.approve'],
+  ['/dashboard/student-expenses/paybacks', 'student-expenses.manage'],
+  ['/dashboard/student-expenses/mess-attendance', 'student-expenses.attendance'],
+  ['/dashboard/student-expenses/categories', 'student-expenses.manage'],
+  ['/dashboard/student-expenses/reports/export', 'student-expenses.report.export'],
+  ['/dashboard/student-expenses/reports', 'student-expenses.report.view'],
+  ['/dashboard/student-expenses/students', 'student-expenses.view'],
+  ['/dashboard/student-expenses/cafeteria', 'student-expenses.view'],
+  ['/dashboard/student-expenses/hostel-expenses', 'student-expenses.view'],
+  ['/dashboard/student-expenses/mess-expenses', 'student-expenses.view'],
+  ['/dashboard/student-expenses', 'student-expenses.view'],
   ['/dashboard/accounts/reports/export', 'accounts.report.export'],
   ['/dashboard/accounts/reports', 'accounts.report.view'],
   ['/dashboard/accounts/settings', 'accounts.settings.manage'],

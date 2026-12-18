@@ -10,6 +10,7 @@ import { usePrincipalDepartments } from '../hooks/usePrincipal'
 import { useSections } from '../../../hooks/useApi'
 import apiClient from '../../../config/apiClient'
 import { generateAttendancePdf } from '../../reports/utils/generatePdf'
+import { downloadCsvReport } from '@shared/utils/csv'
 
 const toLocalDate = (d: Date) => {
   const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, '0'); const day = String(d.getDate()).padStart(2, '0')
@@ -71,12 +72,21 @@ const CollegeReports = () => {
 
   const handleExportExcel = () => {
     if (!summary) return
-    const headers = ['Section', 'Total Students', 'Present', 'Absent', 'Percentage']
-    const rows = summary.sections.map((s) => [s.section_name, String(s.total_students), String(s.present), String(s.absent), `${s.percentage.toFixed(1)}%`])
-    rows.push(['TOTAL', String(summary.total_students), String(summary.total_present), String(summary.total_absent), `${summary.overall_percentage.toFixed(1)}%`])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `attendance-report-${dateFrom}-to-${dateTo}.csv`; a.click(); URL.revokeObjectURL(url)
+    downloadCsvReport({
+      filename: `attendance-report-${dateFrom}-to-${dateTo}.csv`,
+      title: 'Attendance Report',
+      period: `${dateFrom} to ${dateTo}`,
+      generatedAt: new Date().toLocaleString(),
+      summary: [
+        ['Total Students', summary.total_students],
+        ['Present', summary.total_present],
+        ['Absent', summary.total_absent],
+        ['Overall Percentage', `${summary.overall_percentage.toFixed(1)}%`],
+      ],
+      columns: ['Section', 'Total Students', 'Present', 'Absent', 'Percentage'],
+      rows: summary.sections.map((s) => [s.section_name, String(s.total_students), String(s.present), String(s.absent), `${s.percentage.toFixed(1)}%`]),
+      totals: ['TOTAL', String(summary.total_students), String(summary.total_present), String(summary.total_absent), `${summary.overall_percentage.toFixed(1)}%`],
+    })
     setSnackbar({ open: true, message: 'Excel exported.', severity: 'success' })
   }
 

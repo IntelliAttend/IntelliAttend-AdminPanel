@@ -9,6 +9,29 @@ html {
   scroll-behavior: smooth;
 }
 
+/* QE-014/QE-015 accessibility globals ------------------------------------ */
+/* Visible keyboard focus everywhere (was absent; several sites suppressed
+   outlines — the DataGrid one is removed in ResponsiveDataContainer). */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Respect reduced-motion: kill smooth scrolling + CSS animations/transitions.
+   Framer-motion entrances are gated separately in Reveal.tsx. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 :root {
   --radius: 1rem;
   --accent: oklch(0.89 0 0);

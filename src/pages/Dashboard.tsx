@@ -819,7 +819,7 @@ const Dashboard: React.FC = () => {
                 />
               )}
               <Tooltip title="Select date">
-                <IconButton
+                <IconButton aria-label="Select date"
                   size="small"
                   onClick={() => {
                     setDateDraft(viewDate ? new Date(`${viewDate}T00:00:00`) : new Date())

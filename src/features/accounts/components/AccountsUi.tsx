@@ -25,7 +25,9 @@ export function PageHeader({
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 2.5, flexWrap: 'wrap' }}>
       <Box>
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>{title}</Typography>
+        {/* QE-013: page title is the document h1 (was h5 with no h1 on the
+            page); variant keeps the existing visual size/weight. */}
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>{title}</Typography>
         {subtitle && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
       </Box>
       {actions && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{actions}</Box>}
@@ -74,7 +76,9 @@ export function StatCard({
       }}
     >
       <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="h6" sx={{ fontWeight: 700, mt: 0.5, color: color ?? 'text.primary', wordBreak: 'break-word' }}>
+      {/* QE-013: stat values are data, not headings (h6 styling on a <p>) —
+          they previously appeared as h6s before any section h2. */}
+      <Typography variant="h6" component="p" sx={{ fontWeight: 700, mt: 0.5, color: color ?? 'text.primary', wordBreak: 'break-word' }}>
         {value}
       </Typography>
       {caption && <Box sx={{ mt: 0.5 }}>{caption}</Box>}
@@ -94,7 +98,8 @@ export function SectionCard({
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, gap: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{title}</Typography>
+        {/* QE-013: section titles are h2 under the page h1 (visual size unchanged) */}
+        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{title}</Typography>
         {action}
       </Box>
       {children}
@@ -115,11 +120,13 @@ export function AccountsTable<T>({
   rows,
   rowKey,
   empty = 'No records yet.',
+  actions,
 }: {
   columns: Array<Column<T>>
   rows: T[]
   rowKey: (row: T) => string
   empty?: string
+  actions?: (row: T) => React.ReactNode
 }) {
   if (rows.length === 0) {
     return <Alert severity="info">{empty}</Alert>
@@ -144,6 +151,7 @@ export function AccountsTable<T>({
                   {column.render(row)}
                 </TableCell>
               ))}
+              {actions ? <TableCell align="right">{actions(row)}</TableCell> : null}
             </TableRow>
           ))}
         </TableBody>
@@ -159,6 +167,9 @@ const STATUS_COLORS: Record<string, 'default' | 'success' | 'warning' | 'error' 
   PENDING: 'warning',
   PENDING_APPROVAL: 'warning',
   TO_BE_CLEARED: 'warning',
+  RECEIVED: 'info',
+  PENDING_CLEARANCE: 'warning',
+  ON_HOLD: 'warning',
   SENT_FOR_CLEARANCE: 'info',
   DRAFT: 'default',
   CANCELLED: 'error',

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -110,6 +111,7 @@ const VoucherDetail: React.FC = () => {
   const cancel = useCancelVoucher()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const [cancelError, setCancelError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<unknown>(null)
   const [snack, setSnack] = useState<SnackbarMessage | null>(null)
   const [busyAttachment, setBusyAttachment] = useState<string | null>(null)
@@ -146,6 +148,7 @@ const VoucherDetail: React.FC = () => {
         anchor.href = result.url
         anchor.download = ''
         anchor.target = '_blank'
+        anchor.rel = 'noopener noreferrer' // QE-025
         document.body.appendChild(anchor)
         anchor.click()
         anchor.remove()
@@ -303,11 +306,11 @@ const VoucherDetail: React.FC = () => {
                   PARTY INFORMATION
                 </Typography>
                 <Grid container spacing={2}>
+                  <DetailItem label="Payee Type" value={data.payee_type_name || '—'} />
                   <DetailItem
-                    label="Student / Party"
+                    label="Payment To"
                     value={<Box component="span" sx={{ fontWeight: 700 }}>{data.party_name || '—'}</Box>}
                   />
-                  <DetailItem label="Payment To" value={data.party_name || '—'} />
                 </Grid>
                 <Divider sx={{ my: 1.5 }} />
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
@@ -560,13 +563,13 @@ const VoucherDetail: React.FC = () => {
         </>
       )}
 
-      <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Cancel voucher {data?.voucher_no}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={cancelOpen} onClose={() => { if (!cancel.isPending) setCancelOpen(false) }} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Cancel voucher {data?.voucher_no}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Cancellation appends reversing ledger entries — posted history is never deleted and the
-            cash/bank balance is restored.
+            Cancellation posts a reversal entry while retaining the original voucher.
           </Typography>
+          {cancelError ? <Alert severity="error" sx={{ mb: 2 }}>{cancelError}</Alert> : null}
           <TextField
             label="Reason"
             multiline
@@ -580,20 +583,26 @@ const VoucherDetail: React.FC = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCancelOpen(false)}>Keep voucher</Button>
+          <Button onClick={() => { if (!cancel.isPending) setCancelOpen(false) }} disabled={cancel.isPending}>Cancel</Button>
           <Button
             color="error"
             variant="contained"
             disabled={cancel.isPending || !reason.trim()}
             onClick={() =>
-              void run(async () => {
-                await cancel.mutateAsync({ id: data?.id ?? '', reason: reason.trim() })
-                setCancelOpen(false)
-                setReason('')
-              }, `Voucher ${data?.voucher_no} cancelled with a reversal entry.`)
+              void (async () => {
+                setCancelError(null)
+                try {
+                  await cancel.mutateAsync({ id: data?.id ?? '', reason: reason.trim() })
+                  setCancelOpen(false)
+                  setReason('')
+                  setSnack({ severity: 'success', message: `Voucher ${data?.voucher_no} cancelled with a reversal entry.` })
+                } catch (error) {
+                  setCancelError(errorMessage(error))
+                }
+              })()
             }
           >
-            Cancel with reversal
+            {cancel.isPending ? 'Confirming…' : 'Confirm Cancellation'}
           </Button>
         </DialogActions>
       </Dialog>

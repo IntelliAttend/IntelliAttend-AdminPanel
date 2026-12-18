@@ -71,7 +71,7 @@ const Storage = () => {
   const handleDownload = async (resource: ResourceItem) => {
     const result = await presignedMutation.mutateAsync(resource.id)
     if (result.success && result.url) {
-      window.open(result.url, '_blank')
+      window.open(result.url, '_blank', 'noopener,noreferrer')
     } else {
       setSnack({ msg: result.error || 'Failed to get URL', severity: 'error' })
     }
@@ -226,29 +226,29 @@ const Storage = () => {
                   <TableCell align="right">
                     <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                       <Tooltip title="Open file">
-                        <IconButton size="small" color="primary" onClick={() => handleDownload(r)}>
+                        <IconButton aria-label="Open file" size="small" color="primary" onClick={() => handleDownload(r)}>
                           <Eye size={16} />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Details">
-                        <IconButton size="small" onClick={() => setPreviewTarget(r)}>
+                        <IconButton aria-label="Details" size="small" onClick={() => setPreviewTarget(r)}>
                           <Info size={16} />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Download">
-                        <IconButton size="small" color="primary" onClick={() => handleDownload(r)}>
+                        <IconButton aria-label="Download" size="small" color="primary" onClick={() => handleDownload(r)}>
                           <Download size={16} />
                         </IconButton>
                       </Tooltip>
                       {!r.is_active && (
                         <Tooltip title="Restore">
-                          <IconButton size="small" color="success" onClick={() => handleRestore(r.id)}>
+                          <IconButton aria-label="Restore" size="small" color="success" onClick={() => handleRestore(r.id)}>
                             <RefreshCw size={16} />
                           </IconButton>
                         </Tooltip>
                       )}
                       <Tooltip title="Permanent Delete">
-                        <IconButton size="small" color="error" onClick={() => setDeleteTarget(r)}>
+                        <IconButton aria-label="Permanent Delete" size="small" color="error" onClick={() => setDeleteTarget(r)}>
                           <Trash2 size={16} />
                         </IconButton>
                       </Tooltip>
@@ -263,8 +263,8 @@ const Storage = () => {
       </Reveal>
 
       {/* Preview Dialog */}
-      <Dialog open={Boolean(previewTarget)} onClose={() => setPreviewTarget(null)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Resource Details</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={Boolean(previewTarget)} onClose={() => setPreviewTarget(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Resource Details</DialogTitle>
         <DialogContent dividers>
           {previewTarget && (
             <Stack spacing={2}>
@@ -287,8 +287,8 @@ const Storage = () => {
       </Dialog>
 
       {/* Hard Delete Confirmation */}
-      <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: 'error.main' }}>Permanent Delete</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 700, color: 'error.main' }}>Permanent Delete</DialogTitle>
         <DialogContent dividers>
           <Alert severity="error" sx={{ mb: 2 }}>
             This action cannot be undone. The file will be permanently removed from Cloudflare R2 storage and the database.

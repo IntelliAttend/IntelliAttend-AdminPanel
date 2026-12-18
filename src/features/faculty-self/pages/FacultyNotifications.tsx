@@ -318,7 +318,7 @@ const FacultyNotifications = () => {
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Delete notification">
-                        <IconButton size="small" onClick={() => handleDeleteNotification(item.id)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
+                        <IconButton aria-label="Delete notification" size="small" onClick={() => handleDeleteNotification(item.id)} sx={{ color: 'text.secondary', '&:hover': { color: '#ef4444' } }}>
                           <Trash2 size={15} />
                         </IconButton>
                       </Tooltip>

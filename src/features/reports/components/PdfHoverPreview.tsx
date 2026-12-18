@@ -152,9 +152,9 @@ export function PdfHoverPreview({
           </Typography>
           {url && (
             <Tooltip title="Open in new tab">
-              <IconButton
+              <IconButton aria-label="Open in new tab"
                 size="small"
-                onClick={() => window.open(url, '_blank', 'noopener')}
+                onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
                 sx={{ color: 'text.secondary', '&:hover': { color: theme.palette.primary.main } }}
               >
                 <ExternalLink size={14} />

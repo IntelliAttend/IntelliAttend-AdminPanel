@@ -985,12 +985,12 @@ const Timetable: React.FC = () => {
       renderCell: (params: GridRenderCellParams) => (
         <Stack direction="row" spacing={1}>
           <Tooltip title="Edit">
-            <IconButton size="small" onClick={() => handleOpen(params.row as ClassData)}>
+            <IconButton aria-label="Edit" size="small" onClick={() => handleOpen(params.row as ClassData)}>
               <Edit size={18} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Delete">
-            <IconButton size="small" color="error" onClick={() => handleDelete(params.row.id)}>
+            <IconButton aria-label="Delete" size="small" color="error" onClick={() => handleDelete(params.row.id)}>
               <Trash2 size={18} />
             </IconButton>
           </Tooltip>
@@ -1555,9 +1555,21 @@ const Timetable: React.FC = () => {
                     {courseMapping.map((course) => {
                       const isSelectedForAssign = selectedFacultyForAssign?.code === course.code;
                       return (
-                        <Box 
+                        <Box
                           key={course.code}
                           draggable
+                          // QE-014: keyboard path — focus + Enter/Space selects
+                          // the course (same as click); drop targets accept clicks.
+                          tabIndex={0}
+                          role="button"
+                          aria-pressed={isSelectedForAssign}
+                          aria-label={`Select ${course.code} to assign`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              e.currentTarget.click();
+                            }
+                          }}
                           onClick={() => {
                             if (isSelectedForAssign) {
                               setSelectedFacultyForAssign(null);
@@ -1748,7 +1760,7 @@ const Timetable: React.FC = () => {
       )}
 
       {/* Class Details Modal */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-1"
         open={detailOpen}
         onClose={handleDetailClose}
         maxWidth="xs"
@@ -1757,7 +1769,7 @@ const Timetable: React.FC = () => {
       >
         {selectedSlot && (
           <>
-            <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <DialogTitle id="dialog-title-1" sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box
                 sx={{
                   p: 1,
@@ -1971,14 +1983,14 @@ const Timetable: React.FC = () => {
       </Dialog>
 
       {/* dialog for add / edit */}
-      <Dialog
+      <Dialog aria-labelledby="dialog-title-2"
         open={open}
         onClose={handleClose}
         maxWidth="sm"
         fullWidth
         PaperProps={{ sx: { borderRadius: 4 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, px: 3, pt: 3 }}>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 800, px: 3, pt: 3 }}>
           {editingSlot ? 'Edit Timetable Slot' : 'Add New Timetable Slot'}
         </DialogTitle>
         <DialogContent dividers sx={{ px: 3, py: 2 }}>
@@ -2291,8 +2303,8 @@ const Timetable: React.FC = () => {
         onNotify={(message, severity) => setSnackbar({ message, severity })}
       />
 
-      <Dialog open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Dialog aria-labelledby="dialog-title-3" open={Boolean(selectedFacultyDetails)} onClose={() => setSelectedFacultyDetails(null)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-3" sx={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <User size={24} />
           Faculty Details
         </DialogTitle>

@@ -278,8 +278,8 @@ export default function Integrations() {
         </Card>
       </Reveal>
 
-      <Dialog open={webhookOpen} onClose={() => setWebhookOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Register a webhook</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={webhookOpen} onClose={() => setWebhookOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">Register a webhook</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -314,8 +314,8 @@ export default function Integrations() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={keyOpen} onClose={() => setKeyOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Mint an API key</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={keyOpen} onClose={() => setKeyOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2">Mint an API key</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -343,8 +343,8 @@ export default function Integrations() {
       </Dialog>
 
       {/* the one-time secret */}
-      <Dialog open={Boolean(revealed)} onClose={() => setRevealed(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>{revealed?.label}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={Boolean(revealed)} onClose={() => setRevealed(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-3">{revealed?.label}</DialogTitle>
         <DialogContent>
           <TextField
             value={revealed?.value ?? ''}

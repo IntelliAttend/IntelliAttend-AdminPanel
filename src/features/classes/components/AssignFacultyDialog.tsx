@@ -100,8 +100,8 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={open} onClose={onClose} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 800 }}>Assign Faculty</DialogTitle>
         <DialogContent dividers>
           <Typography>
             Do you want to assign <strong>{facultyLabel}</strong> to this class ({classLabel}) for today only, or
@@ -132,8 +132,8 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmTodayOpen} onClose={() => setConfirmTodayOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={confirmTodayOpen} onClose={() => setConfirmTodayOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 800 }}>Confirm Ad-Hoc Assignment</DialogTitle>
         <DialogContent dividers>
           <Typography>
             Are you sure you want to assign <strong>{facultyLabel}</strong> to this class ({classLabel}) for{' '}
@@ -157,8 +157,8 @@ const AssignFacultyDialog: React.FC<AssignFacultyDialogProps> = ({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmPermanentOpen} onClose={() => setConfirmPermanentOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-3" open={confirmPermanentOpen} onClose={() => setConfirmPermanentOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle id="dialog-title-3" sx={{ fontWeight: 800 }}>Confirm Permanent Assignment</DialogTitle>
         <DialogContent dividers>
           <Typography>
             Are you absolutely sure you want to permanently assign <strong>{facultyLabel}</strong> to this class (

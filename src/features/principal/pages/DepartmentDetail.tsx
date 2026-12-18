@@ -56,7 +56,7 @@ const DepartmentDetail = () => {
             ) : null}
           </Stack>
           {!isLoading && dept && (
-            <Tooltip title="Refresh"><IconButton onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
+            <Tooltip title="Refresh"><IconButton aria-label="Refresh" onClick={() => refetch()}><RefreshCw size={20} /></IconButton></Tooltip>
           )}
         </Box>
       </Box>

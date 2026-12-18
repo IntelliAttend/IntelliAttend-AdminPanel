@@ -172,8 +172,8 @@ const ScheduledActions: React.FC = () => {
                         <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.64rem', display: 'block' }}>dispatched {action.dispatch_count}×</Typography>
                       </TableCell>
                       <TableCell>
-                        <Tooltip title="Edit"><IconButton size="small" onClick={() => openForm(action)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
-                        <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteMutation.mutate(action.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                        <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => openForm(action)} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
+                        <Tooltip title="Delete"><IconButton aria-label="Delete" size="small" onClick={() => deleteMutation.mutate(action.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -184,8 +184,8 @@ const ScheduledActions: React.FC = () => {
         </Card>
       </Reveal>
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit scheduled action' : 'Add scheduled action'}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{editingId ? 'Edit scheduled action' : 'Add scheduled action'}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <TextField label="Name" value={form.name} onChange={(e) => setField('name', e.target.value)} fullWidth size="small" />

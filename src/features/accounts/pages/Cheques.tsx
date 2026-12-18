@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { IntelliDateField } from '@shared/components/IntelliDateField'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, TextField, Typography,
 } from '@mui/material'
@@ -106,8 +107,8 @@ const Cheques: React.FC = () => {
         <AccountsTable columns={columns} rows={cheques.data ?? []} rowKey={(row) => row.id} empty="No cheques recorded." />
       </Paper>
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Add cheque</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">Add cheque</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField label="Cheque number" value={form.cheque_no} onChange={(e) => setForm({ ...form, cheque_no: e.target.value })} required />
           <TextField label="Bank name" value={form.bank_name} onChange={(e) => setForm({ ...form, bank_name: e.target.value })} required />
@@ -117,7 +118,7 @@ const Cheques: React.FC = () => {
               <MenuItem key={account.id} value={account.id}>{account.code} — {account.name}</MenuItem>
             ))}
           </TextField>
-          <TextField type="date" label="Cheque date" InputLabelProps={{ shrink: true }} value={form.cheque_date} onChange={(e) => setForm({ ...form, cheque_date: e.target.value })} />
+          <IntelliDateField type="date" label="Cheque date" InputLabelProps={{ shrink: true }} value={form.cheque_date} onChange={(e) => setForm({ ...form, cheque_date: e.target.value })} />
           <TextField type="number" label="Amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
           <TextField label="Party name" value={form.party_name} onChange={(e) => setForm({ ...form, party_name: e.target.value })} />
         </DialogContent>
@@ -127,14 +128,14 @@ const Cheques: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(transition)} onClose={() => setTransition(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Update cheque {transition?.cheque_no}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(transition)} onClose={() => setTransition(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-2">Update cheque {transition?.cheque_no}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField select label="New status" value={transitionForm.status} onChange={(e) => setTransitionForm({ ...transitionForm, status: e.target.value })}>
             {CHEQUE_STATES.map((state) => <MenuItem key={state} value={state}>{state.replaceAll('_', ' ')}</MenuItem>)}
           </TextField>
-          <TextField type="date" label="Deposit date" InputLabelProps={{ shrink: true }} value={transitionForm.deposit_date} onChange={(e) => setTransitionForm({ ...transitionForm, deposit_date: e.target.value })} />
-          <TextField type="date" label="Clearance date" InputLabelProps={{ shrink: true }} value={transitionForm.clearance_date} onChange={(e) => setTransitionForm({ ...transitionForm, clearance_date: e.target.value })} />
+          <IntelliDateField type="date" label="Deposit date" InputLabelProps={{ shrink: true }} value={transitionForm.deposit_date} onChange={(e) => setTransitionForm({ ...transitionForm, deposit_date: e.target.value })} />
+          <IntelliDateField type="date" label="Clearance date" InputLabelProps={{ shrink: true }} value={transitionForm.clearance_date} onChange={(e) => setTransitionForm({ ...transitionForm, clearance_date: e.target.value })} />
           <TextField label="Transaction reference" value={transitionForm.transaction_reference} onChange={(e) => setTransitionForm({ ...transitionForm, transaction_reference: e.target.value })} />
           <TextField label="Reconciliation details" value={transitionForm.reconciliation_details} onChange={(e) => setTransitionForm({ ...transitionForm, reconciliation_details: e.target.value })} multiline minRows={2} />
           <TextField label="Reason" value={transitionForm.reason} onChange={(e) => setTransitionForm({ ...transitionForm, reason: e.target.value })} />

@@ -8,6 +8,7 @@ import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import { Search, RefreshCw, Download } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { usePrincipalStudents } from '../hooks/usePrincipal'
+import { downloadCsvReport } from '@shared/utils/csv'
 
 const AllStudents = () => {
   const navigate = useNavigate()
@@ -41,11 +42,19 @@ const AllStudents = () => {
   }, [students, search, statusFilter, deptFilter])
 
   const handleExport = () => {
-    const headers = ['Name', 'Roll Number', 'Email', 'Department', 'Section', 'Year', 'Status']
-    const rows = filtered.map((s) => [s.name, s.roll_number || '', s.email || '', s.department || '', s.section_id || '', String(s.year ?? ''), s.status || 'active'])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob)
-    const a = document.createElement('a'); a.href = url; a.download = `all-students-${new Date().toISOString().split('T')[0]}.csv`; a.click(); URL.revokeObjectURL(url)
+    downloadCsvReport({
+      filename: `all-students-${new Date().toISOString().split('T')[0]}.csv`,
+      title: 'All Students',
+      generatedAt: new Date().toLocaleString(),
+      filters: [
+        ['Status', statusFilter],
+        ['Department', deptFilter],
+        ...(search ? [['Search', search]] as Array<[string, string]> : []),
+      ],
+      summary: [['Records', filtered.length]],
+      columns: ['Name', 'Roll Number', 'Email', 'Department', 'Section', 'Year', 'Status'],
+      rows: filtered.map((s) => [s.name, s.roll_number || '', s.email || '', s.department || '', s.section_id || '', String(s.year ?? ''), s.status || 'active']),
+    })
     setSnackbar({ open: true, message: 'Students exported.', severity: 'success' })
   }
 

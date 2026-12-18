@@ -413,8 +413,8 @@ export default function Admissions() {
       </Reveal>
 
       {/* the workflow action */}
-      <Dialog open={dialog.open} onClose={() => setDialog(EMPTY_DIALOG)} maxWidth="sm" fullWidth>
-        <DialogTitle>{dialog.label}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={dialog.open} onClose={() => setDialog(EMPTY_DIALOG)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">{dialog.label}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {dialog.row?.student_name} · {dialog.row?.application_no}
@@ -472,8 +472,8 @@ export default function Admissions() {
       </Dialog>
 
       {/* new enquiry */}
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>New enquiry</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2">New enquiry</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField

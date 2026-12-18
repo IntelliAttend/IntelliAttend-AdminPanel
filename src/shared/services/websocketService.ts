@@ -1,3 +1,5 @@
+import { useAuthStore } from '../../store/authStore'
+
 export type SessionWsEvent =
   | { type: 'otp_verified'; session_id: string }
   | { type: 'otp_failed'; session_id: string; attempt_count: number }
@@ -10,6 +12,11 @@ export type SessionWsEvent =
 
 const PING_INTERVAL_MS = 25_000
 const PONG_TIMEOUT_MS = 45_000
+
+// QE-002 helpers live in shared/utils/wsUrl (pure + unit-tested); re-exported
+// here for existing importers.
+export { buildTicketWsUrl, isLegacyTokenMode, isWsTicketMode } from '../utils/wsUrl'
+import { buildTicketWsUrl } from '../utils/wsUrl'
 
 class WebSocketService {
   private static instance: WebSocketService
@@ -28,14 +35,30 @@ class WebSocketService {
   private shouldReconnect = false
   private disposed = false
 
+  private lifecycleAttached = false
+
   private constructor() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.url = import.meta.env.VITE_WS_URL ?? `${wsProtocol}//${window.location.host}/ws`
+    this._ensureLifecycleListeners()
+  }
 
-    // ── Lifecycle listeners ────────────────────────────────────────
+  // QE-017: symmetric add/remove of lifecycle listeners (disconnect() used
+  // to leak them; connect paths re-attach via _ensureLifecycleListeners).
+  private _ensureLifecycleListeners() {
+    if (this.lifecycleAttached) return
     document.addEventListener('visibilitychange', this._onVisibilityChange)
     window.addEventListener('online', this._onOnline)
     window.addEventListener('offline', this._onOffline)
+    this.lifecycleAttached = true
+  }
+
+  private _removeLifecycleListeners() {
+    if (!this.lifecycleAttached) return
+    document.removeEventListener('visibilitychange', this._onVisibilityChange)
+    window.removeEventListener('online', this._onOnline)
+    window.removeEventListener('offline', this._onOffline)
+    this.lifecycleAttached = false
   }
 
   static getInstance(): WebSocketService {
@@ -55,7 +78,7 @@ class WebSocketService {
 
   private _onVisibilityChange = () => {
     if (document.visibilityState === 'visible' && this.shouldReconnect && !this.ws) {
-      console.log('[WS] Tab became visible with no socket — reconnecting')
+      if (import.meta.env.DEV) console.log('[WS] Tab became visible with no socket — reconnecting')
       this.reconnectDelay = 1000
       this._doConnect()
     }
@@ -63,14 +86,14 @@ class WebSocketService {
 
   private _onOnline = () => {
     if (this.shouldReconnect && (!this.ws || this.ws.readyState !== WebSocket.OPEN)) {
-      console.log('[WS] Network online — reconnecting')
+      if (import.meta.env.DEV) console.log('[WS] Network online — reconnecting')
       this.reconnectDelay = 1000
       this._doConnect()
     }
   }
 
   private _onOffline = () => {
-    console.log('[WS] Network offline — socket will drop')
+    if (import.meta.env.DEV) console.log('[WS] Network offline — socket will drop')
   }
 
   // ── Ping / pong health ──────────────────────────────────────────
@@ -110,7 +133,9 @@ class WebSocketService {
   // ── Connection management ────────────────────────────────────────
 
   connect(tokenOverride?: string) {
-    this.token = tokenOverride ?? localStorage.getItem('ia_admin_token')
+    this._ensureLifecycleListeners()
+    // QE-001: token source is the in-memory auth store, never localStorage.
+    this.token = tokenOverride ?? useAuthStore.getState().token
     this.sessionId = null
     this.shouldReconnect = true
     this.disposed = false
@@ -120,8 +145,9 @@ class WebSocketService {
 
   connectForSession(sessionId: string, token?: string) {
     this.disconnect()
+    this._ensureLifecycleListeners()
     this.sessionId = sessionId
-    this.token = token ?? localStorage.getItem('ia_admin_token')
+    this.token = token ?? useAuthStore.getState().token
     this.shouldReconnect = true
     this.disposed = false
     this.reconnectDelay = 1000
@@ -137,9 +163,9 @@ class WebSocketService {
     if (this.disposed) return
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return
 
-    // Always read the freshest token from localStorage — Firebase auto-refreshes
-    // it via onIdTokenChanged, so localStorage is always up-to-date.
-    const freshToken = localStorage.getItem('ia_admin_token')
+    // Always read the freshest token from the auth store — Firebase
+    // auto-refreshes it via onIdTokenChanged and setToken() keeps it current.
+    const freshToken = useAuthStore.getState().token
     if (freshToken) this.token = freshToken
 
     // If token looks expired, force a Firebase refresh before connecting.
@@ -162,7 +188,24 @@ class WebSocketService {
 
     try {
       let connectUrl: string
-      if (this.sessionId) {
+      // RC-01a: ticket mode is the default. Inline the DEV gate (rather than
+      // only calling the helper) so Vite/Rollup eliminates the legacy
+      // token branch from production bundles — `import.meta.env.DEV` is
+      // statically `false` there, and correctness must not depend on an
+      // env flag being present.
+      const legacyTokenDev = import.meta.env.DEV && import.meta.env.VITE_WS_AUTH === 'token'
+      if (!legacyTokenDev) {
+        // QE-002 ticket mode: short-lived (120s) single-use ticket obtained
+        // with the Bearer header — the URL carries only the ticket, never
+        // the long-lived Firebase token. No token fallback on failure.
+        const ticket = await this._acquireTicket(this.sessionId)
+        if (!ticket) {
+          console.warn('[WS] Ticket acquisition failed — not falling back to token-in-URL')
+          this._scheduleReconnect()
+          return
+        }
+        connectUrl = buildTicketWsUrl(this.url, ticket, this.sessionId)
+      } else if (this.sessionId) {
         const params = new URLSearchParams({ session_id: this.sessionId })
         if (this.token) params.set('token', this.token)
         params.set('token_type', 'firebase')
@@ -174,7 +217,7 @@ class WebSocketService {
       this.ws = new WebSocket(connectUrl)
 
       this.ws.onopen = () => {
-        console.log('[WS] Connected')
+        if (import.meta.env.DEV) console.log('[WS] Connected')
         this.reconnectDelay = 1000
         this._startPing()
         this._startPongWatchdog()
@@ -206,7 +249,7 @@ class WebSocketService {
       }
 
       this.ws.onclose = () => {
-        console.log('[WS] Disconnected')
+        if (import.meta.env.DEV) console.log('[WS] Disconnected')
         this.ws = null
         this._stopPing()
         this._stopPongWatchdog()
@@ -220,6 +263,19 @@ class WebSocketService {
     } catch { /* WebSocket not available */ }
   }
 
+  /** QE-002: obtain a short-lived WS ticket via the shared API client
+   *  (Authorization header — token never goes in a URL here). */
+  private async _acquireTicket(sessionId: string | null): Promise<string | null> {
+    try {
+      const { default: apiClient } = await import('../../config/apiClient')
+      const res = await apiClient.post('/api/v1/websocket/ticket', { session_id: sessionId, purpose: 'web' })
+      const ticket = (res.data as { ticket?: string })?.ticket
+      return typeof ticket === 'string' && ticket.length > 0 ? ticket : null
+    } catch {
+      return null
+    }
+  }
+
   /** Force a fresh Firebase ID token. Returns the token, or null on failure. */
   private async _refreshToken(): Promise<string | null> {
     try {
@@ -228,8 +284,8 @@ class WebSocketService {
         const { getIdToken } = await import('@firebase/auth')
         const refreshed = await getIdToken(auth.currentUser, true)
         this.token = refreshed
-        localStorage.setItem('ia_admin_token', refreshed)
-        console.log('[WS] Refreshed expired Firebase token before connect')
+        useAuthStore.getState().setToken(refreshed) // QE-001: memory-only
+        if (import.meta.env.DEV) console.log('[WS] Refreshed expired Firebase token before connect')
         return refreshed
       }
       console.warn('[WS] No Firebase currentUser to refresh token')
@@ -323,6 +379,7 @@ class WebSocketService {
   disconnect() {
     this.shouldReconnect = false
     this.disposed = true
+    this._removeLifecycleListeners() // QE-017 symmetric cleanup
     this.sessionId = null
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)

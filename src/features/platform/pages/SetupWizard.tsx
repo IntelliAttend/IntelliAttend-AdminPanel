@@ -524,8 +524,8 @@ export default function SetupWizard() {
         </Stack>
       </Panel>
 
-      <Dialog open={!!credential} onClose={() => setCredential(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>Operator credentials — shown once</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={!!credential} onClose={() => setCredential(null)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">Operator credentials — shown once</DialogTitle>
         <DialogContent>
           {credential && (
             <Stack spacing={1.5} sx={{ mt: 1 }}>

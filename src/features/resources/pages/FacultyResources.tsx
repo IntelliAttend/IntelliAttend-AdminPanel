@@ -109,8 +109,8 @@ const FacultyResources = () => {
     }
 
     return (
-      <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Upload College Resources</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={uploadOpen} onClose={() => setUploadOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1" sx={{ fontWeight: 700 }}>Upload College Resources</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Alert severity="info" sx={{ borderRadius: 2 }}>
@@ -232,17 +232,17 @@ const FacultyResources = () => {
                 <TableCell align="right">
                   <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                     <Tooltip title="Copy download URL">
-                      <IconButton size="small" onClick={() => handleCopyUrl(r.id)}>
+                      <IconButton aria-label="Copy download URL" size="small" onClick={() => handleCopyUrl(r.id)}>
                         <Copy size={16} />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Push to SmartBoard">
-                      <IconButton size="small" color="primary" onClick={() => setPushOpen(r.id)}>
+                      <IconButton aria-label="Push to SmartBoard" size="small" color="primary" onClick={() => setPushOpen(r.id)}>
                         <Smartphone size={16} />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Delete">
-                      <IconButton size="small" color="error" onClick={() => handleDelete(r.id)}>
+                      <IconButton aria-label="Delete" size="small" color="error" onClick={() => handleDelete(r.id)}>
                         <Trash2 size={16} />
                       </IconButton>
                     </Tooltip>
@@ -286,8 +286,8 @@ const FacultyResources = () => {
       <UploadDialog />
 
       {/* Push Dialog */}
-      <Dialog open={Boolean(pushOpen)} onClose={() => { setPushOpen(null); setPushTargetId('') }} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Push Resource to SmartBoard</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={Boolean(pushOpen)} onClose={() => { setPushOpen(null); setPushTargetId('') }} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-2" sx={{ fontWeight: 700 }}>Push Resource to SmartBoard</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField

@@ -133,7 +133,7 @@ const DayViewPanel: React.FC<Props> = ({ date, onDateChange, dayView, loading, s
             />
           )}
           <Tooltip title="Select date">
-            <IconButton
+            <IconButton aria-label="Select date"
               size="small"
               onClick={() => {
                 setDateDialogOpen(true)

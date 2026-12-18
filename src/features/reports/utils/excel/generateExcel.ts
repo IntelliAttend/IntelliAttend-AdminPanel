@@ -3,7 +3,10 @@ import ExcelJS from 'exceljs'
 // ─── BRAND COLORS (Hex for ExcelJS) ───────────────────────────────────────────
 const TEAL = '0D9488'
 const TEAL_DARK = '0F766E'
-const NAVY = '0F172A'
+const NAVY = '163054' // IntelliAttend navy (Ledger reference)
+const HEAD_FILL = 'D9E8F5' // light-blue table header (Ledger reference)
+const HEAD_BORDER = 'A9C3DE'
+const BOX_FILL = 'DCE9F7' // light-blue summary/totals fill (Ledger reference)
 const SLATE_50 = 'F8FAFC'
 const SLATE_100 = 'F1F5F9'
 const SLATE_200 = 'E2E8F0'
@@ -31,6 +34,10 @@ export interface SectionExcelData {
   student_filter?: string
   start_date?: string
   end_date?: string
+  /** Live institution branding from the session/API (never hard-coded). */
+  institution_name?: string
+  institutionName?: string
+  department_name?: string
 }
 
 type FilterType = 'active' | 'detained' | 'all'
@@ -77,10 +84,10 @@ function applyHeaderStyle(cell: ExcelJS.Cell, bg: string = TEAL, fg: string = WH
   cell.font = { name: 'Calibri', bold, color: { argb: 'FF' + fg }, size }
   cell.alignment = { horizontal: hAlign, vertical: 'middle', wrapText: true }
   cell.border = {
-    top: { style: 'thin', color: { argb: 'FF' + SLATE_200 } },
-    bottom: { style: 'thin', color: { argb: 'FF' + SLATE_200 } },
-    left: { style: 'thin', color: { argb: 'FF' + SLATE_200 } },
-    right: { style: 'thin', color: { argb: 'FF' + SLATE_200 } },
+    top: { style: 'thin', color: { argb: 'FF' + HEAD_BORDER } },
+    bottom: { style: 'thin', color: { argb: 'FF' + HEAD_BORDER } },
+    left: { style: 'thin', color: { argb: 'FF' + HEAD_BORDER } },
+    right: { style: 'thin', color: { argb: 'FF' + HEAD_BORDER } },
   }
 }
 
@@ -147,6 +154,8 @@ export async function generateStyledExcel(
   }
 
   const sectionName = data.section_name || data.section_id
+  const institutionName =
+    data.institution_name || data.institutionName || 'IntelliAttend'
   const wsName = options?.sheetName || sectionName.slice(0, 31)
   const ws = wb.addWorksheet(wsName, {
     pageSetup: {
@@ -160,7 +169,7 @@ export async function generateStyledExcel(
       margins: { left: 0.5, right: 0.5, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 },
     },
     headerFooter: {
-      oddHeader: `&C&"Calibri,Bold"&12MALLA REDDY COLLEGE OF ENGINEERING AND TECHNOLOGY — IntelliAttend`,
+      oddHeader: `&C&"Calibri,Bold"&12${institutionName.toUpperCase()} — IntelliAttend`,
       oddFooter: `&L&"Calibri,Regular"&8Powered by IntelliAttend  •  Smart Campus Platform&C&"Calibri,Regular"&8Page &P of &N&R&"Calibri,Regular"&8CONFIDENTIAL — OFFICIAL ACADEMIC RECORD`,
     },
   })
@@ -182,18 +191,20 @@ export async function generateStyledExcel(
   // ── ROW 1: Main Institutional Header ────────────────────────────────────────
   ws.mergeCells(1, 1, 1, lastDataCol)
   const titleCell = ws.getCell(1, 1)
-  titleCell.value = 'MALLA REDDY COLLEGE OF ENGINEERING AND TECHNOLOGY'
-  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + TEAL } }
-  titleCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF' + WHITE }, size: 14 }
+  titleCell.value = institutionName.toUpperCase()
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + WHITE } }
+  titleCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF' + NAVY }, size: 14 }
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' }
   ws.getRow(1).height = 24
 
   // ── ROW 2: Subtitle ──────────────────────────────────────────────────────────
   ws.mergeCells(2, 1, 2, lastDataCol)
   const subtitleCell = ws.getCell(2, 1)
-  subtitleCell.value = '(An UGC Autonomous Institution — Govt. of India)   |   Dept. of Artificial Intelligence & Machine Learning'
-  subtitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + TEAL_DARK } }
-  subtitleCell.font = { name: 'Calibri', bold: false, color: { argb: 'FF' + TEAL_LIGHT }, size: 9 }
+  subtitleCell.value = data.department_name
+    ? `${data.department_name}  •  Student-wise Attendance`
+    : 'Student-wise Attendance Report'
+  subtitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + WHITE } }
+  subtitleCell.font = { name: 'Calibri', bold: false, color: { argb: 'FF' + SLATE_600 }, size: 9 }
   subtitleCell.alignment = { horizontal: 'center', vertical: 'middle' }
   ws.getRow(2).height = 14
 
@@ -201,8 +212,8 @@ export async function generateStyledExcel(
   ws.mergeCells(3, 1, 3, lastDataCol)
   const reportTitleCell = ws.getCell(3, 1)
   reportTitleCell.value = 'STUDENT-WISE ATTENDANCE AUDIT DOSSIER'
-  reportTitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + NAVY } }
-  reportTitleCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF' + WHITE }, size: 12 }
+  reportTitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + HEAD_FILL } }
+  reportTitleCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF' + NAVY }, size: 12 }
   reportTitleCell.alignment = { horizontal: 'center', vertical: 'middle' }
   ws.getRow(3).height = 20
 
@@ -235,7 +246,7 @@ export async function generateStyledExcel(
   headers.forEach((h, i) => {
     const cell = headerRow.getCell(i + 1)
     cell.value = h
-    applyHeaderStyle(cell, TEAL, WHITE, true, 9.5, i <= 1 ? 'center' : i === 2 ? 'left' : 'center')
+    applyHeaderStyle(cell, HEAD_FILL, NAVY, true, 9.5, i <= 1 ? 'center' : i === 2 ? 'left' : 'center')
   })
 
   // Column widths
@@ -312,7 +323,7 @@ export async function generateStyledExcel(
   ws.mergeCells(totalRowNum, 1, totalRowNum, 3)
   const totLabelCell = totRow.getCell(1)
   totLabelCell.value = `CLASS AGGREGATE  (${data.students.length} Students)`
-  applyHeaderStyle(totLabelCell, NAVY, WHITE, true, 10, 'right')
+  applyHeaderStyle(totLabelCell, BOX_FILL, NAVY, true, 10, 'right')
 
   // Present counts per day
   data.dates.forEach((d, dIdx) => {

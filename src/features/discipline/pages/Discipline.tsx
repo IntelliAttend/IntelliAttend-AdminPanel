@@ -205,8 +205,8 @@ export default function Discipline() {
         </Card>
       </Reveal>
 
-      <Dialog open={recordOpen} onClose={() => setRecordOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Record an incident</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={recordOpen} onClose={() => setRecordOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle id="dialog-title-1">Record an incident</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField

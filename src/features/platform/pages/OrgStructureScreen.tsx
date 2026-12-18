@@ -60,7 +60,7 @@ function TreeBranch({
         </Box>
         {unit.kind !== 'root' && (
           <Tooltip title="Delete node (must be empty)">
-            <IconButton
+            <IconButton aria-label="Delete node (must be empty)"
               size="small"
               onClick={(e) => { e.stopPropagation(); onDelete(unit.id) }}
               sx={{ opacity: 0.5, '&:hover': { opacity: 1, color: 'error.main' } }}
@@ -356,7 +356,7 @@ export default function OrgStructureScreen({
                     </Typography>
                   </Box>
                   <Tooltip title="Transfer to another node">
-                    <IconButton size="small" onClick={() => {
+                    <IconButton aria-label="Transfer to another node" size="small" onClick={() => {
                       setTransferUserId(a.user_id); setTransferFrom(a.org_unit_id)
                       setTransferTo(''); setTransferReason('')
                     }}><span style={{ fontSize: 12 }}>→</span></IconButton>

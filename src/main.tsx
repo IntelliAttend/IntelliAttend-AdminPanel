@@ -6,8 +6,12 @@ import App from './App.tsx'
 
 import { BrowserRouter } from 'react-router-dom'
 
-// Clear stale mock token — forces real Firebase login
-if (localStorage.getItem('ia_admin_token') === 'mock-token') {
+// QE-001 migration: bearer tokens are memory-only now — purge any legacy
+// persisted token (including the old mock-token) on every boot.
+localStorage.removeItem('ia_admin_token')
+
+// Clear stale mock session — forces real Firebase login
+if (localStorage.getItem('ia_admin_user')?.includes('mock')) {
   localStorage.removeItem('ia_admin_user')
   localStorage.removeItem('ia_admin_role')
   localStorage.removeItem('ia_admin_token')

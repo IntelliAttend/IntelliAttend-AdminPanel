@@ -8,6 +8,7 @@ import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import { RefreshCw, Download } from 'lucide-react'
 import { useHodSessions } from '../hooks/useHod'
 import { Reveal } from '@shared/components/Reveal'
+import { downloadCsvReport } from '@shared/utils/csv'
 
 const STATUS_OPTIONS = ['All', 'ACTIVE', 'CLOSED', 'IGNITING', 'SCHEDULED', 'EXPIRED']
 
@@ -30,24 +31,23 @@ const DepartmentSessions = () => {
   }, [sessions, statusFilter])
 
   const handleExport = () => {
-    const headers = ['Course', 'Section', 'Faculty', 'Type', 'Status', 'Present', 'Date']
-    const rows = filtered.map((s) => [
-      s.course_code || '',
-      s.section_id || '',
-      s.faculty_name || s.faculty_id || '',
-      s.session_type || '',
-      s.status,
-      String(s.present_count ?? ''),
-      s.created_at ? new Date(s.created_at).toLocaleDateString() : '',
-    ])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `hod-sessions-${new Date().toISOString().split('T')[0]}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadCsvReport({
+      filename: `hod-sessions-${new Date().toISOString().split('T')[0]}.csv`,
+      title: 'Department Sessions',
+      generatedAt: new Date().toLocaleString(),
+      filters: [['Status', statusFilter]],
+      summary: [['Records', filtered.length]],
+      columns: ['Course', 'Section', 'Faculty', 'Type', 'Status', 'Present', 'Date'],
+      rows: filtered.map((s) => [
+        s.course_code || '',
+        s.section_id || '',
+        s.faculty_name || s.faculty_id || '',
+        s.session_type || '',
+        s.status,
+        String(s.present_count ?? ''),
+        s.created_at ? new Date(s.created_at).toLocaleDateString() : '',
+      ]),
+    })
     setSnackbar({ open: true, message: 'Sessions exported.', severity: 'success' })
   }
 
