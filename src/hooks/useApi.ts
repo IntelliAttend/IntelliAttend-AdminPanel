@@ -28,6 +28,10 @@ export interface StudentRecord {
   father_name?: string;
   father_phone?: string;
   permanent_address?: string;
+  /** Optional ID-card fields (flower_new_one theme). */
+  photo_url?: string;
+  village?: string;
+  category?: string;
   admission_type?: string;
   entrance_rank?: number;
   ssc_school?: string;

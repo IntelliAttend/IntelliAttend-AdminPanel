@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-// animations removed
+import { motion } from "framer-motion";
 import logoSquare from '@assets/logo_square.png'
 import {
   ChevronsUpDown,
@@ -19,6 +19,33 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+const sidebarVariants = {
+  open: {
+    width: "15rem",
+  },
+  closed: {
+    width: "3.05rem",
+  },
+};
+
+const contentVariants = {
+  open: { display: "block", opacity: 1 },
+  closed: { display: "block", opacity: 1 },
+};
+
+const transitionProps = {
+  type: "tween",
+  ease: "easeOut",
+  duration: 0.2,
+  staggerChildren: 0.1,
+};
+
+const staggerVariants = {
+  open: {
+    transition: { staggerChildren: 0.03, delayChildren: 0.02 },
+  },
+};
 
 export interface SidebarRoute {
   text: string;
@@ -41,10 +68,16 @@ export interface SessionNavBarProps {
   persistent?: boolean;
   /** Hide the sidebar completely */
   hidden?: boolean;
+  /** Hide the Profile/Settings bottom shortcut (e.g. Super Admin has no tenant profile route) */
+  hideBottomNav?: boolean;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false }: SessionNavBarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(!persistent);
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false }: SessionNavBarProps) {
+  // `persistent` axes always render expanded; other axes use a hover-driven
+  // icon rail. Deriving the collapsed state keeps both modes correct even if
+  // the effective axis changes while the layout stays mounted.
+  const [railCollapsed, setRailCollapsed] = useState(true);
+  const isCollapsed = persistent ? false : railCollapsed;
   const location = useLocation();
   const pathname = location.pathname;
   const { mode } = useThemeMode();
@@ -64,22 +97,26 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   }
   
   return (
-    <div
+    <motion.div
       className={cn(
         "sidebar fixed left-0 z-[1300] h-full shrink-0 border-r",
         isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]"
       )}
-      style={{ width: isCollapsed ? '3.05rem' : '15rem' }}
-      onMouseEnter={persistent ? undefined : () => setIsCollapsed(false)}
-      onMouseLeave={persistent ? undefined : () => setIsCollapsed(true)}
+      initial={isCollapsed ? "closed" : "open"}
+      animate={isCollapsed ? "closed" : "open"}
+      variants={sidebarVariants}
+      transition={transitionProps as any}
+      onMouseEnter={persistent ? undefined : () => setRailCollapsed(false)}
+      onMouseLeave={persistent ? undefined : () => setRailCollapsed(true)}
     >
-      <div
+      <motion.div
         className={cn(
-          "relative z-40 flex h-full shrink-0 flex-col",
+          "relative z-40 flex h-full shrink-0 flex-col transition-all",
           isDark ? "bg-[#121212] text-gray-300" : "bg-white text-gray-700"
         )}
+        variants={contentVariants}
       >
-        <ul className="flex h-full flex-col">
+        <motion.ul variants={staggerVariants} className="flex h-full flex-col">
           <div className="flex grow flex-col items-center">
             <div className={cn(
               "flex h-[64px] w-full shrink-0 items-center justify-center border-b p-2",
@@ -144,7 +181,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                 </ScrollArea>
               </div>
               <div className="flex flex-col p-2">
-                {(() => {
+                {!hideBottomNav && (() => {
                   const isProfileAxis = settingsPath?.includes('/faculty') || settingsPath?.includes('/academic')
                     || profilePath?.includes('/faculty') || profilePath?.includes('/academic')
                     || pathname.startsWith('/dashboard/faculty') || pathname.startsWith('/dashboard/academic');
@@ -248,8 +285,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
               </div>
             </div>
           </div>
-        </ul>
-      </div>
-    </div>
+        </motion.ul>
+      </motion.div>
+    </motion.div>
   );
 }

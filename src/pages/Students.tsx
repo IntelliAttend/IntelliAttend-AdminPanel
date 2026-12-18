@@ -10,6 +10,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { useStudents, useCreateStudent, useDepartments, useSections } from '../hooks/useApi'
 import { usePrograms } from '../features/structure/api/useStructure'
+import apiClient from '../config/apiClient'
+import { uploadStudentPhoto } from '../features/id-cards/utils/photoUpload'
 import { ResponsiveDataContainer } from '@shared/components'
 
 const formatYear = (val: string | number | undefined | null) => {
@@ -90,7 +92,14 @@ const Students: React.FC = () => {
     section_id: '',
     year: 1,
     enrollment_year: currentAcademicYear,
+    // Optional ID-card fields (flower_new_one theme).
+    phone: '',
+    father_name: '',
+    village: '',
+    category: '',
+    photo_url: '',
   })
+  const [photoUploading, setPhotoUploading] = useState(false)
 
   // UI-014: section choices cascade from the selected department.
   const formSections = useMemo(() => {
@@ -179,6 +188,11 @@ const Students: React.FC = () => {
         section_id: formData.section_id || undefined,
         year: formData.year,
         enrollment_year: formData.enrollment_year,
+        phone: formData.phone.trim() || undefined,
+        father_name: formData.father_name.trim() || undefined,
+        village: formData.village.trim() || undefined,
+        category: formData.category.trim() || undefined,
+        photo_url: formData.photo_url || undefined,
       })
       const created = result?.student ?? result
       if (created?.temporary_password) {
@@ -196,10 +210,31 @@ const Students: React.FC = () => {
         section_id: '',
         year: 1,
         enrollment_year: currentAcademicYear,
+        phone: '',
+        father_name: '',
+        village: '',
+        category: '',
+        photo_url: '',
       })
       refetch()
     } catch (err: any) {
       setFormError(err?.response?.data?.detail || 'Failed to add student. Roll number or email might already be taken.')
+    }
+  }
+
+  const handlePhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setPhotoUploading(true)
+    setFormError(null)
+    try {
+      const url = await uploadStudentPhoto(file, apiClient)
+      setFormData((f) => ({ ...f, photo_url: url }))
+    } catch (err: any) {
+      setFormError(err?.message || err?.response?.data?.detail || 'Photo upload failed.')
+    } finally {
+      setPhotoUploading(false)
     }
   }
 
@@ -771,6 +806,40 @@ const Students: React.FC = () => {
                 onChange={(e) => setFormData(f => ({ ...f, enrollment_year: Number(e.target.value) }))}
                 slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.84rem' } } }}
               />
+            </Grid>
+
+            {/* Optional ID-card fields — used by the flower_new_one theme. */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Father's Name" fullWidth size="small" value={formData.father_name}
+                onChange={(e) => setFormData(f => ({ ...f, father_name: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Phone No" fullWidth size="small" value={formData.phone}
+                onChange={(e) => setFormData(f => ({ ...f, phone: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Village" fullWidth size="small" value={formData.village}
+                onChange={(e) => setFormData(f => ({ ...f, village: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Category" fullWidth size="small" value={formData.category}
+                onChange={(e) => setFormData(f => ({ ...f, category: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.74rem' }}>
+                Card Photo (JPG / PNG / WEBP, max 2 MB, cropped to 3:4)
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
+                <Button component="label" size="small" variant="outlined" disabled={photoUploading}
+                  sx={{ borderRadius: 1.5, textTransform: 'none', fontSize: '0.78rem' }}>
+                  {photoUploading ? 'Uploading…' : 'Choose Photo'}
+                  <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoSelected} />
+                </Button>
+                {photoUploading && <CircularProgress size={18} />}
+                {formData.photo_url && (
+                  <Avatar src={formData.photo_url} alt="Student photo" sx={{ width: 34, height: 34 }} />
+                )}
+              </Box>
             </Grid>
           </Grid>
         </DialogContent>

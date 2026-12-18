@@ -143,7 +143,7 @@ const Dashboard: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const navigate = useNavigate()
 
-  const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats()
+  const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats, isFetching: statsFetching } = useDashboardStats()
   const { data: sections } = useSections()
   const { data: attendanceTrends } = useAttendanceTrends(7)
   const { data: allFaculty } = useFaculty(200)
@@ -710,16 +710,32 @@ const Dashboard: React.FC = () => {
       {statsError && (
         <Box
           sx={{
-            p: 1.5,
-            borderRadius: 2,
+            p: 1.5, px: 2,
+            borderRadius: '10px',
             fontSize: '0.82rem',
-            bgcolor: alpha('#0d9488', 0.08),
-            color: isDark ? '#5eead4' : '#0d9488',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap',
+            bgcolor: alpha('#f59e0b', 0.1),
+            color: isDark ? '#fbbf24' : '#92400e',
             border: '1px solid',
-            borderColor: alpha('#0d9488', 0.2),
+            borderColor: alpha('#f59e0b', 0.3),
           }}
+          role="alert"
         >
-          Sign in to view live statistics.
+          <Typography variant="body2" sx={{ fontSize: '0.82rem' }}>
+            {user
+              ? 'Couldn’t load live statistics just now — the figures below may be stale. Please retry in a moment.'
+              : 'Sign in to view live statistics.'}
+          </Typography>
+          {user && (
+            <Button
+              size="small" variant="outlined" color="warning"
+              disabled={statsFetching}
+              onClick={() => void refetchStats()}
+              sx={{ textTransform: 'none', borderRadius: 2, flexShrink: 0 }}
+            >
+              {statsFetching ? 'Retrying…' : 'Retry'}
+            </Button>
+          )}
         </Box>
       )}
 
@@ -776,7 +792,7 @@ const Dashboard: React.FC = () => {
         {/* ── Sections Overview ────────────────────────────────────── */}
         <Card
           sx={{
-            borderRadius: 2.5,
+            borderRadius: '14px',
             boxShadow: 'none',
             border: '1px solid',
             borderColor: border,
@@ -979,7 +995,7 @@ const Dashboard: React.FC = () => {
         {/* ── Sessions (Active + Completed) ─────────────────────────── */}
         <Card
           sx={{
-            borderRadius: 2.5,
+            borderRadius: '14px',
             boxShadow: 'none',
             border: '1px solid',
             borderColor: activeSectionIds.length > 0 ? brandTeal : border,
@@ -1136,7 +1152,7 @@ const Dashboard: React.FC = () => {
         maxWidth="xs"
         PaperProps={{
           sx: {
-            borderRadius: 2.5,
+            borderRadius: '14px',
             border: '1px solid',
             borderColor: border,
             bgcolor: isDark ? '#121212' : '#ffffff',

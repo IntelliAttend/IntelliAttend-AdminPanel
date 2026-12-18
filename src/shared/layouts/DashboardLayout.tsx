@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useAuthStore } from '@features/auth/store/authStore'
 import {
   Box,
@@ -28,6 +29,8 @@ import {
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
 import { capabilityAllowed, useCapabilities } from '@hooks/useCapabilities'
+import { canSeeNavItem } from '@shared/lib/navAccess'
+import { isExamRole } from '@shared/lib/displayRole'
 import { moduleForPath, pathCapabilityAllowed, pathFeatureAllowed, pathFeatureFlagAllowed, pathModuleAllowed, useEffectiveAxis, useMeContext, useMyOrgUnits } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
@@ -55,20 +58,23 @@ import {
   Bell,
   Monitor,
   FileUp,
+  FileText,
   Database,
   Upload,
   Building2,
   Layers,
   ClipboardList,
-  FileSpreadsheet,
   CalendarClock,
   Maximize2,
   Minimize2,
   UserX,
   HelpCircle,
-  FilePlus2,
-  FileText,
+  CreditCard,
+  Radio,
+  Settings2,
   GitBranch,
+  ShieldCheck,
+  FilePlus2,
   Table2,
   Wallet,
   ClipboardCheck,
@@ -79,6 +85,7 @@ import {
   MessageSquare,
   KeyRound,
   Bus,
+  FileSpreadsheet,
   Sparkles,
   Search,
 } from 'lucide-react'
@@ -89,6 +96,29 @@ import { SessionNavBar } from '@/components/ui/sidebar'
 
 const drawerWidth = 260
 
+/**
+ * The sidebar collapse state is persisted so it survives the layout remounting
+ * (for example when entering the full-height template designer) and page
+ * reloads. Without this the sidebar reverted to its default expanded layout.
+ */
+const SIDEBAR_COLLAPSED_KEY = 'ia.sidebar.collapsed'
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function persistSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Storage can be unavailable (private mode); the in-memory state still works.
+  }
+}
+
 interface SidebarRoute {
   text: string
   icon: React.ReactNode
@@ -96,6 +126,12 @@ interface SidebarRoute {
   allowedAxes: string[]
   /** If set, user must have ALL of these permissions to see this route */
   requiredPermissions?: string[]
+  /**
+   * Resolved permissions from /api/v1/me/context. Checked as an ANY-of list so
+   * an institution-defined role (exam_cell) is honoured even when the user's
+   * legacy users.role would not grant the permission.
+   */
+  requiredResolvedPermissions?: string[]
   /** Module that must be bought (platform toggle) — hides when not bought */
   module?: string
   /** Sidebar category: consecutive items sharing a group render together
@@ -104,12 +140,26 @@ interface SidebarRoute {
 }
 
 const masterSidebarConfig: SidebarRoute[] = [
+  // --- Platform governance (Super Admin) ---
+  // Rendered with the same sidebar shell as the institution admin, instead of
+  // the old top-tab PlatformShell.
+  { text: 'Dashboard',        icon: <LayoutDashboard size={20} />, path: '/platform/id-cards',                  allowedAxes: ['platform'] },
+  { text: 'Templates',        icon: <Layers size={20} />,          path: '/platform/id-cards/templates',        allowedAxes: ['platform'] },
+  { text: 'Features',         icon: <Settings2 size={20} />,       path: '/platform/id-cards/features',         allowedAxes: ['platform'] },
+  { text: 'Platform Admins',  icon: <ShieldCheck size={20} />,     path: '/platform/id-cards/admins',           allowedAxes: ['platform'] },
+  { text: 'User Access',      icon: <Users size={20} />,           path: '/platform/id-cards/user-access',      allowedAxes: ['platform'] },
+
   // --- Infrastructure (Super Admins only — Access & Modules lives here) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure',                       allowedAxes: ['infra'], group: 'Overview' },
   { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/infrastructure/access',                allowedAxes: ['infra'], group: 'Platform' },
   { text: 'Platform Console',   icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform',              allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
   { text: 'Setup & Customize', icon: <Sparkles size={20} />,            path: '/dashboard/infrastructure/platform/setup',        allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
   { text: 'R2 Storage',         icon: <Database size={20} />,           path: '/dashboard/infrastructure/platform/storage',      allowedAxes: ['infra'], requiredPermissions: ['tenant:view'], group: 'Platform' },
+  { text: 'Platform (legacy)',  icon: <LayoutDashboard size={20} />,    path: '/dashboard/infrastructure/platform/legacy',        allowedAxes: ['infra'] , group: 'Platform (legacy)' },
+  { text: 'Institutions',       icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/institutions', allowedAxes: ['infra'] , group: 'Platform (legacy)' },
+  { text: 'Onboard',            icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/platform/legacy/onboard',  allowedAxes: ['infra'] , group: 'Platform (legacy)' },
+  { text: 'Catalog',            icon: <Layers size={20} />,             path: '/dashboard/infrastructure/platform/legacy/catalog',  allowedAxes: ['infra'] , group: 'Platform (legacy)' },
+  { text: 'Audit ledger',       icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/platform/legacy/audit',    allowedAxes: ['infra'] , group: 'Platform (legacy)' },
   { text: 'Infrastructure',     icon: <Building2 size={20} />,          path: '/dashboard/infrastructure/rooms',                 allowedAxes: ['infra'], requiredPermissions: ['room:view'], group: 'Infrastructure' },
   { text: 'Board Assignment',   icon: <Layers size={20} />,             path: '/dashboard/infrastructure/boards',                allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'], group: 'Infrastructure' },
   { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/infrastructure/smartboards',            allowedAxes: ['infra'], requiredPermissions: ['smartboard:view'], group: 'Infrastructure' },
@@ -124,14 +174,20 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/infrastructure/authority-documents',    allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/infrastructure/scheduled-actions',      allowedAxes: ['infra'], group: 'Schedule' },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/infrastructure/slot-definitions',       allowedAxes: ['infra'], group: 'Schedule' },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/infrastructure/planning-grids',         allowedAxes: ['infra'] , group: 'Schedule' },
   { text: 'Security',           icon: <Fingerprint size={20} />,        path: '/dashboard/infrastructure/security',               allowedAxes: ['infra'], requiredPermissions: ['audit:view'], group: 'Security' },
 
   // --- Academic (Admins) — grouped batches, one category per edge line ---
+  { text: 'ID Cards',           icon: <CreditCard size={20} />,         path: '/dashboard/academic/id-cards',                    allowedAxes: ['academic'] , group: 'ID Cards' },
+  { text: 'RFID Credentials',   icon: <Radio size={20} />,              path: '/dashboard/academic/rfid',                        allowedAxes: ['academic'] , group: 'ID Cards' },
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/academic',                              allowedAxes: ['academic'], group: 'Overview' },
   { text: 'Institution Settings', icon: <Sparkles size={20} />, path: '/dashboard/academic/settings', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
   { text: 'Structure', icon: <Layers size={20} />, path: '/dashboard/academic/structure', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/academic/access',                       allowedAxes: ['academic'], requiredPermissions: ['user:view'], group: 'Setup' },
   { text: 'Classes',            icon: <BookOpen size={20} />,           path: '/dashboard/academic/classes',                      allowedAxes: ['academic'], module: 'attendance_core', group: 'Setup' },
   { text: 'Academics', icon: <Award size={20} />, path: '/dashboard/academic/academics', allowedAxes: ['academic'], requiredPermissions: ['academic:view'], group: 'Setup' },
+  { text: 'Faculty',            icon: <UserSquare2 size={20} />,        path: '/dashboard/academic/faculty',                      allowedAxes: ['academic'], requiredPermissions: ['faculty:view'], group: 'Setup' },
+  { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/academic/curriculum',                   allowedAxes: ['academic'], requiredPermissions: ['curriculum:view'], module: 'syllabus', group: 'Setup' },
   { text: 'Admissions', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'], group: 'Admissions' },
   { text: 'New admission', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions/new', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'], group: 'Admissions' },
   { text: 'Workflow', icon: <GitBranch size={20} />, path: '/dashboard/academic/workflow', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'], group: 'Admissions' },
@@ -140,11 +196,15 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Progression', icon: <GraduationCap size={20} />, path: '/dashboard/academic/progression', allowedAxes: ['academic'], requiredPermissions: ['promotion:approve'], group: 'Students & lifecycle' },
   { text: 'Withdrawal', icon: <UserX size={20} />, path: '/dashboard/academic/withdrawal', allowedAxes: ['academic'], requiredPermissions: ['withdrawal:view'], group: 'Students & lifecycle' },
   { text: 'Exit / TC', icon: <FileBadge size={20} />, path: '/dashboard/academic/transfers', allowedAxes: ['academic'], requiredPermissions: ['tc:submit'], group: 'Students & lifecycle' },
+  { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/academic/attendance',                   allowedAxes: ['academic'], requiredPermissions: ['attendance:view'], group: 'Students & lifecycle' },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/academic/timetable',                    allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Calendar',           icon: <CalendarDays size={20} />,       path: '/dashboard/academic/calendar',                     allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Schedules',          icon: <Clock size={20} />,              path: '/dashboard/academic/scheduled-actions',            allowedAxes: ['academic'], group: 'Schedule' },
   { text: 'Slots',              icon: <Clock size={20} />,              path: '/dashboard/academic/slot-definitions',             allowedAxes: ['academic'], group: 'Schedule' },
+  { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/academic/sessions',                     allowedAxes: ['academic'], requiredPermissions: ['session:view'], group: 'Schedule' },
+  { text: 'Planning Grids',     icon: <Layers size={20} />,             path: '/dashboard/academic/planning-grids',               allowedAxes: ['academic'] , group: 'Schedule' },
   { text: 'Exams', icon: <ClipboardCheck size={20} />, path: '/dashboard/academic/exams', allowedAxes: ['academic'], requiredPermissions: ['exam:view'], group: 'Exams' },
+  { text: 'Examination Management', icon: <FileText size={20} />, path: '/dashboard/examinations', allowedAxes: ['academic'], requiredResolvedPermissions: ['exam:template_manage', 'exam:paper_manage', 'exam:paper_assign', 'exam:paper_review', 'exam:paper_contribute'], module: 'examinations', group: 'Exams' },
   { text: 'Exam Sessions',      icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-sessions',                allowedAxes: ['academic'], group: 'Exams' },
   { text: 'Exam Series',        icon: <CalendarClock size={20} />,      path: '/dashboard/academic/exam-series',                  allowedAxes: ['academic'], group: 'Exams' },
   { text: 'Authority Docs',     icon: <CalendarClock size={20} />,      path: '/dashboard/academic/authority-documents',          allowedAxes: ['academic'], group: 'Exams' },
@@ -155,15 +215,19 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'Discipline', icon: <ShieldAlert size={20} />, path: '/dashboard/academic/discipline', allowedAxes: ['academic'], requiredPermissions: ['discipline:view'], group: 'Communication & admin' },
   { text: 'Transport', icon: <Bus size={20} />, path: '/dashboard/academic/transport', allowedAxes: ['academic'], group: 'Communication & admin' },
   { text: 'Integrations', icon: <KeyRound size={20} />, path: '/dashboard/academic/integrations', allowedAxes: ['academic'], requiredPermissions: ['integration:view'], group: 'Communication & admin' },
+  { text: 'SmartBoards',        icon: <Monitor size={20} />,            path: '/dashboard/academic/smartboards',                  allowedAxes: ['academic'], requiredPermissions: ['smartboard:view'], module: 'smartboard', group: 'Communication & admin' },
+  { text: 'Leave Approvals',    icon: <CalendarClock size={20} />,      path: '/dashboard/academic/leave',                        allowedAxes: ['academic'], requiredPermissions: ['leave:approve'], module: 'leaves', group: 'Communication & admin' },
 
   // --- Faculty Self-Service ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/faculty',                               allowedAxes: ['faculty'], group: 'Overview' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/faculty/access',                        allowedAxes: ['faculty'], group: 'Overview' },
   { text: 'My Students',        icon: <Users size={20} />,              path: '/dashboard/faculty/students',                      allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/faculty/curriculum',                    allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Timetable',          icon: <Calendar size={20} />,           path: '/dashboard/faculty/timetable',                     allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Sessions',           icon: <History size={20} />,            path: '/dashboard/faculty/sessions',                      allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Attendance',         icon: <BarChart3 size={20} />,          path: '/dashboard/faculty/attendance',                    allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Absentees',          icon: <UserX size={20} />,              path: '/dashboard/faculty/absentees',                     allowedAxes: ['faculty'], group: 'Teaching' },
+  { text: 'Exam Papers',        icon: <FileText size={20} />,           path: '/dashboard/faculty/exam-papers',                   allowedAxes: ['faculty'], requiredResolvedPermissions: ['exam:paper_contribute'], module: 'examinations', group: 'Teaching' },
   { text: 'My Resources',       icon: <FileUp size={20} />,             path: '/dashboard/faculty/resources',                     allowedAxes: ['faculty'], group: 'Teaching' },
   { text: 'Apply Leave',        icon: <CalendarClock size={20} />,      path: '/dashboard/faculty/leave',                         allowedAxes: ['faculty'], group: 'Personal' },
   { text: 'My SmartBoard',      icon: <Monitor size={20} />,            path: '/dashboard/faculty/pin',                           allowedAxes: ['faculty'], group: 'Personal' },
@@ -172,6 +236,7 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Student Self-Service ---
   { text: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/dashboard/student', allowedAxes: ['student'], group: 'Overview' },
+  { text: 'Access & Modules', icon: <KeyRound size={20} />, path: '/dashboard/student/access', allowedAxes: ['student'], group: 'Overview' },
   { text: 'Curriculum', icon: <BookOpen size={20} />, path: '/dashboard/student/curriculum', allowedAxes: ['student'], group: 'Learning' },
   { text: 'Resources', icon: <FileUp size={20} />, path: '/dashboard/student/resources', allowedAxes: ['student'], group: 'Learning' },
   { text: 'Timetable', icon: <Calendar size={20} />, path: '/dashboard/student/timetable', allowedAxes: ['student'], group: 'Learning' },
@@ -182,6 +247,7 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- HOD (Head of Department) ---
   { text: 'Dashboard',          icon: <LayoutDashboard size={20} />,    path: '/dashboard/hod',                                   allowedAxes: ['hod'], group: 'Overview' },
+  { text: 'Access & Modules',   icon: <KeyRound size={20} />,           path: '/dashboard/hod/access',                            allowedAxes: ['hod'], group: 'Overview' },
   { text: 'Department Students',icon: <Users size={20} />,              path: '/dashboard/hod/students',                          allowedAxes: ['hod'], requiredPermissions: ['student:view'], group: 'Department' },
   { text: 'Department Faculty', icon: <UserSquare2 size={20} />,        path: '/dashboard/hod/faculty',                           allowedAxes: ['hod'], requiredPermissions: ['faculty:view'], group: 'Department' },
   { text: 'Curriculum',         icon: <BookOpen size={20} />,           path: '/dashboard/hod/curriculum',                        allowedAxes: ['hod'], requiredPermissions: ['curriculum:view'], group: 'Department' },
@@ -196,6 +262,7 @@ const masterSidebarConfig: SidebarRoute[] = [
 
   // --- Principal / Oversight ---
   { text: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/dashboard/oversight', allowedAxes: ['oversight'], group: 'Overview' },
+  { text: 'Access & Modules', icon: <KeyRound size={20} />, path: '/dashboard/oversight/access', allowedAxes: ['oversight'], group: 'Overview' },
   { text: 'All Departments', icon: <Building2 size={20} />, path: '/dashboard/oversight/departments', allowedAxes: ['oversight'], requiredPermissions: ['department:view'], group: 'Institution' },
   { text: 'All Faculty', icon: <UserSquare2 size={20} />, path: '/dashboard/oversight/faculty', allowedAxes: ['oversight'], requiredPermissions: ['faculty:view'], group: 'Institution' },
   { text: 'All Students', icon: <Users size={20} />, path: '/dashboard/oversight/students', allowedAxes: ['oversight'], requiredPermissions: ['student:view'], group: 'Institution' },
@@ -344,7 +411,7 @@ function UniversalSearch({ routes, onNavigate }: { routes: SidebarRoute[]; onNav
 
 export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false)
   const [isNotificationFullScreen, setIsNotificationFullScreen] = useState(false)
@@ -358,19 +425,46 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const isConnected = useApiHeartbeat()
   const { data: myCaps } = useCapabilities(role !== 'super_admin')
 
-  const currentAxis = useEffectiveAxis()
-  const permissions = useAuthStore((s) => s.permissions)
-  // Faculty and Admin (academic) keep their sidebars persistently expanded
-  // (15rem, the SessionNavBar open width) — other axes keep the collapsible
-  // icon rail (3.05rem).
+  // Super Admin uses the same layout shell as the institution admin. Platform
+  // routes get their own axis so the sidebar shows platform navigation instead
+  // of the infra tenant items.
+  const isPlatformAxis = location.pathname.startsWith('/platform/id-cards')
+  const effectiveAxis = useEffectiveAxis()
+  const currentAxis = isPlatformAxis ? 'platform' : effectiveAxis
+  const storedPermissions = useAuthStore((s) => s.permissions)
+  // Faculty, Admin (academic) and Platform keep their sidebars persistently
+  // expanded (15rem) — other axes keep the collapsible icon rail (3.05rem).
   const isFacultyAxis = currentAxis === 'faculty'
-  const isPersistentAxis = isFacultyAxis || currentAxis === 'academic'
+  const isPersistentAxis = isFacultyAxis || currentAxis === 'academic' || currentAxis === 'platform'
   const baseSidebarWidth = isPersistentAxis ? '15rem' : '3.05rem'
   const sidebarWidth = sidebarCollapsed ? '0px' : baseSidebarWidth
-  // If the server doesn't have a /permissions endpoint, admins see everything
-  const isAdminRole = role === 'admin' || role === 'super_admin'
-  const hasPermissions = permissions.length > 0
+  // Toggle the sidebar and remember the choice, so a later remount restores the
+  // same expanded/collapsed layout instead of falling back to the default.
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((previous) => {
+      const next = !previous
+      persistSidebarCollapsed(next)
+      return next
+    })
+  }
   const { data: meContext, isLoading: meLoading, isError: meError, refetch: refetchMe } = useMeContext()
+  // Resolved permissions are the single authorization source. The store holds
+  // the same resolved set (from /auth/permissions) and only bridges first paint.
+  const permissions = meContext?.permissions ?? storedPermissions
+  // An Examination Branch identity keeps its own Profile route. The academic
+  // profile URL sits under the academic dashboard entry and inherits its
+  // `report:view` requirement, which an Exam user does not hold.
+  const profilePath = isExamRole(permissions)
+    ? '/dashboard/examinations/profile'
+    : currentAxis === 'infra'
+      ? '/dashboard/infrastructure/profile'
+      : currentAxis === 'academic'
+        ? '/dashboard/academic/profile'
+        : `/dashboard/${currentAxis}/profile`
+  // Only the platform operator bypasses tenant permission checks. A tenant
+  // role must never be privileged merely because its legacy users.role is
+  // "admin" (e.g. an institution-defined exam_cell role).
+  const isPlatformOperator = role === 'super_admin'
   const orgUnits = useMyOrgUnits()
   const supportSessions = useActiveSupportSessions(role === 'super_admin')
   const [activeScope, setActiveScopeState] = useState<string>(getActiveScope() ?? '')
@@ -385,24 +479,39 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })
   }, [location.pathname])
+  // A pure Examination Branch identity has no generic academic dashboard. If
+  // it reaches the academic index (stale session, bookmark, manual URL), send
+  // it to its own workspace instead of rendering the institution dashboard.
+  // The login and root redirects already do this; this closes the last gap.
+  useEffect(() => {
+    if (isExamRole(permissions) && location.pathname === '/dashboard/academic') {
+      navigate('/dashboard/examinations', { replace: true })
+    }
+  }, [permissions, location.pathname, navigate])
   // Memoized: a fresh array identity every render made the sidebar re-render
   // (and flicker) on unrelated layout state changes such as heartbeats.
   const accessibleRoutes = useMemo(() => {
     const activeModules = new Set(meContext?.modules ?? [])
-    return masterSidebarConfig.filter((r) => {
-    // Super admin has full control over every module, but only within their current axis.
-    if (!r.allowedAxes.includes(currentAxis)) return false
-    // Super admin bypasses module/feature/capability/permission checks.
-    if (role === 'super_admin') return true
-    // Module projection (platform toggles): a bought-off module hides its page.
-    if (r.module && myCaps) {
-      if (!(myCaps.modules ?? []).includes(r.module)) return false
+    const routes = masterSidebarConfig.filter((r) => {
+    if (
+      !canSeeNavItem(r, {
+        axis: currentAxis,
+        permissions,
+        modules: Array.from(activeModules),
+        isPlatformOperator,
+      })
+    ) {
+      return false
     }
     // Capability projection (platform toggles): hide items whose mapped
     // capability was switched off for this persona. Unmapped items stay.
     if (r.requiredPermissions && myCaps) {
       const caps = new Set(myCaps.capabilities ?? [])
       if (!r.requiredPermissions.every((p) => capabilityAllowed(p, caps))) return false
+    }
+    // Module projection (platform toggles): a bought-off module hides its page.
+    if (r.module && myCaps) {
+      if (!(myCaps.modules ?? []).includes(r.module)) return false
     }
     // A module the tenant did not buy must not appear in the navigation.
     // When the context endpoint is unavailable, keep the previous behaviour
@@ -412,14 +521,35 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!pathFeatureAllowed(r.path, meContext?.surfaces)) return false
     if (!pathFeatureFlagAllowed(r.path, meContext?.feature_flags)) return false
     if (!pathCapabilityAllowed(r.path, meContext?.capability_denied)) return false
-    if (r.requiredPermissions && r.requiredPermissions.length > 0) {
-      if (hasPermissions) return r.requiredPermissions.every((p) => permissions.includes(p))
-      if (isAdminRole) return true
-      return false
-    }
     return true
     })
-  }, [currentAxis, role, myCaps, meContext, permissions, isAdminRole, hasPermissions])
+    // A pure Examination Branch identity keeps its focused workspace. The
+    // grouped academic sidebar's generic entries (Dashboard, Calendar, Classes,
+    // Transport, ...) are not part of the examination branch surface, so they
+    // are hidden for it exactly as they were before the sidebar was grouped.
+    // Other academic roles keep the full navigation.
+    if (isExamRole(permissions)) {
+      return routes.filter((r) => r.path.startsWith('/dashboard/examinations'))
+    }
+    return routes
+  }, [currentAxis, isPlatformOperator, myCaps, meContext, permissions])
+
+  // Only the most specific matching nav item is highlighted. Without this,
+  // a parent like ID Cards stays highlighted alongside its child pages.
+  const rootDashboardPaths = [
+    '/dashboard/academic', '/dashboard/infrastructure', '/dashboard/faculty',
+    '/dashboard/student', '/dashboard/hod', '/dashboard/oversight',
+  ]
+  const matchingNavPaths = accessibleRoutes
+    .filter((item) => {
+      if (rootDashboardPaths.includes(item.path)) {
+        return location.pathname === item.path || location.pathname === `${item.path}/`
+      }
+      return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+    })
+    .map((item) => item.path)
+    .sort((a, b) => b.length - a.length)
+  const activeNavPath = matchingNavPaths[0] ?? ''
 
   // The sidebar hides a link without permissions; the outlet must refuse the
   // same page when someone navigates by URL.
@@ -432,9 +562,26 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   }, [location.pathname])
   const permissionsAllowed =
     routePermissions.length === 0 ||
-    (hasPermissions
-      ? routePermissions.every((p) => permissions.includes(p))
-      : isAdminRole)
+    isPlatformOperator ||
+    routePermissions.every((p) => permissions.includes(p))
+
+  const routeResolvedPermissions = useMemo(() => {
+    const matches = masterSidebarConfig.filter(
+      (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
+    )
+    matches.sort((a, b) => b.path.length - a.path.length)
+    return matches[0]?.requiredResolvedPermissions ?? []
+  }, [location.pathname])
+  const resolvedPermissionsAllowed =
+    routeResolvedPermissions.length === 0 ||
+    isPlatformOperator ||
+    routeResolvedPermissions.some((p) => permissions.includes(p))
+
+  // The signed-in person's own Profile is not a module feature. Without this
+  // exemption the academic profile URL inherits `/dashboard/academic`'s
+  // `report:view` requirement, so an Examination Branch user (who legitimately
+  // lacks it) is shown "Page not available" for their own account page.
+  const isPersonalProfileRoute = location.pathname.endsWith('/profile')
 
   // UI-034: distinguish the five gates instead of one generic message, and
   // never treat a failed/unresolved context fetch as "allowed".
@@ -446,7 +593,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!pathFeatureAllowed(path, meContext.surfaces)) return 'surface'
     if (!pathFeatureFlagAllowed(path, meContext.feature_flags)) return 'feature-flag'
     if (!pathCapabilityAllowed(path, meContext.capability_denied)) return 'capability'
-    if (!permissionsAllowed) return 'permission'
+    // Preserve the any-of resolved-permission gate (e.g. Examination routes
+    // that define only requiredResolvedPermissions) alongside the all-of gate.
+    if (!permissionsAllowed || !resolvedPermissionsAllowed) return 'permission'
     return null
   })()
 
@@ -618,10 +767,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Signed in as</Typography>
               <Typography variant="body2" color="text.secondary" noWrap>{user.email}</Typography>
             </Box>
-            {currentAxis !== 'faculty' && (
+            {!['faculty', 'platform'].includes(currentAxis) && (
               <MenuItem
                 component={Link}
-                to={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
+                to={profilePath}
                 onClick={handleProfileClose}
                 sx={{ py: 1.5, px: 2, gap: 1.5 }}
               >
@@ -662,9 +811,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             '/dashboard/oversight'
           ].includes(item.path)
 
-          const isActive = isRootDashboard
+          const isActive = activeNavPath === item.path || (isRootDashboard
             ? location.pathname === item.path || location.pathname === `${item.path}/`
-            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
 
           const isEmergency = item.text === 'Emergency Alert'
           const brandTeal = '#0d9488'
@@ -841,7 +990,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             color="inherit"
             edge="start"
-            onClick={() => setSidebarCollapsed((v) => !v)}
+            onClick={toggleSidebarCollapsed}
             sx={{ mr: 1, display: { xs: 'none', sm: 'inline-flex' }, color: 'text.primary' }}
           >
             <MenuIcon size={22} />
@@ -932,10 +1081,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             userName={user?.displayName || user?.email?.split('@')[0] || 'User'} 
             onLogout={handleLogout} 
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
-            profilePath={currentAxis === 'infra' ? '/dashboard/infrastructure/profile' : currentAxis === 'academic' ? '/dashboard/academic/profile' : `/dashboard/${currentAxis}/profile`}
+            profilePath={profilePath}
             avatarUrl={avatarUrl}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
+            hideBottomNav={currentAxis === 'platform'}
           />
         </Box>
       </Box>
@@ -958,31 +1108,36 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            <Box>
-                {children ?? (role === 'super_admin' || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
-                  <Box p={4}><ContentLoader /></Box>
-                ) : (
-                  <Box p={4}>
-                    <Typography variant="h6" gutterBottom>
-                      {gateMessage[gateReason]?.title ?? 'Access restricted'}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
-                    </Typography>
-                    <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                      {gateReason === 'context-unavailable' && (
-                        <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
-                      )}
-                      <Button
-                        variant="outlined"
-                        onClick={() => navigate(`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis}`)}
-                      >
-                        Back to dashboard
-                      </Button>
-                    </Stack>
-                  </Box>
-                ))}
-            </Box>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.3, ease: 'easeInOut' }}
+              >
+                <Box>
+                  {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
+                    <Box p={4}><ContentLoader /></Box>
+                  ) : (
+                    <Box p={4}>
+                      <Typography variant="h6" gutterBottom>
+                        {gateMessage[gateReason]?.title ?? 'Page not available'}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
+                      </Typography>
+                      <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                        {gateReason === 'context-unavailable' && (
+                          <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
+                        )}
+                        <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
+                      </Stack>
+                    </Box>
+                  ))}
+                </Box>
+              </motion.div>
+            </AnimatePresence>
           </Box>
         </Suspense>
       </Box>

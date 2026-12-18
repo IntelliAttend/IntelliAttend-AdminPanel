@@ -4,18 +4,23 @@ import { useNavigate } from 'react-router-dom'
 import { auth } from '@config/firebase'
 import { useAuthStore } from '@store/authStore'
 import { useEffectiveAxis } from '@hooks/useMeContext'
+import { displayRoleLabel, isExamRole } from '@shared/lib/displayRole'
 
 export const Forbidden403 = () => {
   const navigate = useNavigate()
   const theme = useTheme()
   const { role, logout } = useAuthStore()
+  const permissions = useAuthStore((s) => s.permissions)
   const serverAxis = useEffectiveAxis()
+  const roleLabel = displayRoleLabel(role, permissions)
 
   // Determine the user's correct dashboard so "Go to Dashboard" routes correctly
   // rather than going to "/" which could trigger another spurious /403 redirect.
   const getCorrectDashboard = () => {
     const axis = serverAxis
-    if (axis === 'academic' || axis === 'admin') return '/dashboard/academic'
+    if (axis === 'academic' || axis === 'admin') {
+      return isExamRole(permissions) ? '/dashboard/examinations' : '/dashboard/academic'
+    }
     if (axis === 'infra') return '/dashboard/infrastructure'
     if (axis === 'faculty') return '/dashboard/faculty'
     if (axis === 'student') return '/dashboard/student'
@@ -95,7 +100,7 @@ export const Forbidden403 = () => {
             <>
               {' '}Your current role is{' '}
               <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
-                {role}
+                {roleLabel}
               </Box>
               .
             </>

@@ -1,0 +1,88 @@
+/* Vertical ID card — sizing, curved edges and complete artwork fitting. */
+
+.id-card {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 54 / 86;
+  height: auto;
+
+  border-radius: 14px;
+  overflow: hidden;
+
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+/* Complete template artwork — fitted, never cropped, zoomed or stretched. */
+.id-card .card-background {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+  object-position: center;
+
+  border-radius: inherit;
+}
+
+/* Keep all card content within the curved edges. */
+.id-card-content {
+  position: relative;
+  z-index: 1;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+
+/* Front and back must have identical sizing. */
+.id-card-front,
+.id-card-back {
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 54 / 86;
+  border-radius: 14px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Off-screen print export: render at exact physical size, ignore preview cap. */
+.ia-card-export .id-card,
+.ia-card-export .id-card-front,
+.ia-card-export .id-card-back {
+  max-width: none;
+  width: 100%;
+}
+
+/* The QR is the only element sized entirely by cqw. html2canvas can mis-resolve
+   container-query units, so give it explicit pixels in the export copy. */
+.ia-card-export [data-card-qr] {
+  width: 58px !important;
+  height: 58px !important;
+  min-width: 58px !important;
+  padding: 3px !important;
+  border-radius: 4px !important;
+}
+
+/* flower_new_one footer icons use cqw sizes; html2canvas resolves cqw poorly,
+   so pin them to pixels only in the off-screen export copy. Scoped to the new
+   theme so the four existing themes are unaffected. */
+.ia-card-export .ia-card-flower-new-one svg[viewBox="0 0 24 24"] {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+/* Responsive preview. */
+@media (max-width: 600px) {
+  .id-card,
+  .id-card-front,
+  .id-card-back {
+    width: min(85vw, 300px);
+  }
+}

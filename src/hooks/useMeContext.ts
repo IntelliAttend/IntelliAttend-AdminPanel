@@ -145,6 +145,7 @@ export function useMeContext() {
 const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/admissions', 'admissions'],
   ['/dashboard/academic/fees', 'fees'],
+  ['/dashboard/examinations', 'examinations'],
   ['/dashboard/academic/exams', 'examinations'],
   ['/dashboard/academic/report-catalog', 'admin_console'],
   ['/dashboard/academic/reports', 'admin_console'],
@@ -157,6 +158,8 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/academic/media-push', 'media_push'],
   ['/dashboard/academic/resources', 'resources'],
   ['/dashboard/academic/storage', 'resources'],
+  ['/dashboard/academic/id-cards', 'id_cards'],
+  ['/dashboard/academic/rfid', 'rfid_access'],
   ['/dashboard/academic/discipline', 'admin_console'],
   ['/dashboard/academic/integrations', 'admin_console'],
   ['/dashboard/academic/settings', 'admin_console'],
@@ -173,6 +176,7 @@ const MODULE_PATHS: Array<[string, string]> = [
   ['/dashboard/infrastructure', 'admin_console'],
   ['/dashboard/oversight', 'admin_console'],
   ['/dashboard/hod', 'attendance_core'],
+  ['/dashboard/faculty/exam-papers', 'examinations'],
   ['/dashboard/faculty', 'attendance_core'],
   ['/dashboard/student', 'attendance_core'],
 ]
@@ -210,7 +214,19 @@ const PATH_FUNCTIONS: Array<[string, string, string]> = [
  * touched the capability matrix keeps its current behaviour.
  */
 const PATH_CAPABILITIES: Array<[string, string]> = [
-  // More specific paths first — matching is prefix-based.
+  // More specific paths first - matching is prefix-based.
+  ['/dashboard/academic/id-cards/issue', 'idcard.issue'],
+  ['/dashboard/academic/id-cards/access', 'idcard.manage'],
+  ['/dashboard/academic/id-cards/settings', 'idcard.manage'],
+  ['/dashboard/academic/id-cards/workflow', 'idcard.manage'],
+  ['/dashboard/academic/id-cards', 'idcard.view'],
+  ['/dashboard/academic/rfid/assign', 'rfid.assign'],
+  ['/dashboard/academic/rfid/suspend', 'rfid.suspend'],
+  ['/dashboard/academic/rfid/reissue', 'rfid.reissue'],
+  ['/dashboard/academic/rfid/retire', 'rfid.retire'],
+  ['/dashboard/academic/rfid/lookup', 'rfid.lookup'],
+  ['/dashboard/academic/rfid/simulate', 'rfid.simulate'],
+  ['/dashboard/academic/rfid', 'rfid.inventory'],
   ['/dashboard/academic/attendance/mark', 'attendance.mark'],
   ['/dashboard/academic/timetable/publish', 'timetable.publish'],
   ['/dashboard/academic/exams/schedule', 'exams.schedule'],

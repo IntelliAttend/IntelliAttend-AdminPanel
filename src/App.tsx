@@ -4,6 +4,7 @@ import { useEffectiveAxis } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
+import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
@@ -15,6 +16,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 're
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
+import VerifyCard from '@pages/VerifyCard'
 import Dashboard from '@features/dashboard/pages/Dashboard'
 import PlatformConsole from '@features/platform/pages/PlatformConsole'
 import SetupWizard from '@features/platform/pages/SetupWizard'
@@ -30,6 +32,15 @@ import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
 import Exams from '@features/exams/pages/Exams'
+import ExamTemplateLibrary from '@features/exam-management/pages/TemplateLibrary'
+import ExamTemplateDetail from '@features/exam-management/pages/TemplateDetail'
+import ExamTemplateDesigner from '@features/exam-management/pages/TemplateDesigner'
+import ExaminationsList from '@features/exam-management/pages/ExaminationsList'
+import ExaminationSetup from '@features/exam-management/pages/ExaminationSetup'
+import PaperEditor from '@features/exam-management/pages/PaperEditor'
+import ReviewWorkspace from '@features/exam-management/pages/ReviewWorkspace'
+import DeletedPapers from '@features/exam-management/pages/DeletedPapers'
+import PaperReview from '@features/exam-management/pages/PaperReview'
 import ExitRequests from '@features/exit/pages/ExitRequests'
 import Withdrawal from '@features/withdrawal/pages/Withdrawal'
 import Progression from '@features/progression/pages/Progression'
@@ -82,6 +93,8 @@ const LegacyTenantRedirect = () => {
   return <Navigate to={`/dashboard/infrastructure/platform?tenant=${id ?? ''}&tab=tenants`} replace />
 }
 import FacultyDashboard from '@features/faculty-self/pages/FacultyDashboard'
+import FacultyExamPapers from '@features/faculty-self/pages/FacultyExamPapers'
+import FacultyAssignmentLanding from '@features/faculty-self/pages/FacultyAssignmentLanding'
 import FacultyResourcesSelf from '@features/faculty-self/pages/FacultyResources'
 import FacultyTimetable from '@features/faculty-self/pages/FacultyTimetable'
 import FacultySessions from '@features/faculty-self/pages/FacultySessions'
@@ -105,6 +118,19 @@ import StudentProgress from '@features/student-self/pages/StudentProgress'
 import Curriculum from '@features/curriculum/pages/Curriculum'
 import Allocation from '@features/allocation/pages/Allocation'
 import Reports from '@features/reports/pages/Reports'
+import IdCards from '@features/id-cards/pages/IdCards'
+import InstitutionSettings from '@features/id-cards/pages/InstitutionSettings'
+import WorkflowConfiguration from '@features/id-cards/pages/WorkflowConfiguration'
+import Rfid from '@features/rfid/pages/Rfid'
+import PlatformGuard from '@features/idcard-platform/components/PlatformGuard'
+import IdCardPlatformDashboard from '@features/idcard-platform/pages/IdCardPlatformDashboard'
+import IdCardPlatformAdmins from '@features/idcard-platform/pages/IdCardPlatformAdmins'
+import IdCardPlatformTemplates from '@features/idcard-platform/pages/IdCardPlatformTemplates'
+import IdCardTemplateDesigner from '@features/idcard-platform/pages/IdCardTemplateDesigner'
+import IdCardPlatformFeatures from '@features/idcard-platform/pages/IdCardPlatformFeatures'
+import PlatformOperations from '@features/platform/pages/PlatformOperations'
+import IdCardPlatformUserAccess from '@features/idcard-platform/pages/IdCardPlatformUserAccess'
+import AccessManagement from '@features/id-cards/pages/AccessManagement'
 import LeaveApprovals from '@features/leaves/pages/LeaveApprovals'
 import type { SmartBoardRecord } from '@hooks/useApi'
 
@@ -210,7 +236,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        if (!useAuthStore.getState().user && locationRef.current !== '/login' && locationRef.current !== '/' && !locationRef.current.startsWith('/apply/')) {
+        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
+        if (!useAuthStore.getState().user && !isPublicPath) {
           logout()
           navigate('/login')
         }
@@ -272,10 +299,27 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             }
           }
 
+          // Platform operators live in platform_admins, not the school users
+          // table, so /auth/status has no role for them. Ask the platform API.
+          if (!role) {
+            try {
+              const res = await fetch(`/api/v1/platform/me`, {
+                headers: { Authorization: `Bearer ${tokenResult.token}` },
+              })
+              if (res.ok) {
+                const data = await res.json()
+                role = data.role || ''
+              }
+            } catch {
+              // Not a platform operator — role stays empty.
+            }
+          }
+
           if (role) setRole(role as never)
           setClaims({ ...claims, role })
 
-          // Fetch granular permissions from the backend
+          // Fetch granular permissions from the backend (resolved, authoritative)
+          let resolvedPermissions: string[] = []
           try {
             const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
               method: 'GET',
@@ -285,42 +329,11 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             if (permRes.ok) {
               const permData = await permRes.json()
               if (!live()) return
-              setPermissions(permData.permissions || [])
-            } else if (permRes.status === 404 && (role === 'admin' || role === 'super_admin')) {
-              // Server doesn't have permissions endpoint — grant all permissions to admins
-              setPermissions([
-                'tenant:view', 'tenant:create', 'tenant:update',
-                'config:view', 'config:update',
-                'audit:view',
-                'department:view', 'department:create', 'department:update',
-                'user:view', 'user:create', 'user:update', 'user:delete',
-                'student:view', 'student:create', 'student:update',
-                'faculty:view', 'faculty:create', 'faculty:update',
-                'room:provision', 'room:lock', 'room:view',
-                'course:create', 'course:view',
-                'curriculum:view', 'curriculum:update',
-                'session:create', 'session:view',
-                'attendance:override', 'attendance:view',
-                'report:view', 'report:department', 'report:institution',
-                'notification:send', 'notification:view',
-                'gatepass:issue',
-                'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-                'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-                'leave:approve', 'leave:view',
-                'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
-                'fee:view', 'fee:manage', 'fee:collect',
-                'refund:submit', 'refund:approve', 'refund:pay',
-                'promotion:approve', 'withdrawal:view', 'withdrawal:approve',
-                'tc:submit', 'tc:clear', 'tc:approve', 'tc:issue',
-                'exam:view', 'exam:manage', 'exam:schedule', 'exam:approve',
-                'exam:conduct', 'exam:evaluate', 'exam:publish',
-                'academic:view', 'academic:manage',
-                'discipline:view', 'discipline:manage',
-                'integration:view', 'integration:manage',
-                'report:manage', 'report:export',
-                'workflow:view', 'workflow:act', 'workflow:admin',
-              ])
+              resolvedPermissions = permData.permissions || []
+              setPermissions(resolvedPermissions)
             }
+            // No legacy "admin gets everything" fallback: the resolved set from
+            // the backend is the only authorization source.
           } catch {
             // Permissions fetch failed — keep existing permissions from localStorage
           }
@@ -328,8 +341,12 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           if (!live()) return
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
-            if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
-            else if (axis === 'academic' || axis === 'admin') navigate('/dashboard/academic')
+            if (role === 'super_admin') navigate('/platform/id-cards')
+            else if (axis === 'academic' || axis === 'admin') {
+              if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions))
+                navigate('/dashboard/examinations')
+              else navigate('/dashboard/academic')
+            }
             else if (axis === 'infra') navigate(role === 'super_admin' ? '/dashboard/infrastructure/platform' : '/dashboard/infrastructure')
             else if (axis === 'faculty') navigate('/dashboard/faculty')
             else if (axis === 'student') navigate('/dashboard/student')
@@ -341,9 +358,10 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           console.error('Token resolution failed', error)
         }
       } else {
+        // The public QR verification page must stay reachable without a login.
         // Public routes (online application portal) stay reachable signed-out.
-        const isPublic = locationRef.current.startsWith('/apply/')
-        if (locationRef.current !== '/login' && !isPublic) {
+        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
+        if (!isPublic) {
           logout()
           navigate('/login')
         }
@@ -431,6 +449,7 @@ const WebSocketInitializer = ({ children }: { children: React.ReactNode }) => {
 
 const RootRedirector = () => {
   const { role, user, authReady } = useAuthStore()
+  const permissions = useAuthStore((s) => s.permissions)
   const axis = useEffectiveAxis()
 
   if (!authReady) {
@@ -441,8 +460,13 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
-  if (role === 'super_admin') return <Navigate to="/dashboard/infrastructure/platform" replace />
-  if (axis === 'academic' || axis === 'admin') return <Navigate to="/dashboard/academic" replace />
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  if (axis === 'academic' || axis === 'admin') {
+    if (isExamBranch(permissions) && !hasAdminConsoleRead(permissions)) {
+      return <Navigate to="/dashboard/examinations" replace />
+    }
+    return <Navigate to="/dashboard/academic" replace />
+  }
   if (axis === 'infra') return <Navigate to="/dashboard/infrastructure" replace />
   if (axis === 'faculty') return <Navigate to="/dashboard/faculty" replace />
   if (axis === 'student') return <Navigate to="/dashboard/student" replace />
@@ -459,13 +483,19 @@ const RootRedirector = () => {
  * is the ONLY thing that changes when the user navigates.
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
-const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => (
-  <ErrorBoundary>
-    <ProtectedRoute requiredAxis={requiredAxis}>
-      <DashboardLayout />
-    </ProtectedRoute>
-  </ErrorBoundary>
-)
+const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
+  // Platform operators have no tenant context — tenant dashboards must be
+  // unreachable, even by typing the URL directly.
+  const role = useAuthStore((state) => state.role)
+  if (role === 'super_admin') return <Navigate to="/platform/id-cards" replace />
+  return (
+    <ErrorBoundary>
+      <ProtectedRoute requiredAxis={requiredAxis}>
+        <DashboardLayout />
+      </ProtectedRoute>
+    </ErrorBoundary>
+  )
+}
 
 // super_admin's home is the god view; other infra roles keep the legacy dashboard.
 const InfraIndex = () => {
@@ -492,11 +522,28 @@ function App() {
             <ErrorBoundary>
             <Routes>
               <Route path="/login" element={<Login />} />
+              {/* Public QR verification — reached only by scanning a printed card. */}
+              <Route path="/verify" element={<VerifyCard />} />
               <Route path="/apply/:slug" element={<PublicApplyPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
+
+              {/* ── Platform ID Card governance (no tenant data) ─────────── */}
+              <Route path="/platform/id-cards" element={<PlatformGuard><DashboardLayout /></PlatformGuard>}>
+                <Route index element={<IdCardPlatformDashboard />} />
+                <Route path="operations" element={<PlatformOperations />} />
+                <Route path="admins" element={<IdCardPlatformAdmins />} />
+                <Route path="templates" element={<IdCardPlatformTemplates />} />
+                <Route path="templates/new" element={<IdCardTemplateDesigner />} />
+                <Route path="templates/:blueprintId/design" element={<IdCardTemplateDesigner />} />
+                <Route path="features" element={<IdCardPlatformFeatures />} />
+                {/* QR standards now live on Features; workflow presets are managed by institutions from their Workflow page. */}
+                <Route path="qr" element={<Navigate to="/platform/id-cards/features" replace />} />
+                <Route path="workflows" element={<Navigate to="/platform/id-cards" replace />} />
+                <Route path="user-access" element={<IdCardPlatformUserAccess />} />
+              </Route>
 
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
@@ -564,7 +611,33 @@ function App() {
                 <Route path="curriculum"            element={<Curriculum />} />
                 <Route path="allocation"            element={<Allocation />} />
                 <Route path="reports"               element={<Reports />} />
+                <Route path="id-cards"              element={<IdCards />} />
+                <Route path="id-cards/access"       element={<AccessManagement />} />
+                <Route path="id-cards/settings"     element={<InstitutionSettings />} />
+                <Route path="id-cards/workflow"     element={<WorkflowConfiguration />} />
+                <Route path="rfid"                  element={<Rfid />} />
                 <Route path="leave"                element={<LeaveApprovals />} />
+              </Route>
+
+              {/*
+                ── Examination Management ────────────────────────────────────
+                The examination branch lands here directly (no academic
+                dashboard detour) and keeps the same academic-axis shell so
+                the Exam Cell and institution administrators share one layout.
+              */}
+              <Route path="/dashboard/examinations" element={<FeatureLayout requiredAxis="academic" />}>
+                <Route index                        element={<ExaminationsList />} />
+                <Route path="setup"                 element={<ExaminationSetup />} />
+                <Route path="setup/:examinationId"  element={<ExaminationSetup />} />
+                <Route path="papers/:paperId"       element={<PaperEditor />} />
+                <Route path="reviews"               element={<ReviewWorkspace />} />
+                <Route path="reviews/:paperId"      element={<PaperReview />} />
+                <Route path="candidates"            element={<Navigate to="/dashboard/examinations/reviews" replace />} />
+                <Route path="trash"                 element={<DeletedPapers />} />
+                <Route path="templates"             element={<ExamTemplateLibrary />} />
+                <Route path="templates/:templateId" element={<ExamTemplateDetail />} />
+                <Route path="templates/:templateId/designer" element={<ExamTemplateDesigner />} />
+                <Route path="profile"               element={<Profile />} />
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
@@ -581,6 +654,9 @@ function App() {
                 <Route path="reports"           element={<FacultyReports />} />
                 <Route path="timetable"         element={<FacultyTimetable />} />
                 <Route path="curriculum"        element={<FacultyCurriculum />} />
+                <Route path="exam-papers"        element={<FacultyExamPapers />} />
+                <Route path="exam-papers/paper/:paperId" element={<PaperEditor facultyView />} />
+                <Route path="exam-papers/accept/:assignmentId" element={<FacultyAssignmentLanding />} />
                 <Route path="resources"         element={<FacultyResourcesSelf />} />
                 <Route path="notifications"     element={<FacultyNotifications />} />
                 <Route path="leave"             element={<FacultyLeave />} />
