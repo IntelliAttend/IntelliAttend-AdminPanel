@@ -71,11 +71,14 @@ import { PageHeader } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmissionAction,
+  useAdmissionReadiness,
   useAdmissions,
   useEnrolAdmission,
+  useWhatsAppStatus,
   type AdmissionAction,
   type AdmissionRow,
 } from '../hooks/useAdmissions'
+import GuardianOtpVerification from '../components/GuardianOtpVerification'
 import { useFeeStructures } from '../../fees/hooks/useFees'
 import { useAllotRollNumbers, useAllotSection, useSections } from '@hooks/useApi'
 import { useRollSuggestion, useTerms } from '../../structure/api/useStructure'
@@ -190,6 +193,7 @@ export default function Admissions() {
   const [rollNumber, setRollNumber] = useState('')
   const [academicYear, setAcademicYear] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
+  const [otpVerified, setOtpVerified] = useState(false)
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
@@ -222,6 +226,19 @@ export default function Admissions() {
     dialog.open && dialog.action === 'enrol' ? dialog.row?.section_id : undefined,
     dialog.open && dialog.action === 'enrol',
   )
+  // Approval OTP gate state: readiness tells us whether this institution
+  // requires guardian-phone verification; the server enforces the same rule.
+  const approvalReadiness = useAdmissionReadiness(
+    dialog.open && dialog.action === 'approve' ? dialog.row?.id : undefined,
+  )
+  const whatsappStatus = useWhatsAppStatus(dialog.open && dialog.action === 'approve')
+  const approvalPhoneCheck = approvalReadiness.data?.checks.find((c) => c.key === 'phone_verified')
+  const otpRequired = approvalPhoneCheck?.required ?? false
+  const otpSatisfied =
+    !otpRequired ||
+    otpVerified ||
+    Boolean(dialog.row?.guardian_phone_verified_at) ||
+    approvalPhoneCheck?.ok === true
 
   const termYears = useMemo(
     () => Array.from(new Set(terms.map((t) => t.academic_year).filter(Boolean))).sort().reverse(),
@@ -276,6 +293,7 @@ export default function Admissions() {
 
   const openAction = (row: AdmissionRow, action: AdmissionAction, label: string) => {
     setDialog({ open: true, row, action, label })
+    setOtpVerified(Boolean(row.guardian_phone_verified_at))
     setComment('')
     setFeeStructureId(action === 'agree_fee' ? (row.fee_structure_id ?? '') : '')
     setRollNumber('')
@@ -286,7 +304,8 @@ export default function Admissions() {
     actAdmission.isPending || enrolAdmission.isPending ||
     (dialog.action === 'agree_fee' && !feeStructureId) ||
     (dialog.action === 'enrol' && !rollNumber.trim()) ||
-    (dialog.action === 'reject' && !comment.trim())
+    (dialog.action === 'reject' && !comment.trim()) ||
+    (dialog.action === 'approve' && (approvalReadiness.isFetching || !otpSatisfied))
 
   const confirmAction = async () => {
     if (!dialog.row || !dialog.action) return
@@ -581,6 +600,15 @@ export default function Admissions() {
                           {row.guardian_phone}
                         </Typography>
                       )}
+                      {row.guardian_phone_verified_at && (
+                        <Chip
+                          icon={<CheckCircle2 size={11} />}
+                          label="OTP Verified"
+                          color="success"
+                          size="small"
+                          sx={{ height: 18, fontSize: '0.62rem', mt: 0.3, '& .MuiChip-label': { px: 0.6 } }}
+                        />
+                      )}
                     </TableCell>
                     <TableCell sx={{ py: 1.5 }}>
                       <Chip
@@ -854,6 +882,67 @@ export default function Admissions() {
                   </Select>
                 </FormControl>
               </>
+            )}
+            {dialog.action === 'approve' && dialog.row && (
+              <Stack spacing={1.5}>
+                <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
+                  <Grid container spacing={1}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="caption" color="text.secondary">Student</Typography>
+                      <Typography variant="body2" fontWeight={600}>{dialog.row.student_name}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="caption" color="text.secondary">Parent / Guardian</Typography>
+                      <Typography variant="body2" fontWeight={600}>{dialog.row.guardian_name ?? '—'}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="caption" color="text.secondary">Registered mobile (WhatsApp)</Typography>
+                      <Typography variant="body2">{dialog.row.guardian_phone ?? 'Not recorded'}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="caption" color="text.secondary">Admission status</Typography>
+                      <Box sx={{ mt: 0.3 }}>
+                        <Chip size="small" label={STATE_LABELS[dialog.row.state] ?? dialog.row.state} color={STATE_COLORS[dialog.row.state] ?? 'default'} />
+                      </Box>
+                    </Grid>
+                  </Grid>
+                </Box>
+
+                {whatsappStatus.data && (
+                  <Alert severity={whatsappStatus.data.enabled && whatsappStatus.data.session_status === 'ready' ? 'success' : 'warning'}>
+                    WhatsApp messaging: {whatsappStatus.data.message ?? whatsappStatus.data.session_status ?? 'status unavailable'}
+                  </Alert>
+                )}
+                {!dialog.row.guardian_phone && (
+                  <Alert severity="error">
+                    No guardian phone is recorded on this admission. Add the parent/guardian mobile number before approval.
+                  </Alert>
+                )}
+                {otpRequired && !otpSatisfied && dialog.row.guardian_phone && (
+                  <Alert severity="warning">
+                    Guardian WhatsApp OTP verification is required before this admission can be approved.
+                  </Alert>
+                )}
+                {approvalReadiness.isFetching && (
+                  <Typography variant="body2" color="text.secondary">Checking verification requirements…</Typography>
+                )}
+
+                <GuardianOtpVerification
+                  key={dialog.row.id}
+                  admissionId={dialog.row.id}
+                  phone={dialog.row.guardian_phone}
+                  parentName={dialog.row.guardian_name ?? undefined}
+                  studentName={dialog.row.student_name}
+                  verifiedAt={dialog.row.guardian_phone_verified_at ?? null}
+                  serviceStatus={
+                    whatsappStatus.data?.enabled
+                      ? `Gateway session: ${whatsappStatus.data.session_status ?? 'unknown'}`
+                      : null
+                  }
+                  notify={(message, severity) => setSnack({ message, severity })}
+                  onVerifiedChange={setOtpVerified}
+                />
+              </Stack>
             )}
             {dialog.action !== 'enrol' && (
               <TextField

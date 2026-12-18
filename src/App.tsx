@@ -5,6 +5,7 @@ import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/m
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac'
+import { resolveAxis } from '@shared/lib/axis'
 import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
@@ -25,6 +26,13 @@ import Admissions from '@features/admissions/pages/Admissions'
 import AdmissionWizard from '@features/admissions/pages/AdmissionWizard'
 import AdmissionEntryPage from '@features/admissions/pages/AdmissionEntryPage'
 import PublicApplyPage from '@features/admissions/pages/PublicApplyPage'
+import PublicAdmissionOnboardPage from '@features/admissions/pages/PublicAdmissionOnboardPage'
+import PublicEmployeeOnboardPage from '@features/employees/pages/PublicEmployeeOnboardPage'
+import EmployeesPage from '@features/employees/pages/EmployeesPage'
+import EnrollEmployeePage from '@features/employees/pages/EnrollEmployeePage'
+import ManageEmployeesPage from '@features/employees/pages/ManageEmployeesPage'
+import EmployeeSetupPage from '@features/employees/pages/EmployeeSetupPage'
+import EmployeeProfilePage from '@features/employees/pages/EmployeeProfilePage'
 import AdmissionDetail from '@features/admissions/pages/AdmissionDetail'
 import Structure from '@features/structure/pages/Structure'
 import InstitutionSetup from '@features/structure/pages/InstitutionSetup'
@@ -184,12 +192,16 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const axis = useEffectiveAxis()
   const locationRef = useRef(location.pathname)
 
   useEffect(() => {
     locationRef.current = location.pathname
   }, [location.pathname])
+
+  // Public tokenized pages reachable signed-out: online application portal,
+  // full onboarding links, and the short WhatsApp tap-to-open links (/o/…).
+  const isPublicPath = (path: string) =>
+    path.startsWith('/apply/') || path.startsWith('/onboard/') || path.startsWith('/o/')
 
   useEffect(() => {
     setLoading(true)
@@ -236,8 +248,8 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
             'workflow:view', 'workflow:act', 'workflow:admin',
           ])
         }
-        const isPublicPath = locationRef.current === '/login' || locationRef.current === '/' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
-        if (!useAuthStore.getState().user && !isPublicPath) {
+        const publicNow = isPublicPath(locationRef.current) || locationRef.current === '/verify' || locationRef.current === '/'
+        if (!localStorage.getItem('ia_admin_user') && !publicNow) {
           logout()
           navigate('/login')
         }
@@ -253,13 +265,14 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       // the session, a surviving Firebase user must be signed out again
       // instead of being bounced back into the app.
       if (sessionStorage.getItem('ia_explicit_logout') === '1') {
+        sessionStorage.removeItem('ia_explicit_logout')
         if (user) {
           try { await auth.signOut() } catch { /* store already cleared */ }
         }
         logout()
         setLoading(false)
         setAuthReady(true)
-        if (locationRef.current !== '/login' && !locationRef.current.startsWith('/apply/')) navigate('/login')
+        if (locationRef.current !== '/login' && !isPublicPath(locationRef.current)) navigate('/login')
         return
       }
       if (user) {
@@ -339,6 +352,9 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
           }
 
           if (!live()) return
+          // Institution-owned roles: derive the axis from the backend role and
+          // claims, never from a hardcoded role list.
+          const axis = resolveAxis(role, claims)
           const currentPath = locationRef.current
           if (currentPath === '/login' || currentPath === '/') {
             if (role === 'super_admin') navigate('/dashboard/infrastructure/platform')
@@ -360,9 +376,15 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       } else {
         // The public QR verification page must stay reachable without a login.
         // Public routes (online application portal) stay reachable signed-out.
-        const isPublic = locationRef.current === '/login' || locationRef.current === '/verify' || locationRef.current.startsWith('/apply/')
-        if (!isPublic) {
-          logout()
+        const isPublic = isPublicPath(locationRef.current)
+        const hadLocalSession = !!localStorage.getItem('ia_admin_user')
+        // Only redirect on a genuine signed-out state (no cached session).
+        // Transient Firebase null events around sign-in/token refresh must not
+        // destroy an active session; 401 interceptor handles real expiry.
+        if (!hadLocalSession && locationRef.current !== '/login' && !isPublic) {
+          useAuthStore.setState({
+            user: null, role: null, token: null, claims: undefined, permissions: [], avatarUrl: null,
+          })
           navigate('/login')
         }
       }
@@ -533,9 +555,16 @@ function App() {
               {/* Public QR verification — reached only by scanning a printed card. */}
               <Route path="/verify" element={<VerifyCard />} />
               <Route path="/apply/:slug" element={<PublicApplyPage />} />
+
+          {/* Public guardian onboarding (tokenized link sent via WhatsApp) */}
+          <Route path="/onboard/admission/:token" element={<PublicAdmissionOnboardPage />} />
+          <Route path="/onboard/employee/:token" element={<PublicEmployeeOnboardPage />} />
+          {/* Short tap-to-open onboarding link sent via WhatsApp */}
+          <Route path="/o/:code" element={<PublicEmployeeOnboardPage />} />
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
+              <Route path="/employees" element={<Navigate to="/dashboard/academic/employees" replace />} />
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
               {/* ── Platform ID Card governance (no tenant data) ─────────── */}
@@ -567,6 +596,12 @@ function App() {
                 <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
                 <Route path="settings"              element={<InstitutionSetup />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="employees"             element={<EmployeesPage />} />
+<Route path="employees/new"         element={<EnrollEmployeePage />} />
+<Route path="employees/manage"      element={<ManageEmployeesPage />} />
+<Route path="employees/setup"       element={<EmployeeSetupPage />} />
+<Route path="employees/manage/:employeeId" element={<EmployeeProfilePage />} />
+                <Route path="employees/:employeeId"      element={<EmployeeProfilePage />} />
                 <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
