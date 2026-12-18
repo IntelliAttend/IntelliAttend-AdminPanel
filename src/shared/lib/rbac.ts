@@ -87,10 +87,32 @@ export const Permission = {
   LEAVE_VIEW: 'leave:view',
 
   // Student Lifecycle - admissions
+  ADMISSION_VIEW: 'admission:view',
   ADMISSION_SUBMIT: 'admission:submit',
   ADMISSION_FEE: 'admission:fee',
   ADMISSION_APPROVE: 'admission:approve',
+  ADMISSION_CANCEL: 'admission:cancel',
   ADMISSION_ENROL: 'admission:enrol',
+  ADMISSION_DELETE: 'admission:delete',
+
+  // Employee lifecycle
+  EMPLOYEE_VIEW: 'employee:view',
+  EMPLOYEE_CREATE: 'employee:create',
+  EMPLOYEE_UPDATE: 'employee:update',
+  EMPLOYEE_DEACTIVATE: 'employee:deactivate',
+  EMPLOYEE_REACTIVATE: 'employee:reactivate',
+  EMPLOYEE_VIEW_INACTIVE: 'employee:view_inactive',
+  EMPLOYEE_ONBOARDING_INVITE: 'employee.onboarding:invite',
+  EMPLOYEE_ONBOARDING_REVIEW: 'employee.onboarding:review',
+  EMPLOYEE_ONBOARDING_APPROVE: 'employee.onboarding:approve',
+  EMPLOYEE_ATTENDANCE_VIEW: 'employee.attendance:view',
+  EMPLOYEE_ATTENDANCE_MANAGE: 'employee.attendance:manage',
+  EMPLOYEE_REPORT_VIEW: 'employee.report:view',
+  EMPLOYEE_REPORT_EXPORT: 'employee.report:export',
+  EMPLOYEE_SALARY_VIEW: 'employee.salary:view',
+  EMPLOYEE_SALARY_MANAGE: 'employee.salary:manage',
+  EMPLOYEE_COMPLIANCE_VIEW: 'employee.compliance:view',
+  EMPLOYEE_COMPLIANCE_MANAGE: 'employee.compliance:manage',
 
   // Fees
   FEE_VIEW: 'fee:view',

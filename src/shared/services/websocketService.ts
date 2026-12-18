@@ -186,6 +186,7 @@ class WebSocketService {
       if (this.sessionId) params.set('session_id', this.sessionId)
       const connectUrl = `${this.url}?${params.toString()}`
 
+
       this.ws = new WebSocket(connectUrl)
 
       this.ws.onopen = () => {

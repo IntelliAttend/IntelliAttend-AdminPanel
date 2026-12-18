@@ -136,6 +136,7 @@ export default function InstitutionSetup() {
   )
   const [blocks, setBlocks] = useState<string[]>([])
   const [newBlock, setNewBlock] = useState('')
+  const [guardianOtpRequired, setGuardianOtpRequired] = useState(false)
   const [customNotice, setCustomNotice] = useState<string | null>(null)
   const [customError, setCustomError] = useState<string | null>(null)
 
@@ -186,6 +187,7 @@ export default function InstitutionSetup() {
       ? (s.institution_bands as unknown[]).filter((x): x is string => typeof x === 'string')
       : []
     setInstitutionBands(bands)
+    setGuardianOtpRequired(s.guardian_phone_otp_required === true)
     setChosenType(String(identity.institution_type || 'k12'))
     setChosenSubtype(typeof s.institution_subtype === 'string' ? s.institution_subtype : '')
     const bl = Array.isArray(s.infrastructure_blocks)
@@ -689,6 +691,37 @@ export default function InstitutionSetup() {
                 }, 'Numbering settings')}
               >
                 Save numbering settings
+              </Button>
+            </Panel>
+          </Box>
+
+          <Box sx={{ mt: 2 }}>
+            <Panel
+              title="Admission guardian WhatsApp OTP"
+              subtitle="When on, the Approve action stays disabled until the guardian phone recorded on the admission is verified with a WhatsApp OTP code. The code is sent through the OpenWA gateway session the office has paired; approval is enforced by the server, not just this screen."
+            >
+              <Stack direction="row" spacing={1.5} alignItems="flex-start">
+                <Switch
+                  checked={guardianOtpRequired}
+                  onChange={(_, on) => setGuardianOtpRequired(on)}
+                  size="small"
+                />
+                <Box>
+                  <Typography variant="body2" fontWeight={600}>
+                    Require guardian phone OTP verification before approval
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Off by default for institutions that do not use WhatsApp. Turn on only after the gateway session is paired and showing “ready”.
+                  </Typography>
+                </Box>
+              </Stack>
+              <Button
+                sx={{ mt: 2 }}
+                variant="contained"
+                disabled={updateSettings.isPending}
+                onClick={() => void saveGroup({ guardian_phone_otp_required: guardianOtpRequired }, 'Guardian OTP requirement')}
+              >
+                Save OTP requirement
               </Button>
             </Panel>
           </Box>
