@@ -99,6 +99,10 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Coverage is reported for visibility only; no failing threshold yet.
+      - name: Unit test coverage
+        run: npm run test:coverage
+
   build:
     name: Build (production config)
     if: github.event_name == 'push' && github.ref_name == 'school-main'
