@@ -5,10 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test src/features/rfid/cardEligibility.test.ts src/features/rfid/scanFeedback.test.ts src/features/rfid/utils/rfidCsv.test.ts src/features/rfid/utils/uidImport.test.ts src/features/idcard-platform/utils/blueprintForm.test.ts src/features/idcard-platform/utils/designPresets.test.ts src/features/idcard-platform/utils/governanceForm.test.ts src/features/id-cards/utils/orderFilters.test.ts src/features/id-cards/utils/ordersCsv.test.ts src/features/id-cards/utils/cardsCsv.test.ts src/features/id-cards/utils/bookingDefaults.test.ts src/features/id-cards/api/types.test.ts src/features/id-cards/utils/cardFileName.test.ts src/features/id-cards/utils/accessUi.test.ts src/features/id-cards/components/FlowerNewOneCard.test.ts",
+    "test": "vitest run",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -87,5 +86,10 @@
     "typescript-eslint": "^8.56.1",
     "vite": "^8.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "archiver": "^8.0.0",
+    "archiver-utils": "^5.0.2"
   }
 }
