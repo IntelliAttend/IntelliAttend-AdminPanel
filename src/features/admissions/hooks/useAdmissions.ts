@@ -306,22 +306,98 @@ export const usePublicApply = (slug: string) =>
     },
   })
 
+export interface GuardianOtpSendResult {
+  sent: boolean
+  masked_phone: string
+  expires_in_seconds: number
+  resend_after_seconds?: number
+  /** "accepted" = gateway accepted the send; NOT a delivery confirmation. */
+  delivery_status?: string
+  provider_message_id?: string | null
+  admission_id?: string | null
+  dev_code?: string | null
+}
+
 /** Send a WhatsApp OTP to a guardian phone (optional verification). */
 export const useSendGuardianOtp = () =>
   useMutation({
-    mutationFn: async (phone: string) => {
-      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/send`, { phone })
-      return data as { sent: boolean; masked_phone: string; expires_in_seconds: number; dev_code?: string | null }
+    mutationFn: async (
+      input: string | { phone: string; parentName?: string; studentName?: string },
+    ) => {
+      const body = typeof input === 'string'
+        ? { phone: input }
+        : {
+            phone: input.phone,
+            parent_name: input.parentName || undefined,
+            student_name: input.studentName || undefined,
+          }
+      const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/send`, body)
+      return data as GuardianOtpSendResult
     },
   })
 
 /** Verify a guardian-phone OTP code. */
-export const useVerifyGuardianOtp = () =>
-  useMutation({
+export const useVerifyGuardianOtp = () => {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: async ({ phone, code }: { phone: string; code: string }) => {
       const { data } = await apiClient.post(`${ENDPOINT}/guardian-otp/verify`, { phone, code })
       return data as { verified: boolean; verified_at: string }
     },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+/** Send an admission-bound WhatsApp OTP (approval dialog). The server reads
+ * the guardian phone + names from the admission record. */
+export const useSendAdmissionGuardianOtp = () =>
+  useMutation({
+    mutationFn: async (admissionId: string) => {
+      const { data } = await apiClient.post(`${ENDPOINT}/${admissionId}/guardian-otp/send`, {})
+      return data as GuardianOtpSendResult
+    },
+  })
+
+/** Verify an admission-bound OTP; the server stamps the admission. */
+export const useVerifyAdmissionGuardianOtp = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, code }: { admissionId: string; code: string }) => {
+      const { data } = await apiClient.post(
+        `${ENDPOINT}/${admissionId}/guardian-otp/verify`,
+        { code },
+      )
+      return data as { verified: boolean; verified_at: string; admission_id: string }
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+export interface WhatsAppStatus {
+  enabled?: boolean
+  session_status?: string
+  sender_number_match?: boolean | null
+  message?: string
+}
+
+/** OpenWA gateway connection status (for the approval dialog). */
+export const useWhatsAppStatus = (enabled: boolean) =>
+  useQuery<WhatsAppStatus>({
+    queryKey: ['admin', 'whatsapp-status'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/whatsapp/status')
+      return data as WhatsAppStatus
+    },
+    enabled,
+    retry: false,
+    staleTime: 30_000,
   })
 
 /** Soft-delete an admission (admin-only tombstone on the server). */

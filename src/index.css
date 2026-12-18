@@ -184,3 +184,24 @@ td.rdp-day_range_middle .rdp-button {
   border-radius: 0 !important;
 }
 
+
+/* IntelliAttend teal calendar — shared DateField (DayPicker) */
+.rdp-button:hover:not([disabled]):not(.rdp-day_selected) {
+  background-color: #ccfbf1 !important;
+  color: #0f766e !important;
+}
+.rdp-day_selected,
+.rdp-day_selected .rdp-button,
+.rdp-day_selected .rdp-button:hover {
+  background-color: #0d9488 !important;
+  color: #fff !important;
+}
+.rdp-caption_label, .rdp-button_previous, .rdp-button_next { color: #0f766e !important; }
+
+/* IntelliAttend teal calendar (DayPicker in shared DateField) */
+.rdp-day_button:hover:not([disabled]) { background-color: #ccfbf1 !important; color: #0f766e !important; }
+.rdp-day_selected, .rdp-day_selected .rdp-day_button, .rdp-day_selected .rdp-day_button:hover {
+  background-color: #0d9488 !important; color: #fff !important;
+}
+.rdp-caption_label, .rdp-button_previous, .rdp-button_next { color: #0f766e !important; font-weight: 700; }
+.rdp-dropdown { color: #0f766e !important; border-color: #0d9488 !important; border-radius: 6px; }

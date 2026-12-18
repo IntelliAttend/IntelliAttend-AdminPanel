@@ -85,6 +85,11 @@ export default function DateField({ label, value, onChange, required, helperText
           captionLayout="dropdown"
           startMonth={new Date(1960, 0)}
           endMonth={new Date(2035, 11)}
+          styles={{ root: { fontFamily: 'inherit', padding: 12 } }}
+          classNames={{
+            selected: 'ia-selected-day',
+            caption_label: 'ia-caption-label',
+          }}
         />
       </Popover>
     </>

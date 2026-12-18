@@ -135,6 +135,8 @@ const masterSidebarConfig: SidebarRoute[] = [
   { text: 'New admission', icon: <FilePlus2 size={20} />, path: '/dashboard/academic/admissions/new', allowedAxes: ['academic'], requiredPermissions: ['admission:submit'], group: 'Admissions' },
   { text: 'Workflow', icon: <GitBranch size={20} />, path: '/dashboard/academic/workflow', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'], group: 'Admissions' },
   { text: 'Documents', icon: <FileText size={20} />, path: '/dashboard/academic/documents', allowedAxes: ['academic'], requiredPermissions: ['workflow:view'], group: 'Admissions' },
+  { text: 'Employees', icon: <Users size={20} />, path: '/dashboard/academic/employees', allowedAxes: ['academic'], requiredPermissions: ['employee:view'], group: 'Employees' },
+  { text: 'Manage Employees', icon: <Users size={20} />, path: '/dashboard/academic/employees/manage', allowedAxes: ['academic'], requiredPermissions: ['employee:view'], group: 'Employees' },
   { text: 'Students',           icon: <Users size={20} />,              path: '/dashboard/academic/students',                     allowedAxes: ['academic'], requiredPermissions: ['student:view'], group: 'Students & lifecycle' },
   { text: 'Progression', icon: <GraduationCap size={20} />, path: '/dashboard/academic/progression', allowedAxes: ['academic'], requiredPermissions: ['promotion:approve'], group: 'Students & lifecycle' },
   { text: 'Withdrawal', icon: <UserX size={20} />, path: '/dashboard/academic/withdrawal', allowedAxes: ['academic'], requiredPermissions: ['withdrawal:view'], group: 'Students & lifecycle' },
@@ -637,7 +639,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
           const showGroupLabel = Boolean(item.group) && accessibleRoutes[itemIndex - 1]?.group !== item.group
           return (
-            <>
+            <React.Fragment key={item.path}>
               {showGroupLabel && (
                 <Box sx={{ ml: 1.2, pl: 1.4, pt: 1.4, pb: 0.3, borderLeft: '3px solid', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
                   <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>{item.group}</Typography>
@@ -689,7 +691,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
                 />
               </ListItemButton>
               </ListItem>
-            </>
+            </React.Fragment>
           )
         })}
       </List>

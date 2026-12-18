@@ -205,3 +205,35 @@ export default MyDashboard
 - [ ] No hardcoded colors — use theme palette or brand tokens
 - [ ] Page has `gap: 3` between sections
 - [ ] No `any` types (use interfaces from types.ts)
+
+---
+
+## Module UI Standard — MANDATORY for every module (existing + upcoming)
+
+Every module screen (Admissions, Employees, and every future/upcoming module) MUST use the same UI vocabulary. Do not invent per-module styling (no ad-hoc Tailwind card/table styles in place of these components).
+
+### Shell for every list/landing page
+- Wrap sections in `Reveal` (`@shared/components/Reveal`) with incremental `delay` (0, 0.02, 0.04, 0.08…).
+- Header: `PageHeader` from `@features/platform/ui` (`title`, `subtitle`, `breadcrumb`, `actions`). Actions pattern: Refresh (outlined) + primary create (contained, e.g. "New admission" / "Enroll Employee").
+- Stats row: `StatCard` (`@features/platform/ui`). Never fabricate numbers — bind to real API data.
+- Filters/toolbar: `ToolbarRow` + MUI `TextField` with `InputAdornment` search icon (Admissions filter pattern).
+- Content: `Panel` (title/subtitle/actions) containing an MUI `Table`, or `Card` with `borderRadius: 3` for wizard/form surfaces.
+- States (mandatory, never skip): loading = `LoadingRows`/`InlineLoader`; error = `ErrorState` with retry; empty = `EmptyState` with a real next action. Status values = `StatusChip`.
+- Feedback: `Alert` (info/error, dismissible) or bottom-right `Snackbar` with filled `Alert` (wizard pattern); server errors via `apiErrorDetail` (`@shared/lib/apiErrors`). Critical actions (deactivate/delete-like) require a confirmation `Dialog` with reason where applicable.
+- Icons: `lucide-react` only. Colors: theme palette only (no hardcoded hex). Dark mode must work via theme.
+
+### Wizard/create pages (same process as New Admission)
+- Custom header: "Back to <module>" button, h5 title, step-capture subtitle, `Draft saved {time}` Chip.
+- `Stepper` card: non-linear, `alternativeLabel`, steps disabled beyond the first invalid step (`reachableStep`), `completed`/`error` states, Optional label support.
+- Step card: h6 title + description + caption hint per step; fields in `FieldRow`/`F` MUI Grid helpers; dates via shared `DateField`; selects via MUI `Select`/`TextField select`.
+- Local draft: `localStorage` autosave (`<module>:wizard:draft:new`) restored on mount, cleared on successful create.
+- Sticky footer: Save draft · Skip step (optional steps only) · Back · Next (disabled until current step valid) · final-step contained create button.
+- On create success: clear draft, navigate to the module list page.
+- Setup prerequisite card (Admissions pattern) when masters are missing: non-blocking unless the backend truly requires the master; always link to the real setup screen (e.g. Structure).
+
+### New-module checklist (applies to every upcoming module)
+- [ ] Separate sidebar group named after the module (like Admissions / Employees), RBAC-gated via `requiredPermissions`; module-internal Setup lives under the existing Setup group or the module landing — never buried in another module's group.
+- [ ] Landing page with primary create + manage actions and real-data `StatCard`s.
+- [ ] Create flow = wizard above. List flow = PageHeader + ToolbarRow + Panel/Table + states above.
+- [ ] No fabricated metrics, no nonfunctional buttons, no hardcoded institution names/colors.
+- [ ] Verify with `npx tsc -b --noEmit` and a live browser pass before calling it done.

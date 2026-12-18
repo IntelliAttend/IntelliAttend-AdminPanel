@@ -164,15 +164,36 @@ class WebSocketService {
     }
 
     try {
-      let connectUrl: string
-      if (this.sessionId) {
-        const params = new URLSearchParams({ session_id: this.sessionId })
-        if (this.token) params.set('token', this.token)
-        params.set('token_type', 'firebase')
-        connectUrl = `${this.url}?${params.toString()}`
-      } else {
-        connectUrl = `${this.url}${this.token ? `?token=${this.token}` : ''}`
+      const params = new URLSearchParams()
+      if (this.sessionId) params.set('session_id', this.sessionId)
+
+      // Prefer short-lived WS ticket (avoids leaking JWT in URL/logs).
+      let ticket: string | null = null
+      if (this.token) {
+        try {
+          const resp = await fetch('/api/v1/ws/ticket', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.token}` },
+            body: JSON.stringify({ session_id: this.sessionId || undefined }),
+          })
+          if (resp.ok) {
+            const data = await resp.json()
+            ticket = data?.ticket || null
+          }
+        } catch {
+          // fall back to legacy token query param
+        }
       }
+
+      if (ticket) {
+        params.set('ticket', ticket)
+      } else if (this.token) {
+        params.set('token', this.token)
+        params.set('token_type', 'firebase')
+      }
+
+      const qs = params.toString()
+      const connectUrl = qs ? `${this.url}?${qs}` : this.url
 
       this.ws = new WebSocket(connectUrl)
 
