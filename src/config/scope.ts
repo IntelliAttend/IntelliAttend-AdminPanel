@@ -23,3 +23,7 @@ export function setActiveScope(unitId: string | null): void {
   }
   window.dispatchEvent(new Event('ia_scope_changed'))
 }
+
+export function clearActiveScope(): void {
+  setActiveScope(null)
+}

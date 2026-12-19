@@ -51,7 +51,7 @@ const Login: React.FC = () => {
 
     try {
       // DEV BYPASS
-      if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+      if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
         let mockRole = 'admin';
         const isExamMock = email.includes('exam');
         if (email.includes('faculty')) mockRole = 'faculty';

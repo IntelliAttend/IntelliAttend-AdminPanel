@@ -146,6 +146,14 @@ class WebSocketService {
     this.token = token
   }
 
+  private async _acquireTicket(): Promise<string> {
+    const { data } = await apiClient.post<{ ticket: string }>(
+      '/api/v1/auth/ws-ticket',
+      { session_id: this.sessionId || undefined },
+    )
+    return data.ticket
+  }
+
   private async _doConnect() {
     if (this.disposed) return
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return
@@ -178,11 +186,8 @@ class WebSocketService {
       // SECURITY-004: never put the long-lived Firebase token in the URL.
       // Exchange it for a short-lived, one-time ticket via the authenticated
       // API client; the socket resolves identity/tenant from that ticket.
-      const { data } = await apiClient.post<{ ticket: string }>(
-        '/api/v1/auth/ws-ticket',
-        { session_id: this.sessionId || undefined },
-      )
-      const params = new URLSearchParams({ ticket: data.ticket })
+      const ticket = await this._acquireTicket()
+      const params = new URLSearchParams({ ticket: ticket })
       if (this.sessionId) params.set('session_id', this.sessionId)
       const connectUrl = `${this.url}?${params.toString()}`
 

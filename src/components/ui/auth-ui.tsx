@@ -154,6 +154,13 @@ export interface AuthUIProps {
   onSubmitSignIn?: (event: React.FormEvent<HTMLFormElement>) => void;
   error?: string;
   loading?: boolean;
+  appName?: string;
+  email?: string;
+  onEmailChange?: (value: string) => void;
+  onForgotPassword?: () => void;
+  forgotLoading?: boolean;
+  forgotMessage?: string;
+  forgotError?: string;
 }
 
 export function AuthUI({ onSubmitSignIn, error, loading }: AuthUIProps) {
