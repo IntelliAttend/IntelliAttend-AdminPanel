@@ -2,7 +2,14 @@ import { create } from 'zustand'
 import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
 
-export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board'
+export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board' | 'student_expenses_admin'
+
+export interface ContextualAccess {
+  persona: string | null
+  hostelId: string | null
+  stockLocationId: string | null
+  capabilities: string[]
+}
 
 export interface AuthState {
   user: User | null
@@ -28,6 +35,11 @@ export interface AuthState {
   avatarUrl: string | null
   /** Granular permissions from /api/v1/auth/permissions */
   permissions: string[]
+  persona: string | null
+  hostelId: string | null
+  stockLocationId: string | null
+  capabilities: string[]
+  setContextualAccess: (access: ContextualAccess) => void
   /**
    * UI-029: bumped on every auth event and on sign-out. Async bootstrap work
    * captures an epoch and drops its result if the epoch changed underneath it,
@@ -67,6 +79,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   claims: undefined,
   avatarUrl: null,
   permissions: [],
+  persona: null,
+  hostelId: null,
+  stockLocationId: null,
+  capabilities: [],
+  setContextualAccess: (access) => set({
+    persona: access.persona,
+    hostelId: access.hostelId,
+    stockLocationId: access.stockLocationId,
+    capabilities: access.capabilities,
+  }),
   authEpoch: 0,
   bumpAuthEpoch: (): number => {
     const next: number = get().authEpoch + 1
@@ -147,3 +169,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 export { mapRoleToAxis, resolveAxis } from '@shared/lib/axis'
 
+
+
+export function mapPersonaToAxis(persona: string | null | undefined): string | null {
+  switch (persona) {
+    case 'admin': return 'academic'
+    case 'warden':
+    case 'hostel_admin': return 'hostel'
+    case 'kitchen_manager':
+    case 'store_keeper':
+    case 'accountant':
+    case 'viewer': return 'kitchen'
+    case 'accounts':
+    case 'accounts_admin':
+    case 'accounts_accountant':
+    case 'accounts_manager':
+    case 'accounts_auditor':
+    case 'accounts_read_only': return 'accounts'
+    default: return null
+  }
+}

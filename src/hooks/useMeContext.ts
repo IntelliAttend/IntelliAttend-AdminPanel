@@ -27,6 +27,7 @@ export interface InstitutionIdentity {
   working_days?: string[]
   affiliation_board: string | null
   affiliation_code: string | null
+  logo_url?: string | null
   address_line1: string | null
   address_line2: string | null
   city: string | null
