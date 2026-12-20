@@ -1,54 +1,31 @@
 /**
- * Pure navigation-authorization rule.
+ * Route guarding driven by the server-provided navigation list.
  *
- * Resolved permissions are the single authorization source. The legacy
- * server permission map is never consulted here, so a tenant-defined role
- * (e.g. `exam_cell`, whose legacy `users.role` is `admin`) does not inherit
- * administrator navigation. Only the platform operator bypasses the check.
+ * `/api/v1/me/context` is the single source of truth: it already filtered the
+ * navigation by module, capability, resolved axis and permissions. A direct
+ * URL is allowed only when some entry in that list covers it. Prefix matching
+ * lets nested detail pages (e.g. `/vouchers/123`) inherit the list page's
+ * entitlement without enumerating every possible id.
  */
 
-export interface NavAccessItem {
-  path: string
-  allowedAxes: string[]
-  /** All of these resolved permissions are required. */
-  requiredPermissions?: string[]
-  /** Any one of these resolved permissions is required. */
-  requiredResolvedPermissions?: string[]
-  /** Module entitlement that must be bought. */
-  module?: string
+export interface NavRoute {
+  route: string
 }
 
-export interface NavAccessContext {
-  /** Effective UI axis for the signed-in role. */
-  axis: string
-  /** Resolved permissions (authoritative). */
-  permissions: string[]
-  /** Effective module codes; empty means "not loaded yet" (fail open). */
-  modules: string[]
-  /** Platform operator (super_admin) — the only legitimate bypass. */
-  isPlatformOperator?: boolean
-}
-
-export function canSeeNavItem(item: NavAccessItem, ctx: NavAccessContext): boolean {
-  if (!item.allowedAxes.includes(ctx.axis)) return false
-
-  if (item.module && ctx.modules.length > 0 && !ctx.modules.includes(item.module)) {
-    return false
-  }
-
-  if (ctx.isPlatformOperator) return true
-
-  if (item.requiredResolvedPermissions && item.requiredResolvedPermissions.length > 0) {
-    if (!item.requiredResolvedPermissions.some((p) => ctx.permissions.includes(p))) {
-      return false
-    }
-  }
-
-  if (item.requiredPermissions && item.requiredPermissions.length > 0) {
-    if (!item.requiredPermissions.every((p) => ctx.permissions.includes(p))) {
-      return false
-    }
-  }
-
-  return true
+/**
+ * True when `pathname` is covered by at least one navigation route.
+ * An empty/undefined list means the context has not loaded yet — fail open so
+ * the app never flashes a gated card during first paint.
+ */
+export function isRouteAllowedByNavigation(
+  pathname: string,
+  navigation: readonly NavRoute[] | undefined | null,
+): boolean {
+  if (!navigation || navigation.length === 0) return true
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return navigation.some((n) => {
+    const route = (n.route || '').replace(/\/+$/, '')
+    if (!route) return false
+    return path === route || path.startsWith(`${route}/`)
+  })
 }
