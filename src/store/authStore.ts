@@ -167,7 +167,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 }))
 
-export { mapRoleToAxis, resolveAxis } from '@shared/lib/axis'
+export { resolveAxis } from '@shared/lib/axis'
 
 
 
