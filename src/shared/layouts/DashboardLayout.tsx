@@ -414,7 +414,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (meError || !meContext) return 'context-unavailable'
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
     if (!navigation || navigation.length === 0) return null
-    if (!isRouteAllowedByNavigation(path, navigation)) return 'permission'
+    if (!isRouteAllowedByNavigation(path, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
 

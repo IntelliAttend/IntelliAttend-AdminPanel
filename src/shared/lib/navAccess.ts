@@ -20,12 +20,17 @@ export interface NavRoute {
 export function isRouteAllowedByNavigation(
   pathname: string,
   navigation: readonly NavRoute[] | undefined | null,
+  layoutRoutes: readonly string[] = [],
 ): boolean {
   if (!navigation || navigation.length === 0) return true
   const path = pathname.replace(/\/+$/, '') || '/'
   return navigation.some((n) => {
     const route = (n.route || '').replace(/\/+$/, '')
     if (!route) return false
-    return path === route || path.startsWith(`${route}/`)
+    if (path === route) return true
+    // A layout root must not authorise arbitrary child feature URLs: each
+    // feature has its own navigation entry and must be checked on its own.
+    if (layoutRoutes.includes(route)) return false
+    return path.startsWith(`${route}/`)
   })
 }
