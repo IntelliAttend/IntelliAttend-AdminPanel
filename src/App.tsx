@@ -750,6 +750,7 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="exam-series"           element={<ExamSeries />} />
+              <Route path="role-assignments"     element={<RoleAssignments />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
@@ -807,7 +808,7 @@ function App() {
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               {/* QA modules — Stage 2 */}
-              <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis="hostel" />}>
+              <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis={['hostel', 'academic']} />}>
               <Route index element={<HostelOverview />} />
               <Route path="masters" element={<HostelMasters />} />
               <Route path="joining" element={<HostelJoining />} />
@@ -933,7 +934,6 @@ function App() {
               <Route path="categories" element={<ExpenseCategoriesPage />} />
               <Route path="reports" element={<StudentExpensesReportsPage />} />
               </Route>
-              <Route path="role-assignments"     element={<RoleAssignments />} />
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="access"             element={<Navigate to="/dashboard/faculty" replace />} />
