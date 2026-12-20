@@ -12,8 +12,101 @@ import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
-import { useEffect, useRef } from 'react'
+import { lazy, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom'
+
+function lazyPage(
+  load: () => Promise<Record<string, unknown>>,
+  exportName?: string,
+) {
+  return lazy(async () => {
+    const mod = await load()
+    const comp = (exportName ? mod[exportName] : mod.default) ?? mod.default
+    return { default: comp as React.ComponentType<Record<string, unknown>> }
+  })
+}
+
+const RoleAssignments = lazyPage(() => import('@features/access/pages/RoleAssignments'))
+const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
+const HostelAttendance = lazyPage(() => import('@features/hostel/pages/HostelAttendance'))
+const HostelGuestBeds = lazyPage(() => import('@features/hostel/pages/HostelGuestBeds'))
+const HostelJoining = lazyPage(() => import('@features/hostel/pages/HostelJoining'))
+const HostelPlans = lazyPage(() => import('@features/hostel/pages/HostelPlans'))
+const HostelMasters = lazyPage(() => import('@features/hostel/pages/HostelMasters'))
+const HostelAvailability = lazyPage(() => import('@features/hostel/pages/HostelAvailability'))
+const HostelAllocations = lazyPage(() => import('@features/hostel/pages/HostelAllocations'))
+const KitchenDashboard = lazyPage(() => import('@features/kitchen/pages/KitchenDashboard'))
+const KitchenMasters = lazyPage(() => import('@features/kitchen/pages/KitchenMasters'))
+const KitchenMembers = lazyPage(() => import('@features/kitchen/pages/KitchenMembers'))
+const KitchenMenus = lazyPage(() => import('@features/kitchen/pages/KitchenMenus'))
+const KitchenRecipes = lazyPage(() => import('@features/kitchen/pages/KitchenRecipes'))
+const KitchenPlanning = lazyPage(() => import('@features/kitchen/pages/KitchenPlanning'))
+const KitchenStock = lazyPage(() => import('@features/kitchen/pages/KitchenStock'))
+const KitchenPurchases = lazyPage(() => import('@features/kitchen/pages/KitchenPurchases'))
+const KitchenOperations = lazyPage(() => import('@features/kitchen/pages/KitchenOperations'))
+const KitchenReports = lazyPage(() => import('@features/kitchen/pages/KitchenReports'))
+const KitchenSnacks = lazyPage(() => import('@features/kitchen/pages/KitchenSnacks'))
+const AccountsDashboard = lazyPage(() => import('@features/accounts/pages/AccountsDashboard'))
+const AccountsChart = lazyPage(() => import('@features/accounts/pages/AccountsChart'))
+const ManageVouchers = lazyPage(() => import('@features/accounts/pages/ManageVouchers'))
+const VoucherEntry = lazyPage(() => import('@features/accounts/pages/VoucherEntry'))
+const VoucherForm = lazyPage(() => import('@features/accounts/pages/VoucherForm'))
+const VoucherDetail = lazyPage(() => import('@features/accounts/pages/VoucherDetail'))
+const Ledger = lazyPage(() => import('@features/accounts/pages/Ledger'))
+const Vehicles = lazyPage(() => import('@features/accounts/pages/Vehicles'))
+const VehicleExpensesEntry = lazyPage(() => import('@features/accounts/pages/VehicleExpensesEntry'))
+const Fuel = lazyPage(() => import('@features/accounts/pages/Fuel'))
+const FuelEntry = lazyPage(() => import('@features/accounts/pages/FuelEntry'))
+const ManageFuel = lazyPage(() => import('@features/accounts/pages/ManageFuel'))
+const FuelReport = lazyPage(() => import('@features/accounts/pages/FuelReport'))
+const Cheques = lazyPage(() => import('@features/accounts/pages/Cheques'))
+const ToBeClearedCheques = lazyPage(() => import('@features/accounts/pages/ToBeClearedCheques'))
+const SentForClearanceCheques = lazyPage(() => import('@features/accounts/pages/SentForClearanceCheques'))
+const FuelMasters = lazyPage(() => import('@features/accounts/pages/FuelMasters'))
+const StoresDashboard = lazyPage(() => import('@features/stores/pages/StoresDashboard'))
+const PurchaseEntry = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseEntry')
+const PurchaseReturnEntry = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseReturnEntry')
+const PurchaseReturns = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseReturns')
+const PurchaseView = lazyPage(() => import('@features/stores/pages/PurchasePages'), 'PurchaseView')
+const SaleEntry = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleEntry')
+const SaleReturnEntry = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleReturnEntry')
+const SaleReturns = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleReturns')
+const SaleView = lazyPage(() => import('@features/stores/pages/SalePages'), 'SaleView')
+const ManageInwards = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'ManageInwards')
+const OutwardEntry = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'OutwardEntry')
+const OutwardView = lazyPage(() => import('@features/stores/pages/InwardOutwardPages'), 'OutwardView')
+const AdjustmentEntry = lazyPage(() => import('@features/stores/pages/StockPages'), 'AdjustmentEntry')
+const AdjustmentView = lazyPage(() => import('@features/stores/pages/StockPages'), 'AdjustmentView')
+const ItemCategories = lazyPage(() => import('@features/stores/pages/StockPages'), 'ItemCategories')
+const ItemManagement = lazyPage(() => import('@features/stores/pages/StockPages'), 'ItemManagement')
+const LowStock = lazyPage(() => import('@features/stores/pages/StockPages'), 'LowStock')
+const StockOverview = lazyPage(() => import('@features/stores/pages/StockPages'), 'StockOverview')
+const StockTransfers = lazyPage(() => import('@features/stores/pages/StockPages'), 'StockTransfers')
+const StoresManagementReports = lazyPage(() => import('@features/stores/pages/StoresReports'), 'StoresManagementReports')
+const StoresReports = lazyPage(() => import('@features/stores/pages/StoresReports'), 'StoresReports')
+const StudentExpensesDashboard = lazyPage(() => import('@features/student-expenses/pages/StudentExpensesDashboard'))
+const StudentsPage = lazyPage(() => import('@features/student-expenses/pages/StudentsPage'))
+const DepositsPage = lazyPage(() => import('@features/student-expenses/pages/DepositsPage'))
+const CafeteriaEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'CafeteriaEntry')
+const CafeteriaView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'CafeteriaView')
+const HostelEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'HostelEntry')
+const HostelView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'HostelView')
+const MessEntry = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'MessEntry')
+const MessView = lazyPage(() => import('@features/student-expenses/pages/ExpensePages'), 'MessView')
+const PaybacksPage = lazyPage(() => import('@features/student-expenses/pages/PaybacksPage'))
+const MessAttendancePage = lazyPage(() => import('@features/student-expenses/pages/MessAttendancePage'))
+const StudentExpensesReportsPage = lazyPage(() => import('@features/student-expenses/pages/ReportsPage'))
+const ExpenseCategoriesPage = lazyPage(() => import('@features/student-expenses/pages/CategoriesPage'))
+const AccountsReports = lazyPage(() => import('@features/accounts/pages/Reports'))
+const AccountsSettings = lazyPage(() => import('@features/accounts/pages/Settings'))
+const AccountsAudit = lazyPage(() => import('@features/accounts/pages/Audit'))
+
+const PlanningGrids = lazyPage(() => import('@features/calendar/pages/PlanningGrids'))
+const StudentExpensesPortalLayout = lazyPage(() => import('@features/student-expenses-portal/components/PortalLayout'))
+const StudentExpensesLogin = lazyPage(() => import('@features/student-expenses-portal/pages/StudentExpensesLogin'))
+const PortalDashboard = lazyPage(() => import('@features/student-expenses-portal/pages/PortalDashboard'))
+const MessAttendanceAutomaticPage = lazyPage(() => import('@features/student-expenses-portal/pages/MessAttendanceAutomaticPage'))
+const PortalUsersPage = lazyPage(() => import('@features/student-expenses-portal/pages/PortalUsersPage'))
 
 // ─── Static page imports ────────────────────────────────────────────────────────
 import Login from '@features/auth/pages/Login'
@@ -505,7 +598,13 @@ const RootRedirector = () => {
  * is the ONLY thing that changes when the user navigates.
  * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
  */
-const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
+const FeatureLayout = ({
+  requiredAxis,
+  requiredCapabilities,
+}: {
+  requiredAxis: string | string[]
+  requiredCapabilities?: string[]
+}) => {
   // Platform operators have no tenant context — TENANT dashboards must be
   // unreachable, even by typing the URL directly. The Platform Console under
   // /dashboard/infrastructure is tenant-free and is exactly where a super
@@ -520,7 +619,7 @@ const FeatureLayout = ({ requiredAxis }: { requiredAxis: string }) => {
   }
   return (
     <ErrorBoundary>
-      <ProtectedRoute requiredAxis={requiredAxis}>
+      <ProtectedRoute requiredAxis={requiredAxis} requiredCapabilities={requiredCapabilities}>
         <DashboardLayout />
       </ProtectedRoute>
     </ErrorBoundary>
@@ -552,6 +651,28 @@ function App() {
             <ErrorBoundary>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/student-expenses/login" element={<StudentExpensesLogin />} />
+              <Route path="/student-expenses" element={<StudentExpensesPortalLayout />}>
+              <Route index element={<PortalDashboard />} />
+              <Route path="dashboard" element={<PortalDashboard />} />
+              <Route path="students" element={<StudentsPage />} />
+              <Route path="deposit-entry" element={<DepositsPage />} />
+              <Route path="deposit-receipts" element={<DepositsPage />} />
+              <Route path="cafeteria-entry" element={<CafeteriaEntry />} />
+              <Route path="cafeteria-view" element={<CafeteriaView />} />
+              <Route path="hostel-entry" element={<HostelEntry />} />
+              <Route path="hostel-view" element={<HostelView />} />
+              <Route path="mess-entry" element={<MessEntry />} />
+              <Route path="mess-view" element={<MessView />} />
+              <Route path="mess-attendance" element={<MessAttendancePage />} />
+              <Route path="mess-attendance-automatic" element={<MessAttendanceAutomaticPage />} />
+              <Route path="payback-entry" element={<PaybacksPage />} />
+              <Route path="payback-view" element={<PaybacksPage />} />
+              <Route path="reports" element={<StudentExpensesReportsPage />} />
+              <Route path="monthly-reports" element={<StudentExpensesReportsPage initialTab={1} />} />
+              <Route path="mess-attendance-reports" element={<StudentExpensesReportsPage initialTab={2} />} />
+              <Route path="users" element={<PortalUsersPage />} />
+              </Route>
               {/* Public QR verification — reached only by scanning a printed card. */}
               <Route path="/verify" element={<VerifyCard />} />
               <Route path="/apply/:slug" element={<PublicApplyPage />} />
@@ -632,7 +753,8 @@ function App() {
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
-                <Route path="sessions"              element={<Sessions />} />
+                              <Route path="planning-grids" element={<PlanningGrids />} />
+<Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="attendance"            element={<AdminAttendance />} />
                 <Route path="settings"              element={<Settings />} />
@@ -684,6 +806,134 @@ function App() {
               </Route>
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
+              {/* QA modules — Stage 2 */}
+              <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis="hostel" />}>
+              <Route index element={<HostelOverview />} />
+              <Route path="masters" element={<HostelMasters />} />
+              <Route path="joining" element={<HostelJoining />} />
+              <Route path="attendance" element={<HostelAttendance />} />
+              <Route path="guests" element={<HostelGuestBeds />} />
+              <Route path="plans" element={<HostelPlans />} />
+              <Route path="availability" element={<HostelAvailability />} />
+              <Route path="allocations" element={<HostelAllocations />} />
+              </Route>
+              <Route
+              path="/dashboard/kitchen"
+              element={
+              <FeatureLayout
+              requiredAxis={['kitchen', 'academic']}
+              requiredCapabilities={['kitchen.view']}
+              />
+              }
+              >
+              <Route index element={<KitchenDashboard />} />
+              <Route path="masters" element={<KitchenMasters />} />
+              <Route path="members" element={<KitchenMembers />} />
+              <Route path="menus" element={<KitchenMenus />} />
+              <Route path="recipes" element={<KitchenRecipes />} />
+              <Route path="planning" element={<KitchenPlanning />} />
+              <Route path="stock" element={<KitchenStock />} />
+              <Route path="purchases" element={<KitchenPurchases />} />
+              <Route path="operations" element={<KitchenOperations />} />
+              <Route path="reports" element={<KitchenReports />} />
+              <Route path="snacks" element={<KitchenSnacks />} />
+              </Route>
+              <Route
+              path="/dashboard/accounts"
+              element={
+              <FeatureLayout
+              requiredAxis={['accounts', 'academic']}
+              requiredCapabilities={['accounts.view']}
+              />
+              }
+              >
+              <Route index element={<AccountsDashboard />} />
+              <Route path="dashboard" element={<AccountsDashboard />} />
+              <Route path="chart" element={<AccountsChart />} />
+              <Route path="settings/chart" element={<AccountsChart />} />
+              <Route path="vouchers" element={<ManageVouchers />} />
+              <Route path="vouchers/manage" element={<ManageVouchers />} />
+              <Route path="vouchers/entry" element={<VoucherEntry />} />
+              <Route path="vouchers/new" element={<VoucherForm />} />
+              <Route path="vouchers/:id" element={<VoucherDetail />} />
+              <Route path="vouchers/:id/edit" element={<VoucherEntry />} />
+              <Route path="ledger" element={<Ledger />} />
+              <Route path="vehicles" element={<Vehicles />} />
+              <Route path="vehicle-expenses" element={<VehicleExpensesEntry />} />
+              <Route path="vehicles/expenses" element={<VehicleExpensesEntry />} />
+              <Route path="fuel" element={<Fuel />} />
+              <Route path="fuel-entry" element={<FuelEntry />} />
+              <Route path="fuel/entry" element={<FuelEntry />} />
+              <Route path="fuel-management/manage-fuel" element={<ManageFuel />} />
+              <Route path="fuel/manage" element={<ManageFuel />} />
+              <Route path="fuel-management/manage-fuel/masters" element={<FuelMasters />} />
+              <Route path="fuel/masters" element={<FuelMasters />} />
+              <Route path="fuel-management/fuel-report" element={<FuelReport />} />
+              <Route path="fuel/report" element={<FuelReport />} />
+              <Route path="cheques" element={<Cheques />} />
+              <Route path="cheque-management/to-be-cleared" element={<ToBeClearedCheques />} />
+              <Route path="cheques/to-be-cleared" element={<ToBeClearedCheques />} />
+              <Route path="cheque-management/sent-for-clearance" element={<SentForClearanceCheques />} />
+              <Route path="cheques/sent-for-clearance" element={<SentForClearanceCheques />} />
+              <Route path="reports" element={<AccountsReports />} />
+              <Route path="settings" element={<AccountsSettings />} />
+              <Route path="audit" element={<AccountsAudit />} />
+              </Route>
+              <Route
+              path="/dashboard/stores"
+              element={
+              <FeatureLayout
+              requiredAxis={['accounts', 'academic']}
+              requiredCapabilities={['stores.view']}
+              />
+              }
+              >
+              <Route index element={<StoresDashboard />} />
+              <Route path="purchases" element={<PurchaseView />} />
+              <Route path="purchases/entry" element={<PurchaseEntry />} />
+              <Route path="purchases/returns" element={<PurchaseReturns />} />
+              <Route path="purchases/returns/entry" element={<PurchaseReturnEntry />} />
+              <Route path="sales" element={<SaleView />} />
+              <Route path="sales/entry" element={<SaleEntry />} />
+              <Route path="sales/returns" element={<SaleReturns />} />
+              <Route path="sales/returns/entry" element={<SaleReturnEntry />} />
+              <Route path="outward" element={<OutwardView />} />
+              <Route path="outward/entry" element={<OutwardEntry />} />
+              <Route path="inwards" element={<ManageInwards />} />
+              <Route path="stock" element={<StockOverview />} />
+              <Route path="low-stock" element={<LowStock />} />
+              <Route path="adjustments" element={<AdjustmentView />} />
+              <Route path="adjustments/entry" element={<AdjustmentEntry />} />
+              <Route path="transfers" element={<StockTransfers />} />
+              <Route path="categories" element={<ItemCategories />} />
+              <Route path="items" element={<ItemManagement />} />
+              <Route path="reports" element={<StoresReports />} />
+              <Route path="management-reports" element={<StoresManagementReports />} />
+              </Route>
+              <Route
+              path="/dashboard/student-expenses"
+              element={
+              <FeatureLayout
+              requiredAxis={['accounts', 'academic']}
+              requiredCapabilities={['student-expenses.view']}
+              />
+              }
+              >
+              <Route index element={<StudentExpensesDashboard />} />
+              <Route path="students" element={<StudentsPage />} />
+              <Route path="deposits" element={<DepositsPage />} />
+              <Route path="cafeteria" element={<CafeteriaView />} />
+              <Route path="cafeteria/entry" element={<CafeteriaEntry />} />
+              <Route path="hostel-expenses" element={<HostelView />} />
+              <Route path="hostel-expenses/entry" element={<HostelEntry />} />
+              <Route path="mess-expenses" element={<MessView />} />
+              <Route path="mess-expenses/entry" element={<MessEntry />} />
+              <Route path="paybacks" element={<PaybacksPage />} />
+              <Route path="mess-attendance" element={<MessAttendancePage />} />
+              <Route path="categories" element={<ExpenseCategoriesPage />} />
+              <Route path="reports" element={<StudentExpensesReportsPage />} />
+              </Route>
+              <Route path="role-assignments"     element={<RoleAssignments />} />
               <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="access"             element={<Navigate to="/dashboard/faculty" replace />} />
