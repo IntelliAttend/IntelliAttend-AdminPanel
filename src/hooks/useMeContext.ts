@@ -65,6 +65,19 @@ export interface Surface {
   functions: SurfaceFunction[]
 }
 
+/** A navigation entry as returned by /api/v1/me/context. */
+export interface NavItem {
+  group: string
+  label: string
+  route: string
+  icon: string
+  module: string | null
+  capability: string | null
+  axes: string[]
+  perms: string[]
+  any_of_perms?: string[]
+}
+
 export interface MeContext {
   tenant_id: string | null
   institution: InstitutionIdentity | null
@@ -81,6 +94,7 @@ export interface MeContext {
   permissions: string[]
   template: string
   dashboards: DashboardDeclaration[]
+  navigation: NavItem[]
   /** Role the super admin defined for this person (key, label, axis, scope). */
   role_definition: {
     role_key: string
@@ -143,116 +157,16 @@ export function useMeContext() {
 }
 
 /** Module that owns a sidebar path. Used to hide nav for unbought modules. */
-const MODULE_PATHS: Array<[string, string]> = [
-  ['/dashboard/academic/admissions', 'admissions'],
-  ['/dashboard/academic/fees', 'fees'],
-  ['/dashboard/examinations', 'examinations'],
-  ['/dashboard/academic/exams', 'examinations'],
-  ['/dashboard/academic/report-catalog', 'admin_console'],
-  ['/dashboard/academic/reports', 'admin_console'],
-  ['/dashboard/academic/messaging', 'notifications'],
-  ['/dashboard/academic/transport', 'transport'],
-  ['/dashboard/academic/notifications', 'notifications'],
-  ['/dashboard/academic/curriculum', 'syllabus'],
-  ['/dashboard/academic/leave', 'leaves'],
-  ['/dashboard/academic/smartboards', 'smartboard'],
-  ['/dashboard/academic/media-push', 'media_push'],
-  ['/dashboard/academic/resources', 'resources'],
-  ['/dashboard/academic/storage', 'resources'],
-  ['/dashboard/academic/id-cards', 'id_cards'],
-  ['/dashboard/academic/rfid', 'rfid_access'],
-  ['/dashboard/academic/discipline', 'admin_console'],
-  ['/dashboard/academic/integrations', 'admin_console'],
-  ['/dashboard/academic/settings', 'admin_console'],
-  ['/dashboard/academic/allocation', 'admin_console'],
-  ['/dashboard/academic/rooms', 'admin_console'],
-  ['/dashboard/academic/boards', 'admin_console'],
-  ['/dashboard/academic/students', 'attendance_core'],
-  ['/dashboard/academic/faculty', 'attendance_core'],
-  ['/dashboard/academic/classes', 'attendance_core'],
-  ['/dashboard/academic/timetable', 'attendance_core'],
-  ['/dashboard/academic/sessions', 'attendance_core'],
-  ['/dashboard/academic/attendance', 'attendance_core'],
-  ['/dashboard/student', 'student_app'],
-  ['/dashboard/infrastructure', 'admin_console'],
-  ['/dashboard/oversight', 'admin_console'],
-  ['/dashboard/hod', 'attendance_core'],
-  ['/dashboard/faculty/exam-papers', 'examinations'],
-  ['/dashboard/faculty', 'attendance_core'],
-  ['/dashboard/student', 'attendance_core'],
-]
 
-export function moduleForPath(path: string): string | null {
-  const hit = MODULE_PATHS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
-  return hit ? hit[1] : null
-}
 
 // Route-level function switches. If a path is not listed here, the module
 // gate alone decides (the backend enforces the same rule on its API).
-const PATH_FUNCTIONS: Array<[string, string, string]> = [
-  ['/dashboard/student/timetable', 'student_mobile', 'timetable'],
-  ['/dashboard/student/attendance', 'student_mobile', 'attendance'],
-  ['/dashboard/student/leave', 'student_mobile', 'leave'],
-  ['/dashboard/student/resources', 'student_mobile', 'resources'],
-  ['/dashboard/faculty/attendance', 'faculty_mobile', 'mark'],
-  ['/dashboard/faculty/sessions', 'faculty_mobile', 'schedule'],
-  ['/dashboard/faculty/leave', 'faculty_mobile', 'leaves'],
-  ['/dashboard/faculty/resources', 'faculty_mobile', 'resources'],
-  ['/dashboard/faculty/curriculum', 'faculty_mobile', 'curriculum'],
-  ['/dashboard/faculty/notifications', 'faculty_mobile', 'notify'],
-  ['/dashboard/academic/students', 'admin_web', 'people'],
-  ['/dashboard/academic/faculty', 'admin_web', 'people'],
-  ['/dashboard/academic/timetable', 'admin_web', 'timetable'],
-  ['/dashboard/academic/leave', 'admin_web', 'leaves'],
-  ['/dashboard/academic/smartboards/media-push', 'smartboard', 'media'],
-  ['/dashboard/academic/smartboards/notify', 'smartboard', 'notify'],
-  ['/dashboard/academic/smartboards', 'smartboard', 'live'],
-]
 
 /**
  * Routes owned by a persona capability. Only explicit OFF switches are
  * enforced: an empty deny list changes nothing, so an institution that never
  * touched the capability matrix keeps its current behaviour.
  */
-const PATH_CAPABILITIES: Array<[string, string]> = [
-  // More specific paths first - matching is prefix-based.
-  ['/dashboard/academic/id-cards/issue', 'idcard.issue'],
-  ['/dashboard/academic/id-cards/access', 'idcard.manage'],
-  ['/dashboard/academic/id-cards/settings', 'idcard.manage'],
-  ['/dashboard/academic/id-cards/workflow', 'idcard.manage'],
-  ['/dashboard/academic/id-cards', 'idcard.view'],
-  ['/dashboard/academic/rfid/assign', 'rfid.assign'],
-  ['/dashboard/academic/rfid/suspend', 'rfid.suspend'],
-  ['/dashboard/academic/rfid/reissue', 'rfid.reissue'],
-  ['/dashboard/academic/rfid/retire', 'rfid.retire'],
-  ['/dashboard/academic/rfid/lookup', 'rfid.lookup'],
-  ['/dashboard/academic/rfid/simulate', 'rfid.simulate'],
-  ['/dashboard/academic/rfid', 'rfid.inventory'],
-  ['/dashboard/academic/attendance/mark', 'attendance.mark'],
-  ['/dashboard/academic/timetable/publish', 'timetable.publish'],
-  ['/dashboard/academic/exams/schedule', 'exams.schedule'],
-  ['/dashboard/academic/fees/reconcile', 'fees.reconcile'],
-  ['/dashboard/academic/workflow', 'office.workflow'],
-  ['/dashboard/academic/reports/export', 'report.export'],
-  ['/dashboard/infrastructure/users', 'user.manage'],
-  ['/dashboard/academic/smartboards/media-push', 'board.update'],
-  ['/dashboard/academic/smartboards/notify', 'notify.send'],
-  ['/dashboard/academic/smartboards', 'board.display'],
-  ['/dashboard/academic/timetable', 'timetable.view'],
-  ['/dashboard/academic/sessions', 'session.create'],
-  ['/dashboard/academic/attendance', 'attendance.view'],
-  ['/dashboard/academic/students', 'student.view'],
-  ['/dashboard/academic/faculty', 'faculty.view'],
-  ['/dashboard/academic/exams', 'exams.view'],
-  ['/dashboard/academic/fees', 'fees.view'],
-  ['/dashboard/academic/admissions', 'admissions.verify'],
-  ['/dashboard/academic/leave', 'leave.approve'],
-  ['/dashboard/academic/notifications', 'notify.send'],
-  ['/dashboard/academic/messaging', 'notify.send'],
-  ['/dashboard/academic/report-catalog', 'report.view'],
-  ['/dashboard/academic/reports', 'report.view'],
-  ['/dashboard/academic/settings', 'settings.edit'],
-]
 
 /**
  * Routes behind a plan feature flag. The backend enforces the same flag with
@@ -261,39 +175,13 @@ const PATH_CAPABILITIES: Array<[string, string]> = [
  */
 // Feature flags gate actions, not whole pages: basic exams remain available
 // on the core plan while seating automation / auto-grading need the add-on.
-const PATH_FEATURE_FLAGS: Array<[string, string]> = []
 
-export function pathFeatureFlagAllowed(path: string, flags: Record<string, boolean> | undefined): boolean {
-  if (!flags || Object.keys(flags).length === 0) return true
-  const hit = PATH_FEATURE_FLAGS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
-  return !hit || flags[hit[1]] !== false
-}
 
-export function pathCapabilityAllowed(path: string, denied: string[] | undefined): boolean {
-  if (!denied || denied.length === 0) return true
-  const hit = PATH_CAPABILITIES.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
-  return !hit || !denied.includes(hit[1])
-}
 
 /**
  * True when the tenant owns the module that owns this route. An empty module
  * list means the context endpoint has not loaded yet — fail open so the app
  * stays usable, matching the sidebar's behaviour.
  */
-export function pathModuleAllowed(path: string, modules: string[] | undefined): boolean {
-  if (!modules || modules.length === 0) return true
-  const required = moduleForPath(path)
-  return !required || modules.includes(required)
-}
 
 /** True when the route is allowed, or has no explicit function switch. */
-export function pathFeatureAllowed(path: string, surfaces: Surface[] | undefined): boolean {
-  if (!surfaces) return true
-  const hit = PATH_FUNCTIONS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
-  if (!hit) return true
-  const [, clientCode, functionCode] = hit
-  const surface = surfaces.find((s) => s.code === clientCode)
-  if (!surface || !surface.enabled) return false
-  const fn = surface.functions.find((f) => f.code === functionCode)
-  return fn ? fn.enabled : true
-}
