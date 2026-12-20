@@ -87,6 +87,8 @@ import {
   FileSpreadsheet,
   Sparkles,
   Search,
+  ArrowLeftRight, BedDouble, Coffee, Fuel, IndianRupee, Package, ScanLine,
+  ShoppingCart, TrendingUp, UserPlus, UtensilsCrossed,
 } from 'lucide-react'
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 // animations removed
@@ -108,6 +110,10 @@ const iconRegistry: Record<string, React.ElementType> = {
   'shield-alert': ShieldAlert, 'shield-check': ShieldCheck, 'sparkles': Sparkles,
   'table2': Table2, 'upload': Upload, 'user-square2': UserSquare2, 'user-x': UserX,
   'users': Users, 'wallet': Wallet,
+  'arrow-left-right': ArrowLeftRight, 'bed-double': BedDouble, 'coffee': Coffee,
+  'fuel': Fuel, 'indian-rupee': IndianRupee, 'package': Package, 'scan-line': ScanLine,
+  'settings': Settings, 'shopping-cart': ShoppingCart, 'trending-up': TrendingUp,
+  'user-plus': UserPlus, 'utensils-crossed': UtensilsCrossed,
 }
 const UnknownNavIcon = HelpCircle
 
