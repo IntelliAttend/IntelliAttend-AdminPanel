@@ -54,6 +54,7 @@ import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmission,
   useCreateAdmission,
+  useCommitAdmission,
   printAdmissionForm,
   useUpdateAdmission,
   type AdmissionCreatePayload,
@@ -68,6 +69,7 @@ interface WizardForm {
   middle_name: string
   last_name: string
   admission_date: string
+  admission_no: string
   category: string
   academic_year: string
   term_id: string
@@ -119,6 +121,7 @@ const EMPTY_FORM: WizardForm = {
   middle_name: '',
   last_name: '',
   admission_date: new Date().toISOString().slice(0, 10),
+  admission_no: '',
   category: '',
   academic_year: '',
   term_id: '',
@@ -230,6 +233,7 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     middle_name: trim(form.middle_name),
     last_name: trim(form.last_name),
     admission_date: trim(form.admission_date),
+    admission_no: trim(form.admission_no) || null,
     dob: trim(form.dob),
     gender: trim(form.gender),
     guardian_name: trim(form.guardian_name),
@@ -285,6 +289,7 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     middle_name: str('middle_name'),
     last_name: str('last_name'),
     admission_date: str('admission_date'),
+    admission_no: str('admission_no'),
     category: str('category'),
     academic_year: str('academic_year'),
     term_id: str('term_id'),
@@ -413,6 +418,7 @@ export default function AdmissionWizard() {
   }, [termYears, fiscalCurrentYear])
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
+  const commitAdmission = useCommitAdmission()
   const updateAdmission = useUpdateAdmission()
 
   const [form, setForm] = useState<WizardForm>(EMPTY_FORM)
@@ -719,12 +725,23 @@ export default function AdmissionWizard() {
       setSnack({ message: errors.student_name, severity: 'error' })
       return
     }
-    const id = await persistServerDraft(false)
-    if (id) {
+    if (setupIncomplete) {
+      setSnack({ message: `Complete institution setup first: ${missingLabels}.`, severity: 'error' })
+      return
+    }
+    const payload = toPayload(form) as Parameters<typeof commitAdmission.mutateAsync>[0]
+    try {
+      const result = await commitAdmission.mutateAsync(payload)
       clearDraft(admissionId)
       clearDraft(undefined)
-      clearDraft(id)
-      navigate('/dashboard/academic/admissions', { replace: true })
+      clearDraft(serverId)
+      setSnack({
+        message: `Admission created — student ${result.student_id ? 'added to Students' : 'registered'}${result.admission_no ? ` (${result.admission_no})` : ''}.`,
+        severity: 'success',
+      })
+      navigate('/dashboard/academic/students', { replace: true })
+    } catch (e: unknown) {
+      setSnack({ message: apiErrorDetail(e, 'Could not create admission.'), severity: 'error' })
     }
   }
 
@@ -836,7 +853,7 @@ export default function AdmissionWizard() {
               {activeStep === 1 && 'Enter guardian and address details. All fields are optional; use "Next" or "Skip step".'}
               {activeStep === 2 && 'Set admission placement and previous education. Use "Next" to continue.'}
               {activeStep === 3 && 'Pick the fee structure for this admission. Medical and other details are completed after creation.'}
-              {activeStep === 4 && 'Review the summary and click "Create admission draft" to save.'}
+              {activeStep === 4 && 'Review the summary and click "Create Admission" to register the student directly.'}
             </Typography>
           </Box>
 
@@ -876,6 +893,15 @@ export default function AdmissionWizard() {
                 <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                   <Chip icon={<Hash size={13} />} label={existing?.application_no ? `Application ${existing.application_no}` : 'Application number generated on save'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
                   <Chip icon={<Hash size={13} />} label={existing?.admission_no ? `Admission ${existing.admission_no}` : 'Admission number on enrolment'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
+<TextField
+  size="small"
+  label="Admission number (optional — enter by hand)"
+  value={form.admission_no}
+  onChange={(e) => setField('admission_no', e.target.value)}
+  helperText="Leave blank to auto-generate from the institution series. Must be unique in this institution."
+  sx={{ mt: 1, minWidth: 280 }}
+/>
+
                 </Stack>
               </F>
             </FieldRow>
@@ -1293,7 +1319,7 @@ export default function AdmissionWizard() {
                 )}
               </Stack>
               <FormHelperText>
-                Saving creates/updates an admission draft. Workflow actions like submit, fee agreement, approval and enrolment happen from the admissions list after saving.
+                Creating an admission registers the student immediately. Remaining guardian details are collected later through the parent WhatsApp onboarding link.
               </FormHelperText>
             </Stack>
           )}
@@ -1342,10 +1368,10 @@ export default function AdmissionWizard() {
                   variant="contained"
                   color="primary"
                   onClick={handleCreate}
-                  disabled={!canCreate || createAdmission.isPending || updateAdmission.isPending || setupIncomplete}
+                  disabled={!canCreate || commitAdmission.isPending || createAdmission.isPending || updateAdmission.isPending || setupIncomplete}
                   startIcon={serverId ? <CheckCircle2 size={16} /> : <FilePlus2 size={16} />}
                 >
-                  {serverId ? 'Save admission' : 'Create admission draft'}
+                  {serverId ? 'Create Admission' : 'Create Admission'}
                 </Button>
               )}
             </Stack>
