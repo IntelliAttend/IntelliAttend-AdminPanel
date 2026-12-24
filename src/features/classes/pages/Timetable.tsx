@@ -30,6 +30,7 @@ import {
   Paper,
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
+import { CardSkeleton } from '@shared/components/CardSkeleton'
 import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid'
 import apiClient from '@shared/lib/apiClient'
 import {
@@ -918,14 +919,6 @@ const Timetable: React.FC = () => {
 
   const hasSpecificFilter = selectedDept !== '' && selectedClassLevel !== '' && selectedSec !== ''
 
-  if (loading || slotDefsLoading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '80vh' }}>
-        <CircularProgress />
-      </Box>
-    )
-  }
-
   return (
     <Box sx={{ pb: 0 }}>
 
@@ -1110,7 +1103,9 @@ const Timetable: React.FC = () => {
               </Grid>
             </Box>
           )}
-          {hasSpecificFilter ? (
+          {loading || slotDefsLoading ? (
+            <CardSkeleton rows={7} height={44} />
+          ) : hasSpecificFilter ? (
             gridColumns.length > 0 ? (
               <Box>
                 <Box

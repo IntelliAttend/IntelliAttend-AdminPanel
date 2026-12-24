@@ -205,10 +205,6 @@ const VoucherEntry: React.FC = () => {
     }
     return MODE_OPTIONS
   }, [settingsData])
-  const headRows = useMemo(
-    () => (heads.data ?? []).filter((head) => head.is_active),
-    [heads.data],
-  )
   const accountRows = useMemo(
     () => (accounts.data ?? []).filter((account) => account.is_active),
     [accounts.data],
@@ -216,6 +212,19 @@ const VoucherEntry: React.FC = () => {
   const cashBankAccounts = useMemo(
     () => accountRows.filter((account) => ['CASH', 'BANK'].includes(account.account_type)),
     [accountRows],
+  )
+  // Cash/bank heads belong in the "Cash Account" selector, not as the
+  // counter-account on a receipt/payment — picking them repeats the same
+  // account on both sides and violates double-entry.
+  const cashBankHeadIds = useMemo(
+    () => new Set(cashBankAccounts.map((account) => account.head_id)),
+    [cashBankAccounts],
+  )
+  const headRows = useMemo(
+    () => (heads.data ?? []).filter(
+      (head) => head.is_active && (form.type === 'CONTRA' || form.type === 'JOURNAL' || !cashBankHeadIds.has(head.id)),
+    ),
+    [heads.data, form.type, cashBankHeadIds],
   )
 
   // Prefill an existing draft/pending voucher once.

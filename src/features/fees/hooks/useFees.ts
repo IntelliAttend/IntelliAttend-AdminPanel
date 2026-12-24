@@ -205,6 +205,8 @@ export const useCollectFee = () => {
       remarks,
       academicYear,
       campusId,
+      accountId,
+      splitAllocations,
     }: {
       studentId: string
       amount: number
@@ -217,6 +219,8 @@ export const useCollectFee = () => {
       remarks?: string
       academicYear?: string
       campusId?: string
+      accountId?: string
+      splitAllocations?: Array<{ head_id: string; amount: number }>
     }) => {
       const idempotencyKey = newIdempotencyKey()
       const { data } = await apiClient.post(
@@ -233,6 +237,8 @@ export const useCollectFee = () => {
           remarks: remarks ?? null,
           academic_year: academicYear ?? null,
           campus_id: campusId ?? null,
+          account_id: accountId ?? null,
+          split_allocations: splitAllocations ?? null,
         },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
@@ -480,11 +486,41 @@ export const useCreateFeeStructure = () => {
   })
 }
 
-export const useFeeReceipts = (params?: { studentId?: string; number?: string; includeCancelled?: boolean }) =>
+export interface FeeReceiptQuery {
+  studentId?: string
+  number?: string
+  includeCancelled?: boolean
+  dateFrom?: string
+  dateTo?: string
+  mode?: string
+  headId?: string
+  academicYear?: string
+  receivedBy?: string
+  campusId?: string
+  accountId?: string
+  limit?: number
+}
+
+export const useFeeReceipts = (params?: FeeReceiptQuery) =>
   useQuery({
-    queryKey: ['admin','fees','receipts',params?.studentId ?? '',params?.number ?? '', params?.includeCancelled ? '1':'0'],
+    queryKey: ['admin', 'fees', 'receipts', params ?? {}],
     queryFn: async () => {
-      const { data } = await apiClient.get(`${FEES}/receipts`, { params: { student_id: params?.studentId || undefined, number: params?.number || undefined, include_cancelled: params?.includeCancelled || undefined } })
+      const { data } = await apiClient.get(`${FEES}/receipts`, {
+        params: {
+          student_id: params?.studentId || undefined,
+          number: params?.number || undefined,
+          include_cancelled: params?.includeCancelled || undefined,
+          date_from: params?.dateFrom || undefined,
+          date_to: params?.dateTo || undefined,
+          mode: params?.mode || undefined,
+          head_id: params?.headId || undefined,
+          academic_year: params?.academicYear || undefined,
+          received_by: params?.receivedBy || undefined,
+          campus_id: params?.campusId || undefined,
+          account_id: params?.accountId || undefined,
+          limit: params?.limit ?? 1000,
+        },
+      })
       return assertArray<any>((data as any)?.items, `${FEES}/receipts`)
     },
   })

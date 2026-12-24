@@ -28,6 +28,8 @@ import {
   TablePagination,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from '@mui/material'
@@ -62,8 +64,13 @@ import {
 } from '../hooks/useAccounts'
 import { ErrorNote, PageHeader } from '../components/AccountsUi'
 import { money, shortDate } from '../utils/format'
-import { generateVoucherListPdf } from '../utils/voucherPdf'
-import { loadColorPrintLogo, loadInstitutionPrintLogo, loadPrintLogo } from '@shared/print/standardPrint'
+import {
+  exportReceiptsExcel,
+  exportReceiptsPdf,
+  type Orientation,
+  type ReceiptColumn,
+  type ReceiptRow,
+} from '@features/fees/utils/receiptsExport'
 import type { Voucher } from '../types'
 
 type ColumnKey =
@@ -136,7 +143,7 @@ const ManageVouchers: React.FC = () => {
     ? settings.data.payment_modes
     : Object.keys(MODE_LABELS)
 
-  const [dateFrom, setDateFrom] = useState(monthStartIso())
+  const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState(todayIso())
   const [draftType, setDraftType] = useState('')
   const [draftStatus, setDraftStatus] = useState('')
@@ -153,6 +160,7 @@ const ManageVouchers: React.FC = () => {
   }))
   const [dateError, setDateError] = useState('')
   const [exportingPdf, setExportingPdf] = useState(false)
+  const [orientation, setOrientation] = useState<Orientation>('landscape')
   const [snack, setSnack] = useState<SnackbarMessage | null>(null)
 
   const [hidden, setHidden] = useState<Set<ColumnKey>>(new Set())
@@ -437,7 +445,7 @@ const ManageVouchers: React.FC = () => {
   }
 
   const resetFilters = () => {
-    const from = monthStartIso()
+    const from = ''
     const to = todayIso()
     setDateFrom(from)
     setDateTo(to)
@@ -521,30 +529,56 @@ const ManageVouchers: React.FC = () => {
     }
   }
 
+  const exportColumns: ReceiptColumn[] = visibleColumns
+    .filter((column) => column.key !== 'actions')
+    .map((column) => ({
+      key: column.key === 'total_debit' ? 'amount' : column.key,
+      label: column.key === 'total_debit' ? 'Amount (₹)' : column.header,
+    }))
+
+  const fetchAllForExport = async (): Promise<Voucher[]> => {
+    const rows: Voucher[] = []
+    let current = 1
+    let pages = 1
+    do {
+      const result = await accountsApi.vouchers({ ...filters, page: current, page_size: 100 })
+      rows.push(...result.items)
+      pages = result.pages
+      current += 1
+    } while (current <= pages && current <= 100)
+    return rows
+  }
+
+  const buildExportRows = (rows: Voucher[]): ReceiptRow[] => rows.map((row) => {
+    const record: ReceiptRow = {}
+    visibleColumns.filter((c) => c.key !== 'actions').forEach((column) => {
+      const key = column.key === 'total_debit' ? 'amount' : column.key
+      if (key === 'amount') record[key] = Number(row.total_debit || 0)
+      else if (key === 'voucher_date') record[key] = shortDate(row.voucher_date)
+      else if (key === 'payment_mode') record[key] = modeLabel(String(row.payment_mode || ''))
+      else if (key === 'voucher_type') record[key] = String(row.voucher_type || '').replaceAll('_', ' ')
+      else record[key] = String(column.value(row) ?? '—')
+    })
+    return record
+  })
+
+  const exportSubtitle = [
+    dateFrom ? `From ${dateFrom}` : 'All past',
+    `to ${dateTo || 'today'}`,
+    draftType ? draftType.replaceAll('_', ' ') : '',
+    draftStatus ? draftStatus.replaceAll('_', ' ') : '',
+  ].filter(Boolean).join(' · ')
+
   const exportPdf = async () => {
     if (!canExportReport) return
     setExportingPdf(true)
     try {
-      const rows: Voucher[] = []
-      let current = 1
-      let pages = 1
-      do {
-        const result = await accountsApi.vouchers({ ...filters, page: current, page_size: 100 })
-        rows.push(...result.items)
-        pages = result.pages
-        current += 1
-      } while (current <= pages && current <= 100)
+      const rows = await fetchAllForExport()
       if (!rows.length) {
         setSnack({ severity: 'info', message: 'There are no vouchers to export for these filters.' })
         return
       }
-      await Promise.all([loadPrintLogo(), loadColorPrintLogo(), loadInstitutionPrintLogo(me?.institution?.logo_url)])
-      generateVoucherListPdf(
-        rows,
-        me?.institution,
-        filters,
-        { count: rows.length, amount: rows.reduce((sum, row) => sum + row.total_debit, 0) },
-      ).save(`Voucher_Register_${todayIso()}.pdf`)
+      exportReceiptsPdf(buildExportRows(rows), exportColumns, { subtitle: exportSubtitle, orientation, title: 'Voucher Register', filename: 'vouchers' })
       setSnack({ severity: 'success', message: `Exported ${rows.length} vouchers to PDF.` })
     } catch (error) {
       setSnack({ severity: 'error', message: errorMessage(error) })
@@ -557,11 +591,13 @@ const ManageVouchers: React.FC = () => {
     if (!canExportReport) return
     setExporting(true)
     try {
-      saveBlob(
-        await accountsApi.exportVouchers('excel', filters),
-        `Manage_Vouchers_${todayIso()}.xlsx`,
-      )
-      setSnack({ severity: 'success', message: 'Filtered vouchers exported to Excel.' })
+      const rows = await fetchAllForExport()
+      if (!rows.length) {
+        setSnack({ severity: 'info', message: 'There are no vouchers to export for these filters.' })
+        return
+      }
+      await exportReceiptsExcel(buildExportRows(rows), exportColumns, { subtitle: exportSubtitle, orientation, title: 'Voucher Register', filename: 'vouchers' })
+      setSnack({ severity: 'success', message: `Exported ${rows.length} vouchers to Excel.` })
     } catch (error) {
       setSnack({ severity: 'error', message: errorMessage(error) })
     } finally {
@@ -765,6 +801,17 @@ const ManageVouchers: React.FC = () => {
           >
             Show
           </Button>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={orientation}
+            onChange={(_e, v) => v && setOrientation(v)}
+            aria-label="Export orientation"
+            sx={{ height: 40 }}
+          >
+            <ToggleButton value="portrait">Portrait</ToggleButton>
+            <ToggleButton value="landscape">Landscape</ToggleButton>
+          </ToggleButtonGroup>
           <Tooltip title="Export only the filtered vouchers to Excel">
             <span>
               <Button
@@ -795,6 +842,29 @@ const ManageVouchers: React.FC = () => {
             Reset
           </Button>
         </Box>
+        <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Chip
+            size="small"
+            label="All past to present"
+            color={!dateFrom && dateTo === todayIso() ? 'primary' : 'default'}
+            onClick={() => { setDateFrom(''); setDateTo(todayIso()) }}
+          />
+          <Chip
+            size="small"
+            label="Today"
+            color={dateFrom === todayIso() && dateTo === todayIso() ? 'primary' : 'default'}
+            onClick={() => { setDateFrom(todayIso()); setDateTo(todayIso()) }}
+          />
+          <Chip
+            size="small"
+            label="This month"
+            color={dateFrom === monthStartIso() && dateTo === todayIso() ? 'primary' : 'default'}
+            onClick={() => { setDateFrom(monthStartIso()); setDateTo(todayIso()) }}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+            Set a date range, then click Show · Excel &amp; PDF use the visible columns above.
+          </Typography>
+        </Stack>
       </Paper>
 
       <Paper variant="outlined">

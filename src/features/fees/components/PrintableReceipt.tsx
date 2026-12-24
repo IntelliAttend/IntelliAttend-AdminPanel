@@ -5,6 +5,9 @@ import { formatCurrency } from '@shared/utils/currency'
 import { type FeeStudentInfo } from '../hooks/useFees'
 
 const money = (n: number | null | undefined) => formatCurrency(n)
+const displayCollector = (r: ReceiptPrintData) =>
+  r.collector_name || (r.received_by && !/^(usr_|[0-9a-f-]{20,}$|.*@.*)/i.test(r.received_by) ? r.received_by : null) || 'Admin'
+const displayRemarks = (r: ReceiptPrintData) => r.remarks?.trim() || 'None'
 
 export interface ReceiptPrintData {
   number: string
@@ -17,10 +20,12 @@ export interface ReceiptPrintData {
   head_name?: string | null
   received_from?: string | null
   received_by?: string | null
+  collector_name?: string | null
   reference?: string | null
   remarks?: string | null
   cancelled_at?: string | null
-  splits?: Array<{ head: string; amount: number }>
+  splits?: Array<{ head: string; amount: number; head_id?: string }>
+  split_allocations?: Array<{ head_id: string; amount: number }>
   account?: string | null
 }
 
@@ -41,10 +46,10 @@ export function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo):
     ['Payment Mode', r.mode],
     ['Institutional Account', r.account || '—'],
     ['Received From', r.received_from || '—'],
-    ['Collected By', r.received_by || '—'],
+    ['Collected By', displayCollector(r)],
     ['Reference', r.reference || '—'],
     ['Date', r.received_at ? new Date(r.received_at).toLocaleString('en-IN') : '—'],
-    ['Remarks', r.remarks || '—'],
+    ['Remarks', displayRemarks(r)],
     ['Status', r.cancelled_at ? 'CANCELLED' : 'ACTIVE'],
   ]
   return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(r.number)}</title>
@@ -63,6 +68,7 @@ export function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo):
 <h1>Sri Shantiniketan CBSE School</h1>
 <div class="sub">Fee Receipt · ${esc(r.number)} · Kanthi Nagar, Nandyal, Andhra Pradesh 518502</div>
 <div class="amount">${esc(money(r.amount))}</div>
+${r.splits?.length ? `<table style="margin-bottom:14px"><tr><th style="text-align:left;font-size:11px;color:#6b7280">FEE HEAD ALLOCATION</th><th style="text-align:right;font-size:11px;color:#6b7280">AMOUNT</th></tr>${r.splits.map((s) => `<tr><td>${esc(s.head)}</td><td style="text-align:right;font-weight:700">${esc(money(s.amount))}</td></tr>`).join('')}</table>` : ''}
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 <div class="foot">Computer-generated receipt · IntelliAttend · ${new Date().toLocaleString('en-IN')}</div>
 </body></html>`
@@ -109,10 +115,10 @@ export default function PrintableReceipt({ receipt, student, onClose }: Props) {
             ['Mode', receipt.mode],
             ['Institutional Account', receipt.account || '—'],
             ['Received From', receipt.received_from || '—'],
-            ['Collected By', receipt.received_by || '—'],
+            ['Collected By', displayCollector(receipt)],
             ['Reference', receipt.reference || '—'],
             ['Date', receipt.received_at ? new Date(receipt.received_at).toLocaleString('en-IN') : '—'],
-            ['Remarks', receipt.remarks || '—'],
+            ['Remarks', displayRemarks(receipt)],
           ].map(([k, v]) => (
             <Box key={k} sx={{ display: 'grid', gridTemplateColumns: '170px 1fr', py: 0.85, borderBottom: `1px solid ${theme.palette.divider}` }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{k}</Typography>

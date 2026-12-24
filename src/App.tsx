@@ -13,7 +13,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { lazy, useEffect, useRef } from 'react'
-import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom'
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams, Outlet } from 'react-router-dom'
 
 function lazyPage(
   load: () => Promise<Record<string, unknown>>,
@@ -133,6 +133,8 @@ import InstitutionSetup from '@features/structure/pages/InstitutionSetup'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
+import Receipts from '@features/fees/pages/Receipts'
+import ReceiptsPayments from '@features/accounts/pages/ReceiptsPayments'
 import SettlementsOverview from '@features/fees/pages/SettlementsOverview'
 import Exams from '@features/exams/pages/Exams'
 import ExamTemplateLibrary from '@features/exam-management/pages/TemplateLibrary'
@@ -622,11 +624,18 @@ const FeatureLayout = ({
   return (
     <ErrorBoundary>
       <ProtectedRoute requiredAxis={requiredAxis} requiredCapabilities={requiredCapabilities}>
-        <DashboardLayout />
+        <Outlet />
       </ProtectedRoute>
     </ErrorBoundary>
   )
 }
+
+/** Mounts once for all /dashboard/* axes so the sidebar and appbar never remount. */
+const DashboardShell = () => (
+  <ErrorBoundary>
+    <DashboardLayout />
+  </ErrorBoundary>
+)
 
 // super_admin's home is the god view; other infra roles keep the legacy dashboard.
 const InfraIndex = () => {
@@ -705,6 +714,7 @@ function App() {
                 <Route path="user-access" element={<IdCardPlatformUserAccess />} />
               </Route>
 
+              <Route element={<DashboardShell />}>
               {/*
                 ── Academic axis (admin) ─────────────────────────────────────
                 FeatureLayout mounts ONCE. Navigating between child routes
@@ -732,6 +742,7 @@ function App() {
                 <Route path="workflow"              element={<WorkflowInbox />} />
                 <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />
+                <Route path="receipts"              element={<Receipts />} />
                 <Route path="settlements"           element={<SettlementsOverview />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
@@ -859,6 +870,7 @@ function App() {
               <Route path="vouchers" element={<ManageVouchers />} />
               <Route path="vouchers/manage" element={<ManageVouchers />} />
               <Route path="vouchers/entry" element={<VoucherEntry />} />
+              <Route path="receipts-payments" element={<ReceiptsPayments />} />
               <Route path="vouchers/new" element={<VoucherForm />} />
               <Route path="vouchers/:id" element={<VoucherDetail />} />
               <Route path="vouchers/:id/edit" element={<VoucherEntry />} />
@@ -1082,6 +1094,8 @@ function App() {
                 <Route path="rooms"                 element={<RoomManagement />} />
                 <Route path="boards"                element={<BoardAssignment />} />
                 <Route path="allocation"            element={<Allocation />} />
+              </Route>
+
               </Route>
 
               <Route path="*" element={<Navigate to="/404" replace />} />

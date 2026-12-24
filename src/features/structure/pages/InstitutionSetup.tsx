@@ -628,9 +628,23 @@ export default function InstitutionSetup() {
               <Button size="small" onClick={() => navigate('/dashboard/academic/admissions/new')}>New admission</Button>
             </Alert>
           )}
-          {runReady && (
+          {runReady && !flow?.warnings?.length && (
             <Alert severity="success" sx={{ mt: 2 }}>
               Fully set up — subjects, batches, terms and faculty are in place, so the institution can run end-to-end (admissions → fees → timetable → attendance → exams).
+            </Alert>
+          )}
+          {Boolean(flow?.warnings?.length) && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                Setup incomplete — {flow!.warnings!.length} financial setup item(s) still need attention:
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {(flow?.financial_checks ?? []).filter((c: any) => !c.done).map((c: any) => (
+                  <Button key={c.label} size="small" variant="outlined" color="warning" onClick={() => navigate(c.href)}>
+                    {c.label} ({c.count}/{c.minimum})
+                  </Button>
+                ))}
+              </Stack>
             </Alert>
           )}
           {!admissionReady && (

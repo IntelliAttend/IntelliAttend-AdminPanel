@@ -24,7 +24,6 @@ import {
   Button,
   Card,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -67,6 +66,7 @@ import {
 import { CircleProgress } from '@/components/ui/circle-progress'
 import { useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
+import { TableSkeleton } from '@shared/components/CardSkeleton'
 import { PageHeader } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
@@ -510,10 +510,8 @@ export default function Admissions() {
               <TableBody>
                 {isLoading && (
                   <TableRow>
-                    <TableCell colSpan={7}>
-                      <Box sx={{ textAlign: 'center', py: 4 }}>
-                        <CircularProgress size={22} />
-                      </Box>
+                    <TableCell colSpan={7} sx={{ p: 0 }}>
+                      <TableSkeleton rows={5} columns={7} />
                     </TableCell>
                   </TableRow>
                 )}

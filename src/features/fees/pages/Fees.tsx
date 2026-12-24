@@ -9,6 +9,7 @@
 
 import { useMemo, useState } from 'react'
 import { useAuthStore } from '@features/auth/store/authStore'
+import apiClient from '@config/apiClient'
 import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
 import {
   Alert,
@@ -40,7 +41,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Banknote, Lock, Printer, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, Lock, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
@@ -60,10 +61,10 @@ import {
   useFeeStudentTransactions,
 } from '../hooks/useFees'
 import PrintableReceipt, { type ReceiptPrintData } from '../components/PrintableReceipt'
+import { TableSkeleton } from '@shared/components/CardSkeleton'
 import CatalogueManager from '../components/CatalogueManager'
 import StructureManager from '../components/StructureManager'
 import FeeOperations from '../components/FeeOperations'
-import ReceiptsPanel from '../components/ReceiptsPanel'
 import RefundsAdjustmentsPanel from '../components/RefundsAdjustmentsPanel'
 import FeeReportsPanel from '../components/FeeReportsPanel'
 import SetupGuide from '../../structure/components/SetupGuide'
@@ -121,7 +122,7 @@ export default function Fees() {
   const selectedDueRow = dues.find((d) => d.student_id === selected)
   const payable = selectedDueRow?.due ?? 0
   const ledgerLines = ledger?.student_id === selected ? ledger.lines : []
-  const collectedBy = useAuthStore((s) => s.user?.displayName || s.user?.email || '')
+  const collectedBy = useAuthStore((s) => s.user?.displayName || 'Admin')
   const todayLabel = useMemo(() => new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), [])
   const studentLabel = (id: string) => {
     const s = studentDirectory[id]
@@ -185,8 +186,8 @@ export default function Fees() {
       setSnack({ message: `Amount cannot exceed payable ${money(payable)}.`, severity: 'error' })
       return
     }
-    if (remaining > 0.01) {
-      setSnack({ message: `Allocate the full ${money(value)} across fee head bookmarks first (${money(remaining)} left).`, severity: 'error' })
+    if (Math.abs(allocated - value) > 0.01) {
+      setSnack({ message: `Allocate the full ${money(value)} across fee head bookmarks (${money(allocated)} allocated).`, severity: 'error' })
       return
     }
     const batch = batches.find((b) => b.code === period)
@@ -196,6 +197,7 @@ export default function Fees() {
       BANK_TRANSFER: 'transfer', NEFT: 'transfer', RTGS: 'transfer', TRANSFER: 'transfer', OTHER: 'cash',
     }
     const from = receivedFromOther ? receivedFrom.trim() : guardianName
+    const splitAllocations = splitEntries.map(([hid, amt]) => ({ head_id: hid, amount: amt }))
     try {
       const res: any = await collect.mutateAsync({
         studentId: selected,
@@ -207,6 +209,8 @@ export default function Fees() {
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
         academicYear: year,
+        accountId: selectedAccount?.id,
+        splitAllocations: splitAllocations,
       })
       setIssuedReceipt({
         number: res?.number || '',
@@ -217,16 +221,25 @@ export default function Fees() {
         academic_year: year,
         period_label: batch?.name || undefined,
         head_name: splitEntries.length === 1 ? headName(splitEntries[0][0]) : undefined,
-        splits: splitEntries.map(([hid, amt]) => ({ head: headName(hid), amount: amt })),
+        splits: splitEntries.map(([hid, amt]) => ({ head: headName(hid), amount: amt, head_id: hid })),
+        split_allocations: splitEntries.map(([hid, amt]) => ({ head_id: hid, amount: amt })),
         account: selectedAccount ? `${selectedAccount.name}${selectedAccount.bank_name ? ` · ${selectedAccount.bank_name}` : ''}${selectedAccount.bank_account_number ? ` · ${selectedAccount.bank_account_number}` : ''}` : undefined,
         received_from: from || undefined,
-        received_by: res?.received_by || collectedBy || undefined,
+        received_by: res?.received_by || undefined,
+        collector_name: collectedBy,
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
       })
       setCollectOpen(false)
       resetCollect()
-      setSnack({ message: 'Receipt issued.', severity: 'success' })
+      let whatsappNote = ''
+      try {
+        const notify = await apiClient.post(`/api/v1/fees/receipts/${res?.id}/notify-whatsapp`)
+        whatsappNote = notify.data?.delivery_status === 'accepted' ? ' · WhatsApp sent' : ' · WhatsApp not sent'
+      } catch {
+        whatsappNote = ' · WhatsApp not sent'
+      }
+      setSnack({ message: `Receipt issued.${whatsappNote}`, severity: 'success' })
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not collect.'), severity: 'error' })
     }
@@ -280,7 +293,6 @@ export default function Fees() {
           <Tab label="Catalogue" />
           <Tab label="Structures" />
           <Tab label="Operations" />
-          <Tab label="Receipts" />
           <Tab label="Refunds & Adjustments" />
           <Tab label="Reports & Coverage" />
           <Tab label="Instalments" />
@@ -605,9 +617,8 @@ export default function Fees() {
       {tab === 1 && <CatalogueManager />}
       {tab === 2 && <StructureManager />}
       {tab === 3 && <FeeOperations />}
-      {tab === 4 && <ReceiptsPanel />}
-      {tab === 5 && <RefundsAdjustmentsPanel />}
-      {tab === 6 && <FeeReportsPanel />}
+      {tab === 4 && <RefundsAdjustmentsPanel />}
+      {tab === 5 && <FeeReportsPanel />}
 
       {/* step-by-step fee collection */}
       <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="md" fullWidth>
@@ -750,7 +761,10 @@ export default function Fees() {
                           size="small"
                           variant="outlined"
                           label={`Term ${inst.sequence} · ${headName(inst.head_id)} · ${money(inst.amount)}`}
-                          onClick={() => inst.head_id && setSplits((prev) => ({ ...prev, [inst.head_id!]: Math.min(inst.amount, enteredAmount) }))}
+                          onClick={() => inst.head_id && setSplits((prev) => ({
+                            ...prev,
+                            [inst.head_id!]: Math.round(((prev[inst.head_id!] || 0) + Math.max(0, Math.min(inst.amount, enteredAmount - allocated))) * 100) / 100,
+                          }))}
                         />
                       ))}
                     </Stack>
@@ -803,8 +817,8 @@ export default function Fees() {
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <FormControl size="small" fullWidth>
                   <InputLabel>Received from</InputLabel>
-                  <Select label="Received from" value={receivedFromOther ? 'other' : 'guardian'} onChange={(e) => setReceivedFromOther(e.target.value === 'other')}>
-                    {guardianName && <MenuItem value="guardian">{guardianName} (Guardian)</MenuItem>}
+                  <Select label="Received from" value={receivedFromOther || !guardianName ? 'other' : 'guardian'} onChange={(e) => setReceivedFromOther(e.target.value === 'other')}>
+                    {guardianName ? <MenuItem value="guardian">{guardianName} (Guardian)</MenuItem> : null}
                     <MenuItem value="other">Other</MenuItem>
                   </Select>
                 </FormControl>
@@ -885,7 +899,7 @@ export default function Fees() {
                 ['Collected by', collectedBy || 'Authenticated staff'],
                 ['Date', `${todayLabel} (locked)`],
                 ['Payable after payment', money(Math.max(0, payable - enteredAmount))],
-                ['Remarks', remarks || '—'],
+                ['Remarks', remarks.trim() || 'None'],
               ].map(([k, v]) => (
                 <Box key={k} sx={{ display: 'grid', gridTemplateColumns: '190px 1fr', gap: 2 }}>
                   <Typography variant="body2" color="text.secondary">{k}</Typography>
@@ -904,7 +918,7 @@ export default function Fees() {
           {collectStep === 1 && (
             <Button
               variant="contained"
-              disabled={!amountLocked || enteredAmount <= 0 || (payable > 0 && enteredAmount > payable + 0.01) || remaining > 0.01 || (!isCashMode && eligibleAccounts.length === 0)}
+              disabled={!amountLocked || enteredAmount <= 0 || (payable > 0 && enteredAmount > payable + 0.01) || Math.abs(allocated - enteredAmount) > 0.01 || (!isCashMode && (!selectedAccount || eligibleAccounts.length === 0)) || (receivedFromOther && !receivedFrom.trim())}
               onClick={() => setCollectStep(2)}
             >
               Review receipt
@@ -984,10 +998,7 @@ export default function Fees() {
 
           <TextField label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} size="small" fullWidth multiline minRows={2} sx={{ mt: 2 }} />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => { setAmount(String(payable)); setAmountLocked(true); setSplits({}); setDetailsOpen(false) }}>Pay full fee</Button>
-          <Button onClick={() => setDetailsOpen(false)}>Done</Button>
-        </DialogActions>
+        <DialogActions><Button onClick={() => setDetailsOpen(false)}>Done</Button></DialogActions>
       </Dialog>
 
       {/* previously paid details: this year + prior years */}
@@ -1008,7 +1019,7 @@ export default function Fees() {
               <TableHead><TableRow>
                 <TableCell>Receipt</TableCell><TableCell>Date</TableCell><TableCell>Batch</TableCell>
                 <TableCell>Fee head</TableCell><TableCell>Mode</TableCell><TableCell align="right">Amount</TableCell>
-                <TableCell>Remarks</TableCell><TableCell>Print</TableCell>
+                <TableCell>Remarks</TableCell><TableCell>View</TableCell>
               </TableRow></TableHead>
               <TableBody>
                 {historyRows.map((r) => (
@@ -1019,16 +1030,22 @@ export default function Fees() {
                     <TableCell>{headName((r as any).head_id)}</TableCell>
                     <TableCell>{r.mode}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 700 }}>{money(r.amount)}</TableCell>
-                    <TableCell>{r.remarks || '—'}</TableCell>
+                    <TableCell>{r.remarks?.trim() || 'None'}</TableCell>
                     <TableCell>
-                      <Button size="small" startIcon={<Printer size={13} />} onClick={() => {
+                      <Button size="small" variant="outlined" onClick={() => {
                         setIssuedReceipt({
-                          number: r.number, student_id: r.student_id, amount: r.amount, mode: r.mode,
+                          number: r.number, student_id: r.student_id, amount: r.amount,
+                          mode: paymentModes.find((m) => m.value.toLowerCase() === r.mode.toLowerCase())?.label || r.mode,
                           received_at: r.received_at || '', academic_year: r.academic_year, period_label: r.period_label,
-                          head_name: headName((r as any).head_id), remarks: r.remarks,
+                          head_name: headName((r as any).head_id), received_from: (r as any).received_from,
+                          received_by: (r as any).received_by, collector_name: collectedBy,
+                          reference: r.reference, remarks: r.remarks,
+                          splits: (r as any).split_allocations?.length
+                            ? (r as any).split_allocations.map((s: any) => ({ head: headName(s.head_id), amount: s.amount, head_id: s.head_id }))
+                            : undefined,
                         })
                         setPaidHistoryOpen(false)
-                      }}>Print</Button>
+                      }}>View</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -1041,14 +1058,14 @@ export default function Fees() {
 
       <PrintableReceipt receipt={issuedReceipt} student={issuedReceipt ? studentDirectory[issuedReceipt.student_id] : undefined} onClose={() => setIssuedReceipt(null)} />
 
-      {tab === 7 && (
+      {tab === 6 && (
         <Card sx={{ p: 2, mb: 2 }}>
           <Typography fontWeight={700} sx={{ mb: 1 }}>Instalment schedule</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
             <TextField size="small" label="Student ID" value={instStudent} onChange={(e) => setInstStudent(e.target.value)} sx={{ minWidth: 280 }} />
           </Stack>
           {!instStudent && <Typography color="text.secondary" variant="body2">Enter a student ID to view its dated instalments.</Typography>}
-          {instStudent && instalmentsLoading && <Typography variant="body2">Loading...</Typography>}
+          {instStudent && instalmentsLoading && <TableSkeleton rows={4} columns={5} />}
           {instStudent && !instalmentsLoading && instalments.length === 0 && (
             <Typography color="text.secondary" variant="body2">No instalments for the current academic year.</Typography>
           )}
