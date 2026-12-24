@@ -287,6 +287,7 @@ export interface StudentAdditionalInfo {
 
 export interface AdmissionCreatePayload {
   student_name: string
+  admission_no?: string | null
   first_name?: string | null
   middle_name?: string | null
   last_name?: string | null
@@ -352,6 +353,13 @@ export interface AdmissionCreatePayload {
   siblings?: StudentSibling[] | null
   notes?: StudentNote[] | null
   additional_info?: StudentAdditionalInfo | null
+}
+
+export interface AdmissionCommitPayload extends AdmissionCreatePayload {
+  admission_no?: string | null
+  roll_number?: string | null
+  academic_year: string
+  semester?: string
 }
 
 export type AdmissionUpdatePayload = Partial<AdmissionCreatePayload>

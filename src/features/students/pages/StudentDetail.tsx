@@ -428,6 +428,32 @@ const StudentDetail: React.FC = () => {
               </Card>
             </Grid>
 
+            {/* Admission & Committed Fee — read-only context from unified intake */}
+            {(student as any)?.admission_context && (
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+                    Admission & Committed Fee
+                  </Typography>
+                  <InfoTable>
+                    <InfoRow label="Admission Number" value={(student as any).admission_context.admission_no || '-'} />
+                    <InfoRow label="Application Number" value={(student as any).admission_context.application_no || '-'} />
+                    <InfoRow
+                      label="Committed Fee Structure"
+                      value={(student as any).admission_context.fee_structure_name
+                        || (student as any).admission_context.fee_structure_id || '-'}
+                    />
+                    <InfoRow
+                      label="Fee Agreed On"
+                      value={(student as any).admission_context.fee_selected_at
+                        ? new Date((student as any).admission_context.fee_selected_at).toLocaleDateString()
+                        : '-'}
+                    />
+                  </InfoTable>
+                </Card>
+              </Grid>
+            )}
+
             {/* Guardian & Address Info */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3 }}>
