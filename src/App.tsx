@@ -47,6 +47,7 @@ const KitchenOperations = lazyPage(() => import('@features/kitchen/pages/Kitchen
 const KitchenReports = lazyPage(() => import('@features/kitchen/pages/KitchenReports'))
 const KitchenSnacks = lazyPage(() => import('@features/kitchen/pages/KitchenSnacks'))
 const AccountsDashboard = lazyPage(() => import('@features/accounts/pages/AccountsDashboard'))
+const CapturePage = lazyPage(() => import('@features/accounts/pages/CapturePage'))
 const AccountsChart = lazyPage(() => import('@features/accounts/pages/AccountsChart'))
 const ManageVouchers = lazyPage(() => import('@features/accounts/pages/ManageVouchers'))
 const VoucherEntry = lazyPage(() => import('@features/accounts/pages/VoucherEntry'))
@@ -850,6 +851,7 @@ function App() {
               >
               <Route index element={<AccountsDashboard />} />
               <Route path="dashboard" element={<AccountsDashboard />} />
+              <Route path="capture" element={<CapturePage />} />
               <Route path="chart" element={<AccountsChart />} />
               <Route path="settings/chart" element={<AccountsChart />} />
               <Route path="vouchers" element={<ManageVouchers />} />

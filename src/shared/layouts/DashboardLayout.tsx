@@ -87,6 +87,7 @@ import {
   FileSpreadsheet,
   Sparkles,
   Search,
+  Camera,
   ArrowLeftRight, BedDouble, Coffee, Fuel, IndianRupee, Package, ScanLine,
   ShoppingCart, TrendingUp, UserPlus, UtensilsCrossed,
 } from 'lucide-react'
@@ -98,7 +99,7 @@ import { SessionNavBar } from '@/components/ui/sidebar'
 
 /** Maps backend `icon` keys from /me/context to the Lucide components in this bundle. */
 const iconRegistry: Record<string, React.ElementType> = {
-  'award': Award, 'bar-chart3': BarChart3, 'bell': Bell, 'book-open': BookOpen,
+  'camera': Camera, 'award': Award, 'bar-chart3': BarChart3, 'bell': Bell, 'book-open': BookOpen,
   'building2': Building2, 'bus': Bus, 'calendar': Calendar, 'calendar-clock': CalendarClock,
   'calendar-days': CalendarDays, 'clipboard-check': ClipboardCheck, 'clipboard-list': ClipboardList,
   'clock': Clock, 'credit-card': CreditCard, 'database': Database, 'file-badge': FileBadge,
