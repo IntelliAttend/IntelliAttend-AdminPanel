@@ -1,5 +1,5 @@
 import React from 'react'
-import { Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Tooltip, Typography, alpha, useTheme } from '@mui/material'
+import { Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Tooltip, useTheme } from '@mui/material'
 import { Clock, Trash2 } from 'lucide-react'
 import { type RecentEntry } from '../lib/navRecents'
 
@@ -12,66 +12,48 @@ interface Props {
   activePath: string
 }
 
-const brandTeal = '#0d9488'
-
-export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear, collapsed, activePath }: Props) {
+export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear, collapsed }: Props) {
   const theme = useTheme()
   if (!entries.length) return null
+  const color = theme.palette.mode === 'dark' ? '#9ca3af' : '#374151'
 
   return (
     <Box sx={{ px: 1.5, pt: 1.25, pb: 0.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', px: 1, pb: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', px: 1.8, py: 0.9 }}>
         {collapsed ? (
-          <Tooltip title="Recently viewed" placement="right">
-            <Clock size={15} color={brandTeal} />
-          </Tooltip>
+          <Tooltip title="RECENTS" placement="right"><Clock size={16} color={color} /></Tooltip>
         ) : (
           <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-              <Clock size={13} color={brandTeal} />
-              <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.08em', color: 'text.secondary' }}>
-                RECENTS
-              </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color }}>
+              <Clock size={16} />
+              <span style={{ fontWeight: 500, fontSize: '0.86rem', letterSpacing: '-0.01em' }}>RECENTS</span>
             </Box>
             <Tooltip title="Clear recents">
-              <IconButton size="small" onClick={onClear} aria-label="Clear recents" sx={{ p: 0.25 }}>
-                <Trash2 size={12} />
+              <IconButton size="small" onClick={onClear} aria-label="Clear recents" sx={{ p: 0.25, color }}>
+                <Trash2 size={14} />
               </IconButton>
             </Tooltip>
           </>
         )}
       </Box>
-      <List component="div" disablePadding sx={{ maxHeight: collapsed ? 180 : 200, overflowY: 'auto' }}>
+      <List component="div" disablePadding sx={{ maxHeight: 240, overflowY: 'auto' }}>
         {entries.map((entry) => {
-          const isActive = activePath === entry.path
           const button = (
             <ListItemButton
               key={entry.path}
               onClick={() => onNavigate(entry.path)}
               aria-label={`Recent: ${entry.label}`}
-              sx={{
-                borderRadius: 2,
-                px: collapsed ? 1 : 1.3,
-                py: 0.45,
-                justifyContent: collapsed ? 'center' : 'flex-start',
-                bgcolor: isActive ? alpha(brandTeal, 0.1) : 'transparent',
-                '&:hover': { bgcolor: alpha(brandTeal, 0.08) },
-              }}
+              sx={{ borderRadius: 2, px: collapsed ? 1 : 1.8, py: 0.9, justifyContent: collapsed ? 'center' : 'flex-start', color }}
             >
-              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 26, color: isActive ? brandTeal : 'text.secondary', '& svg': { width: 15, height: 15 } }}>
+              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 34, color, '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>
                 {iconForPath(entry.path)}
               </ListItemIcon>
               {!collapsed && (
-                <ListItemText
-                  primary={entry.label}
-                  primaryTypographyProps={{ noWrap: true, fontSize: '0.78rem', fontWeight: isActive ? 600 : 500 }}
-                />
+                <ListItemText primary={entry.label} primaryTypographyProps={{ fontWeight: 500, variant: 'body2', fontSize: '0.86rem', letterSpacing: '-0.01em' }} />
               )}
             </ListItemButton>
           )
-          return collapsed ? (
-            <Tooltip key={entry.path} title={entry.label} placement="right">{button}</Tooltip>
-          ) : button
+          return collapsed ? <Tooltip key={entry.path} title={entry.label} placement="right">{button}</Tooltip> : button
         })}
       </List>
     </Box>

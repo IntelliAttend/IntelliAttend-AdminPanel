@@ -189,11 +189,11 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                       <div className={cn("mb-1 pb-1 border-b", isDark ? "border-[#1E1E1E]" : "border-[#E2E8F0]")}>
                         <div className="flex items-center justify-between px-2 pb-1">
                           {isCollapsed ? (
-                            <Clock className="h-3.5 w-3.5 text-teal-600" />
+                            <Clock className={cn("h-4 w-4", isDark ? "text-gray-300" : "text-gray-700")} />
                           ) : (
                             <>
-                              <span className={cn("flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider", isDark ? "text-teal-300/70" : "text-teal-700/70")}>
-                                <Clock className="h-3 w-3" /> RECENTS
+                              <span className={cn("flex items-center gap-1.5 text-sm font-medium", isDark ? "text-gray-300" : "text-gray-700")}>
+                                <Clock className="h-4 w-4" /> RECENTS
                               </span>
                               <button
                                 type="button"
@@ -209,7 +209,6 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                         </div>
                         {recents.map((entry) => {
                           const icon = routes.find((r) => r.path === entry.path)?.icon;
-                          const isActive = pathname === entry.path;
                           return (
                             <Link
                               key={entry.path}
@@ -217,15 +216,12 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                               aria-label={`Recent: ${entry.label}`}
                               title={entry.label}
                               className={cn(
-                                "flex h-8 w-full flex-row items-center rounded-lg px-2 py-1",
-                                isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                                isActive
-                                  ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                                  : (isDark ? "text-gray-400" : "text-gray-700")
+                                "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                isDark ? "text-gray-400" : "text-gray-700"
                               )}
                             >
                               <div className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</div>
-                              {!isCollapsed && <p className="ml-3 truncate text-xs font-medium">{entry.label}</p>}
+                              {!isCollapsed && <p className="ml-3 text-sm font-medium">{entry.label}</p>}
                             </Link>
                           );
                         })}
@@ -233,64 +229,45 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                     )}
                     {groups.map((group) => {
                       const open = isSectionOpen(group.label);
-                      const sectionActive = group.items.some((r) => pathname === r.path || (r.path !== '/' && pathname.startsWith(r.path + '/')));
                       return (
-                        <div key={group.label} className="flex flex-col gap-0.5">
+                        <div key={group.label} className="flex flex-col gap-1">
                           <button
                             type="button"
                             aria-label={`Toggle ${group.label} section`}
                             aria-expanded={open}
                             onClick={() => toggleSection(group.label)}
                             className={cn(
-                              "flex h-9 w-full items-center justify-between rounded-lg px-2 text-left",
-                              isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                              sectionActive
-                                ? (isDark ? "text-[#5EEAD4]" : "text-teal-600")
-                                : (isDark ? "text-teal-300/70" : "text-teal-700/75")
+                              "flex h-10 w-full items-center justify-between rounded-lg px-2 py-2 text-left",
+                              isDark ? "text-gray-400" : "text-gray-700"
                             )}
                           >
-                            <span className="flex items-center gap-2 overflow-hidden">
+                            <span className="flex items-center gap-3 overflow-hidden">
                               <span className="flex h-4 w-4 shrink-0 items-center justify-center">{group.items[0]?.icon}</span>
-                              {!isCollapsed && (
-                                <span className="truncate text-[10px] font-bold uppercase tracking-wider">{group.label}</span>
-                              )}
+                              {!isCollapsed && <span className="truncate text-sm font-medium">{group.label}</span>}
                             </span>
                             {!isCollapsed && (
-                              <span className="flex items-center gap-1.5">
-                                <span className={cn("rounded px-1 text-[10px] font-semibold", isDark ? "bg-white/5" : "bg-gray-100")}>{group.items.length}</span>
-                                {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                              </span>
+                              open
+                                ? <ChevronDown className="h-4 w-4 shrink-0" />
+                                : <ChevronRight className="h-4 w-4 shrink-0" />
                             )}
                           </button>
                           {(open || isCollapsed) && (
-                            <div className={cn("flex flex-col gap-0.5 ml-2 border-l-2 pl-1.5", isDark ? "border-[#1F3D38]" : "border-teal-200")}>
-                              {group.items.map((route) => {
-                                const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
-                                return (
-                                  <Link
-                                    key={route.path}
-                                    to={route.path}
-                                    aria-label={route.text}
-                                    title={route.text}
-                                    className={cn(
-                                      "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
-                                      isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
-                                      isActive
-                                        ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
-                                        : (isDark ? "text-gray-400" : "text-gray-700")
-                                    )}
-                                  >
-                                    <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                                      {route.icon}
-                                    </div>
-                                    <li>
-                                      {!isCollapsed && (
-                                        <p className="ml-3 text-sm font-medium">{route.text}</p>
-                                      )}
-                                    </li>
-                                  </Link>
-                                );
-                              })}
+                            <div className="flex flex-col gap-1 pl-4">
+                              {group.items.map((route) => (
+                                <Link
+                                  key={route.path}
+                                  to={route.path}
+                                  aria-label={route.text}
+                                  title={route.text}
+                                  className={cn(
+                                    "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                    isDark ? "text-gray-400" : "text-gray-700"
+                                  )}
+                                >
+                                  <div className="flex h-4 w-4 shrink-0 items-center justify-center">{route.icon}</div>
+                                  {!isCollapsed && <p className="ml-3 text-sm font-medium">{route.text}</p>}
+                                </Link>
+                              ))}
                             </div>
                           )}
                         </div>
