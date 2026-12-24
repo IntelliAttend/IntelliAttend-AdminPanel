@@ -39,9 +39,10 @@ export function pushRecent(
   if (!userId || !entry.path || EXCLUDED.some((p) => entry.path.startsWith(p))) {
     return readRecents(userId)
   }
-  const next = [entry, ...filterRecents(readRecents(userId), allowedPaths)]
-    .filter((e) => e.path !== entry.path)
-    .slice(0, MAX_RECENTS)
+  const next = [
+    entry,
+    ...filterRecents(readRecents(userId), allowedPaths).filter((e) => e.path !== entry.path),
+  ].slice(0, MAX_RECENTS)
   try {
     window.localStorage.setItem(keyFor(userId), JSON.stringify(next))
   } catch {
