@@ -893,7 +893,7 @@ export default function AdmissionWizard() {
               <F sm={12}>
                 <TextField
                   size="small"
-                  label="Admission / Roll Number *"
+                  label="Admission / Roll Number"
                   value={form.admission_no}
                   onChange={(e) => setField('admission_no', e.target.value)}
                   placeholder="e.g. ADM000002"
