@@ -20,6 +20,8 @@ export interface ReceiptPrintData {
   reference?: string | null
   remarks?: string | null
   cancelled_at?: string | null
+  splits?: Array<{ head: string; amount: number }>
+  account?: string | null
 }
 
 interface Props {
@@ -35,8 +37,9 @@ export function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo):
     ['Class / Section', student?.class_level || student?.section ? [student?.class_level, student?.section && `Sec ${student.section}`].filter(Boolean).join(' · ') : '—'],
     ['Guardian / Father', student?.father_name || r.received_from || '—'],
     ['Academic Year / Batch', r.academic_year || r.period_label || '—'],
-    ['Fee Head', r.head_name || 'Unallocated / auto'],
+    ['Fee Head', r.splits?.length ? r.splits.map((s) => `${s.head}: ${money(s.amount)}`).join(' · ') : (r.head_name || 'Unallocated / auto')],
     ['Payment Mode', r.mode],
+    ['Institutional Account', r.account || '—'],
     ['Received From', r.received_from || '—'],
     ['Collected By', r.received_by || '—'],
     ['Reference', r.reference || '—'],
@@ -86,13 +89,25 @@ export default function PrintableReceipt({ receipt, student, onClose }: Props) {
             {money(receipt.amount)}
           </Typography>
           <Divider sx={{ mb: 1.5 }} />
+          {receipt.splits && receipt.splits.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>FEE HEAD ALLOCATION</Typography>
+              {receipt.splits.map((s) => (
+                <Box key={s.head} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5, borderBottom: `1px dashed ${theme.palette.divider}` }}>
+                  <Typography variant="body2">{s.head}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{money(s.amount)}</Typography>
+                </Box>
+              ))}
+            </Box>
+          )}
           {[
             ['Student', student?.name ? `${student.name} (${receipt.student_id})` : receipt.student_id],
             ['Class / Section', student?.class_level || student?.section ? [student?.class_level, student?.section && `Sec ${student.section}`].filter(Boolean).join(' · ') : '—'],
             ['Guardian / Father', student?.father_name || receipt.received_from || '—'],
             ['Academic Year / Batch', receipt.academic_year || receipt.period_label || '—'],
-            ['Fee Head', receipt.head_name || 'Unallocated / auto'],
+            ['Fee Head', receipt.splits?.length ? receipt.splits.map((s) => `${s.head}: ${money(s.amount)}`).join(' · ') : (receipt.head_name || 'Unallocated / auto')],
             ['Mode', receipt.mode],
+            ['Institutional Account', receipt.account || '—'],
             ['Received From', receipt.received_from || '—'],
             ['Collected By', receipt.received_by || '—'],
             ['Reference', receipt.reference || '—'],

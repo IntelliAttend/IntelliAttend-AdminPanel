@@ -9,9 +9,9 @@
 
 import { useMemo, useState } from 'react'
 import { useAuthStore } from '@features/auth/store/authStore'
+import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
 import {
   Alert,
-  Autocomplete,
   Box,
   Divider,
   Button,
@@ -78,10 +78,13 @@ export default function Fees() {
   const [collectOpen, setCollectOpen] = useState(false)
   const [refundOpen, setRefundOpen] = useState(false)
   const [amount, setAmount] = useState('')
-  const [mode, setMode] = useState('cash')
+  const [amountLocked, setAmountLocked] = useState(false)
+  const [mode, setMode] = useState('CASH')
   const [period, setPeriod] = useState('')
-  const [headId, setHeadId] = useState('')
+  const [splits, setSplits] = useState<Record<string, number>>({})
+  const [receivedFromOther, setReceivedFromOther] = useState(false)
   const [receivedFrom, setReceivedFrom] = useState('')
+  const [accountId, setAccountId] = useState('')
   const [reference, setReference] = useState('')
   const [remarks, setRemarks] = useState('')
   const [reason, setReason] = useState('')
@@ -92,7 +95,7 @@ export default function Fees() {
   const [tab, setTab] = useState(0)
   const [duesOffset, setDuesOffset] = useState(0)
   const [pageSize, setPageSize] = useState(200)
-  const [collectStep, setCollectStep] = useState<0 | 1>(0)
+  const [collectStep, setCollectStep] = useState<0 | 1 | 2>(0)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [paidHistoryOpen, setPaidHistoryOpen] = useState(false)
   const [historyYear, setHistoryYear] = useState('all')
@@ -129,12 +132,43 @@ export default function Fees() {
   const historyTotal = historyRows.reduce((sum, r) => sum + Number(r.amount || 0), 0)
   const headName = (id: string | null | undefined) => feeHeads.find((h) => h.id === id)?.name || ledgerLines.find((l) => l.head_id === id)?.head_name || 'Unallocated / auto'
   const adjustments = transactions?.adjustments ?? []
+  const { data: accountsSettings } = useAccountsSettings()
+  const { data: accountsList = [] } = useAccountsList()
+  const paymentModes = useMemo(() => {
+    const defs = (accountsSettings?.payment_mode_defs ?? []).filter((d) => d.enabled)
+    if (defs.length) return defs.map((d) => ({ value: d.value, label: d.label || d.value }))
+    return (accountsSettings?.payment_modes ?? ['CASH', 'CHEQUE', 'UPI']).map((v) => ({ value: v, label: v.replaceAll('_', ' ') }))
+  }, [accountsSettings])
+  const eligibleAccounts = accountsList.filter((a) => a.is_active && ['CASH', 'BANK'].includes(a.account_type))
+  const selectedAccount = eligibleAccounts.length === 1 ? eligibleAccounts[0] : (eligibleAccounts.find((a) => a.id === accountId) ?? (eligibleAccounts.length > 1 ? eligibleAccounts.find((a) => a.id === accountsSettings?.default_bank_account_id) : undefined))
+  const guardianName = studentInfo?.father_name || ''
+  const enteredAmount = Number(amount) || 0
+  const allocated = Object.values(splits).reduce((s, v) => s + (Number(v) || 0), 0)
+  const remaining = Math.max(0, Math.round((enteredAmount - allocated) * 100) / 100)
+  const isCashMode = mode === 'CASH'
+  const splitEntries = Object.entries(splits).filter(([, v]) => Number(v) > 0)
+  const activeBatch = batches.find((b) => b.is_active) ?? batches[0]
+  const batchYear = (b: { admission_year: number } | undefined) => b ? `${b.admission_year}-${String(b.admission_year + 1).slice(-2)}` : undefined
+
+  const resetCollect = () => {
+    setCollectStep(0)
+    setAmount('')
+    setAmountLocked(false)
+    setMode(paymentModes[0]?.value || 'CASH')
+    setPeriod(activeBatch?.code || '')
+    setSplits({})
+    setReceivedFromOther(false)
+    setReceivedFrom('')
+    setAccountId(accountsSettings?.default_bank_account_id || '')
+    setReference('')
+    setRemarks('')
+  }
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
     if (!term) return dues
-    return dues.filter((d) => d.student_id.toLowerCase().includes(term))
-  }, [dues, search])
+    return dues.filter((d) => d.student_id.toLowerCase().includes(term) || (studentDirectory[d.student_id]?.name || '').toLowerCase().includes(term))
+  }, [dues, search, studentDirectory])
 
   // UI-015: use server-side totals over all matching students. The dues array
   // is page-capped, so summing it locally undercounts beyond the page size.
@@ -151,43 +185,47 @@ export default function Fees() {
       setSnack({ message: `Amount cannot exceed payable ${money(payable)}.`, severity: 'error' })
       return
     }
+    if (remaining > 0.01) {
+      setSnack({ message: `Allocate the full ${money(value)} across fee head bookmarks first (${money(remaining)} left).`, severity: 'error' })
+      return
+    }
     const batch = batches.find((b) => b.code === period)
-    const year = batch ? `${batch.admission_year}-${String(batch.admission_year + 1).slice(-2)}` : (academicYear.trim() || selectedDueRow?.academic_year || undefined)
+    const year = batchYear(batch) || academicYear.trim() || selectedDueRow?.academic_year || undefined
+    const backendMode: Record<string, string> = {
+      CASH: 'cash', CHEQUE: 'cheque', UPI: 'upi', CARD: 'card', ONLINE: 'online', DD: 'dd',
+      BANK_TRANSFER: 'transfer', NEFT: 'transfer', RTGS: 'transfer', TRANSFER: 'transfer', OTHER: 'cash',
+    }
+    const from = receivedFromOther ? receivedFrom.trim() : guardianName
     try {
       const res: any = await collect.mutateAsync({
         studentId: selected,
         amount: value,
-        mode,
-        headId: headId || undefined,
-        periodLabel: batch?.code || period.trim() || undefined,
-        receivedFrom: receivedFrom.trim() || undefined,
+        mode: backendMode[mode] || 'cash',
+        headId: splitEntries.length === 1 ? splitEntries[0][0] : undefined,
+        periodLabel: batch?.code || undefined,
+        receivedFrom: from || undefined,
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
         academicYear: year,
       })
-      setCollectOpen(false)
-      setCollectStep(0)
-      setAmount('')
-      setPeriod('')
-      setHeadId('')
-      setReceivedFrom('')
-      setReference('')
-      setRemarks('')
-      const head = feeHeads.find((h) => h.id === headId)
       setIssuedReceipt({
         number: res?.number || '',
         student_id: selected,
         amount: value,
-        mode,
+        mode: paymentModes.find((m) => m.value === mode)?.label || mode,
         received_at: res?.received_at || new Date().toISOString(),
         academic_year: year,
-        period_label: batch?.name || period.trim() || undefined,
-        head_name: head?.name || undefined,
-        received_from: receivedFrom.trim() || undefined,
+        period_label: batch?.name || undefined,
+        head_name: splitEntries.length === 1 ? headName(splitEntries[0][0]) : undefined,
+        splits: splitEntries.map(([hid, amt]) => ({ head: headName(hid), amount: amt })),
+        account: selectedAccount ? `${selectedAccount.name}${selectedAccount.bank_name ? ` · ${selectedAccount.bank_name}` : ''}${selectedAccount.bank_account_number ? ` · ${selectedAccount.bank_account_number}` : ''}` : undefined,
+        received_from: from || undefined,
         received_by: res?.received_by || collectedBy || undefined,
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
       })
+      setCollectOpen(false)
+      resetCollect()
       setSnack({ message: 'Receipt issued.', severity: 'success' })
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not collect.'), severity: 'error' })
@@ -305,7 +343,7 @@ export default function Fees() {
       <Reveal delay={0.1}>
         <TextField
           size="small"
-          placeholder="Search by student id"
+          placeholder="Search by student name or id"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           sx={{ mb: 2, minWidth: 300 }}
@@ -322,7 +360,7 @@ export default function Fees() {
       <Reveal delay={0.14}>
         <Card sx={{ mb: 3 }}>
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-            <Typography variant="body2" color="text.secondary">Total: {duesTotal} -� Showing {dues.length}</Typography>
+            <Typography variant="body2" color="text.secondary">Total: {duesTotal} · Showing {dues.length}</Typography>
             <Stack direction="row" spacing={1} alignItems="center">
               <TextField select size="small" label="Page size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setDuesOffset(0) }} sx={{ width: 110 }}>
                 {[50,100,200,500].map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
@@ -335,8 +373,9 @@ export default function Fees() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Student</TableCell>
-                  <TableCell>Year</TableCell>
+                  <TableCell>Admission / Student ID</TableCell>
+                  <TableCell>Student name</TableCell>
+                  <TableCell>Academic year</TableCell>
                   <TableCell align="right">Agreed</TableCell>
                   <TableCell align="right">Paid</TableCell>
                   <TableCell align="right">Due</TableCell>
@@ -346,12 +385,12 @@ export default function Fees() {
               <TableBody>
                 {isLoading && Array.from({ length: 6 }).map((_, i) => (
                   <TableRow key={`sk-${i}`}>
-                    <TableCell colSpan={6}><Skeleton variant="text" height={28} /></TableCell>
+                    <TableCell colSpan={7}><Skeleton variant="text" height={28} /></TableCell>
                   </TableRow>
                 ))}
                 {!isLoading && duesError && (
                   <TableRow>
-                    <TableCell colSpan={6}>
+                    <TableCell colSpan={7}>
                       <Stack spacing={1} alignItems="center" sx={{ py: 3 }}>
                         <Typography variant="body2" color="error">Failed to load dues. Check permissions or try again.</Typography>
                         <Button size="small" variant="outlined" onClick={() => refetchDues()}>Retry</Button>
@@ -361,7 +400,7 @@ export default function Fees() {
                 )}
                 {!isLoading && !duesError && filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6}>
+                    <TableCell colSpan={7}>
                       <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
                         {search.trim() ? 'No matching students.' : 'Nobody owes anything.'}
                       </Typography>
@@ -373,6 +412,11 @@ export default function Fees() {
                     <TableCell>
                       <Typography variant="body2" fontFamily="monospace">
                         {row.student_id}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {studentDirectory[row.student_id]?.name || '—'}
                       </Typography>
                     </TableCell>
                     <TableCell>{row.academic_year ?? '—'}</TableCell>
@@ -396,11 +440,7 @@ export default function Fees() {
                             startIcon={<Receipt size={14} />}
                             onClick={() => {
                               setSelected(row.student_id)
-                              setAmount('')
-                              setMode('cash')
-                              setPeriod('')
-                              setHeadId('')
-                              setReceivedFrom('')
+                              resetCollect()
                               setCollectOpen(true)
                             }}
                           >
@@ -585,108 +625,231 @@ export default function Fees() {
         <DialogContent dividers>
           {collectStep === 0 && (
             <Stack spacing={2} sx={{ pt: 1 }}>
-              <Autocomplete
-                size="small"
-                options={dues}
-                value={selectedDueRow ?? null}
-                onChange={(_e, v) => setSelected(v?.student_id ?? null)}
-                getOptionLabel={(o) => studentLabel(o.student_id)}
-                isOptionEqualToValue={(o, v) => o.student_id === v.student_id}
-                renderOption={(props, o) => {
-                  const s = studentDirectory[o.student_id]
-                  return (
-                    <Box component="li" {...props} key={o.student_id}>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{s?.name || o.student_id}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Admission No: {s?.admission_no || o.student_id} · {[s?.class_level, s?.section && `Sec ${s.section}`].filter(Boolean).join(' / ') || 'Class not set'}
-                        </Typography>
-                      </Box>
+              <Chip size="small" icon={<Lock size={13} />} label="Student locked for this collection" sx={{ alignSelf: 'flex-start', fontWeight: 600 }} />
+              <Box sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+                  {studentInfo?.name || selected}
+                </Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5 }}>
+                  {[
+                    ['Admission No', studentInfo?.admission_no || selected],
+                    ['Academic year', selectedDueRow?.academic_year || '—'],
+                    ['Course / Class', studentInfo?.class_level || '—'],
+                    ['Section', studentInfo?.section || '—'],
+                    ['Guardian / Father', guardianName || '—'],
+                    ['Total fees (agreed)', money(selectedDueRow?.agreed ?? ledger?.totals.agreed)],
+                    ['Already paid', money(selectedDueRow?.paid ?? ledger?.totals.paid)],
+                    ['Payable now', money(payable)],
+                  ].map(([k, v]) => (
+                    <Box key={k}>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{k}</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: k === 'Payable now' ? '#0d9488' : undefined }}>{v}</Typography>
                     </Box>
-                  )
-                }}
-                renderInput={(params) => <TextField {...params} label="Search admission number or student" placeholder="Select a student" />}
-              />
-              {selected && (
-                <Box sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
-                    {studentInfo?.name || selected} · Admission No: {studentInfo?.admission_no || selected}
-                  </Typography>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5 }}>
-                    {[
-                      ['Course / Class', studentInfo?.class_level || '—'],
-                      ['Section', studentInfo?.section || '—'],
-                      ['Guardian / Father', studentInfo?.father_name || '—'],
-                      ['Total fees (agreed)', money(selectedDueRow?.agreed ?? ledger?.totals.agreed)],
-                      ['Already paid', money(selectedDueRow?.paid ?? ledger?.totals.paid)],
-                      ['Payable now', money(payable)],
-                    ].map(([k, v]) => (
-                      <Box key={k}>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{k}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: k === 'Payable now' ? '#0d9488' : undefined }}>{v}</Typography>
-                      </Box>
-                    ))}
-                  </Box>
+                  ))}
                 </Box>
-              )}
+              </Box>
             </Stack>
           )}
 
           {collectStep === 1 && (
             <Stack spacing={2} sx={{ pt: 1 }}>
               <Typography variant="body2" color="text.secondary">
-                <strong>{studentLabel(selected ?? '')}</strong> · Payable {money(payable)}
+                <strong>{studentInfo?.name || selected}</strong> · Academic year {selectedDueRow?.academic_year || '—'} · Payable {money(payable)}
               </Typography>
-              <TextField
-                label="Amount (₹)"
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                size="small"
-                required
-                inputProps={{ min: 1, max: payable > 0 ? payable : undefined, step: '0.01' }}
-                helperText={payable > 0 ? `Enter up to ${money(payable)} — cannot exceed the student's total fee balance.` : 'No current-year dues; arrears entry allowed.'}
-                error={payable > 0 && Number(amount) > payable}
-              />
+
+              <Box sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: '#0d9488', bgcolor: 'rgba(13,148,136,0.04)' }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'flex-end' }}>
+                  {amountLocked ? (
+                    <Box sx={{ flex: 1 }}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Lock size={16} color="#0d9488" />
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#0d9488' }}>AMOUNT LOCKED</Typography>
+                      </Stack>
+                      <Typography sx={{ fontSize: '1.75rem', fontWeight: 750, color: '#0d9488', fontVariantNumeric: 'tabular-nums' }}>
+                        {money(enteredAmount)}
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <TextField
+                      label="Amount (₹)"
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      size="small"
+                      required
+                      sx={{ flex: 1 }}
+                      inputProps={{ min: 1, max: payable > 0 ? payable : undefined, step: '0.01' }}
+                      helperText={payable > 0 ? `Enter up to ${money(payable)} — cannot exceed the total payable amount.` : 'No current-year dues; arrears entry allowed.'}
+                      error={payable > 0 && enteredAmount > payable}
+                    />
+                  )}
+                  <Button
+                    variant={amountLocked ? 'text' : 'contained'}
+                    disabled={!amountLocked && (enteredAmount <= 0 || (payable > 0 && enteredAmount > payable + 0.01))}
+                    onClick={() => setAmountLocked((v) => !v)}
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    {amountLocked ? 'Change amount' : 'Lock amount'}
+                  </Button>
+                </Stack>
+              </Box>
+
+              <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>ACADEMIC BATCH</Typography>
+                {batches.length <= 1 ? (
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
+                    <Lock size={14} color="#0d9488" />
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                      {activeBatch ? `${batchYear(activeBatch)} · ${activeBatch.name}` : selectedDueRow?.academic_year || '—'}
+                    </Typography>
+                  </Stack>
+                ) : (
+                  <FormControl size="small" fullWidth sx={{ mt: 1 }}>
+                    <Select value={period} onChange={(e) => setPeriod(e.target.value)}>
+                      {batches.map((b) => <MenuItem key={b.id} value={b.code}>{batchYear(b)} · {b.name}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                )}
+              </Box>
+
+              {amountLocked && enteredAmount > 0 && (
+                <Box>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>FEE HEAD BOOKMARKS · SPLIT {money(enteredAmount)}</Typography>
+                    <Stack direction="row" spacing={1}>
+                      <Button size="small" onClick={() => setDetailsOpen(true)}>Fee details</Button>
+                      <Button size="small" onClick={() => setPaidHistoryOpen(true)}>Paid details</Button>
+                    </Stack>
+                  </Stack>
+                  <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+                    {ledgerLines.map((line) => {
+                      const used = splits[line.head_id] || 0
+                      const free = Math.max(0, Math.min(line.due, enteredAmount - allocated))
+                      return (
+                        <Button
+                          key={line.head_id}
+                          size="small"
+                          variant={used > 0 ? 'contained' : 'outlined'}
+                          disabled={line.due <= used || remaining <= 0}
+                          onClick={() => {
+                            const add = Math.max(0, Math.min(line.due - used, enteredAmount - allocated))
+                            setSplits((prev) => ({ ...prev, [line.head_id]: Math.round(((prev[line.head_id] || 0) + add) * 100) / 100 }))
+                          }}
+                          sx={{ textTransform: 'none', borderRadius: 2 }}
+                        >
+                          {line.head_name ?? line.head_code ?? line.head_id} · Due {money(line.due)}{used > 0 ? ` · Used ${money(used)}` : ''}
+                        </Button>
+                      )
+                    })}
+                  </Stack>
+                  {selectedInstalments.length > 0 && (
+                    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+                      {selectedInstalments.map((inst) => (
+                        <Chip
+                          key={inst.id}
+                          size="small"
+                          variant="outlined"
+                          label={`Term ${inst.sequence} · ${headName(inst.head_id)} · ${money(inst.amount)}`}
+                          onClick={() => inst.head_id && setSplits((prev) => ({ ...prev, [inst.head_id!]: Math.min(inst.amount, enteredAmount) }))}
+                        />
+                      ))}
+                    </Stack>
+                  )}
+                  {splitEntries.length > 0 && (
+                    <Table size="small" sx={{ mb: 1 }}>
+                      <TableHead><TableRow>
+                        <TableCell>Fee head</TableCell><TableCell align="right">Allocated amount (₹)</TableCell><TableCell align="right">Action</TableCell>
+                      </TableRow></TableHead>
+                      <TableBody>
+                        {splitEntries.map(([hid, val]) => (
+                          <TableRow key={hid}>
+                            <TableCell sx={{ fontWeight: 600 }}>{headName(hid)}</TableCell>
+                            <TableCell align="right" sx={{ width: 190 }}>
+                              <TextField
+                                type="number"
+                                size="small"
+                                value={val}
+                                inputProps={{ min: 0, max: val + remaining, step: '0.01' }}
+                                onChange={(e) => setSplits((prev) => ({ ...prev, [hid]: Math.max(0, Math.min(Number(e.target.value) || 0, val + remaining)) }))}
+                              />
+                            </TableCell>
+                            <TableCell align="right">
+                              <Button size="small" color="error" onClick={() => setSplits((prev) => { const next = { ...prev }; delete next[hid]; return next })}>Remove</Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                  <Stack direction="row" spacing={2} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, color: remaining > 0 ? 'warning.main' : '#0d9488' }}>
+                      Allocated {money(allocated)} · {remaining > 0 ? `${money(remaining)} remaining` : 'Full amount allocated'}
+                    </Typography>
+                    {remaining > 0 && splitEntries.length > 0 && (
+                      <Button size="small" variant="outlined" onClick={() => {
+                        const [first] = splitEntries[0]
+                        setSplits((prev) => ({ ...prev, [first]: Math.round((prev[first] + remaining) * 100) / 100 }))
+                      }}>Assign remaining</Button>
+                    )}
+                  </Stack>
+                  {splitEntries.length > 1 && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Split is shown on the receipt preview; ledger posting currently stores one head per receipt.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <FormControl size="small" fullWidth>
-                  <InputLabel>Mode</InputLabel>
-                  <Select label="Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                    {['cash', 'cheque', 'online', 'transfer', 'upi'].map((m) => (
-                      <MenuItem key={m} value={m}>{m}</MenuItem>
-                    ))}
+                  <InputLabel>Received from</InputLabel>
+                  <Select label="Received from" value={receivedFromOther ? 'other' : 'guardian'} onChange={(e) => setReceivedFromOther(e.target.value === 'other')}>
+                    {guardianName && <MenuItem value="guardian">{guardianName} (Guardian)</MenuItem>}
+                    <MenuItem value="other">Other</MenuItem>
                   </Select>
                 </FormControl>
                 <FormControl size="small" fullWidth>
-                  <InputLabel>Academic batch</InputLabel>
-                  <Select label="Academic batch" value={period} onChange={(e) => setPeriod(e.target.value)}>
-                    <MenuItem value="">Current batch</MenuItem>
-                    {batches.map((b) => (
-                      <MenuItem key={b.id} value={b.code}>{b.code} · {b.name}</MenuItem>
-                    ))}
+                  <InputLabel>Mode of payment</InputLabel>
+                  <Select label="Mode of payment" value={mode} onChange={(e) => setMode(e.target.value)}>
+                    {paymentModes.map((m) => <MenuItem key={m.value} value={m.value}>{m.label}</MenuItem>)}
                   </Select>
                 </FormControl>
               </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
-                <FormControl size="small" fullWidth>
-                  <InputLabel>Fee head</InputLabel>
-                  <Select label="Fee head" value={headId} onChange={(e) => setHeadId(e.target.value)}>
-                    <MenuItem value="">Unallocated / auto</MenuItem>
-                    {ledgerLines.map((line) => (
-                      <MenuItem key={line.head_id} value={line.head_id}>
-                        {line.head_name ?? line.head_code ?? line.head_id} · Due {money(line.due)}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                <Button variant="outlined" onClick={() => setDetailsOpen(true)} sx={{ whiteSpace: 'nowrap' }}>Details</Button>
-                <Button variant="outlined" onClick={() => setPaidHistoryOpen(true)} sx={{ whiteSpace: 'nowrap' }}>Paid details</Button>
-              </Stack>
+              {receivedFromOther && (
+                <TextField label="Received from (other)" value={receivedFrom} onChange={(e) => setReceivedFrom(e.target.value)} size="small" fullWidth placeholder="Enter payer name" />
+              )}
+
+              {!isCashMode && (
+                <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 1 }}>INSTITUTIONAL ACCOUNT · {mode.replaceAll('_', ' ')}</Typography>
+                  {eligibleAccounts.length === 0 ? (
+                    <Alert severity="warning">No institutional account configured. Add one under Accounts → Accounts to record {mode.replaceAll('_', ' ')} payments.</Alert>
+                  ) : eligibleAccounts.length === 1 ? (
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Lock size={14} color="#0d9488" />
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {eligibleAccounts[0].name}{eligibleAccounts[0].bank_name ? ` · ${eligibleAccounts[0].bank_name}` : ''}{eligibleAccounts[0].bank_account_number ? ` · ${eligibleAccounts[0].bank_account_number}` : ''}
+                      </Typography>
+                    </Stack>
+                  ) : (
+                    <FormControl size="small" fullWidth>
+                      <InputLabel>Account</InputLabel>
+                      <Select label="Account" value={selectedAccount?.id || ''} onChange={(e) => setAccountId(e.target.value)}>
+                        {eligibleAccounts.map((a) => (
+                          <MenuItem key={a.id} value={a.id}>
+                            {a.name}{a.bank_name ? ` · ${a.bank_name}` : ''}{a.bank_account_number ? ` · ${a.bank_account_number}` : ''}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  )}
+                </Box>
+              )}
+
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <TextField label="Received from (optional)" value={receivedFrom} onChange={(e) => setReceivedFrom(e.target.value)} size="small" fullWidth placeholder="Parent / guardian / student" />
                 <TextField label="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} size="small" fullWidth placeholder="Cheque/UTR/txn ref" />
+                <TextField label="Remarks (optional)" value={remarks} onChange={(e) => setRemarks(e.target.value)} size="small" fullWidth />
               </Stack>
-              <TextField label="Remarks (optional)" value={remarks} onChange={(e) => setRemarks(e.target.value)} size="small" multiline minRows={2} />
             </Stack>
           )}
 
@@ -694,19 +857,34 @@ export default function Fees() {
             <Stack spacing={1.5} sx={{ pt: 1 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>FINAL RECEIPT AMOUNT</Typography>
               <Typography sx={{ fontSize: '2rem', fontWeight: 750, color: '#0d9488', letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
-                {money(Number(amount) || 0)}
+                {money(enteredAmount)}
               </Typography>
+              {splitEntries.length > 0 && (
+                <Table size="small">
+                  <TableHead><TableRow><TableCell>Fee head</TableCell><TableCell align="right">Amount</TableCell></TableRow></TableHead>
+                  <TableBody>
+                    {splitEntries.map(([hid, val]) => (
+                      <TableRow key={hid}>
+                        <TableCell>{headName(hid)}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>{money(val)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
               <Divider />
               {[
                 ['Student', studentLabel(selected ?? '')],
-                ['Guardian / Father', studentInfo?.father_name || receivedFrom || '—'],
+                ['Academic year', selectedDueRow?.academic_year || '—'],
+                ['Guardian / Father', guardianName || receivedFrom || '—'],
+                ['Received from', receivedFromOther ? receivedFrom || '—' : guardianName || '—'],
                 ['Course / Section', [studentInfo?.class_level, studentInfo?.section && `Sec ${studentInfo.section}`].filter(Boolean).join(' / ') || '—'],
                 ['Academic batch', batches.find((b) => b.code === period)?.name || selectedDueRow?.academic_year || 'Current batch'],
-                ['Fee head', headName(headId)],
-                ['Mode', mode],
+                ['Mode', paymentModes.find((m) => m.value === mode)?.label || mode],
+                ['Institutional account', !isCashMode ? (selectedAccount ? `${selectedAccount.name}${selectedAccount.bank_account_number ? ` · ${selectedAccount.bank_account_number}` : ''}` : 'Not configured') : '—'],
                 ['Collected by', collectedBy || 'Authenticated staff'],
                 ['Date', `${todayLabel} (locked)`],
-                ['Payable after payment', money(Math.max(0, payable - (Number(amount) || 0)))],
+                ['Payable after payment', money(Math.max(0, payable - enteredAmount))],
                 ['Remarks', remarks || '—'],
               ].map(([k, v]) => (
                 <Box key={k} sx={{ display: 'grid', gridTemplateColumns: '190px 1fr', gap: 2 }}>
@@ -719,12 +897,16 @@ export default function Fees() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCollectOpen(false)}>Close</Button>
-          {collectStep > 0 && <Button onClick={() => setCollectStep((s) => (s - 1) as 0 | 1)}>Back</Button>}
+          {collectStep > 0 && <Button onClick={() => setCollectStep((s) => (s - 1) as 0 | 1 | 2)}>Back</Button>}
           {collectStep === 0 && (
             <Button variant="contained" disabled={!selected} onClick={() => setCollectStep(1)}>Continue to payment</Button>
           )}
           {collectStep === 1 && (
-            <Button variant="contained" disabled={!Number(amount) || Number(amount) <= 0 || (payable > 0 && Number(amount) > payable + 0.01)} onClick={() => setCollectStep(2)}>
+            <Button
+              variant="contained"
+              disabled={!amountLocked || enteredAmount <= 0 || (payable > 0 && enteredAmount > payable + 0.01) || remaining > 0.01 || (!isCashMode && eligibleAccounts.length === 0)}
+              onClick={() => setCollectStep(2)}
+            >
               Review receipt
             </Button>
           )}
@@ -734,7 +916,7 @@ export default function Fees() {
         </DialogActions>
       </Dialog>
 
-      {/* fee breakdown / bookmark split */}
+      {/* fee breakdown */}
       <Dialog open={detailsOpen} onClose={() => setDetailsOpen(false)} maxWidth="md" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>Fee details · {studentLabel(selected ?? '')}</DialogTitle>
         <DialogContent dividers>
@@ -746,7 +928,6 @@ export default function Fees() {
               <TableCell align="right">Concession / Extra</TableCell>
               <TableCell align="right">Paid</TableCell>
               <TableCell align="right">Balance to pay</TableCell>
-              <TableCell>Bookmark</TableCell>
             </TableRow></TableHead>
             <TableBody>
               {ledgerLines.map((line) => (
@@ -756,11 +937,6 @@ export default function Fees() {
                   <TableCell align="right">{money(line.adjusted || 0)}</TableCell>
                   <TableCell align="right">{money(line.paid)}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 700, color: '#0d9488' }}>{money(line.due)}</TableCell>
-                  <TableCell>
-                    <Button size="small" disabled={!line.due} onClick={() => { setHeadId(line.head_id); setAmount(String(line.due)); setDetailsOpen(false) }}>
-                      Use this head
-                    </Button>
-                  </TableCell>
                 </TableRow>
               ))}
               <TableRow sx={{ bgcolor: 'action.hover' }}>
@@ -769,11 +945,6 @@ export default function Fees() {
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{money(ledger?.totals.adjusted || 0)}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{money(ledger?.totals.paid)}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700, color: '#0d9488' }}>{money(payable)}</TableCell>
-                <TableCell>
-                  <Button size="small" variant="outlined" disabled={!payable} onClick={() => { setHeadId(''); setAmount(String(payable)); setDetailsOpen(false) }}>
-                    Pay full fee
-                  </Button>
-                </TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -784,7 +955,7 @@ export default function Fees() {
               <Table size="small" sx={{ mt: 1 }}>
                 <TableHead><TableRow>
                   <TableCell>Term</TableCell><TableCell>Fee head</TableCell><TableCell>Due date</TableCell>
-                  <TableCell align="right">Amount</TableCell><TableCell>Bookmark</TableCell>
+                  <TableCell align="right">Amount</TableCell>
                 </TableRow></TableHead>
                 <TableBody>
                   {selectedInstalments.map((inst) => (
@@ -793,9 +964,6 @@ export default function Fees() {
                       <TableCell>{headName(inst.head_id)}</TableCell>
                       <TableCell>{inst.due_date ? new Date(inst.due_date).toLocaleDateString('en-IN') : '—'}</TableCell>
                       <TableCell align="right">{money(inst.amount)}</TableCell>
-                      <TableCell>
-                        <Button size="small" onClick={() => { setHeadId(inst.head_id || ''); setAmount(String(inst.amount)); setDetailsOpen(false) }}>Use term</Button>
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -816,7 +984,10 @@ export default function Fees() {
 
           <TextField label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} size="small" fullWidth multiline minRows={2} sx={{ mt: 2 }} />
         </DialogContent>
-        <DialogActions><Button onClick={() => setDetailsOpen(false)}>Done</Button></DialogActions>
+        <DialogActions>
+          <Button onClick={() => { setAmount(String(payable)); setAmountLocked(true); setSplits({}); setDetailsOpen(false) }}>Pay full fee</Button>
+          <Button onClick={() => setDetailsOpen(false)}>Done</Button>
+        </DialogActions>
       </Dialog>
 
       {/* previously paid details: this year + prior years */}
