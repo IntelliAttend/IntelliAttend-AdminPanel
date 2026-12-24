@@ -502,7 +502,7 @@ export default function AdmissionWizard() {
     if (!form.first_name.trim()) e.first_name = 'First name is required'
     if (!form.last_name.trim()) e.last_name = 'Last name is required'
     if (!form.admission_no.trim()) e.admission_no = 'Admission number is required (enter manually)'
-    if (!form.roll_number.trim()) e.roll_number = 'Roll number is required (institutional email is generated from it)'
+
     if (!form.student_name.trim() && !form.first_name.trim() && !form.last_name.trim()) e.student_name = 'Student name is required'
     if (form.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim())) {
       e.guardian_email = 'Enter a valid email'
@@ -520,7 +520,7 @@ export default function AdmissionWizard() {
     return e
   }, [form])
 
-  const canCreate = (form.student_name.trim().length > 0 || (form.first_name.trim().length > 0 && form.last_name.trim().length > 0)) && form.admission_no.trim().length > 0 && form.roll_number.trim().length > 0
+  const canCreate = (form.student_name.trim().length > 0 || (form.first_name.trim().length > 0 && form.last_name.trim().length > 0)) && form.admission_no.trim().length > 0
 
   // Institution setup must exist before a new admission can be placed: a
   // campus, courses (programmes) and sections (class groups). Without them
@@ -695,7 +695,7 @@ export default function AdmissionWizard() {
   // complete — Guardian needs a valid Student, Fee needs the Academic
   // context (course) it is priced from, Review comes last.
   const stepValid = (key: StepKey): boolean => {
-    if (key === 'student') return !errors.first_name && !errors.last_name && !errors.admission_no && !errors.roll_number
+    if (key === 'student') return !errors.first_name && !errors.last_name && !errors.admission_no
     if (key === 'guardian') return !errors.guardian_phone
     if (key === 'academic') return academicMissing.length === 0
     if (key === 'fee') return applicableFeeStructures.length === 0 || Boolean(form.fee_structure_id)
@@ -894,7 +894,7 @@ export default function AdmissionWizard() {
                   </Select>
                 </FormControl>
               </F>
-              <F sm={3}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} helperText="Date admission is taken" /></F>
+              <F sm={3}><DateField label="Admission date (locked to today)" value={form.admission_date} onChange={() => {}} disabled helperText="Fixed to today's date" /></F>
               <F sm={6}>
                 <TextField
                   size="small"
@@ -915,15 +915,13 @@ export default function AdmissionWizard() {
               <F sm={6}>
                 <TextField
                   size="small"
-                  label="Roll Number"
+                  label="Roll Number (optional)"
                   value={form.roll_number}
                   onChange={(e) => setField('roll_number', e.target.value)}
                   placeholder="e.g. 4B-002"
-                  required
                   fullWidth
                   disabled={identityLocked}
-                  error={Boolean(errors.roll_number)}
-                  helperText={errors.roll_number || 'Class roll number — entered manually. The institutional email ID is generated from this roll number once decided.'}
+                  helperText="Optional class roll number. Institutional email is generated from the admission number when left blank."
                 />
               </F>
             </FieldRow>
