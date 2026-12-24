@@ -70,6 +70,7 @@ interface WizardForm {
   last_name: string
   admission_date: string
   admission_no: string
+  roll_number: string
   category: string
   academic_year: string
   term_id: string
@@ -122,6 +123,7 @@ const EMPTY_FORM: WizardForm = {
   last_name: '',
   admission_date: new Date().toISOString().slice(0, 10),
   admission_no: '',
+  roll_number: '',
   category: '',
   academic_year: '',
   term_id: '',
@@ -234,6 +236,7 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     last_name: trim(form.last_name),
     admission_date: trim(form.admission_date),
     admission_no: trim(form.admission_no) || null,
+    roll_number: trim(form.roll_number) || null,
     dob: trim(form.dob),
     gender: trim(form.gender),
     guardian_name: trim(form.guardian_name),
@@ -290,6 +293,7 @@ function fromDetail(detail: Record<string, unknown>): Partial<WizardForm> {
     last_name: str('last_name'),
     admission_date: str('admission_date'),
     admission_no: str('admission_no'),
+    roll_number: str('roll_number'),
     category: str('category'),
     academic_year: str('academic_year'),
     term_id: str('term_id'),
@@ -497,7 +501,8 @@ export default function AdmissionWizard() {
     const e: Partial<Record<keyof WizardForm, string>> = {}
     if (!form.first_name.trim()) e.first_name = 'First name is required'
     if (!form.last_name.trim()) e.last_name = 'Last name is required'
-    if (!form.admission_no.trim()) e.admission_no = 'Admission / roll number is required (enter manually)'
+    if (!form.admission_no.trim()) e.admission_no = 'Admission number is required (enter manually)'
+    if (!form.roll_number.trim()) e.roll_number = 'Roll number is required (institutional email is generated from it)'
     if (!form.student_name.trim() && !form.first_name.trim() && !form.last_name.trim()) e.student_name = 'Student name is required'
     if (form.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim())) {
       e.guardian_email = 'Enter a valid email'
@@ -515,7 +520,7 @@ export default function AdmissionWizard() {
     return e
   }, [form])
 
-  const canCreate = (form.student_name.trim().length > 0 || (form.first_name.trim().length > 0 && form.last_name.trim().length > 0)) && form.admission_no.trim().length > 0
+  const canCreate = (form.student_name.trim().length > 0 || (form.first_name.trim().length > 0 && form.last_name.trim().length > 0)) && form.admission_no.trim().length > 0 && form.roll_number.trim().length > 0
 
   // Institution setup must exist before a new admission can be placed: a
   // campus, courses (programmes) and sections (class groups). Without them
@@ -690,7 +695,7 @@ export default function AdmissionWizard() {
   // complete — Guardian needs a valid Student, Fee needs the Academic
   // context (course) it is priced from, Review comes last.
   const stepValid = (key: StepKey): boolean => {
-    if (key === 'student') return !errors.first_name && !errors.last_name && !errors.admission_no
+    if (key === 'student') return !errors.first_name && !errors.last_name && !errors.admission_no && !errors.roll_number
     if (key === 'guardian') return !errors.guardian_phone
     if (key === 'academic') return academicMissing.length === 0
     if (key === 'fee') return applicableFeeStructures.length === 0 || Boolean(form.fee_structure_id)
@@ -890,22 +895,36 @@ export default function AdmissionWizard() {
                 </FormControl>
               </F>
               <F sm={3}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} helperText="Date admission is taken" /></F>
-              <F sm={12}>
+              <F sm={6}>
                 <TextField
                   size="small"
-                  label="Admission / Roll Number"
+                  label="Admission Number"
                   value={form.admission_no}
                   onChange={(e) => setField('admission_no', e.target.value)}
                   placeholder="e.g. ADM000002"
                   required
+                  fullWidth
                   disabled={identityLocked}
                   error={Boolean(errors.admission_no)}
-                  helperText={errors.admission_no || 'Enter the roll/admission number manually by hand (e.g. ADM000002). The system does not generate it; use the next unused number in your register. Must be unique in this institution.'}
-                  sx={{ minWidth: 320 }}
+                  helperText={errors.admission_no || 'Office admission register number — entered manually. Different from the roll number.'}
                 />
                 {existing?.application_no && (
                   <Chip icon={<Hash size={13} />} label={`Application ${existing.application_no}`} variant="outlined" sx={{ fontFamily: 'monospace', mt: 1 }} />
                 )}
+              </F>
+              <F sm={6}>
+                <TextField
+                  size="small"
+                  label="Roll Number"
+                  value={form.roll_number}
+                  onChange={(e) => setField('roll_number', e.target.value)}
+                  placeholder="e.g. 4B-002"
+                  required
+                  fullWidth
+                  disabled={identityLocked}
+                  error={Boolean(errors.roll_number)}
+                  helperText={errors.roll_number || 'Class roll number — entered manually. The institutional email ID is generated from this roll number once decided.'}
+                />
               </F>
             </FieldRow>
           )}
@@ -1272,6 +1291,8 @@ export default function AdmissionWizard() {
               <Grid container spacing={2}>
                 {[
                   ['Student', [form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ') || form.student_name || '—'],
+                  ['Admission Number', form.admission_no || '—'],
+                  ['Roll Number', form.roll_number || '—'],
                   ['DOB / Gender', [form.dob || '—', form.gender || '—'].join(' / ')],
                   ['Guardian', form.guardian_name || '—'],
                   ['Contact', [form.guardian_phone, form.guardian_email].filter(Boolean).join(' · ') || '—'],

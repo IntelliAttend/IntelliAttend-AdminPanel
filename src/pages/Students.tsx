@@ -11,16 +11,8 @@ import { Reveal } from '@shared/components/Reveal'
 import { useStudents, useDepartments, useSections } from '../hooks/useApi'
 import { ResponsiveDataContainer } from '@shared/components'
 
-const formatYear = (val: string | number | undefined | null) => {
-  if (!val) return '-'
-  const num = Number(val)
-  if (isNaN(num)) return String(val)
-  if (num === 1) return '1st Year'
-  if (num === 2) return '2nd Year'
-  if (num === 3) return '3rd Year'
-  if (num >= 4) return `${num}th Year`
-  return `${val} Year`
-}
+const formatClass = (s: { class_level?: string | null; section?: string | null }) =>
+  s.class_level || (s.section ? `Sec ${s.section}` : '-')
 
 const getInitials = (name?: string): string => {
   if (!name) return 'ST'
@@ -80,10 +72,10 @@ const Students: React.FC = () => {
     return ['All', ...Array.from(new Set(list)).sort()]
   }, [sectionsList, effectiveStudents])
 
-  const years = useMemo(() => {
+  const classes = useMemo(() => {
     const set = new Set<string>()
-    effectiveStudents.forEach((s) => { if (s.year != null) set.add(String(s.year)) })
-    return ['All', ...Array.from(set).sort()]
+    effectiveStudents.forEach((s) => { if (s.class_level) set.add(s.class_level) })
+    return ['All', ...Array.from(set).sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')) || a.localeCompare(b))]
   }, [effectiveStudents])
 
   const statuses = useMemo(() => {
@@ -110,7 +102,7 @@ const Students: React.FC = () => {
     return effectiveStudents.filter((s) => {
       if (filterDept !== 'All' && s.department !== filterDept) return false
       if (filterSection !== 'All' && s.section !== filterSection) return false
-      if (filterYear !== 'All' && String(s.year) !== filterYear) return false
+      if (filterYear !== 'All' && formatClass(s) !== filterYear) return false
       if (filterStatus !== 'All' && s.status !== filterStatus) return false
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase()
@@ -158,6 +150,17 @@ const Students: React.FC = () => {
       ),
     },
     {
+      field: 'admission_no',
+      headerName: 'Admission No',
+      flex: 1,
+      minWidth: 130,
+      renderCell: (params) => (
+        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.78rem', fontFamily: 'monospace' }}>
+          {params.value || '-'}
+        </Typography>
+      )
+    },
+    {
       field: 'name',
       headerName: 'Full Name',
       flex: 1.5,
@@ -181,7 +184,7 @@ const Students: React.FC = () => {
     },
     {
       field: 'department',
-      headerName: 'Department',
+      headerName: 'Wing',
       flex: 1,
       minWidth: 110,
       renderCell: (params) => (
@@ -215,13 +218,13 @@ const Students: React.FC = () => {
       )
     },
     {
-      field: 'year',
-      headerName: 'Year',
+      field: 'class_level',
+      headerName: 'Class',
       flex: 0.7,
-      minWidth: 80,
+      minWidth: 90,
       renderCell: (params) => (
         <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.76rem', fontWeight: 500 }}>
-          {formatYear(params.value)}
+          {formatClass(params.row)}
         </Typography>
       )
     },
@@ -270,7 +273,7 @@ const Students: React.FC = () => {
             Student Registry & Cohorts
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.84rem' }}>
-            Manage institutional roster, academic departments, section enrollments, and RFID credentials.
+            School student roster — classes, sections, roll numbers and institutional email IDs.
           </Typography>
         </Box>
 
@@ -401,9 +404,9 @@ const Students: React.FC = () => {
             displayEmpty
             sx={selectSx(130)}
           >
-            {years.map((y) => (
-              <MenuItem key={y} value={y} sx={{ fontSize: '0.8rem' }}>
-                {y === 'All' ? 'All Years' : formatYear(y)}
+            {classes.map((c) => (
+              <MenuItem key={c} value={c} sx={{ fontSize: '0.8rem' }}>
+                {c === 'All' ? 'All Classes' : c}
               </MenuItem>
             ))}
           </Select>
@@ -559,17 +562,17 @@ const Students: React.FC = () => {
 
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, pt: 1.25, mt: 1.25, borderTop: '1px solid', borderColor: border }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>DEPT</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.department || '-'}</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>CLASS</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatClass(row)}</Typography>
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>SECTION</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem' }}>{row.section || '-'}</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem' }}>{row.section ? `Sec ${row.section}` : '-'}</Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right' }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>YEAR</Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.62rem', display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>ADMISSION NO</Typography>
                   <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.74rem', color: brandTeal }}>
-                    {formatYear(row.year)}
+                    {row.admission_no || '-'}
                   </Typography>
                 </Box>
               </Box>
