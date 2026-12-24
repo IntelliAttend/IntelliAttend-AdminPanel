@@ -133,6 +133,7 @@ import InstitutionSetup from '@features/structure/pages/InstitutionSetup'
 import WorkflowInbox from '@features/workflow/pages/WorkflowInbox'
 import DocumentSeries from '@features/documents/pages/DocumentSeries'
 import Fees from '@features/fees/pages/Fees'
+import SettlementsOverview from '@features/fees/pages/SettlementsOverview'
 import Exams from '@features/exams/pages/Exams'
 import ExamTemplateLibrary from '@features/exam-management/pages/TemplateLibrary'
 import ExamTemplateDetail from '@features/exam-management/pages/TemplateDetail'
@@ -731,6 +732,7 @@ function App() {
                 <Route path="workflow"              element={<WorkflowInbox />} />
                 <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />
+                <Route path="settlements"           element={<SettlementsOverview />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
                 <Route path="withdrawal"            element={<Withdrawal />} />
