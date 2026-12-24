@@ -18,7 +18,11 @@ const brandTeal = '#0d9488'
 export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear, collapsed, activePath }: Props) {
   const theme = useTheme()
   if (!entries.length) return null
-  const color = theme.palette.mode === 'dark' ? '#9ca3af' : '#374151'
+  const isDark = theme.palette.mode === 'dark'
+  const color = isDark ? '#9ca3af' : '#374151'
+  const activeColor = isDark ? '#5EEAD4' : '#0d9488'
+  const activeBg = isDark ? '#132F2C' : alpha('#0d9488', 0.06)
+  const hoverBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)'
 
   return (
     <Box sx={{ px: 1.5, pt: 1.25, pb: 0.5 }}>
@@ -52,11 +56,12 @@ export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear
                 px: collapsed ? 1 : 1.8,
                 py: 0.9,
                 justifyContent: collapsed ? 'center' : 'flex-start',
-                color: active ? brandTeal : color,
-                bgcolor: active ? alpha(brandTeal, 0.08) : 'transparent',
+                color: active ? activeColor : color,
+                bgcolor: active ? activeBg : 'transparent',
+                '&:hover': { bgcolor: hoverBg },
               }}
             >
-              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 34, color: active ? brandTeal : color, '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>
+              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 34, color: active ? activeColor : color, '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>
                 {iconForPath(entry.path)}
               </ListItemIcon>
               {!collapsed && (

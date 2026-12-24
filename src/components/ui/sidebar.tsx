@@ -218,6 +218,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                               title={entry.label}
                               className={cn(
                                 "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
                                 isActive
                                   ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
                                   : (isDark ? "text-gray-400" : "text-gray-700")
@@ -242,14 +243,15 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             onClick={() => toggleSection(group.label)}
                             className={cn(
                               "flex h-10 w-full items-center justify-between rounded-lg px-2 py-2 text-left",
+                              isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
                               sectionActive
                                 ? (isDark ? "text-[#5EEAD4]" : "text-teal-600")
-                                : (isDark ? "text-gray-400" : "text-gray-700")
+                                : (isDark ? "text-teal-300/70" : "text-teal-700/70")
                             )}
                           >
                             <span className="flex items-center gap-3 overflow-hidden">
                               <span className="flex h-4 w-4 shrink-0 items-center justify-center">{group.items[0]?.icon}</span>
-                              {!isCollapsed && <span className="truncate text-sm font-medium">{group.label}</span>}
+                              {!isCollapsed && <span className="truncate text-[10px] font-bold uppercase tracking-wider">{group.label}</span>}
                             </span>
                             {!isCollapsed && (
                               open
@@ -269,6 +271,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                                     title={route.text}
                                     className={cn(
                                       "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                                      isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
                                       isActive
                                         ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
                                         : (isDark ? "text-gray-400" : "text-gray-700")
