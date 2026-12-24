@@ -700,7 +700,7 @@ export default function Fees() {
               {[
                 ['Student', studentLabel(selected ?? '')],
                 ['Guardian / Father', studentInfo?.father_name || receivedFrom || '—'],
-                ['Course / Section', [studentInfo?.class_level, studentInfo?.section && `Sec ${student.section}`].filter(Boolean).join(' / ') || '—'],
+                ['Course / Section', [studentInfo?.class_level, studentInfo?.section && `Sec ${studentInfo.section}`].filter(Boolean).join(' / ') || '—'],
                 ['Academic batch', batches.find((b) => b.code === period)?.name || selectedDueRow?.academic_year || 'Current batch'],
                 ['Fee head', headName(headId)],
                 ['Mode', mode],
