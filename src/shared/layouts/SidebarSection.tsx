@@ -69,7 +69,7 @@ export default function SidebarSection({
             ml: collapsed ? 0 : 1.8,
             pl: collapsed ? 0 : 0.5,
             borderLeft: collapsed ? 'none' : '2px solid',
-            borderColor: isDark ? '#1F3D38' : '#99f6e4',
+            borderColor: '#0d9488',
           }}
         >
           {items.map((item) => {

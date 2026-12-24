@@ -260,7 +260,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                             )}
                           </button>
                           {(open || isCollapsed) && (
-                            <div className={cn("flex flex-col gap-1 ml-2 border-l-2 pl-1.5", isDark ? "border-[#1F3D38]" : "border-teal-200")}>
+                            <div className="flex flex-col gap-1 ml-2 border-l-2 pl-1.5 border-[#0d9488]">
                               {group.items.map((route) => {
                                 const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
                                 return (
