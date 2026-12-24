@@ -1,6 +1,7 @@
 import React from 'react'
 import { Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Tooltip, useTheme } from '@mui/material'
 import { Clock, Trash2 } from 'lucide-react'
+import { alpha } from '@mui/material'
 import { type RecentEntry } from '../lib/navRecents'
 
 interface Props {
@@ -12,7 +13,9 @@ interface Props {
   activePath: string
 }
 
-export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear, collapsed }: Props) {
+const brandTeal = '#0d9488'
+
+export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear, collapsed, activePath }: Props) {
   const theme = useTheme()
   if (!entries.length) return null
   const color = theme.palette.mode === 'dark' ? '#9ca3af' : '#374151'
@@ -38,14 +41,22 @@ export default function RecentsPanel({ entries, iconForPath, onNavigate, onClear
       </Box>
       <List component="div" disablePadding sx={{ maxHeight: 240, overflowY: 'auto' }}>
         {entries.map((entry) => {
+          const active = activePath === entry.path
           const button = (
             <ListItemButton
               key={entry.path}
               onClick={() => onNavigate(entry.path)}
               aria-label={`Recent: ${entry.label}`}
-              sx={{ borderRadius: 2, px: collapsed ? 1 : 1.8, py: 0.9, justifyContent: collapsed ? 'center' : 'flex-start', color }}
+              sx={{
+                borderRadius: 2,
+                px: collapsed ? 1 : 1.8,
+                py: 0.9,
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                color: active ? brandTeal : color,
+                bgcolor: active ? alpha(brandTeal, 0.08) : 'transparent',
+              }}
             >
-              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 34, color, '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>
+              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 34, color: active ? brandTeal : color, '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>
                 {iconForPath(entry.path)}
               </ListItemIcon>
               {!collapsed && (
