@@ -1,6 +1,10 @@
 /** Printable A4 vouchers and voucher-list exports (client-side jsPDF). */
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import schoolLogoUrl from '../../../assets/sri_shantiniketan_logo.png?url'
+import appLogoUrl from '../../../assets/intelliattend_logo.png?url'
+import { drawFooter as drawReportFooter, drawPageBorder, drawPageHeader, drawWatermark } from '@features/reports/utils/pdf/primitives'
+import { fetchAssetAsBase64 } from '@features/reports/utils/pdf/helpers'
 import type { Voucher, VoucherDetail } from '../types'
 import {
   PRINT_BORDER,
@@ -251,27 +255,60 @@ export async function downloadVoucherPdf(
   )
 }
 
-export function generateVoucherListPdf(
+export const VOUCHER_WATERMARK_TEXT = 'OFFICIAL VOUCHER REGISTER \u2022 INSTITUTIONAL USE ONLY'
+
+export interface VoucherRegisterOptions {
+  reportId: string
+  dateLabel: string
+  filterLabel: string
+}
+
+/**
+ * Voucher register letterhead matching the institutional report template:
+ * school crest top-left, centered school identity/affiliation/address,
+ * IntelliAttend logo top-right, IntelliAttend watermark, and standard report footer.
+ */
+export async function generateVoucherListPdf(
   rows: Voucher[],
-  institution: PdfInstitution | null | undefined,
   filters: Record<string, string | number | undefined>,
-  totals: { count: number; amount: number },
-): jsPDF {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  totals: { count: number; amount: number; cancelledCount?: number; cancelledAmount?: number },
+  options: VoucherRegisterOptions,
+): Promise<jsPDF> {
+  const [schoolLogo, appLogo] = await Promise.all([
+    fetchAssetAsBase64(schoolLogoUrl),
+    fetchAssetAsBase64(appLogoUrl),
+  ])
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+
+  drawPageBorder(doc)
+  drawWatermark(doc, undefined, appLogo, VOUCHER_WATERMARK_TEXT)
+  const startY = drawPageHeader(doc, {
+    collegeLogoBase64: schoolLogo || undefined,
+    appLogoBase64: appLogo || undefined,
+    showRightLogo: true,
+    compactTop: true,
+    identity: {
+      name: 'SRI SHANTINIKETAN CBSE SCHOOL',
+      subtitle: 'Affiliation No. 130730 \u2022 CBSE',
+      accreditation: 'Kanthi Nagar, Nandyal',
+      department: 'ACCOUNTS SECTION',
+    },
+    reportTitle: 'VOUCHER REGISTER',
+    dateLabel: options.dateLabel,
+    filterLabel: options.filterLabel,
+    reportId: options.reportId,
+    isFull: true,
+  })
+
   const filterText = Object.entries(filters)
     .filter(([key, value]) => value !== undefined && value !== '' && !['page', 'page_size', 'sort_by', 'sort_dir'].includes(key))
     .map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`)
     .join('   |   ')
-  const y = drawHeader(
-    doc,
-    institution,
-    'VOUCHER REGISTER',
-    filterText || `All vouchers  •  ${totals.count} records  •  ${money(totals.amount)}`,
-  )
-  drawStandardWatermark(doc)
+  void filterText
+
   autoTable(doc, {
-    startY: y,
-    margin: { left: 10, right: 10 },
+    startY,
+    margin: { left: 14, right: 14, bottom: 28 },
     head: [[
       'S.No', 'Voucher No', 'Date', 'Type', 'Payee Type', 'Payment To', 'Head of Account',
       'Account', 'Mode', 'Amount (Rs.)', 'Created By', 'Status',
@@ -290,17 +327,58 @@ export function generateVoucherListPdf(
       row.created_by_name || row.created_by || '—',
       row.status.replaceAll('_', ' '),
     ]),
-    styles: { fontSize: 7, cellPadding: 1.6, textColor: NAVY, overflow: 'linebreak' },
+    foot: [[
+      '', 'TOTAL',
+      `${totals.count} active${totals.cancelledCount ? ` • ${totals.cancelledCount} cancelled excluded` : ''} vouchers`,
+      '', '', '', '', '',
+      '', money(totals.amount), '', '',
+    ]],
+    styles: { fontSize: 6, cellPadding: 1.2, textColor: NAVY, overflow: 'linebreak' },
     headStyles: { fillColor: [220, 233, 247], textColor: NAVY, fontStyle: 'bold' },
+    footStyles: { fillColor: [240, 253, 250], textColor: PRINT_TEAL, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [250, 252, 255] },
     columnStyles: {
-      0: { cellWidth: 10, halign: 'center' },
-      8: { halign: 'right' },
+      0: { cellWidth: 9, halign: 'center' },
+      1: { cellWidth: 20 },
+      2: { cellWidth: 15 },
+      3: { cellWidth: 14 },
+      4: { cellWidth: 14 },
+      5: { cellWidth: 19 },
+      6: { cellWidth: 17 },
+      7: { cellWidth: 17 },
+      8: { cellWidth: 12 },
+      9: { cellWidth: 18, halign: 'right' },
+      10: { cellWidth: 17 },
+      11: { cellWidth: 14 },
     },
     theme: 'grid',
     tableLineColor: BORDER,
     tableLineWidth: 0.1,
   })
-  drawFooter(doc)
+
+  const totalPages = doc.getNumberOfPages()
+  if (totals.cancelledAmount && totals.cancelledCount) {
+    const lastPage = doc.getNumberOfPages()
+    doc.setPage(lastPage)
+    const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
+    if (finalY !== undefined && finalY + 10 < 268) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(7)
+      doc.setTextColor(...PRINT_NAVY)
+      doc.text(
+        `Cancelled vouchers excluded from total: ${totals.cancelledCount} voucher(s), ${money(totals.cancelledAmount)}`,
+        14,
+        finalY + 6,
+      )
+    }
+  }
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p)
+    if (p > 1) {
+      drawPageBorder(doc)
+      drawWatermark(doc, undefined, appLogo, VOUCHER_WATERMARK_TEXT)
+    }
+    drawReportFooter(doc, options.reportId, p, totalPages)
+  }
   return doc
 }

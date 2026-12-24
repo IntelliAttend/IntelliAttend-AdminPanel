@@ -119,7 +119,7 @@ export interface DueStudent {
 
 const FEES = '/api/v1/fees'
 
-const FINANCIAL_FEE_KEYS = ['dues','ledger','instalments','receipts','refunds','adjustments','collection-summary','collection-rows','debt-analysis','dues-projection','branch-collection','student-structure-report','student-transactions-report','fee-changes','concessions','advances','dues-summary'] as const
+const FINANCIAL_FEE_KEYS = ['dues','ledger','instalments','receipts','refunds','adjustments','collection-summary','collection-rows','debt-analysis','dues-projection','branch-collection','student-structure-report','student-transactions-report','fee-changes','concessions','advances','dues-summary','cashbox-summary'] as const
 const invalidateFinancialFees = (qc: QueryClient) => {
   for (const k of FINANCIAL_FEE_KEYS) void qc.invalidateQueries({ queryKey: ['admin', 'fees', k] })
 }
@@ -161,6 +161,27 @@ export const useFeeLedger = (studentId: string | undefined, academicYear?: strin
       return assertShape<FeeLedger>(data, ['student_id', 'totals', 'lines'], `${FEES}/ledger/${studentId}`)
     },
     enabled: Boolean(studentId),
+  })
+
+export interface FeeCashboxSummary {
+  cash_collected: number
+  upi_bank_collected: number
+  cash_paid: number
+  upi_bank_paid: number
+  cash_available: number
+  upi_bank_available: number
+  total_spent: number
+  collections_by_mode: Record<string, number>
+  voucher_paid_by_mode: Record<string, number>
+}
+
+export const useFeeCashboxSummary = () =>
+  useQuery<FeeCashboxSummary>({
+    queryKey: ['admin', 'fees', 'cashbox-summary'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<FeeCashboxSummary>(`${FEES}/cashbox-summary`)
+      return data
+    },
   })
 
 export const useDues = (limit = 200, academicYear?: string, offset = 0) =>

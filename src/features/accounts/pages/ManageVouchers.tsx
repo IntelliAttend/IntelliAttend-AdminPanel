@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { IntelliDateField } from '@shared/components/IntelliDateField'
 import { useNavigate } from 'react-router-dom'
-import { useMeContext } from '@hooks/useMeContext'
 import {
   Alert,
   Box,
@@ -63,7 +62,6 @@ import {
 import { ErrorNote, PageHeader } from '../components/AccountsUi'
 import { money, shortDate } from '../utils/format'
 import { generateVoucherListPdf } from '../utils/voucherPdf'
-import { loadColorPrintLogo, loadInstitutionPrintLogo, loadPrintLogo } from '@shared/print/standardPrint'
 import type { Voucher } from '../types'
 
 type ColumnKey =
@@ -124,7 +122,6 @@ const errorMessage = (error: unknown): string => {
 
 const ManageVouchers: React.FC = () => {
   const navigate = useNavigate()
-  const { data: me } = useMeContext()
   const config = useVoucherConfig()
   const heads = useAccountHeads()
   const settings = useAccountsSettings()
@@ -538,14 +535,26 @@ const ManageVouchers: React.FC = () => {
         setSnack({ severity: 'info', message: 'There are no vouchers to export for these filters.' })
         return
       }
-      await Promise.all([loadPrintLogo(), loadColorPrintLogo(), loadInstitutionPrintLogo(me?.institution?.logo_url)])
-      generateVoucherListPdf(
+      const activeRows = rows.filter((row) => String(row.status || '').toUpperCase() !== 'CANCELLED')
+      const cancelledRows = rows.filter((row) => String(row.status || '').toUpperCase() === 'CANCELLED')
+      const totalAmount = activeRows.reduce((sum, row) => sum + Number(row.total_debit || 0), 0)
+      const cancelledAmount = cancelledRows.reduce((sum, row) => sum + Number(row.total_debit || 0), 0)
+      const reportId = `VCH-SS-${todayIso().replaceAll('-', '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+      const dateLabel = `${filters.date_from || 'All dates'} to ${filters.date_to || todayIso()}`
+      const filterLabel = [filters.voucher_type, filters.voucher_status].filter(Boolean).join(' / ') || 'All Vouchers'
+      const pdf = await generateVoucherListPdf(
         rows,
-        me?.institution,
         filters,
-        { count: rows.length, amount: rows.reduce((sum, row) => sum + row.total_debit, 0) },
-      ).save(`Voucher_Register_${todayIso()}.pdf`)
-      setSnack({ severity: 'success', message: `Exported ${rows.length} vouchers to PDF.` })
+        {
+          count: activeRows.length,
+          amount: totalAmount,
+          cancelledCount: cancelledRows.length,
+          cancelledAmount,
+        },
+        { reportId, dateLabel, filterLabel },
+      )
+      pdf.save(`Voucher_Register_${todayIso()}.pdf`)
+      setSnack({ severity: 'success', message: `Exported ${activeRows.length} active vouchers to PDF${cancelledRows.length ? ` (${cancelledRows.length} cancelled excluded)` : ''}.` })
     } catch (error) {
       setSnack({ severity: 'error', message: errorMessage(error) })
     } finally {

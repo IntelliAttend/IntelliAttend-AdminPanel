@@ -163,6 +163,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       claims: undefined,
       avatarUrl: null,
       permissions: [],
+      persona: null,
+      hostelId: null,
+      stockLocationId: null,
+      capabilities: [],
     })
   },
 }))

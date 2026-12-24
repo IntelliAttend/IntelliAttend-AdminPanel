@@ -80,6 +80,7 @@ export function drawWatermark(
   _collegeLogoBase64?: string,
   appLogoBase64?: string,
   /* eslint-enable @typescript-eslint/no-unused-vars */
+  watermarkText = WATERMARK_TEXT,
 ) {
   const pw = doc.internal.pageSize.getWidth() || PAGE_W
   const ph = doc.internal.pageSize.getHeight() || PAGE_H
@@ -99,7 +100,7 @@ export function drawWatermark(
     const endY = ph + ph / 2
 
     for (let y0 = startY; y0 < endY; y0 += step) {
-      doc.text(WATERMARK_TEXT, -50, y0, { angle: 45 })
+      doc.text(watermarkText, -50, y0, { angle: 45 })
     }
   } catch {
     // Fallback
@@ -158,6 +159,17 @@ function drawHeaderRows(
 export interface HeaderOptions {
   collegeLogoBase64?: string
   appLogoBase64?: string
+  /** Override the default MRCET institutional identity for other tenants. */
+  identity?: {
+    name?: string
+    subtitle?: string
+    accreditation?: string
+    department?: string
+  }
+  /** Set false to omit the top-right app logo (e.g. school letterhead). */
+  showRightLogo?: boolean
+  /** Pull the header name and corner logos up close to the top teal bar. */
+  compactTop?: boolean
   department?: string
   reportTitle?: string
   dateLabel: string
@@ -176,19 +188,20 @@ export function drawPageHeader(doc: jsPDF, opts: HeaderOptions): number {
     const headerLeft = HEADER_INNER_PAD
     const headerRight = pw - HEADER_INNER_PAD
     const textCenter = pw / 2
-    const topY = HEADER_TOP_Y // baseline 14.5: name glyph tops (~10.6) clear the teal bar (7.5–9.7)
+    const compact = opts.compactTop === true
+    const topY = compact ? 15.8 : HEADER_TOP_Y
 
     // Logo boxes: equal height, native aspect ratios (no distortion, balanced weight)
     const leftLogoW = LOGO_HEIGHT * CREST_ASPECT
-    const rightLogoW = LOGO_HEIGHT * APPLOGO_ASPECT
+    const rightLogoW = opts.showRightLogo === false || !opts.appLogoBase64 ? 0 : LOGO_HEIGHT * APPLOGO_ASPECT
 
     // Fixed non-overlapping zones: [left, logo] [center text] [logo, right]
-    const leftLogoX = headerLeft + HEADER_LOGO_LEFT_SHIFT
+    const leftLogoX = headerLeft + (compact ? 1 : HEADER_LOGO_LEFT_SHIFT)
     const leftZoneRight = leftLogoX + leftLogoW
-    const rightZoneLeft = headerRight - rightLogoW + HEADER_LOGO_RIGHT_SHIFT
+    const rightZoneLeft = headerRight - rightLogoW + (rightLogoW && !compact ? HEADER_LOGO_RIGHT_SHIFT : 0)
     const centerW = rightZoneLeft - leftZoneRight - LOGO_GAP * 2
 
-    const dept = opts.department || DEFAULT_DEPARTMENT
+    const dept = opts.identity?.department ?? opts.department ?? DEFAULT_DEPARTMENT
     const title = opts.reportTitle || 'DAILY ATTENDANCE / ABSENTEES REPORT'
 
     const maxWidth = pw - headerLeft - (pw - headerRight)
@@ -196,30 +209,37 @@ export function drawPageHeader(doc: jsPDF, opts: HeaderOptions): number {
     // Band A — institutional identity, centered across the full header width.
     // No logos on this band, so nothing can ever collide with the heading.
     const bandARows: HeaderRow[] = [
-      { text: INSTITUTION_NAME, size: 11, bold: true, color: BRAND_NAVY, maxWidth, align: 'center', step: 4.6, after: 0.6 },
-      { text: INSTITUTION_SUBTITLE, size: 7, bold: false, color: TEXT_SECONDARY, maxWidth, align: 'center', step: 3.4, after: 0.8 },
-      { text: INSTITUTION_ACCREDITATION, size: 7.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 3.4, after: 2.8 },
+      { text: opts.identity?.name ?? INSTITUTION_NAME, size: 11, bold: true, color: BRAND_NAVY, maxWidth, align: 'center', step: 4.6, after: 0.6 },
     ]
+    if (opts.identity?.subtitle ?? INSTITUTION_SUBTITLE) {
+      bandARows.push({ text: opts.identity?.subtitle ?? INSTITUTION_SUBTITLE, size: 7, bold: false, color: TEXT_SECONDARY, maxWidth, align: 'center', step: 3.4, after: 0.8 })
+    }
+    if (opts.identity?.accreditation ?? INSTITUTION_ACCREDITATION) {
+      bandARows.push({ text: opts.identity?.accreditation ?? INSTITUTION_ACCREDITATION, size: 7.8, bold: false, color: TEXT_MUTED, maxWidth, align: 'center', step: 3.4, after: 2.8 })
+    }
     const bandABottom = drawHeaderRows(doc, bandARows, textCenter, topY)
 
     // Band B — department + date pair; report title lives below the divider
     const bandBTop = bandABottom + HEADER_BAND_GAP
-    const bandBRows: HeaderRow[] = [
-      { text: dept, size: 8.5, bold: true, color: BRAND_NAVY, maxWidth: centerW, align: 'center', step: 3.7, after: 0.8 },
-      { text: `${opts.dateLabel}   \u2014   ${opts.filterLabel}`, size: 7.5, bold: false, color: TEXT_SECONDARY, maxWidth: centerW, align: 'center', step: 3.1, after: 0 },
-    ]
+    const bandBRows: HeaderRow[] = []
+    if (dept) {
+      bandBRows.push({ text: dept, size: 8.5, bold: true, color: BRAND_NAVY, maxWidth: centerW, align: 'center', step: 3.7, after: 0.8 })
+    }
+    bandBRows.push({ text: `${opts.dateLabel}   \u2014   ${opts.filterLabel}`, size: 7.5, bold: false, color: TEXT_SECONDARY, maxWidth: centerW, align: 'center', step: 3.1, after: 0 })
 
     // Logos sit beside the dept/title rows, raised above the band top;
 // HEADER_LOGO_UP adds the requested upward nudge.
-    const logoTop = Math.max(bandABottom - 1, bandBTop - HEADER_LOGO_RAISE) - HEADER_LOGO_UP
+    const logoTop = compact
+      ? 11.4
+      : Math.max(bandABottom - 1, bandBTop - HEADER_LOGO_RAISE) - HEADER_LOGO_UP
 
-    // Left: MRCET college crest
+    // Left: institution crest
     if (opts.collegeLogoBase64) {
       doc.addImage(opts.collegeLogoBase64, 'PNG', leftLogoX, logoTop, leftLogoW, LOGO_HEIGHT, undefined, 'FAST')
     }
 
-    // Right: IntelliAttend logo (no tagline below)
-    if (opts.appLogoBase64) {
+    // Right: IntelliAttend logo (omitted on school letterhead when disabled)
+    if (opts.appLogoBase64 && opts.showRightLogo !== false) {
       doc.addImage(opts.appLogoBase64, 'PNG', rightZoneLeft, logoTop, rightLogoW, LOGO_HEIGHT, undefined, 'FAST')
     }
 
@@ -280,11 +300,12 @@ export function drawFooter(
   doc.setFontSize(6.5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(...BRAND_TEAL)
-  doc.text('Powered by IntelliAttend', left, y + 1)
+  const poweredBy = 'Powered by IntelliAttend'
+  doc.text(poweredBy, left, y + 1)
 
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...TEXT_SECONDARY)
-  doc.text(' \u2022 Intelligent Campus Operating Platform', left + 31, y + 1)
+  doc.text(' \u2022 Intelligent Campus Operating Platform', left + doc.getTextWidth(poweredBy) + 0.5, y + 1)
 
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(...TEXT_PRIMARY)

@@ -47,6 +47,7 @@ import {
 } from '../hooks/useAccounts'
 import { ErrorNote, PageHeader, SectionCard } from '../components/AccountsUi'
 import { money } from '../utils/format'
+import { useFeeCashboxSummary } from '../../fees/hooks/useFees'
 import { amountInWords, openVoucherPdf } from '../utils/voucherPdf'
 import { VOUCHER_TYPES } from '../types'
 import type {
@@ -85,6 +86,10 @@ const ERROR_TEXT: Record<string, string> = {
   INVALID_PARTY_NAME: 'Payment To must be 150 characters or fewer.',
   INVALID_AMOUNT: 'Enter an amount greater than zero.',
   INVALID_PAYMENT_MODE: 'The selected payment mode is not enabled for this institution.',
+  INSUFFICIENT_CASH_BALANCE:
+    'Amount exceeds the available cash balance. Reduce the amount or pay through UPI / bank.',
+  INSUFFICIENT_UPI_BALANCE:
+    'Amount exceeds the available UPI / bank balance. Reduce the amount or pay through cash.',
   PAYMENT_MODE_ACCOUNT_MISMATCH:
     'The selected account does not match the payment mode. Choose a cash account for cash and a bank account for bank modes.',
   INVALID_VOUCHER_ACCOUNT: 'The selected account is not active or does not belong to this institution.',
@@ -162,6 +167,7 @@ const VoucherEntry: React.FC = () => {
   const isEdit = Boolean(editId)
 
   const settings = useAccountsSettings()
+  const { data: cashbox } = useFeeCashboxSummary()
   const heads = useAccountHeads()
   const accounts = useAccountsList()
   const { data: me } = useMeContext()
@@ -772,6 +778,12 @@ const VoucherEntry: React.FC = () => {
           </SectionCard>
 
           <SectionCard title="2. Transaction Amount">
+            {cashbox && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+                Available balance — Cash: {money(cashbox.cash_available)} • UPI / Bank:{' '}
+                {money(cashbox.upi_bank_available)} • Total Spent: {money(cashbox.total_spent)}
+              </Typography>
+            )}
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField

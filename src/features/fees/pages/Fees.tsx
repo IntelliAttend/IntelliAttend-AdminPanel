@@ -37,7 +37,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Banknote, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Receipt, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
@@ -51,6 +51,7 @@ import {
   useFeeCatalogue,
   useFeeInstalments,
   useFeeReceipts,
+  useFeeCashboxSummary,
   useRequestFeeRefund,
 } from '../hooks/useFees'
 import CatalogueManager from '../components/CatalogueManager'
@@ -96,6 +97,7 @@ export default function Fees() {
   const cancelReceipt = useCancelReceipt()
   const { data: instalments = [], isLoading: instalmentsLoading } = useFeeInstalments(instStudent || undefined)
   const { data: refundReceipts = [] } = useFeeReceipts({ studentId: selected ?? undefined })
+  const { data: cashbox, isLoading: cashboxLoading } = useFeeCashboxSummary()
   const { data: catalogueFirms = [] } = useFeeCatalogue()
   const feeHeads = catalogueFirms.flatMap((f) => f.heads.map((h) => ({ ...h, firm: f.code })))
 
@@ -245,6 +247,56 @@ export default function Fees() {
             <Typography variant="h6" fontWeight={700} color="error.main">
               {money(totals.due)}
             </Typography>
+          </Card>
+        </Stack>
+      </Reveal>
+
+      <Reveal delay={0.08}>
+        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
+          <Card sx={{ flex: '1 1 180px', p: 2 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Banknote size={18} color="#10b981" />
+              <Typography variant="caption" color="text.secondary">
+                Total Cash Collected (Available)
+              </Typography>
+            </Stack>
+            {cashboxLoading ? (
+              <Skeleton width={110} height={30} />
+            ) : (
+              <Typography variant="h6" fontWeight={700} color="success.main">
+                {money(cashbox?.cash_available ?? 0)}
+              </Typography>
+            )}
+          </Card>
+          <Card sx={{ flex: '1 1 180px', p: 2 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <CreditCard size={18} color="#0d9488" />
+              <Typography variant="caption" color="text.secondary">
+                Total UPI / Bank Collected (Available)
+              </Typography>
+            </Stack>
+            {cashboxLoading ? (
+              <Skeleton width={110} height={30} />
+            ) : (
+              <Typography variant="h6" fontWeight={700} color="primary.main">
+                {money(cashbox?.upi_bank_available ?? 0)}
+              </Typography>
+            )}
+          </Card>
+          <Card sx={{ flex: '1 1 180px', p: 2 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Wallet size={18} color="#f59e0b" />
+              <Typography variant="caption" color="text.secondary">
+                Total Spent (Vouchers)
+              </Typography>
+            </Stack>
+            {cashboxLoading ? (
+              <Skeleton width={110} height={30} />
+            ) : (
+              <Typography variant="h6" fontWeight={700} color="warning.main">
+                {money(cashbox?.total_spent ?? 0)}
+              </Typography>
+            )}
           </Card>
         </Stack>
       </Reveal>

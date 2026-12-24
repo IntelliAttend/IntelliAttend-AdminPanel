@@ -1,6 +1,6 @@
 import { useAuthStore } from '@features/auth/store/authStore'
 import { API_BASE_URL } from '@config/apiClient'
-import { useEffectiveAxis } from '@hooks/useMeContext'
+import { useEffectiveAxis, useMeContext } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -282,7 +282,8 @@ const GlobalLoader = () => {
 
 // ─── Auth bootstrapper ────────────────────────────────────────────────────────
 const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
-  const { setUser, setToken, setRole, setClaims, setPermissions, setLoading, setAuthReady, logout } = useAuthStore()
+  const { setUser, setToken, setRole, setClaims, setPermissions, setContextualAccess, setLoading, setAuthReady, logout } = useAuthStore()
+  const { data: meContext } = useMeContext()
   const navigate = useNavigate()
   const location = useLocation()
   const locationRef = useRef(location.pathname)
@@ -290,6 +291,19 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     locationRef.current = location.pathname
   }, [location.pathname])
+
+  // Server-authoritative capabilities: /api/v1/me/context is the single source
+  // of truth for modules/capabilities/persona. Capability-gated controls (e.g.
+  // Manage Vouchers' Excel Export and PDF Register) read useAuthStore.capabilities.
+  useEffect(() => {
+    if (!meContext) return
+    setContextualAccess({
+      persona: meContext.persona ?? null,
+      hostelId: null,
+      stockLocationId: null,
+      capabilities: meContext.capabilities ?? [],
+    })
+  }, [meContext, setContextualAccess])
 
   // Public tokenized pages reachable signed-out: online application portal,
   // full onboarding links, and the short WhatsApp tap-to-open links (/o/…).

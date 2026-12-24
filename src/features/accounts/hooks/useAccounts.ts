@@ -300,6 +300,7 @@ export function useAccountsMutation<TBody = Record<string, unknown>, TResult = u
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ACCOUNTS_KEY })
       await qc.invalidateQueries({ queryKey: ['me', 'context'] })
+      await qc.invalidateQueries({ queryKey: ['admin', 'fees', 'cashbox-summary'] })
     },
     onError: (error: unknown) => {
       if (import.meta.env.DEV) console.warn(`[accounts] ${message} failed`, error)
