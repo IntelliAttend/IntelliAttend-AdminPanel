@@ -51,7 +51,7 @@ export default function SidebarSection({
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
         {icon && <Box sx={{ display: 'flex', alignItems: 'center', '& svg': { width: 18, height: 18, strokeWidth: 1.8 } }}>{icon}</Box>}
         {!collapsed && (
-          <ListItemText primary={title} primaryTypographyProps={{ fontWeight: 800, fontSize: '0.625rem', letterSpacing: '0.08em', textTransform: 'uppercase' }} />
+          <ListItemText primary={title} primaryTypographyProps={{ fontWeight: 500, variant: 'body2', fontSize: '0.86rem', letterSpacing: '-0.01em' }} />
         )}
       </Box>
       {!collapsed && (open ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
