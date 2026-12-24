@@ -119,8 +119,8 @@ const Students: React.FC = () => {
     const total = effectiveStudents.length
     const active = effectiveStudents.filter((s) => s.status === 'active').length
     const pending = effectiveStudents.filter((s) => s.status === 'pending' || !s.status).length
-    const depts = new Set(effectiveStudents.map((s) => s.department).filter(Boolean)).size
-    return { total, active, pending, depts }
+    const classes = new Set(effectiveStudents.map((s) => formatClass(s)).filter((c) => c !== '-')).size
+    return { total, active, pending, depts: classes }
   }, [effectiveStudents])
 
   const columns: GridColDef[] = [
@@ -260,7 +260,7 @@ const Students: React.FC = () => {
     { label: 'Total Enrolled', value: metrics.total, icon: <Users size={17} />, color: brandTeal },
     { label: 'Active Students', value: metrics.active, icon: <ShieldCheck size={17} />, color: '#10b981' },
     { label: 'Pending Verification', value: metrics.pending, icon: <GraduationCap size={17} />, color: '#f59e0b' },
-    { label: 'Departments', value: metrics.depts, icon: <Layers size={17} />, color: '#0284c7' },
+    { label: 'Classes', value: metrics.depts, icon: <Layers size={17} />, color: '#0284c7' },
   ]
 
   return (
