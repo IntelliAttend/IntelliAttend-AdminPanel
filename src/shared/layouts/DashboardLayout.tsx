@@ -910,6 +910,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
             profilePath={profilePath}
             avatarUrl={avatarUrl}
+            recents={recents}
+            onClearRecents={() => { clearRecents(navUserId); setRecents([]) }}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
             hideBottomNav={currentAxis === 'platform'}

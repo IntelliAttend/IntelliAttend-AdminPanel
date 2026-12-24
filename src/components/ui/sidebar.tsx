@@ -13,8 +13,8 @@ import {
   UserCircle,
 } from "lucide-react";
 import {
-  readRecents, filterRecents, pushRecent, clearRecents,
   readOpenSections, persistOpenSections,
+  type RecentEntry,
 } from '@shared/lib/navRecents';
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Link, useLocation } from "react-router-dom";
@@ -78,9 +78,12 @@ export interface SessionNavBarProps {
   hidden?: boolean;
   /** Hide the Profile/Settings bottom shortcut (e.g. Super Admin has no tenant profile route) */
   hideBottomNav?: boolean;
+  /** Recently viewed entries computed by the layout (single source of truth) */
+  recents?: RecentEntry[];
+  onClearRecents?: () => void;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false }: SessionNavBarProps) {
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false, recents = [], onClearRecents }: SessionNavBarProps) {
   // `persistent` axes always render expanded; other axes use a hover-driven
   // icon rail. Deriving the collapsed state keeps both modes correct even if
   // the effective axis changes while the layout stays mounted.
@@ -103,9 +106,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
     return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
   }, [routes]);
 
-  const allowedPaths = useMemo(() => new Set(routes.map((r) => r.path)), [routes]);
   const recentsKey = userEmail || 'anonymous';
-  const [recents, setRecents] = useState(() => filterRecents(readRecents(recentsKey), new Set(routes.map((r) => r.path))));
   const [openSections, setOpenSections] = useState(() => readOpenSections(recentsKey));
 
   const activeRoute = useMemo(
@@ -114,18 +115,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   );
 
   useEffect(() => {
-    setRecents(filterRecents(readRecents(recentsKey), allowedPaths));
     setOpenSections(readOpenSections(recentsKey));
-  }, [recentsKey, allowedPaths]);
-
-  useEffect(() => {
-    if (!activeRoute) return;
-    setRecents(pushRecent(recentsKey, {
-      path: activeRoute.path,
-      label: activeRoute.text,
-      group: activeRoute.group,
-    }, allowedPaths));
-  }, [recentsKey, activeRoute?.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recentsKey]);
 
   useEffect(() => {
     if (!activeRoute?.group) return;
@@ -208,7 +199,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                                 type="button"
                                 aria-label="Clear recents"
                                 title="Clear recents"
-                                onClick={() => { clearRecents(recentsKey); setRecents([]); }}
+                                onClick={onClearRecents}
                                 className={cn("rounded p-0.5", isDark ? "hover:bg-white/5" : "hover:bg-gray-100")}
                               >
                                 <Trash2 className="h-3 w-3" />
