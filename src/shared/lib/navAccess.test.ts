@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRouteAllowedByNavigation, type NavRoute } from './navAccess'
+import { isRouteAllowedByNavigation, resolveNavPath, type NavRoute } from './navAccess'
 
 const NAV: NavRoute[] = [
   { route: '/dashboard/academic' },
@@ -39,5 +39,18 @@ describe('isRouteAllowedByNavigation', () => {
 
   it('tolerates trailing slashes', () => {
     expect(isRouteAllowedByNavigation('/dashboard/academic/admissions/', NAV, LAYOUTS)).toBe(true)
+  })
+})
+
+describe('resolveNavPath', () => {
+  it('maps the canonical SmartBoards path back to the caller axis nav entry', () => {
+    const nav: NavRoute[] = [{ route: '/dashboard/hod/smartboards' }]
+    expect(resolveNavPath('/dashboard/infrastructure/smartboards', nav)).toBe('/dashboard/hod/smartboards')
+    expect(isRouteAllowedByNavigation(resolveNavPath('/dashboard/infrastructure/smartboards', nav), nav, [])).toBe(true)
+  })
+
+  it('keeps the canonical path when the caller has no SmartBoards nav entry', () => {
+    expect(resolveNavPath('/dashboard/infrastructure/smartboards', NAV)).toBe('/dashboard/infrastructure/smartboards')
+    expect(isRouteAllowedByNavigation(resolveNavPath('/dashboard/infrastructure/smartboards', NAV), NAV, [])).toBe(false)
   })
 })

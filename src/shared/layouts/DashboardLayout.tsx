@@ -28,7 +28,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { isRouteAllowedByNavigation } from '@shared/lib/navAccess'
+import { isRouteAllowedByNavigation, resolveNavPath } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { getActiveScope, setActiveScope } from '@config/scope'
@@ -394,6 +394,13 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     return routes
   }, [currentAxis, meContext, permissions])
 
+  // Canonical feature paths (e.g. SmartBoards) resolve back to the caller's
+  // axis-scoped nav entry so sidebar highlight, recents and the gate agree.
+  const navPath = useMemo(
+    () => resolveNavPath(location.pathname, meContext?.navigation),
+    [location.pathname, meContext?.navigation],
+  )
+
   // Only the most specific matching nav item is highlighted. Without this,
   // a parent like ID Cards stays highlighted alongside its child pages.
   const rootDashboardPaths = [
@@ -403,9 +410,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const matchingNavPaths = accessibleRoutes
     .filter((item) => {
       if (rootDashboardPaths.includes(item.path)) {
-        return location.pathname === item.path || location.pathname === `${item.path}/`
+        return navPath === item.path || navPath === `${item.path}/`
       }
-      return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+      return navPath === item.path || navPath.startsWith(`${item.path}/`)
     })
     .map((item) => item.path)
     .sort((a, b) => b.length - a.length)
@@ -473,12 +480,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // UI-034: distinguish the five gates instead of one generic message, and
   // never treat a failed/unresolved context fetch as "allowed".
   const gateReason = (() => {
-    const path = location.pathname
     if (meLoading) return 'loading'
     if (meError || !meContext) return 'context-unavailable'
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
     if (!navigation || navigation.length === 0) return null
-    if (!isRouteAllowedByNavigation(path, navigation, rootDashboardPaths)) return 'permission'
+    if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
 

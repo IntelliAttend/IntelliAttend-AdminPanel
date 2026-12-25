@@ -18,10 +18,11 @@ Persistent checklist and context tracker across phases. **All work is `school-de
 
 ## NEXT / PENDING (in exact order)
 
-1. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding**
-   - Deduplicate `SmartBoards` (currently registered 4× under examinations, faculty, hod, infrastructure) to one canonical route with `<Navigate>` aliases.
-   - Align `ModuleGuard` to server `/api/v1/me/context` (`modules`, dot-namespaced `capabilities`, `capability_denied`, `feature_flags`).
-   - Depends on [Server #271](https://github.com/IntelliAttend/IntelliAttend-Server/issues/271) (remove `any_of` permission fallbacks after tenant role matrices are updated).
+1. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding** — IN REVIEW
+   - Branch `refactor/canonical-smartboards-and-module-guard` → PR link pending (target `school-dev`); CI pending.
+   - Canonical SmartBoards route `/dashboard/infrastructure/smartboards` renders `<SmartBoards />` once; academic, hod and oversight paths are `<Navigate replace />` aliases (matching Server `NAVIGATION`, which has exactly those 4 SmartBoards entries).
+   - `ProtectedRoute` now evaluates `/api/v1/me/context` `modules`, dot-namespaced `capabilities` + `capability_denied`, `permissions` and `allowedAxes`, waiting for `meLoading` before any `/403`; `navAccess.resolveNavPath` maps canonical path back to the caller's axis-scoped nav entry so sidebar highlight, recents and the page gate stay consistent.
+   - [Server #271](https://github.com/IntelliAttend/IntelliAttend-Server/issues/271) is OPEN with `any_of_perms` still active, but only on two exam navigation entries — no SmartBoards entry uses it, so it does not block D1.
 2. **PR D2 (Server + AdminPanel) — End-to-end Transport module**
    - Add `/dashboard/transport/*` routes, dot-namespaced transport capabilities, backend `NAVIGATION`/`DASHBOARDS` entries, and `landing_route` (or first-permitted-route fallback in `RootRedirector`).
    - Move fuel/vehicles out of the `accounts` axis without breaking existing URLs.
