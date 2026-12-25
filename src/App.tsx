@@ -13,7 +13,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './config/queryClient'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { lazy, useEffect, useRef } from 'react'
-import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom'
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams, Outlet } from 'react-router-dom'
 
 function lazyPage(
   load: () => Promise<Record<string, unknown>>,
@@ -594,38 +594,37 @@ const RootRedirector = () => {
 
 // ─── Layout wrapper ───────────────────────────────────────────────────────────
 /**
- * DashboardLayout is the PARENT route component.
- * It renders once per session. The <Outlet /> inside it (with its own <Suspense>)
- * is the ONLY thing that changes when the user navigates.
- * Sidebar and AppBar are OUTSIDE Suspense — they never blank out.
+ * DashboardShell mounts DashboardLayout ONCE for every /dashboard/* axis.
+ * Only the <Outlet /> inside DashboardLayout changes on navigation, so the
+ * sidebar, appbar and scroll position survive cross-axis moves.
  */
+const DashboardShell = () => {
+  // Platform operators have no tenant context — TENANT dashboards must be
+  // unreachable, even by typing the URL directly. The Platform Console under
+  // /dashboard/infrastructure is tenant-free and is exactly where a super
+  // admin belongs; bouncing them to ID cards made provisioning unreachable.
+  const role = useAuthStore((state) => state.role)
+  const shellLocation = useLocation()
+  if (
+    role === 'super_admin' &&
+    !shellLocation.pathname.startsWith('/dashboard/infrastructure')
+  ) {
+    return <Navigate to="/dashboard/infrastructure/platform" replace />
+  }
+  return <DashboardLayout />
+}
+
 const FeatureLayout = ({
   requiredAxis,
   requiredCapabilities,
 }: {
   requiredAxis: string | string[]
   requiredCapabilities?: string[]
-}) => {
-  // Platform operators have no tenant context — TENANT dashboards must be
-  // unreachable, even by typing the URL directly. The Platform Console under
-  // /dashboard/infrastructure is tenant-free and is exactly where a super
-  // admin belongs; bouncing them to ID cards made provisioning unreachable.
-  const role = useAuthStore((state) => state.role)
-  const featureLocation = useLocation()
-  if (
-    role === 'super_admin' &&
-    !featureLocation.pathname.startsWith('/dashboard/infrastructure')
-  ) {
-    return <Navigate to="/dashboard/infrastructure/platform" replace />
-  }
-  return (
-    <ErrorBoundary>
-      <ProtectedRoute requiredAxis={requiredAxis} requiredCapabilities={requiredCapabilities}>
-        <DashboardLayout />
-      </ProtectedRoute>
-    </ErrorBoundary>
-  )
-}
+}) => (
+  <ProtectedRoute requiredAxis={requiredAxis} requiredCapabilities={requiredCapabilities}>
+    <Outlet />
+  </ProtectedRoute>
+)
 
 // super_admin's home is the god view; other infra roles keep the legacy dashboard.
 const InfraIndex = () => {
@@ -705,13 +704,13 @@ function App() {
               </Route>
 
               {/*
-                ── Academic axis (admin) ─────────────────────────────────────
-                FeatureLayout mounts ONCE. Navigating between child routes
-                only re-renders the <Outlet> area inside DashboardLayout.
-                DashboardLayout's own <Suspense> handles lazy loading
-                without ever blanking the sidebar or appbar.
+                ── Tenant dashboard (single persistent shell) ────────────────
+                DashboardShell mounts DashboardLayout ONCE across all axes.
+                Navigating between axis routes only re-renders the <Outlet> area
+                inside it, so the sidebar and appbar never blank out.
               */}
-              <Route path="/dashboard/academic" element={<FeatureLayout requiredAxis="academic" />}>
+              <Route path="/dashboard" element={<DashboardShell />}>
+              <Route path="academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
                 <Route path="structure"             element={<Structure />} />
@@ -792,7 +791,7 @@ function App() {
                 dashboard detour) and keeps the same academic-axis shell so
                 the Exam Cell and institution administrators share one layout.
               */}
-              <Route path="/dashboard/examinations" element={<FeatureLayout requiredAxis="academic" />}>
+              <Route path="examinations" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<ExaminationsList />} />
                 <Route path="setup"                 element={<ExaminationSetup />} />
                 <Route path="setup/:examinationId"  element={<ExaminationSetup />} />
@@ -809,7 +808,7 @@ function App() {
 
               {/* ── Faculty Self-Service ──────────────────────────────────── */}
               {/* QA modules — Stage 2 */}
-              <Route path="/dashboard/hostel" element={<FeatureLayout requiredAxis={['hostel', 'academic']} />}>
+              <Route path="hostel" element={<FeatureLayout requiredAxis={['hostel', 'academic']} />}>
               <Route index element={<HostelOverview />} />
               <Route path="masters" element={<HostelMasters />} />
               <Route path="joining" element={<HostelJoining />} />
@@ -820,7 +819,7 @@ function App() {
               <Route path="allocations" element={<HostelAllocations />} />
               </Route>
               <Route
-              path="/dashboard/kitchen"
+              path="kitchen"
               element={
               <FeatureLayout
               requiredAxis={['kitchen', 'academic']}
@@ -841,7 +840,7 @@ function App() {
               <Route path="snacks" element={<KitchenSnacks />} />
               </Route>
               <Route
-              path="/dashboard/accounts"
+              path="accounts"
               element={
               <FeatureLayout
               requiredAxis={['accounts', 'academic']}
@@ -883,7 +882,7 @@ function App() {
               <Route path="audit" element={<AccountsAudit />} />
               </Route>
               <Route
-              path="/dashboard/stores"
+              path="stores"
               element={
               <FeatureLayout
               requiredAxis={['accounts', 'academic']}
@@ -914,7 +913,7 @@ function App() {
               <Route path="management-reports" element={<StoresManagementReports />} />
               </Route>
               <Route
-              path="/dashboard/student-expenses"
+              path="student-expenses"
               element={
               <FeatureLayout
               requiredAxis={['accounts', 'academic']}
@@ -936,7 +935,7 @@ function App() {
               <Route path="categories" element={<ExpenseCategoriesPage />} />
               <Route path="reports" element={<StudentExpensesReportsPage />} />
               </Route>
-              <Route path="/dashboard/faculty" element={<FeatureLayout requiredAxis="faculty" />}>
+              <Route path="faculty" element={<FeatureLayout requiredAxis="faculty" />}>
                 <Route index                     element={<FacultyDashboard />} />
                 <Route path="access"             element={<Navigate to="/dashboard/faculty" replace />} />
                 <Route path="students"          element={<FacultyStudents />} />
@@ -970,7 +969,7 @@ function App() {
               </Route>
 
               {/* ── Student Self-Service ──────────────────────────────────── */}
-              <Route path="/dashboard/student" element={<FeatureLayout requiredAxis="student" />}>
+              <Route path="student" element={<FeatureLayout requiredAxis="student" />}>
                 <Route index                     element={<StudentDashboard />} />
                 <Route path="access"             element={<Navigate to="/dashboard/student" replace />} />
                 <Route path="timetable"          element={<StudentTimetable />} />
@@ -985,7 +984,7 @@ function App() {
               </Route>
 
               {/* ── HOD (Head of Department) ─────────────────────────────── */}
-              <Route path="/dashboard/hod" element={<FeatureLayout requiredAxis="hod" />}>
+              <Route path="hod" element={<FeatureLayout requiredAxis="hod" />}>
                 <Route index                          element={<HodDashboard />} />
                 <Route path="access"                  element={<Navigate to="/dashboard/hod" replace />} />
                 <Route path="students"                element={<DepartmentStudents />} />
@@ -1010,7 +1009,7 @@ function App() {
               </Route>
 
               {/* ── Principal / Oversight ─────────────────────────────────── */}
-              <Route path="/dashboard/oversight" element={<FeatureLayout requiredAxis="oversight" />}>
+              <Route path="oversight" element={<FeatureLayout requiredAxis="oversight" />}>
                 <Route index                          element={<PrincipalDashboard />} />
                 <Route path="access"                  element={<Navigate to="/dashboard/oversight" replace />} />
                 <Route path="departments"             element={<AllDepartments />} />
@@ -1040,7 +1039,7 @@ function App() {
               </Route>
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
-              <Route path="/dashboard/infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
+              <Route path="infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
                 <Route index                        element={<InfraIndex />} />
                 <Route path="access"                element={<AccessModulesPage />} />
                 <Route path="platform"              element={<PlatformConsole />} />
@@ -1080,6 +1079,7 @@ function App() {
                 <Route path="rooms"                 element={<RoomManagement />} />
                 <Route path="boards"                element={<BoardAssignment />} />
                 <Route path="allocation"            element={<Allocation />} />
+              </Route>
               </Route>
 
               <Route path="*" element={<Navigate to="/404" replace />} />

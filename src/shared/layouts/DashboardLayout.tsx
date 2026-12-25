@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { useAuthStore } from '@features/auth/store/authStore'
+import { ErrorBoundary } from '@shared/components/ErrorBoundary'
 import {
   Box,
   Drawer,
@@ -941,36 +941,26 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
-              >
-                <Box>
-                  {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
-                    <Box p={4}><ContentLoader /></Box>
-                  ) : (
-                    <Box p={4}>
-                      <Typography variant="h6" gutterBottom>
-                        {gateMessage[gateReason]?.title ?? 'Page not available'}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
-                      </Typography>
-                      <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                        {gateReason === 'context-unavailable' && (
-                          <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
-                        )}
-                        <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
-                      </Stack>
-                    </Box>
-                  ))}
+            <ErrorBoundary resetKeys={[location.pathname]}>
+              {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
+                <Box p={4}><ContentLoader /></Box>
+              ) : (
+                <Box p={4}>
+                  <Typography variant="h6" gutterBottom>
+                    {gateMessage[gateReason]?.title ?? 'Page not available'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                    {gateReason === 'context-unavailable' && (
+                      <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
+                    )}
+                    <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
+                  </Stack>
                 </Box>
-              </motion.div>
-            </AnimatePresence>
+              ))}
+            </ErrorBoundary>
           </Box>
         </Suspense>
       </Box>
