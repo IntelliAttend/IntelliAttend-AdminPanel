@@ -19,7 +19,7 @@ Persistent checklist and context tracker across phases. **All work is `school-de
 ## NEXT / PENDING (in exact order)
 
 1. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding** — IN REVIEW
-   - Branch `refactor/canonical-smartboards-and-module-guard` → PR link pending (target `school-dev`); CI pending.
+   - [AdminPanel #179](https://github.com/IntelliAttend/IntelliAttend-AdminPanel/pull/179) · branch `refactor/canonical-smartboards-and-module-guard` · `6d429f9`; CI pending.
    - Canonical SmartBoards route `/dashboard/infrastructure/smartboards` renders `<SmartBoards />` once; academic, hod and oversight paths are `<Navigate replace />` aliases (matching Server `NAVIGATION`, which has exactly those 4 SmartBoards entries).
    - `ProtectedRoute` now evaluates `/api/v1/me/context` `modules`, dot-namespaced `capabilities` + `capability_denied`, `permissions` and `allowedAxes`, waiting for `meLoading` before any `/403`; `navAccess.resolveNavPath` maps canonical path back to the caller's axis-scoped nav entry so sidebar highlight, recents and the page gate stay consistent.
    - [Server #271](https://github.com/IntelliAttend/IntelliAttend-Server/issues/271) is OPEN with `any_of_perms` still active, but only on two exam navigation entries — no SmartBoards entry uses it, so it does not block D1.
