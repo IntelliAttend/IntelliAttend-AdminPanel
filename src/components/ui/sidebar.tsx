@@ -81,9 +81,11 @@ export interface SessionNavBarProps {
   /** Recently viewed entries computed by the layout (single source of truth) */
   recents?: RecentEntry[];
   onClearRecents?: () => void;
+  /** Same uid/email key DashboardLayout uses for localStorage-backed nav state */
+  navUserId?: string;
 }
 
-export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false, recents = [], onClearRecents }: SessionNavBarProps) {
+export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsPath = "/settings", profilePath = "/profile", avatarUrl, persistent = false, hidden = false, hideBottomNav = false, recents = [], onClearRecents, navUserId = 'anonymous' }: SessionNavBarProps) {
   // `persistent` axes always render expanded; other axes use a hover-driven
   // icon rail. Deriving the collapsed state keeps both modes correct even if
   // the effective axis changes while the layout stays mounted.
@@ -106,7 +108,7 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
     return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
   }, [routes]);
 
-  const recentsKey = userEmail || 'anonymous';
+  const recentsKey = navUserId || 'anonymous';
   const [openSections, setOpenSections] = useState(() => readOpenSections(recentsKey));
 
   const activeRoute = useMemo(

@@ -18,6 +18,7 @@ import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions
 import SetupGuide from '../features/structure/components/SetupGuide'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
+import { CardSkeleton } from '@shared/components/CardSkeleton'
 import { toISTDate, sessionISTDate, formatDateShortIN } from '../shared/utils/date'
 
 const SECTION_COLORS = [
@@ -187,7 +188,8 @@ const Dashboard: React.FC = () => {
   const { data: dayView, isLoading: dayViewLoading } = useDayView(effectiveDate)
   const { data: priorDayView, isLoading: priorDayViewLoading } = useDayView(priorDate)
 
-  const isLoading = statsLoading || dayViewLoading || priorDayViewLoading
+  const sectionsLoading = dayViewLoading
+  const sessionsLoading = dayViewLoading || priorDayViewLoading
 
   // Server-computed, date-scoped sessions for the viewed date AND the day before
   // (keeps the Today/Yesterday pillars). This is the fix for the old behaviour
@@ -752,7 +754,7 @@ const Dashboard: React.FC = () => {
           value={stats?.total_students ?? 0}
           icon={<Users size={20} />}
           color="#0d9488"
-          loading={isLoading}
+          loading={statsLoading}
           onClick={() => navigate('students')}
           chart={attendanceTrends ? <AttendanceTrendChart color="#0d9488" data={attendanceTrends} /> : undefined}
         />
@@ -761,7 +763,7 @@ const Dashboard: React.FC = () => {
           value={stats?.total_faculty ?? 0}
           icon={<Users size={20} />}
           color="#6366f1"
-          loading={isLoading}
+          loading={statsLoading}
           onClick={() => navigate('faculty')}
         />
         <StatsCard
@@ -769,7 +771,7 @@ const Dashboard: React.FC = () => {
           value={stats ? `${stats.avg_attendance.toFixed(1)}%` : '0%'}
           icon={<TrendingUp size={20} />}
           color="#10b981"
-          loading={isLoading}
+          loading={statsLoading}
           chart={attendanceTrends ? <AttendanceTrendChart color="#10b981" data={attendanceTrends} /> : undefined}
         />
         <StatsCard
@@ -777,7 +779,7 @@ const Dashboard: React.FC = () => {
           value={stats?.defaulters_count ?? 0}
           icon={<AlertCircle size={20} />}
           color="#ef4444"
-          loading={isLoading}
+          loading={statsLoading}
         />
       </Box>
 
@@ -863,7 +865,9 @@ const Dashboard: React.FC = () => {
           </Box>
 
           <Box sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
-            {!sections || sections.length === 0 ? (
+            {sectionsLoading ? (
+              <CardSkeleton rows={5} />
+            ) : !sections || sections.length === 0 ? (
               <Stack spacing={1.5} alignItems="center" sx={{ py: 6 }}>
                 <Box sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: alpha('#71717a', 0.08), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Users size={24} color="#71717a" />
@@ -1053,7 +1057,7 @@ const Dashboard: React.FC = () => {
           )}
 
           <Box ref={sessionsListRef} sx={{ p: 2, flexGrow: 1, overflowY: 'auto' }}>
-            {dayViewLoading ? (
+            {sessionsLoading ? (
               <Stack spacing={1.25}>
                 {[1, 2, 3].map((i) => (
                   <Box key={i} sx={{ p: 1.5, borderRadius: 2, bgcolor: isDark ? '#18181b' : '#fafafa', border: '1px solid', borderColor: border }}>

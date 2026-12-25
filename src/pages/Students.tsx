@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import {
-  Box, Typography, Card, Chip, Alert, CircularProgress, TextField, MenuItem, Button,
+  Box, Typography, Card, Chip, Alert, TextField, MenuItem, Button,
   useTheme, alpha,
   Select, Avatar, Tooltip
 } from '@mui/material'
@@ -10,6 +10,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { useStudents, useDepartments, useSections } from '../hooks/useApi'
 import { ResponsiveDataContainer } from '@shared/components'
+import { TableSkeleton } from '@shared/components/CardSkeleton'
 
 const formatYear = (val: string | number | undefined | null) => {
   if (!val) return '-'
@@ -448,12 +449,9 @@ const Students: React.FC = () => {
           position: 'relative'
         }}
       >
-        {isLoading && (
-          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, bgcolor: alpha(isDark ? '#121212' : '#ffffff', 0.7) }}>
-            <CircularProgress size={28} />
-          </Box>
-        )}
+        {isLoading && <TableSkeleton rows={6} columns={6} />}
 
+        {!isLoading && (
         <ResponsiveDataContainer
           rows={rows}
           columns={columns}
@@ -576,6 +574,7 @@ const Students: React.FC = () => {
             </Card>
           )}
         />
+        )}
       </Card>
       </Reveal>
 
