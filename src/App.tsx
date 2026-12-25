@@ -764,7 +764,7 @@ function App() {
                 <Route path="notifications"         element={<NotificationsList />} />
                 <Route path="notifications/create"      element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
-                <Route path="smartboards"           element={<SmartBoards />} />
+                <Route path="smartboards"           element={<Navigate to="/dashboard/infrastructure/smartboards" replace />} />
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
@@ -1003,7 +1003,7 @@ function App() {
                 <Route path="notifications/create"    element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
                 <Route path="reports"                 element={<DepartmentReports />} />
-                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards"             element={<Navigate to="/dashboard/infrastructure/smartboards" replace />} />
                 <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
                 <Route path="settings"                element={<Settings />} />
                 <Route path="profile"                 element={<Profile />} />
@@ -1023,7 +1023,7 @@ function App() {
                 <Route path="sessions/:sessionId"     element={<SessionDetail />} />
                 <Route path="reports"                 element={<CollegeReports />} />
                 <Route path="leave"                   element={<LeaveApprovals />} />
-                <Route path="smartboards"             element={<SmartBoards />} />
+                <Route path="smartboards"             element={<Navigate to="/dashboard/infrastructure/smartboards" replace />} />
                 <Route path="smartboards/:boardId"    element={<SmartBoardDetail />} />
                 <Route path="smartboards/emergency"   element={<EmergencyDispatch />} />
                 <Route path="notifications"           element={<NotificationsList />} />
@@ -1038,6 +1038,25 @@ function App() {
                 <Route path="settings"                element={<Settings />} />
                 <Route path="profile"                 element={<Profile />} />
               </Route>
+
+              {/*
+                ── Canonical SmartBoards route ───────────────────────────────
+                One component mount across academic, hod, oversight and infra.
+                Axis-scoped paths below redirect here; ProtectedRoute checks
+                the server's `smartboard:view` permission and allowed axes so
+                authorized users are never locked out.
+              */}
+              <Route
+                path="infrastructure/smartboards"
+                element={
+                  <ProtectedRoute
+                    requiredPermissions={['smartboard:view']}
+                    allowedAxes={['infra', 'academic', 'hod', 'oversight']}
+                  >
+                    <SmartBoards />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* ── Infrastructure axis (super_admin) ───────────────────────── */}
               <Route path="infrastructure" element={<FeatureLayout requiredAxis="infra" />}>
@@ -1069,7 +1088,6 @@ function App() {
                 <Route path="notifications"         element={<NotificationsList />} />
                 <Route path="notifications/create"      element={<NotificationCreate />} />
                 <Route path="notifications/preferences" element={<NotificationPreferences />} />
-                <Route path="smartboards"           element={<SmartBoards />} />
                 <Route path="smartboards/:boardId"  element={<SmartBoardDetail />} />
                 <Route path="smartboards/notify"    element={<SmartBoardNotify />} />
                 <Route path="smartboards/emergency" element={<EmergencyDispatch />} />
