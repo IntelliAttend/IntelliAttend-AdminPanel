@@ -38,5 +38,33 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/scheduler/') ||
+              id.includes('/react-router') ||
+              id.includes('/@tanstack/') ||
+              id.includes('/zustand/') ||
+              id.includes('/axios/') ||
+              id.includes('/@firebase/')
+            ) return 'react-vendor'
+            if (id.includes('/@tiptap/') || id.includes('/prosemirror-') || id.includes('/katex/')) return 'tiptap'
+            if (
+              id.includes('/jspdf') ||
+              id.includes('/exceljs') ||
+              id.includes('/docx-preview') ||
+              id.includes('/jszip')
+            ) return 'pdf-export'
+            if (id.includes('/recharts/')) return 'charts'
+            if (id.includes('/@mui/') || id.includes('/@emotion/')) return 'mui'
+          },
+        },
+      },
+    },
   }
 })
