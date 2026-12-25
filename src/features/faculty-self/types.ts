@@ -10,6 +10,8 @@ export interface TimetableSlot {
   subject_name: string
   section_id: string
   room_id: string | null
+  faculty_id?: string
+  faculty_name?: string
   day_of_week: number
   start_time: string
   end_time: string
