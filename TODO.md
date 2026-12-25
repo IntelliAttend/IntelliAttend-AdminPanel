@@ -14,23 +14,18 @@ Persistent checklist and context tracker across phases. **All work is `school-de
 | AdminPanel | `faculty_name?` types + `facultyInitials` display | [AdminPanel #173](https://github.com/IntelliAttend/IntelliAttend-AdminPanel/pull/173) · `2478b0b` (`b6a4151`) | eslint/tsc clean, CI `51757976692` + Pages `51757976704` success |
 | AdminPanel | **PR A** — one persistent `<DashboardShell />`, `useMeContext` 5m cache, no focus refetch, `ProtectedRoute` content loader while `/me/context` loads, instant transitions (no `AnimatePresence mode="wait"`), `<ErrorBoundary resetKeys={[pathname]}>` | [AdminPanel #174](https://github.com/IntelliAttend/IntelliAttend-AdminPanel/pull/174) · `de3249b` (`ff6c4e2`) | CI `51767153558` success; merged, Pages deploy `51767518133` + CI `51767518036` success |
 | AdminPanel | **PR B** — `CardSkeleton`/`TableSkeleton` (Dashboard, Timetable, Admissions, Students), unified `navUserId` between desktop/mobile sidebar, removed 3 fake fallback notifications | [AdminPanel #175](https://github.com/IntelliAttend/IntelliAttend-AdminPanel/pull/175) · `76061ed` (`ee71c9b`) | eslint 0 errors, `tsc -b`, `git diff --check`, vitest 58 files / 349 tests passed; CI `51768536138` success; merged, Pages deploy `51769506486` + CI `51769506548` success |
+| AdminPanel | **PR C** — bundle split: 133 static page imports → `lazyPage`, root `<Suspense>`, `manualChunks` (`react-vendor`, `mui`, `tiptap`, `pdf-export`, `charts`), immutable `/assets/*` caching | [AdminPanel #177](https://github.com/IntelliAttend/IntelliAttend-AdminPanel/pull/177) · `2c3c31d` (`69a0801`) | `npm run build`, `npm run lint` (0 errors), `tsc -b`, vitest 58 files / 349 tests passed, `git diff --check`; entry chunk `8,154.61 / 2,218.39 kB gzip` → `421.5 / 120.90 kB gzip` (CI `421.78 / 121.04 kB gzip`); CI `51772159799` success; merged, Pages deploy `51772511406` + CI `51772511378` success. Known limit: Rolldown injects `__vitePreload` into `pdf-export` (`1,528.3 kB / 444.35 kB gzip`), so entry statically imports that chunk |
 
 ## NEXT / PENDING (in exact order)
 
-1. **PR C (AdminPanel) — Bundle split** — IN REVIEW
-   - Branch `perf/bundle-split-and-caching` → PR link pending (target `school-dev`); commit pending; CI pending.
-   - Converted 133 static `@features/*` / page imports in `src/App.tsx` to `lazyPage(() => import(...))` + root `<Suspense fallback={<GlobalLoader />}>`.
-   - Added `manualChunks` in `vite.config.ts` (`react-vendor`, `mui`, `tiptap`, `pdf-export`, `charts`) and immutable `/assets/*` caching in `public/_headers`.
-   - Result: entry chunk `8,154.61 kB / 2,218.39 kB gzip` → `421.5 kB / 120.90 kB gzip` (410 chunks, ~10,620 kB total).
-   - Known limit: Rolldown injects `__vitePreload` into `pdf-export` (`1,528.3 kB / 444.35 kB gzip`), so entry statically imports that vendor chunk; revisit with a Vite/Rolldown upgrade or dynamic PDF-export wrapper.
-2. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding**
+1. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding**
    - Deduplicate `SmartBoards` (currently registered 4× under examinations, faculty, hod, infrastructure) to one canonical route with `<Navigate>` aliases.
    - Align `ModuleGuard` to server `/api/v1/me/context` (`modules`, dot-namespaced `capabilities`, `capability_denied`, `feature_flags`).
    - Depends on [Server #271](https://github.com/IntelliAttend/IntelliAttend-Server/issues/271) (remove `any_of` permission fallbacks after tenant role matrices are updated).
-3. **PR D2 (Server + AdminPanel) — End-to-end Transport module**
+2. **PR D2 (Server + AdminPanel) — End-to-end Transport module**
    - Add `/dashboard/transport/*` routes, dot-namespaced transport capabilities, backend `NAVIGATION`/`DASHBOARDS` entries, and `landing_route` (or first-permitted-route fallback in `RootRedirector`).
    - Move fuel/vehicles out of the `accounts` axis without breaking existing URLs.
-4. **QA & Promotion Blockers (parked)**
+3. **QA & Promotion Blockers (parked)**
    - Fresh live staging QA pass including `FE-4` refund flow and `BPT-ADM-001` admissions; no new signed QA pass since 2026-12-18 NO-GO reports.
    - [Server #270](https://github.com/IntelliAttend/IntelliAttend-Server/issues/270) — inspect production DB Alembic revision before any `school-main` promotion (`deploy-do.yml` does not run Alembic).
    - Add branch protection rules (all 9 repos currently have zero protection).
