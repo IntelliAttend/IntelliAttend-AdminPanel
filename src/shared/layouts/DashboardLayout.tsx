@@ -545,11 +545,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       console.error('Failed to load drawer notifications', e)
     }
 
-    setDrawerNotifications([
-      { id: '1', title: 'Mid-Term Exam Schedule Released', message: 'The mid-term exam schedule has been published for all departments.', time: '2m ago', priority: 'P2' },
-      { id: '2', title: 'SmartBoard Firmware Update v2.4.1', message: 'System maintenance scheduled on Saturday 2:00 AM – 4:00 AM.', time: '1d ago', priority: 'P3' },
-      { id: '3', title: 'Severe Weather Warning', message: 'All evening laboratories are suspended due to heavy rain advisory.', time: '3d ago', priority: 'P1' }
-    ])
+    setDrawerNotifications([])
   }
 
   useEffect(() => {
@@ -915,6 +911,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             profilePath={profilePath}
             avatarUrl={avatarUrl}
             recents={recents}
+            navUserId={navUserId}
             onClearRecents={() => { clearRecents(navUserId); setRecents([]) }}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
