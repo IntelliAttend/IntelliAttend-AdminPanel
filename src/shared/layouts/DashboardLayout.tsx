@@ -95,6 +95,12 @@ import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 // animations removed
 import logoSquare from '@assets/logo_square.png'
 import { SessionNavBar } from '@/components/ui/sidebar'
+import RecentsPanel from './RecentsPanel'
+import SidebarSection, { type SidebarRoute } from './SidebarSection'
+import {
+  readRecents, filterRecents, pushRecent, clearRecents,
+  readOpenSections, persistOpenSections,
+} from '../lib/navRecents'
 
 
 /** Maps backend `icon` keys from /me/context to the Lucide components in this bundle. */
@@ -405,6 +411,57 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     .sort((a, b) => b.length - a.length)
   const activeNavPath = matchingNavPaths[0] ?? ''
 
+  // ── Recents + collapsible sidebar sections (UI-only, driven by /me/context) ──
+  const navUserId = user?.uid || user?.email || 'anonymous'
+  const allowedNavPaths = useMemo(
+    () => new Set(accessibleRoutes.map((r) => r.path)),
+    [accessibleRoutes],
+  )
+  const [recents, setRecents] = useState<ReturnType<typeof readRecents>>(() => readRecents(navUserId))
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => readOpenSections(navUserId))
+
+  // Sync localStorage-backed recents/sections when user or allowed routes change.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecents(filterRecents(readRecents(navUserId), allowedNavPaths))
+    setOpenSections(readOpenSections(navUserId))
+  }, [navUserId, allowedNavPaths])
+
+  const activeRoute = accessibleRoutes.find((r) => r.path === activeNavPath)
+  useEffect(() => {
+    if (!activeRoute) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecents(pushRecent(navUserId, {
+      path: activeRoute.path,
+      label: activeRoute.text,
+      group: activeRoute.group,
+    }, allowedNavPaths))
+  }, [navUserId, activeNavPath, activeRoute?.path]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groupedRoutes = useMemo(() => {
+    const groups = new Map<string, SidebarRoute[]>()
+    accessibleRoutes.forEach((r) => {
+      const title = r.group || 'General'
+      const list = groups.get(title) || []
+      list.push({ path: r.path, text: r.text, group: r.group, icon: r.icon })
+      groups.set(title, list)
+    })
+    return Array.from(groups.entries())
+  }, [accessibleRoutes])
+
+  useEffect(() => {
+    if (!activeRoute?.group) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpenSections((prev) => {
+      if (prev[activeRoute.group!] === true) return prev
+      const next = { ...prev, [activeRoute.group!]: true }
+      persistOpenSections(navUserId, next)
+      return next
+    })
+  }, [navUserId, activeRoute?.group]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const iconForPath = (path: string) => accessibleRoutes.find((r) => r.path === path)?.icon
+
   // The sidebar hides a link without permissions; the outlet must refuse the
   // same page when someone navigates by URL.
   // The signed-in person's own Profile is not a module feature. Without this
@@ -626,90 +683,38 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <Divider sx={{ mb: 1 }} />
 
-      <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item, itemIndex) => {
-          const isRootDashboard = [
-            '/dashboard/academic',
-            '/dashboard/infrastructure',
-            '/dashboard/faculty',
-            '/dashboard/student',
-            '/dashboard/hod',
-            '/dashboard/oversight'
-          ].includes(item.path)
-
-          const isActive = activeNavPath === item.path || (isRootDashboard
-            ? location.pathname === item.path || location.pathname === `${item.path}/`
-            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
-
-          const isEmergency = item.text === 'Emergency Alert'
-          const brandTeal = '#0d9488'
-          const defaultColor = isEmergency ? theme.palette.error.main : (theme.palette.mode === 'dark' ? '#cbd5e1' : '#334155')
-          const activeBg = isEmergency
-            ? alpha(theme.palette.error.main, 0.12)
-            : (theme.palette.mode === 'dark' ? alpha(brandTeal, 0.15) : alpha(brandTeal, 0.08))
-          const activeColor = isEmergency ? theme.palette.error.main : brandTeal
-          const hoverBg = isEmergency
-            ? alpha(theme.palette.error.main, 0.18)
-            : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
-
-          const showGroupLabel = Boolean(item.group) && accessibleRoutes[itemIndex - 1]?.group !== item.group
-          return (
-            <React.Fragment key={item.path}>
-              {showGroupLabel && (
-                <Box sx={{ ml: 1.2, pl: 1.4, pt: 1.4, pb: 0.3, borderLeft: '3px solid', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
-                  <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>{item.group}</Typography>
-                </Box>
-              )}
-              <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4, ml: item.group ? 1.2 : 0, pl: item.group ? 0.4 : 0, borderLeft: item.group ? '3px solid' : 'none', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
-              <ListItemButton
-                component={Link}
-                to={item.path}
-                aria-label={item.text}
-                onClick={() => setMobileOpen(false)}
-                sx={{
-                  borderRadius: 2,
-                  justifyContent: 'flex-start',
-                  px: 1.8,
-                  py: 0.9,
-                  bgcolor: isActive ? activeBg : 'transparent',
-                  color: isActive ? activeColor : defaultColor,
-                  '&:hover': {
-                    bgcolor: hoverBg,
-                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#ffffff' : '#0f172a'),
-                  },
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
-                    minWidth: 34,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-start',
-                    '& svg': {
-                      width: 18,
-                      height: 18,
-                      strokeWidth: isActive ? 2.2 : 1.8
-                    }
-                  }}
-                >
-                  {item.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={item.text}
-                  primaryTypographyProps={{
-                    fontWeight: isActive ? 600 : 500,
-                    variant: 'body2',
-                    fontSize: '0.86rem',
-                    letterSpacing: '-0.01em'
-                  }}
-                />
-              </ListItemButton>
-              </ListItem>
-            </React.Fragment>
-          )
-        })}
-      </List>
+      <Box sx={{ flexGrow: 1, overflowY: 'auto', px: 1.5, pb: 1 }}>
+        <RecentsPanel
+          entries={recents}
+          iconForPath={iconForPath}
+          collapsed={sidebarCollapsed}
+          activePath={activeNavPath}
+          onNavigate={(path) => { navigate(path); setMobileOpen(false) }}
+          onClear={() => { clearRecents(navUserId); setRecents([]) }}
+        />
+        {recents.length > 0 && !sidebarCollapsed && <Divider sx={{ my: 0.75 }} />}
+        {groupedRoutes.map(([title, items]) => (
+          <SidebarSection
+            key={title}
+            title={title}
+            items={items}
+            collapsed={sidebarCollapsed}
+            open={openSections[title] !== undefined ? openSections[title] : Boolean(activeRoute?.group === title)}
+            onToggle={() => {
+              setOpenSections((prev) => {
+                const currentlyOpen = prev[title] !== undefined ? prev[title] : Boolean(activeRoute?.group === title)
+                const next = { ...prev, [title]: !currentlyOpen }
+                persistOpenSections(navUserId, next)
+                return next
+              })
+            }}
+            isActive={(path) => activeNavPath === path || (rootDashboardPaths.includes(path)
+              ? location.pathname === path || location.pathname === `${path}/`
+              : location.pathname === path || location.pathname.startsWith(`${path}/`))}
+            onNavigate={(path) => { navigate(path); setMobileOpen(false) }}
+          />
+        ))}
+      </Box>
 
       <Box sx={{ p: 1.5 }}>
         <Divider sx={{ mb: 1, borderColor: border }} />
@@ -909,6 +914,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
             profilePath={profilePath}
             avatarUrl={avatarUrl}
+            recents={recents}
+            onClearRecents={() => { clearRecents(navUserId); setRecents([]) }}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
             hideBottomNav={currentAxis === 'platform'}
