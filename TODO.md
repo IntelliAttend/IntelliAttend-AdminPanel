@@ -17,11 +17,12 @@ Persistent checklist and context tracker across phases. **All work is `school-de
 
 ## NEXT / PENDING (in exact order)
 
-1. **PR C (AdminPanel) — Bundle split**
-   - Convert the 133 static `@features/*` page imports in `src/App.tsx` to `lazyPage(() => import(...))`.
-   - Add `manualChunks` in `vite.config.ts` (`react-vendor`, `mui`, `tiptap`, `pdf/export`).
-   - Add immutable `/assets/*` caching in `public/_headers`.
-   - Target: cut the `8,154.59 kB` (2,218.59 kB gzip) entry chunk `index-DtJ4mdWV.js` from the 94-chunk / ~10,485 kB build.
+1. **PR C (AdminPanel) — Bundle split** — IN REVIEW
+   - Branch `perf/bundle-split-and-caching` → PR link pending (target `school-dev`); commit pending; CI pending.
+   - Converted 133 static `@features/*` / page imports in `src/App.tsx` to `lazyPage(() => import(...))` + root `<Suspense fallback={<GlobalLoader />}>`.
+   - Added `manualChunks` in `vite.config.ts` (`react-vendor`, `mui`, `tiptap`, `pdf-export`, `charts`) and immutable `/assets/*` caching in `public/_headers`.
+   - Result: entry chunk `8,154.61 kB / 2,218.39 kB gzip` → `421.5 kB / 120.90 kB gzip` (410 chunks, ~10,620 kB total).
+   - Known limit: Rolldown injects `__vitePreload` into `pdf-export` (`1,528.3 kB / 444.35 kB gzip`), so entry statically imports that vendor chunk; revisit with a Vite/Rolldown upgrade or dynamic PDF-export wrapper.
 2. **PR D1 (AdminPanel) — Canonical routes & module-driven guarding**
    - Deduplicate `SmartBoards` (currently registered 4× under examinations, faculty, hod, infrastructure) to one canonical route with `<Navigate>` aliases.
    - Align `ModuleGuard` to server `/api/v1/me/context` (`modules`, dot-namespaced `capabilities`, `capability_denied`, `feature_flags`).
