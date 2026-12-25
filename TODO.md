@@ -25,6 +25,7 @@ Persistent checklist and context tracker across phases. **All work is `school-de
    - `backend/app/modules/fees/router.py` has `/adjustments/{id}/approve` and `/refunds/{id}/pay`, but no `/refunds/{id}/approve`, so a `requested` refund cannot cleanly complete payout.
    - Read-only diagnosis: workflow seed `j3d4e5f6a7b8` already defines `requested --approve (refund:approve)--> approved --pay (refund:pay)--> paid`; `FeeService._mark_refund_paid_in` raises `FeeStateError` → HTTP 409 from `requested`. AdminPanel `RefundsAdjustmentsPanel.tsx` only offers "Mark paid" (no Approve hook/button).
    - Fix: add `FeeService.approve_refund` + `POST /api/v1/fees/refunds/{id}/approve` (`REFUND_APPROVE`), add `useApproveRefund` + conditional Approve / approved-only Mark paid buttons, and cover `requested → approved → paid` with tests.
+   - Status: Server PR [#296](https://github.com/IntelliAttend/IntelliAttend-Server/pull/296) (`fb635bcf`, CI pending); AdminPanel PR pending. Staging DB read-only check confirmed `fee.refund` definition + all 5 transitions seeded (`requested --approve(refund:approve)--> approved --pay(refund:pay)--> paid`).
 2. **BPT-ADM-001 — Admissions fee structures & seed verification (Staging)**
    - Verify on `school-dev` staging that fee structures are actually seeded and the end-to-end admissions intake flow is unblocked (not just present in code).
 3. **Live QA re-verification of the 2026-12-18 P0s (Staging)**

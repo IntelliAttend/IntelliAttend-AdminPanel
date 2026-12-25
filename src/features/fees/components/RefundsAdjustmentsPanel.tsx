@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Chip, MenuItem, Select, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
-import { useAdjustFee, useApproveAdjustment, useFeeAdjustments, useFeeAdvances, useFeeChanges, useFeeConcessions, useFeeRefunds, usePayRefund, useRejectAdjustment } from '../hooks/useFees'
+import { useAdjustFee, useApproveAdjustment, useApproveRefund, useFeeAdjustments, useFeeAdvances, useFeeChanges, useFeeConcessions, useFeeRefunds, usePayRefund, useRejectAdjustment } from '../hooks/useFees'
 import { formatCurrency } from '@shared/utils/currency'
 
 const STATUS_COLOR: Record<string, 'success' | 'error' | 'warning'> = {
@@ -21,13 +21,14 @@ export default function RefundsAdjustmentsPanel() {
   const { data: changes = [] } = useFeeChanges(statusFilter)
   const { data: concessions = [] } = useFeeConcessions()
   const { data: advances = [] } = useFeeAdvances()
+  const approveRefund = useApproveRefund()
   const payRefund = usePayRefund()
   const approveAdj = useApproveAdjustment()
   const rejectAdj = useRejectAdjustment()
   const adjustFee = useAdjustFee()
   const [waiver, setWaiver] = useState({ student_id: '', amount: '', kind: 'waiver', reason: '', academic_year: '2026-27' })
   const [msg, setMsg] = useState<string | null>(null)
-  const run = async (fn: () => Promise<any>, ok: string) => { try { await fn(); setMsg(ok) } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) } }
+  const run = async (fn: () => Promise<any>, ok: string) => { try { await fn(); setMsg(ok) } catch (e: any) { setMsg(`Failed: ${apiErrorDetail(e, 'request')}`) } }
 
   return (
     <Stack spacing={2}>
@@ -38,7 +39,10 @@ export default function RefundsAdjustmentsPanel() {
       {tab === 0 && <Card sx={{ p: 2 }}>
         <Typography fontWeight={700} sx={{ mb: 1 }}>Refunds</Typography>
         <Table size="small"><TableHead><TableRow><TableCell>Student</TableCell><TableCell align="right">Amount</TableCell><TableCell>Status</TableCell><TableCell>Reason</TableCell><TableCell>Action</TableCell></TableRow></TableHead>
-        <TableBody>{refunds.map((r: any) => (<TableRow key={r.id}><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount, r.currency_code ?? 'INR')}</TableCell><TableCell>{r.status}</TableCell><TableCell>{r.reason ?? '���'}</TableCell><TableCell><Button size="small" disabled={r.status === 'paid' || payRefund.isPending} onClick={() => run(() => payRefund.mutateAsync({ refundId: r.id }), 'Refund paid')}>Mark paid</Button></TableCell></TableRow>))}
+        <TableBody>{refunds.map((r: any) => (<TableRow key={r.id}><TableCell>{r.student_id}</TableCell><TableCell align="right">{formatCurrency(r.amount, r.currency_code ?? 'INR')}</TableCell><TableCell>{r.status}</TableCell><TableCell>{r.reason ?? '—'}</TableCell><TableCell>
+          {r.status === 'requested' && <Button size="small" disabled={approveRefund.isPending} onClick={() => run(() => approveRefund.mutateAsync({ refundId: r.id }), 'Refund approved')}>Approve</Button>}
+          {r.status === 'approved' && <Button size="small" disabled={payRefund.isPending} onClick={() => run(() => payRefund.mutateAsync({ refundId: r.id }), 'Refund paid')}>Mark paid</Button>}
+        </TableCell></TableRow>))}
         {!rLoading && refunds.length === 0 && <TableRow><TableCell colSpan={5}><Typography color="text.secondary" sx={{ py: 2 }}>No refunds.</Typography></TableCell></TableRow>}</TableBody></Table>
       </Card>}
       {tab === 1 && <Card sx={{ p: 2 }}>
