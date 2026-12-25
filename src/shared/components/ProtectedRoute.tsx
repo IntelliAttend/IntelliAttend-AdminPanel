@@ -19,7 +19,7 @@ export const ProtectedRoute = ({ children, allowedRoles, requiredAxis, requiredC
   const { user, loading, authReady, role } = useAuthStore()
   const location = useLocation()
   const userAxis = useEffectiveAxis()
-  const { data: meContext } = useMeContext()
+  const { data: meContext, isLoading: meContextLoading } = useMeContext()
 
   // Show spinner while Firebase is resolving the session or authReady hasn't
   // fired yet. Both conditions must be true before we trust any auth state.
@@ -50,7 +50,16 @@ export const ProtectedRoute = ({ children, allowedRoles, requiredAxis, requiredC
     }
   }
 
+  // Wait for /me/context before checking capabilities — an unresolved context
+  // must not bounce a permitted user to /403 on cold load.
   if (requiredCapabilities && requiredCapabilities.length > 0) {
+    if (meContextLoading) {
+      return (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '50vh' }}>
+          <CircularProgress />
+        </Box>
+      )
+    }
     const granted = meContext?.capabilities ?? []
     if (!requiredCapabilities.every((c) => granted.includes(c))) {
       return <Navigate to="/403" replace />
