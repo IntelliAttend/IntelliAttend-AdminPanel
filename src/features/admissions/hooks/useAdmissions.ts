@@ -14,10 +14,10 @@ import { newIdempotencyKey } from '@shared/lib/idempotency'
 
 import type {
   AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
-  AdmissionCreatePayload, AdmissionUpdatePayload,
+  AdmissionCreatePayload, AdmissionCommitPayload, AdmissionUpdatePayload,
 } from '../types'
 export type { AdmissionState, AdmissionAction, AdmissionRow, AdmissionDetail,
-  AdmissionCreatePayload, AdmissionUpdatePayload }
+  AdmissionCreatePayload, AdmissionCommitPayload, AdmissionUpdatePayload }
 
 const ENDPOINT = '/api/v1/admissions'
 
@@ -161,6 +161,23 @@ export const useAdmissionAction = () => {
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+    },
+  })
+}
+
+export const useCommitAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: AdmissionCommitPayload) => {
+      const idempotencyKey = newIdempotencyKey()
+      const { data } = await apiClient.post(`${ENDPOINT}/commit`, payload, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      })
+      return data as AdmissionDetail & { student_id?: string }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'students'] })
     },
   })
 }

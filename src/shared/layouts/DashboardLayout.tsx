@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@features/auth/store/authStore'
+import { ErrorBoundary } from '@shared/components/ErrorBoundary'
 import {
   Box,
   Drawer,
@@ -29,7 +29,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { isRouteAllowedByNavigation } from '@shared/lib/navAccess'
+import { isRouteAllowedByNavigation, resolveNavPath } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
@@ -89,6 +89,7 @@ import {
   FileSpreadsheet,
   Sparkles,
   Search,
+  Camera,
   ArrowLeftRight, BedDouble, Coffee, Fuel, IndianRupee, Package, ScanLine,
   ShoppingCart, TrendingUp, UserPlus, UtensilsCrossed,
 } from 'lucide-react'
@@ -96,11 +97,17 @@ import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom'
 // animations removed
 import logoSquare from '@assets/logo_square.png'
 import { SessionNavBar } from '@/components/ui/sidebar'
+import RecentsPanel from './RecentsPanel'
+import SidebarSection, { type SidebarRoute } from './SidebarSection'
+import {
+  readRecents, filterRecents, pushRecent, clearRecents,
+  readOpenSections, persistOpenSections,
+} from '../lib/navRecents'
 
 
 /** Maps backend `icon` keys from /me/context to the Lucide components in this bundle. */
 const iconRegistry: Record<string, React.ElementType> = {
-  'award': Award, 'bar-chart3': BarChart3, 'bell': Bell, 'book-open': BookOpen,
+  'camera': Camera, 'award': Award, 'bar-chart3': BarChart3, 'bell': Bell, 'book-open': BookOpen,
   'building2': Building2, 'bus': Bus, 'calendar': Calendar, 'calendar-clock': CalendarClock,
   'calendar-days': CalendarDays, 'clipboard-check': ClipboardCheck, 'clipboard-list': ClipboardList,
   'clock': Clock, 'credit-card': CreditCard, 'database': Database, 'file-badge': FileBadge,
@@ -408,6 +415,13 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     return routes
   }, [currentAxis, meContext, permissions])
 
+  // Canonical feature paths (e.g. SmartBoards) resolve back to the caller's
+  // axis-scoped nav entry so sidebar highlight, recents and the gate agree.
+  const navPath = useMemo(
+    () => resolveNavPath(location.pathname, meContext?.navigation),
+    [location.pathname, meContext?.navigation],
+  )
+
   // Only the most specific matching nav item is highlighted. Without this,
   // a parent like ID Cards stays highlighted alongside its child pages.
   const rootDashboardPaths = [
@@ -417,13 +431,64 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const matchingNavPaths = accessibleRoutes
     .filter((item) => {
       if (rootDashboardPaths.includes(item.path)) {
-        return location.pathname === item.path || location.pathname === `${item.path}/`
+        return navPath === item.path || navPath === `${item.path}/`
       }
-      return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+      return navPath === item.path || navPath.startsWith(`${item.path}/`)
     })
     .map((item) => item.path)
     .sort((a, b) => b.length - a.length)
   const activeNavPath = matchingNavPaths[0] ?? ''
+
+  // ── Recents + collapsible sidebar sections (UI-only, driven by /me/context) ──
+  const navUserId = user?.uid || user?.email || 'anonymous'
+  const allowedNavPaths = useMemo(
+    () => new Set(accessibleRoutes.map((r) => r.path)),
+    [accessibleRoutes],
+  )
+  const [recents, setRecents] = useState<ReturnType<typeof readRecents>>(() => readRecents(navUserId))
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => readOpenSections(navUserId))
+
+  // Sync localStorage-backed recents/sections when user or allowed routes change.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecents(filterRecents(readRecents(navUserId), allowedNavPaths))
+    setOpenSections(readOpenSections(navUserId))
+  }, [navUserId, allowedNavPaths])
+
+  const activeRoute = accessibleRoutes.find((r) => r.path === activeNavPath)
+  useEffect(() => {
+    if (!activeRoute) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecents(pushRecent(navUserId, {
+      path: activeRoute.path,
+      label: activeRoute.text,
+      group: activeRoute.group,
+    }, allowedNavPaths))
+  }, [navUserId, activeNavPath, activeRoute?.path]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groupedRoutes = useMemo(() => {
+    const groups = new Map<string, SidebarRoute[]>()
+    accessibleRoutes.forEach((r) => {
+      const title = r.group || 'General'
+      const list = groups.get(title) || []
+      list.push({ path: r.path, text: r.text, group: r.group, icon: r.icon })
+      groups.set(title, list)
+    })
+    return Array.from(groups.entries())
+  }, [accessibleRoutes])
+
+  useEffect(() => {
+    if (!activeRoute?.group) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpenSections((prev) => {
+      if (prev[activeRoute.group!] === true) return prev
+      const next = { ...prev, [activeRoute.group!]: true }
+      persistOpenSections(navUserId, next)
+      return next
+    })
+  }, [navUserId, activeRoute?.group]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const iconForPath = (path: string) => accessibleRoutes.find((r) => r.path === path)?.icon
 
   // The sidebar hides a link without permissions; the outlet must refuse the
   // same page when someone navigates by URL.
@@ -436,12 +501,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // UI-034: distinguish the five gates instead of one generic message, and
   // never treat a failed/unresolved context fetch as "allowed".
   const gateReason = (() => {
-    const path = location.pathname
     if (meLoading) return 'loading'
     if (meError || !meContext) return 'context-unavailable'
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
     if (!navigation || navigation.length === 0) return null
-    if (!isRouteAllowedByNavigation(path, navigation, rootDashboardPaths)) return 'permission'
+    if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
 
@@ -508,11 +572,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       console.error('Failed to load drawer notifications', e)
     }
 
-    setDrawerNotifications([
-      { id: '1', title: 'Mid-Term Exam Schedule Released', message: 'The mid-term exam schedule has been published for all departments.', time: '2m ago', priority: 'P2' },
-      { id: '2', title: 'SmartBoard Firmware Update v2.4.1', message: 'System maintenance scheduled on Saturday 2:00 AM – 4:00 AM.', time: '1d ago', priority: 'P3' },
-      { id: '3', title: 'Severe Weather Warning', message: 'All evening laboratories are suspended due to heavy rain advisory.', time: '3d ago', priority: 'P1' }
-    ])
+    setDrawerNotifications([])
   }
 
   useEffect(() => {
@@ -646,90 +706,38 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <Divider sx={{ mb: 1 }} />
 
-      <List component="div" sx={{ px: 1.5, flexGrow: 1, overflowY: 'auto' }}>
-        {accessibleRoutes.map((item, itemIndex) => {
-          const isRootDashboard = [
-            '/dashboard/academic',
-            '/dashboard/infrastructure',
-            '/dashboard/faculty',
-            '/dashboard/student',
-            '/dashboard/hod',
-            '/dashboard/oversight'
-          ].includes(item.path)
-
-          const isActive = activeNavPath === item.path || (isRootDashboard
-            ? location.pathname === item.path || location.pathname === `${item.path}/`
-            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
-
-          const isEmergency = item.text === 'Emergency Alert'
-          const brandTeal = '#0d9488'
-          const defaultColor = isEmergency ? theme.palette.error.main : (theme.palette.mode === 'dark' ? '#cbd5e1' : '#334155')
-          const activeBg = isEmergency
-            ? alpha(theme.palette.error.main, 0.12)
-            : (theme.palette.mode === 'dark' ? alpha(brandTeal, 0.15) : alpha(brandTeal, 0.08))
-          const activeColor = isEmergency ? theme.palette.error.main : brandTeal
-          const hoverBg = isEmergency
-            ? alpha(theme.palette.error.main, 0.18)
-            : (isActive ? activeBg : (theme.palette.mode === 'dark' ? alpha('#fff', 0.04) : alpha('#000', 0.04)))
-
-          const showGroupLabel = Boolean(item.group) && accessibleRoutes[itemIndex - 1]?.group !== item.group
-          return (
-            <React.Fragment key={item.path}>
-              {showGroupLabel && (
-                <Box sx={{ ml: 1.2, pl: 1.4, pt: 1.4, pb: 0.3, borderLeft: '3px solid', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
-                  <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>{item.group}</Typography>
-                </Box>
-              )}
-              <ListItem key={`${item.text}-${item.path}`} disablePadding sx={{ mb: 0.4, ml: item.group ? 1.2 : 0, pl: item.group ? 0.4 : 0, borderLeft: item.group ? '3px solid' : 'none', borderColor: (theme) => alpha(theme.palette.primary.main, 0.35) }}>
-              <ListItemButton
-                component={Link}
-                to={item.path}
-                aria-label={item.text}
-                onClick={() => setMobileOpen(false)}
-                sx={{
-                  borderRadius: 2,
-                  justifyContent: 'flex-start',
-                  px: 1.8,
-                  py: 0.9,
-                  bgcolor: isActive ? activeBg : 'transparent',
-                  color: isActive ? activeColor : defaultColor,
-                  '&:hover': {
-                    bgcolor: hoverBg,
-                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#ffffff' : '#0f172a'),
-                  },
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    color: isActive ? activeColor : (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
-                    minWidth: 34,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-start',
-                    '& svg': {
-                      width: 18,
-                      height: 18,
-                      strokeWidth: isActive ? 2.2 : 1.8
-                    }
-                  }}
-                >
-                  {item.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={item.text}
-                  primaryTypographyProps={{
-                    fontWeight: isActive ? 600 : 500,
-                    variant: 'body2',
-                    fontSize: '0.86rem',
-                    letterSpacing: '-0.01em'
-                  }}
-                />
-              </ListItemButton>
-              </ListItem>
-            </React.Fragment>
-          )
-        })}
-      </List>
+      <Box sx={{ flexGrow: 1, overflowY: 'auto', px: 1.5, pb: 1 }}>
+        <RecentsPanel
+          entries={recents}
+          iconForPath={iconForPath}
+          collapsed={sidebarCollapsed}
+          activePath={activeNavPath}
+          onNavigate={(path) => { navigate(path); setMobileOpen(false) }}
+          onClear={() => { clearRecents(navUserId); setRecents([]) }}
+        />
+        {recents.length > 0 && !sidebarCollapsed && <Divider sx={{ my: 0.75 }} />}
+        {groupedRoutes.map(([title, items]) => (
+          <SidebarSection
+            key={title}
+            title={title}
+            items={items}
+            collapsed={sidebarCollapsed}
+            open={openSections[title] !== undefined ? openSections[title] : Boolean(activeRoute?.group === title)}
+            onToggle={() => {
+              setOpenSections((prev) => {
+                const currentlyOpen = prev[title] !== undefined ? prev[title] : Boolean(activeRoute?.group === title)
+                const next = { ...prev, [title]: !currentlyOpen }
+                persistOpenSections(navUserId, next)
+                return next
+              })
+            }}
+            isActive={(path) => activeNavPath === path || (rootDashboardPaths.includes(path)
+              ? location.pathname === path || location.pathname === `${path}/`
+              : location.pathname === path || location.pathname.startsWith(`${path}/`))}
+            onNavigate={(path) => { navigate(path); setMobileOpen(false) }}
+          />
+        ))}
+      </Box>
 
       <Box sx={{ p: 1.5 }}>
         <Divider sx={{ mb: 1, borderColor: border }} />
@@ -947,6 +955,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
             settingsPath={`/dashboard/${currentAxis === 'infra' ? 'infrastructure' : currentAxis === 'academic' ? 'academic' : currentAxis}/settings`}
             profilePath={profilePath}
             avatarUrl={avatarUrl}
+            recents={recents}
+            navUserId={navUserId}
+            onClearRecents={() => { clearRecents(navUserId); setRecents([]) }}
             persistent={isPersistentAxis}
             hidden={sidebarCollapsed}
             hideBottomNav={currentAxis === 'platform'}
@@ -972,36 +983,26 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
           <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
-              >
-                <Box>
-                  {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
-                    <Box p={4}><ContentLoader /></Box>
-                  ) : (
-                    <Box p={4}>
-                      <Typography variant="h6" gutterBottom>
-                        {gateMessage[gateReason]?.title ?? 'Page not available'}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
-                      </Typography>
-                      <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                        {gateReason === 'context-unavailable' && (
-                          <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
-                        )}
-                        <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
-                      </Stack>
-                    </Box>
-                  ))}
+            <ErrorBoundary resetKeys={[location.pathname]}>
+              {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
+                <Box p={4}><ContentLoader /></Box>
+              ) : (
+                <Box p={4}>
+                  <Typography variant="h6" gutterBottom>
+                    {gateMessage[gateReason]?.title ?? 'Page not available'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {gateMessage[gateReason]?.body ?? 'This page is not available for your account.'}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                    {gateReason === 'context-unavailable' && (
+                      <Button variant="contained" onClick={() => void refetchMe()}>Retry</Button>
+                    )}
+                    <Button variant="outlined" onClick={() => navigate(profilePath)}>Back to dashboard</Button>
+                  </Stack>
                 </Box>
-              </motion.div>
-            </AnimatePresence>
+              ))}
+            </ErrorBoundary>
           </Box>
         </Suspense>
       </Box>

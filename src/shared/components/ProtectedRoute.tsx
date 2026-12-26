@@ -8,10 +8,25 @@ interface ProtectedRouteProps {
   /** UX-only role hint. The backend remains the authority on every write. */
   allowedRoles?: string[]
   requiredAxis?: string | string[]
+  /** Axes permitted by the backend's NAVIGATION entry for this feature. */
+  allowedAxes?: string | string[]
+  /** Tenant module codes from /api/v1/me/context (`modules`). */
+  requiredModules?: string[]
+  /** Dot-namespaced capability codes from /api/v1/me/context (`capabilities`). */
   requiredCapabilities?: string[]
+  /** Permission codes from /api/v1/me/context (`permissions`, matching NAVIGATION `perms`). */
+  requiredPermissions?: string[]
 }
 
-export const ProtectedRoute = ({ children, allowedRoles, requiredAxis, requiredCapabilities }: ProtectedRouteProps) => {
+export const ProtectedRoute = ({
+  children,
+  allowedRoles,
+  requiredAxis,
+  allowedAxes,
+  requiredModules,
+  requiredCapabilities,
+  requiredPermissions,
+}: ProtectedRouteProps) => {
   // authReady is the critical guard: it's false until onIdTokenChanged fires
   // for the first time. Without it, ProtectedRoute evaluates claims while they
   // are still undefined (because Firebase hasn't resolved yet), causing a
@@ -19,7 +34,7 @@ export const ProtectedRoute = ({ children, allowedRoles, requiredAxis, requiredC
   const { user, loading, authReady, role } = useAuthStore()
   const location = useLocation()
   const userAxis = useEffectiveAxis()
-  const { data: meContext } = useMeContext()
+  const { data: meContext, isLoading: meContextLoading } = useMeContext()
 
   // Show spinner while Firebase is resolving the session or authReady hasn't
   // fired yet. Both conditions must be true before we trust any auth state.
@@ -50,10 +65,48 @@ export const ProtectedRoute = ({ children, allowedRoles, requiredAxis, requiredC
     }
   }
 
-  if (requiredCapabilities && requiredCapabilities.length > 0) {
-    const granted = meContext?.capabilities ?? []
-    if (!requiredCapabilities.every((c) => granted.includes(c))) {
+  if (allowedAxes) {
+    const allowed = Array.isArray(allowedAxes) ? allowedAxes : [allowedAxes]
+    if (role !== 'super_admin' && !allowed.includes(userAxis)) {
       return <Navigate to="/403" replace />
+    }
+  }
+
+  // Wait for /me/context before checking any server-owned entitlement — an
+  // unresolved context must not bounce a permitted user to /403 on cold load.
+  const needsContext =
+    Boolean(requiredModules?.length) ||
+    Boolean(requiredCapabilities?.length) ||
+    Boolean(requiredPermissions?.length)
+  if (needsContext && meContextLoading) {
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '50vh' }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  if (role !== 'super_admin') {
+    if (requiredModules?.length) {
+      const granted = meContext?.modules ?? []
+      if (!requiredModules.every((m) => granted.includes(m))) {
+        return <Navigate to="/403" replace />
+      }
+    }
+
+    if (requiredCapabilities?.length) {
+      const granted = meContext?.capabilities ?? []
+      const denied = new Set(meContext?.capability_denied ?? [])
+      if (!requiredCapabilities.every((c) => granted.includes(c) && !denied.has(c))) {
+        return <Navigate to="/403" replace />
+      }
+    }
+
+    if (requiredPermissions?.length) {
+      const granted = meContext?.permissions ?? []
+      if (!requiredPermissions.every((p) => granted.includes(p))) {
+        return <Navigate to="/403" replace />
+      }
     }
   }
 

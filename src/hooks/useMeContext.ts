@@ -164,9 +164,9 @@ export function useMeContext() {
       return data
     },
     enabled: !!token,
-    staleTime: 0,
+    staleTime: 5 * 60_000,
     retry: 1,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
   })
 }
 

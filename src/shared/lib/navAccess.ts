@@ -12,6 +12,25 @@ export interface NavRoute {
   route: string
 }
 
+/** Canonical feature routes → axis-scoped navigation entries that grant the same feature. */
+const CANONICAL_ALIASES: Record<string, readonly string[]> = {
+  '/dashboard/infrastructure/smartboards': [
+    '/dashboard/academic/smartboards',
+    '/dashboard/hod/smartboards',
+    '/dashboard/oversight/smartboards',
+  ],
+}
+
+/** Map a canonical path back to the caller's permitted axis-scoped nav route. */
+export function resolveNavPath(
+  pathname: string,
+  navigation: readonly NavRoute[] | undefined | null,
+): string {
+  const aliases = CANONICAL_ALIASES[pathname.replace(/\/+$/, '')]
+  if (!aliases?.length || !navigation?.length) return pathname
+  return aliases.find((alias) => navigation.some((n) => n.route === alias)) ?? pathname
+}
+
 /**
  * True when `pathname` is covered by at least one navigation route.
  * An empty/undefined list means the context has not loaded yet — fail open so

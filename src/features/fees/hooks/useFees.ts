@@ -370,6 +370,17 @@ export const useReactivateReceipt = () => {
   })
 }
 
+export const useApproveRefund = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ refundId }: { refundId: string }) => {
+      const { data } = await apiClient.post(`${FEES}/refunds/${refundId}/approve`, {})
+      return data as { id: string; status: string }
+    },
+    onSuccess: () => invalidateFinancialFees(qc),
+  })
+}
+
 export const usePayRefund = () => {
   const qc = useQueryClient()
   return useMutation({

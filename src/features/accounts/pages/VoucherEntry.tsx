@@ -33,7 +33,7 @@ import {
 } from 'lucide-react'
 import AttachmentField from '@shared/components/AttachmentField'
 import ActionSnackbar, { type SnackbarMessage } from '@shared/components/ActionSnackbar'
-import { useArtifactUrl, useUploadArtifacts } from '@shared/hooks/useArtifacts'
+import { useArtifactUrl, useUploadArtifacts, useRedeemCapture } from '@shared/hooks/useArtifacts'
 import { useMeContext } from '@hooks/useMeContext'
 import {
   useAccountHeads,
@@ -169,6 +169,10 @@ const VoucherEntry: React.FC = () => {
   const create = useCreateVoucherEntry()
   const update = useUpdateVoucher()
   const upload = useUploadArtifacts()
+  const redeemCapture = useRedeemCapture()
+  const [captureCode, setCaptureCode] = React.useState('')
+  const [capturedIds, setCapturedIds] = React.useState<string[]>([])
+  const [captureError, setCaptureError] = React.useState<string | null>(null)
   const artifactUrl = useArtifactUrl()
 
   const [form, setForm] = useState<FormState>(blankForm)
@@ -512,6 +516,7 @@ const VoucherEntry: React.FC = () => {
           bankName: detail.bank_name ?? '',
         })
         setFiles([])
+        setCapturedIds([])
         setErrors({})
         setSnack({ severity: 'info', message: 'Form reset to the saved voucher values.' })
         return
@@ -542,13 +547,14 @@ const VoucherEntry: React.FC = () => {
     }
     setSaving(true)
     try {
-      let attachmentIds: string[] = []
+      let attachmentIds: string[] = [...capturedIds]
       if (files.length) {
-        attachmentIds = await upload.mutateAsync({
+        const uploaded = await upload.mutateAsync({
           files,
           kind: 'voucher',
           entity_type: 'voucher',
         })
+        attachmentIds = [...attachmentIds, ...uploaded]
       }
       const payload: VoucherEntryPayload = {
         voucher_no: !isEdit && voucherNoOverride.trim() ? voucherNoOverride.trim() : undefined,
@@ -1006,9 +1012,53 @@ const VoucherEntry: React.FC = () => {
             <AttachmentField
               files={files}
               onFilesChange={setFiles}
-              label="Voucher photo / supporting documents"
+              label="Voucher photo / supporting documents (upload from computer)"
               disabled={busy}
             />
+            <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, border: '1px dashed', borderColor: 'divider' }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.75 }}>
+                Or capture on a staff device and enter the code
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TextField
+                  size="small"
+                  label="Capture code"
+                  value={captureCode}
+                  onChange={(e) => { setCaptureCode(e.target.value.toUpperCase()); setCaptureError(null) }}
+                  disabled={busy}
+                  inputProps={{ maxLength: 8, style: { letterSpacing: '0.15em', fontFamily: 'monospace' } }}
+                  sx={{ minWidth: 180 }}
+                />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={busy || captureCode.trim().length < 6 || redeemCapture.isPending}
+                  onClick={async () => {
+                    try {
+                      const result = await redeemCapture.mutateAsync({ code: captureCode.trim() })
+                      setCapturedIds((ids) => [...ids, result.artifact_id])
+                      setCaptureCode('')
+                      setCaptureError(null)
+                    } catch {
+                      setCaptureError('Invalid, expired, or already used capture code.')
+                    }
+                  }}
+                >
+                  {redeemCapture.isPending ? 'Linking…' : 'Link code'}
+                </Button>
+              </Stack>
+              {captureError && (
+                <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.75 }}>{captureError}</Typography>
+              )}
+              {capturedIds.length > 0 && (
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                  {capturedIds.map((id) => (
+                    <Chip key={id} size="small" icon={<FileText size={13} />} label={`Captured ${id.slice(0, 8)}`}
+                      onDelete={() => setCapturedIds((ids) => ids.filter((x) => x !== id))} />
+                  ))}
+                </Stack>
+              )}
+            </Box>
             {isEdit && (editVoucher.data?.attachments?.length ?? 0) > 0 && (
               <Box sx={{ mt: 1.5 }}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
