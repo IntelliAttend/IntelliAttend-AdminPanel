@@ -48,15 +48,15 @@ export default function DateField({ label, value, onChange, required, helperText
         disabled={disabled}
         fullWidth
         placeholder="Select date"
+        sx={{ '& .MuiInputBase-input': { whiteSpace: 'nowrap' } }}
         slotProps={{
           input: {
             readOnly: true,
             onClick: (e) => { if (!disabled) setAnchor(e.currentTarget as HTMLElement) },
-            endAdornment: (
+            endAdornment: disabled ? undefined : (
               <InputAdornment position="end">
                 <IconButton
                   size="small"
-                  disabled={disabled}
                   aria-label={`Choose ${label}`}
                   onClick={(e) => setAnchor(e.currentTarget)}
                 >
