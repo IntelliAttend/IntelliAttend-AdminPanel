@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@features/auth/store/authStore'
 import {
   Box,
@@ -31,7 +32,8 @@ import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
 import { isRouteAllowedByNavigation } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
-import { getActiveScope, setActiveScope } from '@config/scope'
+import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
+import { getActiveInstitution, setActiveInstitution } from '@config/institution'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
@@ -338,12 +340,28 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const isPlatformOperator = role === 'super_admin'
   const orgUnits = useMyOrgUnits()
   const supportSessions = useActiveSupportSessions(role === 'super_admin')
+  const queryClient = useQueryClient()
   const [activeScope, setActiveScopeState] = useState<string>(getActiveScope() ?? '')
+  const [activeInstitution, setActiveInstitutionState] = useState<string>(getActiveInstitution() ?? '')
   useEffect(() => {
     const sync = () => setActiveScopeState(getActiveScope() ?? '')
     window.addEventListener('ia_scope_changed', sync)
     return () => window.removeEventListener('ia_scope_changed', sync)
   }, [])
+  useEffect(() => {
+    const sync = () => setActiveInstitutionState(getActiveInstitution() ?? '')
+    window.addEventListener('ia_institution_changed', sync)
+    return () => window.removeEventListener('ia_institution_changed', sync)
+  }, [])
+  const accessibleInstitutions = meContext?.accessible_institutions ?? []
+  const handleInstitutionSwitch = (nextId: string) => {
+    setActiveInstitution(nextId || null)
+    setActiveInstitutionState(nextId)
+    // A scope node from the previous unit would 403 under the new tenant.
+    clearActiveScope()
+    queryClient.clear()
+    void refetchMe()
+  }
   // New page, fresh top: without this the content area kept the previous
   // page's scroll position, which reads as a jarring full-screen jump.
   const mainRef = useRef<HTMLElement>(null)
@@ -826,6 +844,24 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
             <UniversalSearch routes={accessibleRoutes} onNavigate={(path) => navigate(path)} />
+            {accessibleInstitutions.length > 1 && (
+              <Tooltip title="Active institution — switch between your organization's units">
+                <Select
+                  size="small"
+                  value={activeInstitution || meContext?.active_institution_id || ''}
+                  displayEmpty
+                  inputProps={{ 'aria-label': 'Active institution' }}
+                  onChange={(e) => handleInstitutionSwitch(String(e.target.value || ''))}
+                  sx={{ height: 32, minWidth: 160, fontSize: 12, mr: 0.5 }}
+                >
+                  {accessibleInstitutions.map((inst) => (
+                    <MenuItem key={inst.id} value={inst.id}>
+                      {inst.name}{inst.unit_type === 'central' ? ' (Central)' : ''}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </Tooltip>
+            )}
             {(orgUnits.data?.units?.length ?? 0) > 0 && (
               <Tooltip title="Active organizational scope — the backend re-checks authority for this node">
                 <Select

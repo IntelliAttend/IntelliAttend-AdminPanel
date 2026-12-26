@@ -78,8 +78,22 @@ export interface NavItem {
   any_of_perms?: string[]
 }
 
+export interface AccessibleInstitution {
+  id: string
+  name: string
+  code: string | null
+  slug: string
+  unit_type: 'academic' | 'central' | null
+  institution_type: string | null
+  role: string | null
+}
+
 export interface MeContext {
   tenant_id: string | null
+  organization: { id: string; name: string; slug: string; org_role: string | null } | null
+  active_institution_id: string | null
+  active_unit_type: 'academic' | 'central' | null
+  accessible_institutions: AccessibleInstitution[]
   institution: InstitutionIdentity | null
   role: string
   persona: string | null

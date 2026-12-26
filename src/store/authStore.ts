@@ -147,6 +147,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // a shared browser cannot inherit the previous user's org unit, messages
     // or timetable selections. Theme preference is intentionally kept.
     localStorage.removeItem('ia_active_org_unit')
+    localStorage.removeItem('ia_active_institution_id')
     localStorage.removeItem('ia_notifications_store')
     localStorage.removeItem('ia_faculty_notifications')
     localStorage.removeItem('ia_student_notifications')

@@ -15,6 +15,7 @@
 import axios from 'axios';
 import { detailToString } from '@shared/lib/apiError';
 import { useAuthStore } from '../store/authStore';
+import { getActiveInstitution } from './institution';
 import { getActiveScope } from './scope';
 
 // ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
@@ -45,6 +46,10 @@ apiClient.interceptors.request.use((config) => {
   }
   // Active organizational node. The backend verifies the binding and
   // capabilities; this header only selects which scope the request targets.
+  const institutionId = getActiveInstitution();
+  if (institutionId) {
+    config.headers['X-Institution-ID'] = institutionId;
+  }
   const scope = getActiveScope();
   if (scope) {
     config.headers['X-Org-Unit'] = scope;
