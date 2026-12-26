@@ -10,6 +10,7 @@ name: Deploy to Cloudflare Pages
 # to chain two workflows without a duplicate preflight job.
 # Production checkout uses the exact commit CI validated (head_sha).
 on:
+  workflow_dispatch:
   push:
     branches: [school-dev]
   workflow_run:
@@ -28,15 +29,16 @@ jobs:
   guard:
     name: Guard — PR discipline check
     if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'school-main'
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'school-main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name == 'school-main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           # Check the exact commit CI just validated, not the default branch.
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: school-main
           # Ancestry checks against school-dev need full history.
           fetch-depth: 0
 
@@ -51,7 +53,7 @@ jobs:
             exit 1
           fi
 
-          SHA="${{ github.event.workflow_run.head_sha }}"
+          SHA="${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}"
           SUBJECT="$(git log -1 --pretty=%s "$SHA")"
 
           PARENT_COUNT=$(git rev-list --parents -n 1 "$SHA" | wc -w | tr -d ' ')
@@ -90,6 +92,9 @@ jobs:
       always() && (
         (github.event_name == 'push' && github.ref_name == 'school-dev') ||
         (needs.guard.result == 'success' &&
+         github.event_name == 'workflow_dispatch' &&
+         github.ref_name == 'school-main') ||
+        (needs.guard.result == 'success' &&
          github.event.workflow_run.conclusion == 'success' &&
          github.event.workflow_run.head_branch == 'school-main')
       )
@@ -98,16 +103,14 @@ jobs:
       contents: read
       deployments: write
     environment:
-      name: ${{ github.event_name == 'workflow_run' && 'production' || 'development' }}
+      name: ${{ github.ref_name == 'school-main' && 'production' || 'development' }}
     env:
-      BRANCH: ${{ github.event_name == 'workflow_run' && 'school-main' || github.ref_name }}
+      BRANCH: ${{ github.ref_name == 'school-main' && 'school-main' || github.ref_name }}
 
     steps:
       - uses: actions/checkout@v4
         with:
-          # Production environment protects school-main; checking out the PR
-          # head SHA can resolve to a school-dev commit and be rejected.
-          ref: ${{ github.event_name == 'workflow_run' && 'school-main' || github.sha }}
+          ref: ${{ github.ref_name == 'school-main' && 'school-main' || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
