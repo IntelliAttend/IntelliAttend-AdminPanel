@@ -7,6 +7,7 @@ import {
   alpha,
 } from '@mui/material';
 import { Reveal } from '@shared/components/Reveal';
+import { CardSkeleton } from '@shared/components/CardSkeleton';
 import {
   ArrowLeft, Monitor, SendHorizonal, Cpu, HardDrive, Monitor as MonitorIcon,
   Wifi, Package, RefreshCw, Activity, CheckCircle,
@@ -18,6 +19,7 @@ import {
   useSmartBoards, useTriggerBoardUpdate, useSendBoardCommand,
   useDeleteSmartBoard, useResetSmartBoard, useToggleSmartBoardStatus,
   type SmartBoardRecord, useSessions, type SessionRecord,
+  useBoardSecurityEvents, useResolveBoardSecurityEvent,
 } from '../../../hooks/useApi';
 import { tokens } from '@shared/theme/tokens';
 
@@ -32,6 +34,12 @@ const SmartBoardDetail: React.FC = () => {
   const navigate = useNavigate();
   const { data: boards, isLoading: boardLoading, error, refetch } = useSmartBoards();
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
+  const {
+    data: securityEvents,
+    isLoading: securityEventsLoading,
+    error: securityEventsError,
+  } = useBoardSecurityEvents(boardId);
+  const resolveSecurityEvent = useResolveBoardSecurityEvent();
   const triggerUpdateMutation = useTriggerBoardUpdate();
   const sendCommandMutation = useSendBoardCommand();
   const deleteBoardMutation = useDeleteSmartBoard();
@@ -511,6 +519,135 @@ const SmartBoardDetail: React.FC = () => {
                   </InfoTable>
                 </Grid>
               </Grid>
+            </SectionCard>
+
+            {/* ── Host Security Posture ───────────────────────────────────── */}
+            <SectionCard title="Security Posture" icon={<ShieldCheck size={15} />}>
+              {!board.security_checked_at ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                  No host security posture reported yet.
+                </Typography>
+              ) : (
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <InfoTable>
+                      <InfoRow
+                        label="Risk Level"
+                        value={(board.security_risk_level || 'unknown').toUpperCase()}
+                        isMobile={isMobile}
+                      />
+                      <InfoRow label="Antivirus" value={board.av_product || '-'} isMobile={isMobile} />
+                      <InfoRow
+                        label="AV Active / Current"
+                        value={
+                          board.av_enabled == null
+                            ? '-'
+                            : `${board.av_enabled ? 'Yes' : 'No'} / ${board.av_up_to_date ? 'Yes' : 'No'}`
+                        }
+                        isMobile={isMobile}
+                      />
+                    </InfoTable>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <InfoTable>
+                      <InfoRow
+                        label="Secure Boot"
+                        value={board.secure_boot == null ? '-' : board.secure_boot ? 'On' : 'Off'}
+                        isMobile={isMobile}
+                      />
+                      <InfoRow
+                        label="Firewall"
+                        value={board.firewall_enabled == null ? '-' : board.firewall_enabled ? 'On' : 'Off'}
+                        isMobile={isMobile}
+                      />
+                      <InfoRow
+                        label="Last Check"
+                        value={new Date(board.security_checked_at).toLocaleString()}
+                        isMobile={isMobile}
+                      />
+                    </InfoTable>
+                  </Grid>
+                </Grid>
+              )}
+            </SectionCard>
+
+            {/* ── Host Security Events ─────────────────────────────────────── */}
+            <SectionCard title="Security Events" icon={<ShieldOff size={15} />}>
+              {securityEventsLoading ? (
+                <CardSkeleton rows={3} />
+              ) : securityEventsError ? (
+                <Alert severity="error">Unable to load board security events.</Alert>
+              ) : !securityEvents || securityEvents.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                  No host security events reported.
+                </Typography>
+              ) : (
+                <Stack spacing={1.5}>
+                  {securityEvents.map((ev) => (
+                    <Paper
+                      key={ev.id}
+                      elevation={0}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        border: `1px solid ${border}`,
+                        bgcolor: isDark ? '#18181b' : '#fafafa',
+                        borderLeft: `3px solid ${
+                          ev.risk_level === 'critical'
+                            ? tokens.brand.red
+                            : ev.risk_level === 'warn'
+                              ? tokens.brand.amber
+                              : tokens.brand.green
+                        }`,
+                      }}
+                    >
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>
+                            {ev.event_type.replace(/_/g, ' ').toUpperCase()}
+                          </Typography>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={ev.risk_level.toUpperCase()}
+                            color={
+                              ev.risk_level === 'critical'
+                                ? 'error'
+                                : ev.risk_level === 'warn'
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                          />
+                        </Stack>
+                        {ev.resolved_at ? (
+                          <Chip size="small" label="Resolved" variant="outlined" color="success" />
+                        ) : (
+                          <Button
+                            size="small"
+                            disabled={resolveSecurityEvent.isPending}
+                            onClick={async () => {
+                              try {
+                                await resolveSecurityEvent.mutateAsync(ev.event_id);
+                                setSnackbar({ message: 'Security event resolved', severity: 'success' });
+                              } catch {
+                                setSnackbar({ message: 'Could not resolve security event', severity: 'error' });
+                              }
+                            }}
+                          >
+                            Resolve
+                          </Button>
+                        )}
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary">
+                        Detected {new Date(ev.detected_at).toLocaleString()}
+                        {ev.evidence && typeof ev.evidence.name === 'string'
+                          ? ` · ${ev.evidence.name}`
+                          : ''}
+                      </Typography>
+                    </Paper>
+                  ))}
+                </Stack>
+              )}
             </SectionCard>
 
             {/* ── Attendance Sessions ─────────────────────────────────────── */}
