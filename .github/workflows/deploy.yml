@@ -127,6 +127,8 @@ jobs:
               "VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}" \
               "VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}" \
               "VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}" \
+              "VITE_GLITCHTIP_DSN=${{ secrets.VITE_GLITCHTIP_DSN }}" \
+              "VITE_GIT_SHA=${{ github.sha }}" \
               > .env.production
             echo "Building PRODUCTION for school-main"
           else
@@ -139,6 +141,8 @@ jobs:
               "VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET_STAGING }}" \
               "VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID_STAGING }}" \
               "VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID_STAGING }}" \
+              "VITE_GLITCHTIP_DSN=${{ secrets.VITE_GLITCHTIP_DSN_STAGING }}" \
+              "VITE_GIT_SHA=${{ github.sha }}" \
               > .env.production
             echo "Building DEVELOPMENT for school-dev"
           fi

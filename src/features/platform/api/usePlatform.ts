@@ -546,3 +546,99 @@ export const useR2Objects = (prefix: string, token: string | null) =>
       ).data,
   })
 
+// ── Organizations (Tier 2: Super Admin only) ────────────────────────────
+const ORGS = `${BASE}/organizations`
+
+export const usePlatformOrganizations = () =>
+  useQuery<any[]>({ queryKey: ['platform', 'organizations'], queryFn: async () => (await apiClient.get(ORGS)).data })
+
+export const usePlatformOrganization = (id: string | null) =>
+  useQuery<any>({
+    queryKey: ['platform', 'organizations', id],
+    queryFn: async () => (await apiClient.get(`${ORGS}/${id}`)).data,
+    enabled: !!id,
+  })
+
+export const useCreateOrganization = () => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { name: string; slug: string; plan?: string }>({
+    mutationFn: async (body) => (await apiClient.post(ORGS, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'organizations'] }),
+  })
+}
+
+export const useCreateOrgInstitution = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, {
+    name: string; slug: string; timezone?: string; plan?: string
+    unit_type?: 'academic' | 'central'; institution_type?: string
+  }>({
+    mutationFn: async (body) => (await apiClient.post(`${ORGS}/${organizationId}/institutions`, body)).data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['platform', 'organizations'] })
+      void qc.invalidateQueries({ queryKey: ['platform', 'institutions'] })
+    },
+  })
+}
+
+export const usePlatformOrgDomains = (organizationId: string | null) =>
+  useQuery<any[]>({
+    queryKey: ['platform', 'organizations', organizationId, 'domains'],
+    queryFn: async () => (await apiClient.get(`${ORGS}/${organizationId}/domains`)).data,
+    enabled: !!organizationId,
+  })
+
+export const useAddOrgDomain = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { domain: string; is_primary?: boolean }>({
+    mutationFn: async (body) => (await apiClient.post(`${ORGS}/${organizationId}/domains`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'organizations', organizationId, 'domains'] }),
+  })
+}
+
+export const useRemoveOrgDomain = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (domainId) => (await apiClient.delete(`${ORGS}/${organizationId}/domains/${domainId}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'organizations', organizationId, 'domains'] }),
+  })
+}
+
+export const usePlatformOrgMembers = (organizationId: string | null) =>
+  useQuery<any[]>({
+    queryKey: ['platform', 'organizations', organizationId, 'members'],
+    queryFn: async () => (await apiClient.get(`${ORGS}/${organizationId}/members`)).data,
+    enabled: !!organizationId,
+  })
+
+export const useAddOrgMember = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { email: string; org_role: string; firebase_uid?: string }>({
+    mutationFn: async (body) => (await apiClient.post(`${ORGS}/${organizationId}/members`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform', 'organizations', organizationId, 'members'] }),
+  })
+}
+
+export const useUpdateOrgMember = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, { memberId: string; org_role?: string; status?: string }>({
+    mutationFn: async ({ memberId, ...body }) =>
+      (await apiClient.patch(`${ORGS}/${organizationId}/members/${memberId}`, body)).data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['platform', 'organizations', organizationId, 'members'] })
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+
+export const useRemoveOrgMember = (organizationId: string | null) => {
+  const qc = useQueryClient()
+  return useMutation<any, unknown, string>({
+    mutationFn: async (memberId) => (await apiClient.delete(`${ORGS}/${organizationId}/members/${memberId}`)).data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['platform', 'organizations', organizationId, 'members'] })
+      void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+    },
+  })
+}
+

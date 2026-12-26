@@ -35,6 +35,7 @@ import RolesScreen from './RolesScreen'
 import GroupsTokensScreen from './GroupsTokensScreen'
 import AutomationsScreen from './AutomationsScreen'
 import PlanEditorScreen from './PlanEditorScreen'
+import OrganizationsScreen from './OrganizationsScreen'
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -314,6 +315,7 @@ export default function PlatformConsole() {
   { label: 'Roles & Authority', icon: '◈', note: 'Custom roles' },
   { label: 'Groups & Tokens', icon: '⌘', note: 'Policies & integrations' },
   { label: 'Automations', icon: '▶', note: 'Rules & schedules' },
+  { label: 'Organizations', icon: '⌂', note: 'Groups & units' },
   ]
 
   return (
@@ -1363,6 +1365,18 @@ export default function PlatformConsole() {
         ) : (
           <AutomationsScreen institutionId={selected} tenantName={tenantName} notify={ok} fail={fail} />
         )
+      )}
+
+      {/* 11. ORGANIZATIONS */}
+      {tab === 10 && (
+        <OrganizationsScreen
+          institutions={list(institutionsAll.data)}
+          onManageUnit={(id) => {
+            selectTenant(id); setForm({}); setDetailTab(0); setSupportInfo(null); setTab(1)
+          }}
+          notify={ok}
+          fail={fail}
+        />
       )}
         </Box>
       </Box>
