@@ -15,6 +15,7 @@ import {
   useFacultyStudents,
 } from '../hooks/useFaculty'
 import FacultySessionDetailModal from '../components/FacultySessionDetailModal'
+import FacultyExamPapersCard from '../components/FacultyExamPapersCard'
 import apiClient from '@config/apiClient'
 import { formatDateShortIN } from '../../../shared/utils/date'
 import { formatSectionLabel } from '@shared/utils/sectionLabel'
@@ -572,6 +573,9 @@ const FacultyDashboard = () => {
           </Grid>
         ))}
       </Grid>
+
+      {/* ── Assigned Examination Papers ── */}
+      <FacultyExamPapersCard />
 
       {/* ── Main Section: Today's Schedule & Recent Sessions ── */}
       <Grid container spacing={2.5} component={motion.div} variants={itemVariants} sx={{ alignItems: 'flex-start' }}>

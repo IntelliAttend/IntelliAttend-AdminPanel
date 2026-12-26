@@ -117,6 +117,13 @@ const FacultySessionDetail = () => {
     }
   }, [sessionId, rawSessions, timetableLookup])
 
+  // FACULTY-004: only offer the correction pencil for statuses the server
+  // treats as correctable. Unknown status stays editable to avoid regressions.
+  const canCorrect = useMemo(() => {
+    if (!session?.status) return true
+    return ['active', 'closed'].includes(String(session.status).toLowerCase())
+  }, [session])
+
   // ── Timetable Slot matching (same convention as the Admin Session Detail) ──
   // Resolve the exact timetable slot associated with this session from the
   // faculty's OWN timetable (/api/v1/faculty/timetable) using the session's real
@@ -241,9 +248,11 @@ const FacultySessionDetail = () => {
       .sort((a, b) => (a.roll_number || a.student_id || '').localeCompare(b.roll_number || b.student_id || ''))
   }, [summary, modifiedRecords])
 
-  const presentCount = summary?.present ?? 0
-  const absentCount = summary?.absent ?? 0
-  const totalStudents = summary?.total_students ?? (presentCount + absentCount)
+  // FACULTY-004: the header must reflect in-progress edits, not the stale
+  // server snapshot, otherwise counts freeze while the lists change.
+  const presentCount = presentRecords.length
+  const absentCount = absentRecords.length
+  const totalStudents = summary?.records?.length ?? (presentCount + absentCount)
   const presentPct = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
 
   const getRollDisplay = (r: AttendanceRecord) => {
@@ -529,13 +538,13 @@ const FacultySessionDetail = () => {
                         </IconButton>
                       </Tooltip>
                     </>
-                  ) : (
-                    <Tooltip title="Edit attendance">
+                  ) : canCorrect ? (
+                    <Tooltip title="Correct attendance">
                       <IconButton size="small" onClick={handleStartEditing}>
                         <Pencil size={18} color="#A8A29E" />
                       </IconButton>
                     </Tooltip>
-                  )}
+                  ) : null}
                   <Tooltip title={copiedType === 'all' ? 'Copied!' : 'Copy all'}>
                     <IconButton size="small" onClick={() => copyList('all')}>
                       {copiedType === 'all' ? <Check size={18} color="#16A34A" /> : <Copy size={18} color="#A8A29E" />}

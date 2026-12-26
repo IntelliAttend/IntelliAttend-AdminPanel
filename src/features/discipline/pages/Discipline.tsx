@@ -96,7 +96,7 @@ export default function Discipline() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={80}>
+      <Reveal delay={0.08}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
           <TextField
             label="Student id"
@@ -112,7 +112,7 @@ export default function Discipline() {
       </Reveal>
 
       {blocking.length > 0 && (
-        <Reveal delay={100}>
+        <Reveal delay={0.1}>
           <Card sx={{ mb: 2, p: 2, borderColor: 'error.main', borderWidth: 1 }}>
             <Stack direction="row" spacing={1} alignItems="center">
               <ShieldAlert size={18} color="#ef4444" />
@@ -129,7 +129,7 @@ export default function Discipline() {
         </Reveal>
       )}
 
-      <Reveal delay={140}>
+      <Reveal delay={0.14}>
         <Card>
           <TableContainer>
             <Table size="small">

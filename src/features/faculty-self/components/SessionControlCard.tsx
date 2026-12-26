@@ -216,11 +216,12 @@ const SessionControlCard = ({ schedule, onStartSession }: SessionControlCardProp
         </Typography>
       )}
 
-      {/* Action Button */}
+      {/* Action Button — FACULTY-005: being inside the slot's time window is
+          not a running session; only block while a start request is in flight. */}
       <Box
         component="button"
-        onClick={() => !isActive && handleStart(slot)}
-        disabled={isActive}
+        onClick={() => handleStart(slot)}
+        disabled={startSessionMutation.isPending}
         sx={{
           width: '100%',
           py: { xs: 1, sm: 1.25 },
@@ -247,7 +248,7 @@ const SessionControlCard = ({ schedule, onStartSession }: SessionControlCardProp
         }}
       >
         <Play size={15} />
-        {isActive ? 'Session In Progress' : 'Start Session'}
+        {isActive ? 'Start Session (In Window)' : 'Start Session'}
       </Box>
     </Card>
   )

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Reveal } from '@shared/components/Reveal'
+import { useTabParam } from '@shared/hooks/useTabParam'
 import { useSemesterSyllabus } from '@hooks/useApi'
 
 const SEMESTERS = [
@@ -34,7 +35,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ assignedCourseCodes, initialSem
   const isDark = theme.palette.mode === 'dark'
   const [selectedSem, setSelectedSem] = useState<number>(initialSemester ?? 3)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('')
-  const [activeTab, setActiveTab] = useState<number>(0)
+  const [activeTab, setActiveTab] = useTabParam(0)
   const [expandedUnit, setExpandedUnit] = useState<string | false>('u1')
 
   const fileInputRef = useRef<HTMLInputElement>(null)

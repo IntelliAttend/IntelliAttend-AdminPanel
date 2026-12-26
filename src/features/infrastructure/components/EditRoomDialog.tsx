@@ -14,7 +14,10 @@ interface EditRoomDialogProps {
 const EditRoomDialog: React.FC<EditRoomDialogProps> = ({ open, onClose, room }) => {
   const updateRoom = useUpdateRoom();
 
-  const [roomNumber, setRoomNumber] = useState('');
+  // UI-002: seed EVERY field from the selected room. roomNumber was always
+  // empty, which blocked submit; the other fields were initial-only so a
+  // second edit leaked the first room's values.
+  const [roomNumber, setRoomNumber] = useState(room?.room_number || '');
   const [building, setBuilding] = useState(room?.building || '');
   const [floor, setFloor] = useState(room?.floor || '');
   const [status, setStatus] = useState(room?.status || 'active');
@@ -28,7 +31,8 @@ const EditRoomDialog: React.FC<EditRoomDialogProps> = ({ open, onClose, room }) 
     setStatus('active');
     setGeofenceRadius(200);
     setError(null);
-    handleClose();
+    // UI-001: call the parent close prop, never recurse into this function.
+    onClose();
   };
 
   const handleSubmit = async () => {

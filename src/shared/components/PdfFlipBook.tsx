@@ -100,11 +100,19 @@ function buildPageNodes(container: HTMLElement, title: string, category: string,
   images.forEach((src, index) => {
     const page = document.createElement('div')
     page.className = 'pfb-page'
-    page.innerHTML = `
-      <div class="pfb-page-img-wrap">
-        <img class="pfb-page-img" src="${src}" alt="PDF page ${index + 1}">
-        <div class="pfb-page-num">${index + 1}</div>
-      </div>`
+    // SECURITY-013: never interpolate a URL into innerHTML. Build the image
+    // node and assign src as a property so injected quotes cannot escape.
+    const wrap = document.createElement('div')
+    wrap.className = 'pfb-page-img-wrap'
+    const img = document.createElement('img')
+    img.className = 'pfb-page-img'
+    img.alt = `PDF page ${index + 1}`
+    img.src = src
+    const num = document.createElement('div')
+    num.className = 'pfb-page-num'
+    num.textContent = String(index + 1)
+    wrap.append(img, num)
+    page.appendChild(wrap)
     container.appendChild(page)
   })
 

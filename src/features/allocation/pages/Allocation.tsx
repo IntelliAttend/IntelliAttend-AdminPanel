@@ -7,6 +7,7 @@ import {
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { Plus, Trash2, RefreshCw, Link2 } from 'lucide-react';
 import { Reveal } from '@shared/components/Reveal';
+import { ConfirmDestructiveDialog } from '@shared/components/ConfirmDestructiveDialog';
 import {
   useAllocations,
   useCreateAllocation,
@@ -69,6 +70,7 @@ const Allocation: React.FC = () => {
   const [bulkSem, setBulkSem] = useState<number>(7);
   const [bulkYear, setBulkYear] = useState('2025-2026');
   const [bulkRegulation, setBulkRegulation] = useState('R22');
+  const [pendingDelete, setPendingDelete] = useState<AllocationRow | null>(null);
 
   // Data
   const { data: allocationsData, isLoading, error, refetch } = useAllocations();
@@ -206,7 +208,7 @@ const Allocation: React.FC = () => {
       field: 'actions', headerName: '', width: 80, sortable: false, filterable: false,
       renderCell: (params) => (
         <Tooltip title="Deactivate">
-          <IconButton size="small" color="error" onClick={() => handleDelete(params.row.id)}>
+          <IconButton size="small" color="error" onClick={() => setPendingDelete(params.row)}>
             <Trash2 size={16} />
           </IconButton>
         </Tooltip>
@@ -447,6 +449,22 @@ const Allocation: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* UI-007: confirm before deactivating an allocation */}
+      <ConfirmDestructiveDialog
+        open={pendingDelete !== null}
+        title="Deactivate allocation"
+        targetName={pendingDelete ? `${pendingDelete.faculty_name} → ${pendingDelete.course_code}` : ''}
+        consequence="The faculty member will lose access to this course and its sessions. Existing attendance records are kept."
+        confirmLabel="Deactivate"
+        loading={deleteAllocation.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          await handleDelete(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
 
       {/* Snackbar */}
       <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={() => setSnackbar((s) => ({ ...s, open: false }))}>

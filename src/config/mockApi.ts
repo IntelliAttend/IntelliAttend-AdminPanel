@@ -1,8 +1,17 @@
 import MockAdapter from 'axios-mock-adapter';
 import apiClient from './apiClient';
 
-// Only create the mock if we are bypassing the real backend (e.g., using the dev bypass token)
-const isMockUser = localStorage.getItem('ia_admin_token') === 'mock-token';
+const DEV = import.meta.env.DEV
+
+if (DEV) {
+
+// DEV ONLY (QE-003): this module is not imported by main.tsx, and the gate
+// additionally requires a dev build (`import.meta.env.DEV` is statically
+// false in production, eliminating the branch). The token is memory-only
+// now (QE-001), so key off the dev-bypass user instead of localStorage.
+const isMockUser =
+  import.meta.env.DEV &&
+  (localStorage.getItem('ia_admin_user')?.includes('mock-user') ?? false);
 
 if (isMockUser) {
   const mock = new MockAdapter(apiClient, { delayResponse: 300 }); // 300ms realistic responsive delay
@@ -176,14 +185,14 @@ if (isMockUser) {
   mock.onGet('/api/v2/admin/timetable-slots').reply(200, dummySlots);
 
   // ── Timetable Slot mutations (swap / move / create) ─────────────
-  mock.onPost('/api/v2/admin/timetable-slots').reply((config) => {
+  mock.onPost('/api/v2/admin/timetable-slots').reply((config: any) => {
     const payload = JSON.parse(config.data || '{}');
     const newSlot = { id: `slot-${Date.now()}`, ...payload };
     dummySlots.push(newSlot);
     return [201, newSlot];
   });
 
-  mock.onPut(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config) => {
+  mock.onPut(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config: any) => {
     const id = config.url?.split('/').pop();
     const payload = JSON.parse(config.data || '{}');
     const idx = dummySlots.findIndex((s) => s.id === id);
@@ -192,7 +201,7 @@ if (isMockUser) {
     return [200, dummySlots[idx]];
   });
 
-  mock.onDelete(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config) => {
+  mock.onDelete(/\/api\/v2\/admin\/timetable-slots\/.+/).reply((config: any) => {
     const id = config.url?.split('/').pop();
     const idx = dummySlots.findIndex((s) => s.id === id);
     if (idx === -1) return [404, { error: 'Slot not found' }];
@@ -365,4 +374,4 @@ if (isMockUser) {
   
   console.log('IntelliAttend Admin Panel: Enhanced Realistic Mock Data Loaded');
 }
-
+}

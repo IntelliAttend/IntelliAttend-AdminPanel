@@ -38,6 +38,7 @@ import {
 } from '@mui/material'
 import { Download, FileSpreadsheet, Play, Table2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import apiClient from '../../../config/apiClient'
 import {
   useReportColumns,
   useReportDefinitions,
@@ -68,12 +69,12 @@ export default function ReportCatalog() {
   const download = async (fmt: 'csv' | 'xlsx') => {
     if (!selected) return
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1/reporting/${selected}/export?fmt=${fmt}`,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('ia_admin_token') ?? ''}` } },
+      // UI-021: go through the shared client so auth refresh, CSRF header
+      // and active org-unit scope are applied like every other export.
+      const { data: blob } = await apiClient.get<Blob>(
+        `/api/v1/reporting/${selected}/export`,
+        { params: { fmt }, responseType: 'blob' },
       )
-      if (!response.ok) throw new Error('export failed')
-      const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -116,7 +117,7 @@ export default function ReportCatalog() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Card>
           <TableContainer>
             <Table size="small">
@@ -190,7 +191,7 @@ export default function ReportCatalog() {
       </Reveal>
 
       {selected && (
-        <Reveal delay={140}>
+        <Reveal delay={0.14}>
           <Card sx={{ p: 2, mt: 3 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography variant="subtitle1" fontWeight={700}>

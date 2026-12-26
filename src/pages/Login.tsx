@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { signInWithEmailAndPassword } from '@firebase/auth';
 import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, type UserRole } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
+import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac';
 import { AuthUI } from '@/components/ui/auth-ui';
 
 // Maps Firebase sign-in errors to clean, user-friendly messages. Raw Firebase
@@ -50,8 +51,9 @@ const Login: React.FC = () => {
 
     try {
       // DEV BYPASS
-      if (import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
+      if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY?.includes('dummy')) {
         let mockRole = 'admin';
+        const isExamMock = email.includes('exam');
         if (email.includes('faculty')) mockRole = 'faculty';
         else if (email.includes('student')) mockRole = 'student';
         else if (email.includes('hod')) mockRole = 'hod';
@@ -63,7 +65,10 @@ const Login: React.FC = () => {
         setToken('mock-token');
         setRole(mockRole as any);
         setClaims({ role: mockRole });
-        setPermissions([
+        setPermissions(isExamMock ? [
+          'exam:template_manage', 'exam:paper_manage', 'exam:paper_assign',
+          'exam:paper_review', 'exam:paper_contribute',
+        ] : [
           'tenant:view', 'tenant:create', 'tenant:update',
           'config:view', 'config:update',
           'audit:view',
@@ -82,18 +87,26 @@ const Login: React.FC = () => {
           'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
           'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
           'leave:approve', 'leave:view',
+          'admission:submit', 'admission:fee', 'admission:approve', 'admission:enrol',
+          'fee:view', 'fee:manage', 'fee:collect',
         ]);
 
         if (mockRole === 'faculty') navigate('/dashboard/faculty');
         else if (mockRole === 'student') navigate('/dashboard/student');
         else if (mockRole === 'hod') navigate('/dashboard/hod');
         else if (mockRole === 'principal') navigate('/dashboard/oversight');
-        else if (mockRole === 'super_admin') navigate('/dashboard/infrastructure');
+        else if (mockRole === 'super_admin') navigate('/platform/id-cards');
+        else if (isExamMock) navigate('/dashboard/examinations');
         else navigate('/dashboard/academic');
 
         setLoading(false);
         return;
       }
+
+      // A fresh sign-in attempt supersedes any earlier explicit sign-out:
+      // clear the marker BEFORE Firebase fires onIdTokenChanged, or the
+      // bootloader would immediately sign this new session back out.
+      sessionStorage.removeItem('ia_explicit_logout');
 
       // Step 1: Authenticate with Firebase Auth
       const { user: fbUser } = await signInWithEmailAndPassword(auth, email, password);
@@ -104,6 +117,7 @@ const Login: React.FC = () => {
       // Step 3: Fetch role from backend
       // Use a raw axios call to bypass the 401 interceptor in apiClient
       let backendRole = '';
+      let backendAxis = '';
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/auth/status`, {
           method: 'POST',
@@ -114,6 +128,7 @@ const Login: React.FC = () => {
         if (response.ok) {
           const data = await response.json();
           backendRole = data.role || '';
+          backendAxis = data.axis || '';
         } else {
           // Backend returned error — try Firebase custom claims as fallback
           const tokenResult = await fbUser.getIdTokenResult(true);
@@ -125,21 +140,40 @@ const Login: React.FC = () => {
         backendRole = (tokenResult.claims?.role as string) || '';
       }
 
-      // Step 4: Gate on known roles
-      if (!['admin', 'super_admin', 'faculty', 'student', 'hod', 'principal'].includes(backendRole)) {
+      // Platform operators are not in the school users table, so /auth/status
+      // has no role for them. Ask the platform API before rejecting the login.
+      if (!backendRole) {
+        try {
+          const res = await fetch(`/api/v1/platform/me`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            backendRole = data.role || '';
+          }
+        } catch {
+          // Not a platform operator — role stays empty.
+        }
+      }
+
+      // UI-036: role names are tenant-defined. There is no hardcoded
+      // "known roles" list; the backend already decided this account is valid.
+      if (!backendRole) {
         await auth.signOut();
-        setError('Access denied. Unknown role.');
+        setError('Access denied. No application role for this account.');
         return;
       }
 
       // Step 5: Synchronize local state
+      sessionStorage.removeItem('ia_explicit_logout');
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);
-      setRole(backendRole as 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal');
+      setRole(backendRole as UserRole);
       setClaims({ role: backendRole });
 
-      // Step 5b: Fetch granular permissions
+      // Step 5b: Fetch granular permissions (authoritative, resolved set)
+      let resolvedPermissions: string[] = [];
       try {
         const permRes = await fetch(`${API_BASE_URL}/api/v1/auth/permissions`, {
           method: 'GET',
@@ -147,40 +181,45 @@ const Login: React.FC = () => {
         });
         if (permRes.ok) {
           const permData = await permRes.json();
-          setPermissions(permData.permissions || []);
-        } else if (permRes.status === 404 && (backendRole === 'admin' || backendRole === 'super_admin')) {
-          setPermissions([
-            'tenant:view', 'tenant:create', 'tenant:update',
-            'config:view', 'config:update',
-            'audit:view',
-            'department:view', 'department:create', 'department:update',
-            'user:view', 'user:create', 'user:update', 'user:delete',
-            'student:view', 'student:create', 'student:update',
-            'faculty:view', 'faculty:create', 'faculty:update',
-            'room:provision', 'room:lock', 'room:view',
-            'course:create', 'course:view',
-            'curriculum:view', 'curriculum:update',
-            'session:create', 'session:view',
-            'attendance:override', 'attendance:view',
-            'report:view', 'report:department', 'report:institution',
-            'notification:send', 'notification:view',
-            'gatepass:issue',
-            'perimeter:scan', 'perimeter:sync', 'perimeter:lookup', 'perimeter:manual_exit',
-            'smartboard:view', 'smartboard:manage', 'smartboard:dispatch',
-            'leave:approve', 'leave:view',
-          ]);
+          resolvedPermissions = permData.permissions || [];
+          setPermissions(resolvedPermissions);
         }
+        // No legacy "admin gets everything" fallback: the resolved set from the
+        // backend is the only authorization source.
       } catch {
         // Permissions fetch failed — will be retried on next token refresh
       }
 
-      // Step 6: Redirect based on role
-      if (backendRole === 'super_admin') navigate('/dashboard/infrastructure/platform');
-      else if (backendRole === 'faculty') navigate('/dashboard/faculty');
-      else if (backendRole === 'student') navigate('/dashboard/student');
-      else if (backendRole === 'hod') navigate('/dashboard/hod');
-      else if (backendRole === 'principal') navigate('/dashboard/oversight');
-      else navigate('/dashboard/academic');
+      // Step 5c: Exchange the ID token for the httpOnly session cookie
+      // (best effort — in-memory Bearer remains the fallback credential).
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-IA-Session': '1' },
+          body: JSON.stringify({ id_token: idToken }),
+        })
+      } catch { /* cookie will be set by the bootloader on next token event */ }
+
+      // UI-036: the server-provided axis and resolved permissions decide the
+      // destination. Institution-defined roles are not compared to a fixed list.
+      const axisRoutes: Record<string, string> = {
+        infra: '/dashboard/infrastructure',
+        faculty: '/dashboard/faculty',
+        student: '/dashboard/student',
+        hod: '/dashboard/hod',
+        oversight: '/dashboard/oversight',
+        operational: '/dashboard/academic',
+        board: '/dashboard/academic',
+        academic: '/dashboard/academic',
+        admin: '/dashboard/academic',
+      };
+      if (backendAxis === 'platform' || backendRole === 'super_admin') {
+        navigate('/dashboard/infrastructure/platform');
+      } else if (isExamBranch(resolvedPermissions) && !hasAdminConsoleRead(resolvedPermissions)) {
+        navigate('/dashboard/examinations');
+      } else {
+        navigate(axisRoutes[backendAxis] || axisRoutes[backendRole] || '/dashboard/academic');
+      }
     } catch (err: unknown) {
       console.error('Login Error:', err);
       setError(toFriendlyLoginError(err));

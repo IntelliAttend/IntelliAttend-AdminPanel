@@ -159,8 +159,8 @@ export default function InstitutionDetailPage() {
       </Grid>
       {setClient.isError && <Typography color="error">Could not change — try again.</Typography>}
 
-      <Dialog open={!!drilled} onClose={() => setDrilled(null)} fullWidth maxWidth="sm">
-        <DialogTitle>
+      <Dialog aria-labelledby="dialog-title-1" open={!!drilled} onClose={() => setDrilled(null)} fullWidth maxWidth="sm">
+        <DialogTitle id="dialog-title-1">
           {drilledClient?.name}
           <Typography variant="body2" color="text.secondary">
             Inside this surface — one switch per functionality. What doesn't exist never appears.
@@ -223,8 +223,8 @@ export default function InstitutionDetailPage() {
         <Button variant="outlined" disabled={inst.status === 'archived' || setStatus.isPending} onClick={() => setConfirm({ title: 'Archive this institution?', body: 'Read-only decommission. Modules and data stay; logins stay blocked.', action: () => setStatus.mutate({ id, status: 'archived' }) })}>Archive</Button>
         <Button variant="outlined" disabled={inst.status === 'active' || setStatus.isPending} onClick={() => setStatus.mutate({ id, status: 'active' })}>Reactivate</Button>
       </Stack>
-      <Dialog open={!!confirm} onClose={() => setConfirm(null)}>
-        <DialogTitle>{confirm?.title}</DialogTitle>
+      <Dialog aria-labelledby="dialog-title-2" open={!!confirm} onClose={() => setConfirm(null)}>
+        <DialogTitle id="dialog-title-2">{confirm?.title}</DialogTitle>
         <DialogContent><Typography>{confirm?.body}</Typography></DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirm(null)}>Cancel</Button>

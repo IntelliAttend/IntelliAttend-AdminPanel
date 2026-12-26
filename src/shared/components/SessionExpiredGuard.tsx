@@ -23,9 +23,10 @@ import {
 } from '@mui/material'
 import { LogIn, Clock } from 'lucide-react'
 import { useAuthStore } from '@store/authStore'
+import { auth } from '@config/firebase'
 
 export const SessionExpiredGuard = ({ children }: { children: React.ReactNode }) => {
-  const { sessionExpired, setSessionExpired } = useAuthStore()
+  const { sessionExpired, setSessionExpired, logout } = useAuthStore()
   const navigate = useNavigate()
   const theme = useTheme()
 
@@ -36,6 +37,8 @@ export const SessionExpiredGuard = ({ children }: { children: React.ReactNode })
 
   const handleSignInAgain = () => {
     setSessionExpired(false)
+    logout()
+    auth.signOut().catch(() => {})
     navigate('/login', { replace: true })
   }
 

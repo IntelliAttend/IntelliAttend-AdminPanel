@@ -11,12 +11,16 @@ import {
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTheme } from '@mui/material';
 import { Reveal } from '@shared/components/Reveal';
+import { normaliseApiError } from '@shared/lib/apiError';
 import {
   useStudent, useUpdateStudent, useDeleteStudent,
   useResetStudentDevice, useToggleStudentStatus, useDepartments, useSections
 } from '../../../hooks/useApi';
+import { usePrograms } from '../../structure/api/useStructure';
 import { useSendUserNotification } from '../../notifications/hooks/useNotifications';
 import type { TargetedNotificationRequest } from '../../notifications/types';
+import apiClient from '@config/apiClient';
+import { uploadStudentPhoto } from '../../../features/id-cards/utils/photoUpload';
 import { useAuthStore } from '@store/authStore';
 import {
   readFacultyFollowups,
@@ -44,6 +48,7 @@ const StudentDetail: React.FC = () => {
   const { data: student, isLoading, error, refetch } = useStudent(studentId);
   const { data: departmentsList } = useDepartments();
   const { data: sectionsList } = useSections();
+  const { data: programsList } = usePrograms();
 
   const updateStudent = useUpdateStudent();
   const deleteStudent = useDeleteStudent();
@@ -99,7 +104,24 @@ const StudentDetail: React.FC = () => {
     diploma_passout_year: 2022,
     btech_cgpa: 0.0,
     backlogs_count: 0,
+    // Optional ID-card fields (flower_new_one theme).
+    village: '',
+    category: '',
+    photo_url: '',
   });
+  const [photoUploading, setPhotoUploading] = useState(false);
+
+  // UI-014: sections are filtered by the selected department (through the
+  // department's programmes) instead of offering every section in the tenant.
+  const visibleSections = useMemo(() => {
+    const all = sectionsList || [];
+    const dept = editForm.department_id;
+    if (!dept) return all;
+    const programIds = new Set(
+      (programsList || []).filter((p) => p.department_id === dept).map((p) => p.id),
+    );
+    return all.filter((s) => !s.program_id || programIds.has(s.program_id));
+  }, [sectionsList, programsList, editForm.department_id]);
 
   // Action Dialog States
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -147,8 +169,26 @@ const StudentDetail: React.FC = () => {
       diploma_passout_year: student.diploma_passout_year || 2022,
       btech_cgpa: student.btech_cgpa || 0.0,
       backlogs_count: student.backlogs_count || 0,
+      village: (student as any).village || '',
+      category: (student as any).category || '',
+      photo_url: (student as any).photo_url || '',
     });
     setEditDialogOpen(true);
+  };
+
+  const handleEditPhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoUploading(true);
+    try {
+      const url = await uploadStudentPhoto(file, apiClient);
+      setEditForm((f) => ({ ...f, photo_url: url }));
+    } catch (err: any) {
+      setEditFormError(err?.message || err?.response?.data?.detail || 'Photo upload failed.');
+    } finally {
+      setPhotoUploading(false);
+    }
   };
 
   const handleUpdateStudent = async () => {
@@ -157,6 +197,8 @@ const StudentDetail: React.FC = () => {
       setEditFormError(null);
       await updateStudent.mutateAsync({
         id: student.id,
+        // ADMIN-004: send the version we loaded so a stale save gets 409.
+        expected_updated_at: student.updated_at || undefined,
         name: editForm.name.trim() || undefined,
         department_id: editForm.department_id || undefined,
         section_id: editForm.section_id || undefined,
@@ -182,6 +224,9 @@ const StudentDetail: React.FC = () => {
         diploma_passout_year: editForm.diploma_passout_year || undefined,
         btech_cgpa: editForm.btech_cgpa || undefined,
         backlogs_count: editForm.backlogs_count || undefined,
+        village: editForm.village.trim() || undefined,
+        category: editForm.category.trim() || undefined,
+        photo_url: editForm.photo_url || undefined,
       });
       setSnackbar({ message: 'Student profile updated successfully', severity: 'success' });
       setEditDialogOpen(false);
@@ -198,8 +243,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Student archived successfully', severity: 'success' });
       setConfirmDelete(false);
       setTimeout(() => navigate(-1), 1000);
-    } catch {
-      setSnackbar({ message: 'Failed to archive student', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to archive student'), severity: 'error' });
     }
   };
 
@@ -209,8 +254,8 @@ const StudentDetail: React.FC = () => {
       await resetDevice.mutateAsync(student.id);
       setSnackbar({ message: 'Device binding cleared successfully', severity: 'success' });
       setConfirmDeviceReset(false);
-    } catch {
-      setSnackbar({ message: 'Failed to clear device binding', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to clear device binding'), severity: 'error' });
     }
   };
 
@@ -222,8 +267,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Access status toggled successfully', severity: 'success' });
       setConfirmStatusToggle(false);
       refetch();
-    } catch {
-      setSnackbar({ message: 'Failed to toggle access status', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to toggle access status'), severity: 'error' });
     }
   };
 
@@ -237,8 +282,8 @@ const StudentDetail: React.FC = () => {
       setSnackbar({ message: 'Notification sent successfully', severity: 'success' });
       setNotifOpen(false);
       setNotifForm({ title: '', body: '', priority: 'P2', notification_type: 'system', requires_acknowledgement: false });
-    } catch {
-      setSnackbar({ message: 'Failed to send notification', severity: 'error' });
+    } catch (err) {
+      setSnackbar({ message: normaliseApiError(err, 'Failed to send notification'), severity: 'error' });
     }
   };
 
@@ -383,6 +428,32 @@ const StudentDetail: React.FC = () => {
               </Card>
             </Grid>
 
+            {/* Admission & Committed Fee — read-only context from unified intake */}
+            {(student as any)?.admission_context && (
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Card sx={{ p: 3, borderRadius: 3, height: '100%' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+                    Admission & Committed Fee
+                  </Typography>
+                  <InfoTable>
+                    <InfoRow label="Admission Number" value={(student as any).admission_context.admission_no || '-'} />
+                    <InfoRow label="Application Number" value={(student as any).admission_context.application_no || '-'} />
+                    <InfoRow
+                      label="Committed Fee Structure"
+                      value={(student as any).admission_context.fee_structure_name
+                        || (student as any).admission_context.fee_structure_id || '-'}
+                    />
+                    <InfoRow
+                      label="Fee Agreed On"
+                      value={(student as any).admission_context.fee_selected_at
+                        ? new Date((student as any).admission_context.fee_selected_at).toLocaleDateString()
+                        : '-'}
+                    />
+                  </InfoTable>
+                </Card>
+              </Grid>
+            )}
+
             {/* Guardian & Address Info */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3, borderRadius: 3 }}>
@@ -448,7 +519,7 @@ const StudentDetail: React.FC = () => {
               <TextField label="Phone" fullWidth value={editForm.phone} onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField select label="Department" fullWidth value={editForm.department_id} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value }))}>
+              <TextField select label="Department" fullWidth value={editForm.department_id} onChange={(e) => setEditForm(f => ({ ...f, department_id: e.target.value, section_id: '' }))}>
                 <MenuItem value="">None</MenuItem>
                 {departmentsList?.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
               </TextField>
@@ -456,7 +527,7 @@ const StudentDetail: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Section" fullWidth value={editForm.section_id} onChange={(e) => setEditForm(f => ({ ...f, section_id: e.target.value }))}>
                 <MenuItem value="">None</MenuItem>
-                {sectionsList?.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+                {visibleSections.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -470,7 +541,14 @@ const StudentDetail: React.FC = () => {
 
             {/* Extended Profile Fields */}
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Date of Birth (YYYY-MM-DD)" fullWidth value={editForm.dob} onChange={(e) => setEditForm(f => ({ ...f, dob: e.target.value }))} placeholder="e.g. 2005-12-31" />
+              <TextField
+                label="Date of Birth"
+                type="date"
+                fullWidth
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: new Date().toISOString().slice(0, 10) } }}
+                value={editForm.dob}
+                onChange={(e) => setEditForm(f => ({ ...f, dob: e.target.value }))}
+              />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Gender" fullWidth value={editForm.gender} onChange={(e) => setEditForm(f => ({ ...f, gender: e.target.value }))}>
@@ -481,7 +559,7 @@ const StudentDetail: React.FC = () => {
               </TextField>
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <TextField label="Personal Email" fullWidth value={editForm.personal_email} onChange={(e) => setEditForm(f => ({ ...f, personal_email: e.target.value }))} />
+              <TextField label="Personal Email" type="email" fullWidth value={editForm.personal_email} onChange={(e) => setEditForm(f => ({ ...f, personal_email: e.target.value }))} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField label="Father's Name" fullWidth value={editForm.father_name} onChange={(e) => setEditForm(f => ({ ...f, father_name: e.target.value }))} />
@@ -491,6 +569,27 @@ const StudentDetail: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12 }}>
               <TextField label="Permanent Address" fullWidth multiline rows={2} value={editForm.permanent_address} onChange={(e) => setEditForm(f => ({ ...f, permanent_address: e.target.value }))} />
+            </Grid>
+            {/* Optional ID-card fields — used by the flower_new_one theme. */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Village" fullWidth value={editForm.village} onChange={(e) => setEditForm(f => ({ ...f, village: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Category" fullWidth value={editForm.category} onChange={(e) => setEditForm(f => ({ ...f, category: e.target.value }))} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                Card Photo (JPG / PNG / WEBP, max 2 MB, cropped to 3:4)
+              </Typography>
+              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mt: 0.5 }}>
+                <Button component="label" size="small" variant="outlined" disabled={photoUploading}
+                  sx={{ borderRadius: 1.5, textTransform: 'none' }}>
+                  {photoUploading ? 'Uploading…' : 'Choose Photo'}
+                  <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={handleEditPhotoSelected} />
+                </Button>
+                {photoUploading && <CircularProgress size={18} />}
+                {editForm.photo_url && <Avatar src={editForm.photo_url} alt="Student photo" sx={{ width: 34, height: 34 }} />}
+              </Stack>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Admission Type" fullWidth value={editForm.admission_type} onChange={(e) => setEditForm(f => ({ ...f, admission_type: e.target.value }))}>

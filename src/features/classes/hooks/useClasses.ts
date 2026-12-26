@@ -11,6 +11,8 @@ export interface ClassData {
   year?: number
   studyYear?: number
   section: string
+  section_id?: string
+  class_level?: string
   classTeacher: string
   room: string
   studentCount?: number
@@ -101,6 +103,8 @@ function apiToClassData(item: any): ClassData {
     departmentCode: dbDeptCode || undefined,
     studyYear: studyYearMatch ? parseInt(studyYearMatch[1]) : undefined,
     section: parsedSec,
+    section_id: item.section_id || undefined,
+    class_level: item.class_level || undefined,
     classTeacher:
       item.faculty_emails?.[0] ||
       item.class_teacher ||

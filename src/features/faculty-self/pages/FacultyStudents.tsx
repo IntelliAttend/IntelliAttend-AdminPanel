@@ -187,35 +187,15 @@ const FacultyStudents = () => {
 
   const handleSendEmail = () => {
     if (!mailStudent) return
-    const recipientName = mailStudent.name
     const recipientEmail = mailStudent.email
 
-    // Save to shared inbox store so the Student Dashboard receives it immediately
-    const newNotice = {
-      id: `notice-${Date.now()}`,
-      student_email: recipientEmail,
-      student_name: recipientName,
-      sender_name: facultyName,
-      sender_email: facultyEmail,
-      sender_role: profile?.role || 'Faculty',
-      course_code: mailStudent.course_code || '',
-      subject: emailSubject,
-      message: emailBody,
-      sent_at: 'Just now',
-      read: false
-    }
-
-    try {
-      const existing = JSON.parse(localStorage.getItem('ia_student_messages') || '[]')
-      localStorage.setItem('ia_student_messages', JSON.stringify([newNotice, ...existing]))
-    } catch (e) {
-      console.error(e)
-    }
-
+    // FACULTY-007: mailto opens the faculty's own mail client. No dispatch is
+    // claimed and nothing is written to a browser-local "shared inbox" — a
+    // student on another device never receives those writes.
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`
     window.open(mailtoUrl, '_blank')
     setMailStudent(null)
-    setSnack(`Official email notice dispatched to ${recipientName} (${recipientEmail}).`)
+    setSnack('Your mail app was opened. Send the message there to deliver it.')
   }
 
   const sections = useMemo(() => {

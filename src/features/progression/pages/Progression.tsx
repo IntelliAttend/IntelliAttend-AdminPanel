@@ -168,7 +168,7 @@ export default function Progression() {
         </Typography>
       </Reveal>
 
-      <Reveal delay={60}>
+      <Reveal delay={0.06}>
         <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
           <Button variant="contained" startIcon={<GraduationCap size={16} />} onClick={() => setPromoteOpen(true)}>
             Propose a promotion
@@ -182,7 +182,7 @@ export default function Progression() {
         </Stack>
       </Reveal>
 
-      <Reveal delay={100}>
+      <Reveal delay={0.1}>
         <Card>
           <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 2 }}>
             <Tab label={`Alumni (${alumniCount})`} />

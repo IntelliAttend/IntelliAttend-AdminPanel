@@ -15,6 +15,8 @@ import { format, isValid } from 'date-fns'
 import { useStudentLeaves, useApplyStudentLeave, useCancelStudentLeave } from '../hooks/useStudent'
 import type { StudentLeaveRequest } from '../types'
 import { Reveal } from '@shared/components/Reveal'
+import AttachmentField from '@shared/components/AttachmentField'
+import { useUploadArtifacts } from '@shared/hooks/useArtifacts'
 
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   CL: 'Casual Leave',
@@ -38,6 +40,7 @@ const StudentLeave = () => {
   const { data: leaveData, isLoading } = useStudentLeaves()
   const applyLeave = useApplyStudentLeave()
   const cancelLeave = useCancelStudentLeave()
+  const uploadArtifacts = useUploadArtifacts()
 
   const requests: StudentLeaveRequest[] = leaveData?.requests || []
   const balances = leaveData?.balances || {}
@@ -49,6 +52,7 @@ const StudentLeave = () => {
   // Apply Form State
   const [leaveType, setLeaveType] = useState<'CL' | 'SL' | 'EL'>('CL')
   const [reason, setReason] = useState('')
+  const [attachments, setAttachments] = useState<File[]>([])
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
     from: new Date(),
     to: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -79,29 +83,42 @@ const StudentLeave = () => {
     return isValid(parsed) ? format(parsed, 'MMM d, yyyy') : d
   }
 
-  const handleApply = () => {
+  const handleApply = async () => {
     if (!dateRange?.from) {
       setSnack({ msg: 'Please select leave dates.', severity: 'error' })
       return
     }
-    applyLeave.mutate(
-      {
-        leave_type: leaveType,
-        from_date: toISODate(dateRange.from),
-        to_date: toISODate(dateRange.to ?? dateRange.from),
-        reason: reason.trim() || 'Personal reasons',
-      },
-      {
-        onSuccess: () => {
-          setApplyOpen(false)
-          setReason('')
-          setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+    try {
+      const attachment_ids = attachments.length
+        ? await uploadArtifacts.mutateAsync({
+            files: attachments,
+            kind: 'leave_request',
+            entity_type: 'leave_request',
+          })
+        : []
+      applyLeave.mutate(
+        {
+          leave_type: leaveType,
+          from_date: toISODate(dateRange.from),
+          to_date: toISODate(dateRange.to ?? dateRange.from),
+          reason: reason.trim() || 'Personal reasons',
+          attachment_ids,
         },
-        onError: (err: any) => {
-          setSnack({ msg: err?.response?.data?.detail || 'Failed to submit application', severity: 'error' })
-        },
-      }
-    )
+        {
+          onSuccess: () => {
+            setApplyOpen(false)
+            setReason('')
+            setAttachments([])
+            setSnack({ msg: 'Leave application submitted for approval.', severity: 'success' })
+          },
+          onError: (err: any) => {
+            setSnack({ msg: err?.response?.data?.detail || 'Failed to submit application', severity: 'error' })
+          },
+        }
+      )
+    } catch (err: any) {
+      setSnack({ msg: err?.message || 'Failed to upload attachments', severity: 'error' })
+    }
   }
 
   const handleCancelLeave = (id: string) => {
@@ -518,6 +535,13 @@ const StudentLeave = () => {
               slotProps={{ input: { sx: { borderRadius: 1.5, fontSize: '0.85rem' } } }}
             />
           </Box>
+
+          <AttachmentField
+            files={attachments}
+            onFilesChange={setAttachments}
+            label="Supporting documents (optional)"
+            disabled={applyLeave.isPending || uploadArtifacts.isPending}
+          />
         </DialogContent>
 
         <DialogActions sx={{ p: 2, pt: 0 }}>
@@ -526,7 +550,7 @@ const StudentLeave = () => {
           </Button>
           <Button
             variant="contained"
-            disabled={applyLeave.isPending}
+            disabled={applyLeave.isPending || uploadArtifacts.isPending}
             startIcon={applyLeave.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
             onClick={handleApply}
             sx={{ borderRadius: 2, fontSize: '0.8rem', fontWeight: 600, bgcolor: brandTeal }}

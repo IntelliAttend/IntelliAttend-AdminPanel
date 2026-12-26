@@ -13,8 +13,9 @@
  *   now handled by React Router or store-driven guard components.
  */
 import axios from 'axios';
+import { detailToString } from '@shared/lib/apiError';
 import { useAuthStore } from '../store/authStore';
-import { auth } from './firebase';
+import { getActiveInstitution } from './institution';
 import { getActiveScope } from './scope';
 
 // ── Fail fast: VITE_API_BASE_URL MUST be set at build time ────────────────
@@ -31,6 +32,9 @@ export const API_BASE_URL = BASE_URL;
 const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 15_000,
+  // Send the httpOnly ia_session cookie on cross-origin calls; Authorization
+  // (when a token is in memory) still wins server-side.
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -42,10 +46,17 @@ apiClient.interceptors.request.use((config) => {
   }
   // Active organizational node. The backend verifies the binding and
   // capabilities; this header only selects which scope the request targets.
+  const institutionId = getActiveInstitution();
+  if (institutionId) {
+    config.headers['X-Institution-ID'] = institutionId;
+  }
   const scope = getActiveScope();
   if (scope) {
     config.headers['X-Org-Unit'] = scope;
   }
+  // CSRF handshake for cookie-authenticated mutations (server requires it
+  // whenever auth comes from the cookie rather than the Bearer header).
+  config.headers['X-IA-Session'] = '1';
   return config;
 });
 
@@ -56,6 +67,16 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const url = error.config?.url || '';
 
+    // UI-003: normalise structured FastAPI detail to a string ONCE at the
+    // boundary. Every component that renders err.response.data.detail then
+    // receives a safe string instead of an array/object.
+    if (error?.response?.data?.detail != null && typeof error.response.data.detail !== 'string') {
+      error.response.data.detail = detailToString(
+        error.response.data.detail,
+        'Request failed',
+      );
+    }
+
     // 401 — session expired or token invalid
     // Don't act on auth-check endpoints (they intentionally return 401 for
     // invalid tokens) and don't act if we've already signalled expiry.
@@ -63,13 +84,13 @@ apiClient.interceptors.response.use(
     if (status === 401 && !isAuthCheck) {
       const store = useAuthStore.getState();
       if (!store.sessionExpired) {
-        // Signal expiry via store flag — SessionExpiredGuard reacts to this
-        // and shows a modal asking the user to sign in again. We DO NOT call
-        // window.location.href here, which would destroy React state and cause
-        // the 403-loop bug.
+        // Signal expiry via store flag — SessionExpiredGuard shows a modal and
+        // the user decides when to sign in again. DO NOT logout() here: logout()
+        // resets `sessionExpired` to false and wipes the session, which made the
+        // modal disappear and bounced the user straight back to /login with no
+        // explanation (the "silent login loop"). Sign-out happens only when the
+        // user presses "Sign In Again" in the modal.
         store.setSessionExpired(true);
-        store.logout();
-        auth.signOut().catch(() => {});
       }
     }
 

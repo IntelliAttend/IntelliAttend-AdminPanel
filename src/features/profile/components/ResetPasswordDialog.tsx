@@ -14,7 +14,7 @@ interface ResetPasswordDialogProps {
   onSuccess: (message: string) => void
 }
 
-const MIN_PASSWORD_LENGTH = 6
+const MIN_PASSWORD_LENGTH = 12
 
 // Chrome ignores autocomplete hints on real password inputs and still offers the
 // site's saved credentials. Rendering the fields as masked text inputs (via
@@ -235,7 +235,7 @@ const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({ open, onClose
             onChange={(e) => setNext(e.target.value)}
             onFocus={() => unlockAutofill('next')}
             error={Boolean(fieldErrors.next)}
-            helperText={fieldErrors.next || ' '}
+            helperText={fieldErrors.next || `At least ${MIN_PASSWORD_LENGTH} characters.`}
             fullWidth
             autoComplete="new-password"
             name="rp-cred-new"

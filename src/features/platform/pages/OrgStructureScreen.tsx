@@ -89,8 +89,16 @@ function ResourceLink({
   fail: (e: any) => void
 }) {
   const link = useLinkOrgUnitResource(institutionId)
-  const [type, setType] = useState(unit?.resource_type ?? '')
-  const [id, setId] = useState(unit?.resource_id ?? '')
+  // Backend returns typed FK columns (campus_id/department_id/program_id/section_id),
+  // not legacy resource_type/resource_id pairs.
+  const typedLink = [
+    ['campus', unit?.campus_id],
+    ['department', unit?.department_id],
+    ['program', unit?.program_id],
+    ['section', unit?.section_id],
+  ].find(([, value]) => Boolean(value))
+  const [type, setType] = useState(typedLink ? String(typedLink[0]) : '')
+  const [id, setId] = useState(typedLink ? String(typedLink[1]) : '')
   if (!unit || unit.kind === 'root') return null
   return (
     <Box sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
@@ -181,10 +189,17 @@ export default function OrgStructureScreen({
         title="No organization structure yet"
         message="Apply a preset to create the institution tree, starter role bundles and its root administrator."
         action={
-          <Button variant="contained" size="small" onClick={() => applyPreset.mutate(
-            { preset, root_admin_user_id: userRows[0]?.id ?? '' },
-            { onSuccess: () => notify('Preset applied.'), onError: fail },
-          )}>Apply preset</Button>
+          <Stack spacing={1} alignItems="flex-start">
+            <Button variant="contained" size="small" disabled={!userRows.length} onClick={() => applyPreset.mutate(
+              { preset, root_admin_user_id: userRows[0]?.id ?? '' },
+              { onSuccess: () => notify('Preset applied.'), onError: fail },
+            )}>Apply preset</Button>
+            {!userRows.length && (
+              <Typography variant="caption" color="text.secondary">
+                Issue credentials (handover) first — a preset needs a root administrator account.
+              </Typography>
+            )}
+          </Stack>
         }
       />
     )
@@ -205,14 +220,16 @@ export default function OrgStructureScreen({
           ))}
         </TextField>
         <Button
-          variant="outlined" size="small"
+          variant="outlined" size="small" disabled={!userRows.length}
           onClick={() => applyPreset.mutate(
             { preset, root_admin_user_id: userRows[0]?.id ?? '' },
             { onSuccess: () => notify('Preset applied — existing nodes were preserved.'), onError: fail },
           )}
         >Apply preset</Button>
         <Typography variant="caption" color="text.secondary">
-          Presets seed defaults; they never overwrite your edits.
+          {!userRows.length
+            ? 'Issue credentials (handover) first — a preset needs a root administrator account.'
+            : 'Presets seed defaults; they never overwrite your edits.'}
         </Typography>
       </ToolbarRow>
 
@@ -238,8 +255,8 @@ export default function OrgStructureScreen({
                 {units.find((u: any) => u.id === selectedUnit)?.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Data scope: {assignments.filter((a: any) => a.org_unit_id === selectedUnit).length}
-                {' '}{assignments.filter((a: any) => a.org_unit_id === selectedUnit).length === 1 ? 'binding' : 'bindings'} here
+                Data scope: {assignments.filter((a: any) => a.scope_node_id === selectedUnit).length}
+                {' '}{assignments.filter((a: any) => a.scope_node_id === selectedUnit).length === 1 ? 'binding' : 'bindings'} here
               </Typography>
               <ResourceLink
                 key={selectedUnit}
@@ -339,7 +356,7 @@ export default function OrgStructureScreen({
               variant="contained" size="small"
               disabled={!userId || !selectedBundle || !selectedUnit || assign.isPending}
               onClick={() => assign.mutate(
-                { user_id: userId, org_unit_id: selectedUnit, bundle_id: selectedBundle, inherit },
+                { user_id: userId, scope_node_id: selectedUnit, bundle_id: selectedBundle, inherit },
                 { onSuccess: () => notify('Binding saved — tokens issued before this change are invalidated on revoke.'), onError: fail },
               )}
             >Bind at selected node</Button>
@@ -352,12 +369,12 @@ export default function OrgStructureScreen({
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="body2" noWrap>{userRows.find((u: any) => u.id === a.user_id)?.name ?? a.user_id.slice(0, 8)}</Typography>
                     <Typography variant="caption" color="text.secondary" noWrap>
-                      {bundleNameOf(a.bundle_id)} @ {unitName(a.org_unit_id)} {a.inherit ? '↳' : '•'}
+                      {bundleNameOf(a.bundle_id)} @ {unitName(a.scope_node_id)} {a.inherit ? '↳' : '•'}
                     </Typography>
                   </Box>
                   <Tooltip title="Transfer to another node">
                     <IconButton size="small" onClick={() => {
-                      setTransferUserId(a.user_id); setTransferFrom(a.org_unit_id)
+                      setTransferUserId(a.user_id); setTransferFrom(a.scope_node_id)
                       setTransferTo(''); setTransferReason('')
                     }}><span style={{ fontSize: 12 }}>→</span></IconButton>
                   </Tooltip>

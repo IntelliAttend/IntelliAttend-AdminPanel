@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import 'react-day-picker/dist/style.css'
 import { Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import { ConfirmDestructiveDialog } from '@shared/components/ConfirmDestructiveDialog'
 import {
   useCalendarSources, useCalendarTaskMarkers, useCalendarTasks, useCreateCalendarTask,
   useUpdateCalendarTask, useDeleteCalendarTask, useDayProfile,
@@ -76,6 +77,7 @@ const AcademicCalendar: React.FC = () => {
   })
   const [taskError, setTaskError] = useState('')
   const [hiddenSources, setHiddenSources] = useState<Set<string>>(new Set())
+  const [pendingDelete, setPendingDelete] = useState<{ kind: 'task' | 'holiday'; id: number; label: string } | null>(null)
   const navigate = useNavigate()
 
   const { data: sources = [] } = useCalendarSources()
@@ -625,7 +627,7 @@ const AcademicCalendar: React.FC = () => {
                               </Box>
                               <Tooltip title="Edit"><IconButton size="small" onClick={() => editAgendaItem(item)} sx={{ color: brandTeal }}><Pencil size={12} /></IconButton></Tooltip>
                               {item.origin === 'day_task' && (
-                                <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTaskMutation.mutate(item.id)} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
+                                <Tooltip title="Delete"><IconButton size="small" onClick={() => setPendingDelete({ kind: 'task', id: item.id, label: item.title || 'task' })} sx={{ color: '#ef4444' }}><Trash2 size={12} /></IconButton></Tooltip>
                               )}
                             </Box>
                           ))}
@@ -751,7 +753,7 @@ const AcademicCalendar: React.FC = () => {
                         </TableCell>
                         <TableCell sx={{ borderColor: border }}>
                           <Tooltip title="Edit"><IconButton size="small" onClick={() => openWizard(h)} sx={{ color: brandTeal }}><Pencil size={13} /></IconButton></Tooltip>
-                          <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteMutation.mutate(h.id)} sx={{ color: '#ef4444' }}><Trash2 size={13} /></IconButton></Tooltip>
+                          <Tooltip title="Delete"><IconButton size="small" onClick={() => setPendingDelete({ kind: 'holiday', id: h.id, label: h.name || 'holiday' })} sx={{ color: '#ef4444' }}><Trash2 size={13} /></IconButton></Tooltip>
                         </TableCell>
                       </TableRow>
                     )
@@ -889,6 +891,23 @@ const AcademicCalendar: React.FC = () => {
         </DialogActions>
       </Dialog>
 
+
+      {/* UI-007: confirm deletions of calendar records */}
+      <ConfirmDestructiveDialog
+        open={pendingDelete !== null}
+        title={pendingDelete?.kind === 'task' ? 'Delete day task' : 'Delete declaration'}
+        targetName={pendingDelete?.label || ''}
+        consequence="This calendar entry will be permanently removed. Published timetable data is not affected."
+        confirmLabel="Delete"
+        loading={deleteTaskMutation.isPending || deleteMutation.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return
+          if (pendingDelete.kind === 'task') await deleteTaskMutation.mutateAsync(pendingDelete.id)
+          else await deleteMutation.mutateAsync(pendingDelete.id)
+          setPendingDelete(null)
+        }}
+      />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={3000} onClose={() => setToast('')} message={toast} />
     </Box>

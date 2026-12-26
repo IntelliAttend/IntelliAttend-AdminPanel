@@ -43,7 +43,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref_name == 'school-dev')
-    runs-on: [self-hosted, Linux, adminpanel-runner]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +62,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref_name == 'school-dev')
-    runs-on: [self-hosted, Linux, adminpanel-runner]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -81,7 +81,7 @@ jobs:
   build:
     name: Build (production config)
     if: github.event_name == 'push' && github.ref_name == 'school-main'
-    runs-on: [self-hosted, Linux, adminpanel-runner]
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
@@ -152,7 +152,7 @@ jobs:
   integration-guard:
     name: Guard — school-dev is PR-only
     if: github.event_name == 'push' && github.ref_name == 'school-dev'
-    runs-on: [self-hosted, Linux, adminpanel-runner]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -186,7 +186,7 @@ jobs:
   backport:
     name: Backport — reconcile school-main into school-dev
     if: github.event_name == 'push' && github.ref_name == 'school-main'
-    runs-on: [self-hosted, Linux, adminpanel-runner]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write

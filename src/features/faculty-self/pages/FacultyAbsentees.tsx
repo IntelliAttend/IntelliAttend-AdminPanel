@@ -386,34 +386,14 @@ const FacultyAbsentees = () => {
 
   const handleSendEmail = () => {
     if (!mailAbsentee?.email) return
-    const recipientName = mailAbsentee.name
     const recipientEmail = mailAbsentee.email
 
-    const newNotice = {
-      id: `notice-${Date.now()}`,
-      student_email: recipientEmail,
-      student_name: recipientName,
-      sender_name: facultyName,
-      sender_email: facultyEmail,
-      sender_role: profile?.role || 'Faculty',
-      course_code: mailAbsentee.course_code || '',
-      subject: emailSubject,
-      message: emailBody,
-      sent_at: 'Just now',
-      read: false,
-    }
-
-    try {
-      const existing = JSON.parse(localStorage.getItem('ia_student_messages') || '[]')
-      localStorage.setItem('ia_student_messages', JSON.stringify([newNotice, ...existing]))
-    } catch (e) {
-      console.error(e)
-    }
-
+    // FACULTY-007: mailto only opens the local mail client. No dispatch claim,
+    // no browser-local mailbox that other devices would never see.
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`
     window.open(mailtoUrl, '_blank')
     setMailAbsentee(null)
-    setSnack(`Email notice dispatched to ${recipientName} (${recipientEmail}).`)
+    setSnack('Your mail app was opened. Send the message there to deliver it.')
   }
 
   if (isLoading && absentees.length === 0) {
