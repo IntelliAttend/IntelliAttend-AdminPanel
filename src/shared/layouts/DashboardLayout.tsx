@@ -392,6 +392,9 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         group: n.group || undefined,
       }
     })
+    if (meContext?.organization?.org_role) {
+      routes = [{ text: 'Group Overview', icon: <BarChart3 size={20} />, path: '/org/overview' }, ...routes]
+    }
     // The platform operator switches between tenant (infra) and platform axes
     // by URL; keep that client-side projection so the correct shell is shown.
     routes = routes.filter((r) => {

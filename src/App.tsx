@@ -1,6 +1,6 @@
 import { useAuthStore } from '@features/auth/store/authStore'
 import { API_BASE_URL } from '@config/apiClient'
-import { useEffectiveAxis } from '@hooks/useMeContext'
+import { useEffectiveAxis, useMeContext } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
 import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
@@ -100,6 +100,7 @@ const ExpenseCategoriesPage = lazyPage(() => import('@features/student-expenses/
 const AccountsReports = lazyPage(() => import('@features/accounts/pages/Reports'))
 const AccountsSettings = lazyPage(() => import('@features/accounts/pages/Settings'))
 const AccountsAudit = lazyPage(() => import('@features/accounts/pages/Audit'))
+const OrgOverviewPage = lazyPage(() => import('@features/org/pages/OrgOverviewPage'))
 
 const PlanningGrids = lazyPage(() => import('@features/calendar/pages/PlanningGrids'))
 const StudentExpensesPortalLayout = lazyPage(() => import('@features/student-expenses-portal/components/PortalLayout'))
@@ -566,6 +567,7 @@ const RootRedirector = () => {
   const { role, user, authReady } = useAuthStore()
   const permissions = useAuthStore((s) => s.permissions)
   const axis = useEffectiveAxis()
+  const { data: meContext } = useMeContext()
 
   if (!authReady) {
     return <GlobalLoader />
@@ -575,6 +577,10 @@ const RootRedirector = () => {
     return <Navigate to="/login" replace />
   }
 
+  // Org finance viewers have no operational institution; land on the group view.
+  if (meContext?.organization?.org_role && meContext.active_institution_id === null) {
+    return <Navigate to="/org/overview" replace />
+  }
   if (role === 'super_admin') return <Navigate to="/dashboard/infrastructure/platform" replace />
   if (axis === 'academic' || axis === 'admin') {
     if (isExamBranch(permissions) && !hasAdminConsoleRead(permissions)) {
@@ -685,6 +691,7 @@ function App() {
               <Route path="/403"   element={<Forbidden403 />} />
               <Route path="/404"   element={<NotFound404 />} />
               <Route path="/"      element={<RootRedirector />} />
+              <Route path="/org/overview" element={<OrgOverviewPage />} />
               <Route path="/employees" element={<Navigate to="/dashboard/academic/employees" replace />} />
               <Route path="/pageflip-demo" element={<PageFlipDemo />} />
 
