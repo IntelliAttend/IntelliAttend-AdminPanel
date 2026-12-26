@@ -72,7 +72,6 @@ import {
   useAdmissionReadiness,
   useAdmissions,
   useEnrolAdmission,
-  useWhatsAppStatus,
   type AdmissionAction,
   type AdmissionRow,
 } from '../hooks/useAdmissions'
@@ -223,7 +222,6 @@ export default function Admissions() {
   const approvalReadiness = useAdmissionReadiness(
     dialog.open && dialog.action === 'approve' ? dialog.row?.id : undefined,
   )
-  const whatsappStatus = useWhatsAppStatus(dialog.open && dialog.action === 'approve')
   const approvalPhoneCheck = approvalReadiness.data?.checks.find((c) => c.key === 'phone_verified')
   const otpRequired = approvalPhoneCheck?.required ?? false
   const otpSatisfied =
@@ -779,11 +777,6 @@ export default function Admissions() {
                   </Grid>
                 </Box>
 
-                {whatsappStatus.data && (
-                  <Alert severity={whatsappStatus.data.enabled && whatsappStatus.data.session_status === 'ready' ? 'success' : 'warning'}>
-                    WhatsApp messaging: {whatsappStatus.data.message ?? whatsappStatus.data.session_status ?? 'status unavailable'}
-                  </Alert>
-                )}
                 {!dialog.row.guardian_phone && (
                   <Alert severity="error">
                     No guardian phone is recorded on this admission. Add the parent/guardian mobile number before approval.
@@ -805,11 +798,6 @@ export default function Admissions() {
                   parentName={dialog.row.guardian_name ?? undefined}
                   studentName={dialog.row.student_name}
                   verifiedAt={dialog.row.guardian_phone_verified_at ?? null}
-                  serviceStatus={
-                    whatsappStatus.data?.enabled
-                      ? `Gateway session: ${whatsappStatus.data.session_status ?? 'unknown'}`
-                      : null
-                  }
                   notify={(message, severity) => setSnack({ message, severity })}
                   onVerifiedChange={setOtpVerified}
                 />

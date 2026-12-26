@@ -11,20 +11,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   Autocomplete,
-  Avatar,
   Box,
   Button,
   Card,
   Chip,
   Divider,
   FormControl,
-  FormHelperText,
   Grid,
-  IconButton,
-  InputAdornment,
   InputLabel,
   MenuItem,
-  Popover,
   Select,
   Snackbar,
   Stack,
@@ -34,19 +29,17 @@ import {
   Stepper,
   TextField,
   Typography,
-  useTheme,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   FilePlus2,
   Lock,
   Save,
-  SkipForward,
+  Trash2,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useSections, useSettings } from '@hooks/useApi'
@@ -55,8 +48,7 @@ import { useFeeStructures } from '../../fees/hooks/useFees'
 import { useBatches, useCampuses, usePrograms, useTerms } from '../../structure/api/useStructure'
 import { useTerminology } from '@hooks/useTerminology'
 import { Reveal } from '@shared/components/Reveal'
-import { DayPicker } from 'react-day-picker'
-import 'react-day-picker/dist/style.css'
+import DateField from '@shared/components/DateField'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmission,
@@ -67,7 +59,9 @@ import {
   type AdmissionCreatePayload,
 } from '../hooks/useAdmissions'
 import GuardianOtpVerification from '../components/GuardianOtpVerification'
-import { COUNTRIES, INDIA_STATES } from '../data/indiaGeography'
+import { citiesForState, INDIAN_STATES } from '../../employees/constants'
+import { digitsOnly, formatAdmissionService, sortNatural, todayIso } from '../utils/wizardHygiene'
+import { clearOtpState } from '../utils/otpCooldown'
 
 type StepKey = 'student' | 'guardian' | 'academic' | 'fee' | 'review'
 
@@ -123,67 +117,71 @@ interface WizardForm {
   remarks: string
 }
 
-const EMPTY_FORM: WizardForm = {
-  student_name: '',
-  first_name: '',
-  middle_name: '',
-  last_name: '',
-  admission_date: new Date().toISOString().slice(0, 10),
-  admission_no: '',
-  category: '',
-  academic_year: '',
-  term_id: '',
-  quota: '',
-  fee_structure_id: '',
-  dob: '',
-  gender: '',
-  blood_group: '',
-  guardian_name: '',
-  guardian_relation: '',
-  guardian_phone: '',
-  guardian_email: '',
-  guardian_occupation: '',
-  address: '',
-  city: '',
-  state_name: '',
-  pincode: '',
-  programme_id: '',
-  campus_id: '',
-  section_id: '',
-  class_level: '',
-  batch_id: '',
-  batch_year: '',
-  emergency_name: '',
-  emergency_phone: '',
-  emergency_email: '',
-  performance_name: '',
-  performance_phone: '',
-  admission_type: '',
-  previous_school: '',
-  previous_class: '',
-  previous_board: '',
-  previous_percentage: '',
-  previous_year: '',
-  allergies: '',
-  chronic_conditions: '',
-  medication: '',
-  medical_notes: '',
-  source: '',
-  campaign: '',
-  counsellor: '',
-  enquiry_fee: '',
-  remarks: '',
+function emptyForm(): WizardForm {
+    return {
+    student_name: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
+    admission_date: todayIso(),
+    admission_no: '',
+    category: '',
+    academic_year: '',
+    term_id: '',
+    quota: '',
+    fee_structure_id: '',
+    dob: '',
+    gender: '',
+    blood_group: '',
+    guardian_name: '',
+    guardian_relation: '',
+    guardian_phone: '',
+    guardian_email: '',
+    guardian_occupation: '',
+    address: '',
+    city: '',
+    state_name: '',
+    pincode: '',
+    programme_id: '',
+    campus_id: '',
+    section_id: '',
+    class_level: '',
+    batch_id: '',
+    batch_year: '',
+    emergency_name: '',
+    emergency_phone: '',
+    emergency_email: '',
+    performance_name: '',
+    performance_phone: '',
+    admission_type: '',
+    previous_school: '',
+    previous_class: '',
+    previous_board: '',
+    previous_percentage: '',
+    previous_year: '',
+    allergies: '',
+    chronic_conditions: '',
+    medication: '',
+    medical_notes: '',
+    source: '',
+    campaign: '',
+    counsellor: '',
+    enquiry_fee: '',
+    remarks: '',
+  }
 }
+
+const EMPTY_FORM = emptyForm()
 
 const GUARDIAN_RELATIONS = ['Father', 'Mother', 'Guardian', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Grandfather', 'Grandmother', 'Other']
 const GUARDIAN_OCCUPATIONS = ['Teacher', 'Doctor', 'Engineer', 'Business Owner', 'Farmer', 'Government Employee', 'Private Employee', 'Self Employed', 'Homemaker', 'Retired', 'Other']
 
-const STEPS: { key: StepKey; label: string; description: string; optional?: boolean }[] = [
-  { key: 'student', label: 'Student', description: 'Identity and basic details' },
-  { key: 'guardian', label: 'Guardian & Contact', description: 'Responsible person and address' },
-  { key: 'academic', label: 'Academic Context', description: 'Programme, placement and previous education' },
-  { key: 'fee', label: 'Fee', description: 'Fee structure for this admission' },
-  { key: 'review', label: 'Review', description: 'Confirm and save the admission draft' },
+const STEPS: { key: StepKey; label: string }[] = [
+  { key: 'student', label: 'Student' },
+  { key: 'guardian', label: 'Guardian & Contact' },
+  { key: 'academic', label: 'Academic Context' },
+  { key: 'fee', label: 'Fee' },
+  { key: 'review', label: 'Review' },
 ]
 
 const DRAFT_KEY_NEW = 'admissions:wizard:draft:new'
@@ -192,17 +190,16 @@ function draftKey(id?: string) {
   return id ? `admissions:wizard:draft:${id}` : DRAFT_KEY_NEW
 }
 
-function loadDraft(id?: string): { form: WizardForm; activeStep: number; serverId?: string; savedAt?: string } | null {
+function loadDraft(id?: string): { form: WizardForm; activeStep: number; serverId?: string } | null {
   try {
     const raw = localStorage.getItem(draftKey(id))
     if (!raw) return null
-    const parsed = JSON.parse(raw) as { form?: Partial<WizardForm>; activeStep?: number; serverId?: string; savedAt?: string }
+    const parsed = JSON.parse(raw) as { form?: Partial<WizardForm>; activeStep?: number; serverId?: string }
     if (!parsed.form) return null
     return {
       form: { ...EMPTY_FORM, ...parsed.form },
       activeStep: typeof parsed.activeStep === 'number' ? parsed.activeStep : 0,
       serverId: parsed.serverId,
-      savedAt: parsed.savedAt,
     }
   } catch {
     return null
@@ -210,10 +207,7 @@ function loadDraft(id?: string): { form: WizardForm; activeStep: number; serverI
 }
 
 function saveDraft(id: string | undefined, payload: { form: WizardForm; activeStep: number; serverId?: string }) {
-  localStorage.setItem(
-    draftKey(id),
-    JSON.stringify({ ...payload, savedAt: new Date().toISOString() }),
-  )
+  localStorage.setItem(draftKey(id), JSON.stringify(payload))
 }
 
 function clearDraft(id?: string) {
@@ -234,13 +228,6 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
   const int = (v: string) => {
     const n = num(v)
     return n == null ? null : Math.trunc(n)
-  }
-  const guardianName = trim(form.guardian_name)
-  const address = {
-    street: trim(form.address),
-    city: trim(form.city),
-    state_name: trim(form.state_name),
-    pincode: trim(form.pincode),
   }
   return {
     student_name: form.student_name.trim() || [form.first_name, form.middle_name, form.last_name].filter((p) => p.trim()).join(' '),
@@ -266,15 +253,6 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     class_level: trim(form.class_level) || null,
     batch_id: form.batch_id ? Number(form.batch_id) : null,
     batch_year: int(form.batch_year),
-    guardians: guardianName ? [{
-      name: guardianName,
-      relation: trim(form.guardian_relation),
-      mobile_phone: trim(form.guardian_phone),
-      email: trim(form.guardian_email),
-      occupation: trim(form.guardian_occupation),
-      is_primary: true,
-    }] : [],
-    addresses: Object.values(address).some(Boolean) ? [{ kind: 'correspondence' as const, ...address }] : [],
     contacts: [
       ...(form.emergency_name.trim() ? [{ kind: 'emergency', name: form.emergency_name.trim(), phone: trim(form.emergency_phone), email: trim(form.emergency_email) }] : []),
       ...(form.performance_name.trim() ? [{ kind: 'performance', name: form.performance_name.trim(), phone: trim(form.performance_phone) }] : []),
@@ -376,168 +354,6 @@ function F({ children, sm = 6 }: { children: React.ReactNode; sm?: number }) {
   )
 }
 
-/** Date of birth: type "DD MM YYYY" directly or pick from a month/year calendar. */
-function formatDobDigits(digits: string): string {
-  const d = digits.slice(0, 2)
-  const m = digits.slice(2, 4)
-  const y = digits.slice(4, 8)
-  return [d, m, y].filter(Boolean).join(' ')
-}
-function DobField({ value, onChange, disabled }: {
-  value: string
-  onChange: (iso: string) => void
-  disabled?: boolean
-}) {
-  const isoToDigits = (iso: string) => {
-    const [y, m, d] = iso.split('-')
-    return y && m && d ? `${d}${m}${y}` : ''
-  }
-  const [draft, setDraft] = useState<string | null>(null)
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const typed = draft !== null ? draft : formatDobDigits(isoToDigits(value))
-
-  const handleChange = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 8)
-    if (digits.length === 0) {
-      setDraft(null)
-      onChange('')
-      return
-    }
-    if (digits.length === 8) {
-      const dd = Number(digits.slice(0, 2))
-      const mm = Number(digits.slice(2, 4))
-      const yyyy = Number(digits.slice(4, 8))
-      const dt = new Date(yyyy, mm - 1, dd)
-      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
-        setDraft(null)
-        onChange(`${digits.slice(4, 8)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}`)
-        return
-      }
-    }
-    setDraft(formatDobDigits(digits))
-  }
-
-  const picked = value ? new Date(`${value}T00:00:00`) : undefined
-  const today = new Date()
-  const theme = useTheme()
-  const isDark = theme.palette.mode === 'dark'
-  const border = isDark ? alpha('#fff', 0.09) : '#e2e8f0'
-  const headerBg = isDark ? alpha('#fff', 0.04) : '#f8fafc'
-  const textSecondary = theme.palette.text.secondary
-  return (
-    <>
-      <TextField
-        label="Date of birth"
-        value={typed}
-        onChange={(e) => handleChange(e.target.value)}
-        placeholder="DD MM YYYY"
-        fullWidth
-        disabled={disabled}
-        sx={studentFieldSx}
-        InputLabelProps={{ shrink: true }}
-        inputProps={{ inputMode: 'numeric', maxLength: 10 }}
-        InputProps={{
-          endAdornment: (
-            <InputAdornment position="end">
-              <IconButton size="small" aria-label="Pick date of birth" onClick={(e) => setAnchor(e.currentTarget)} disabled={disabled} edge="end">
-                <CalendarDays size={16} />
-              </IconButton>
-            </InputAdornment>
-          ),
-        }}
-      />
-      <Popover
-        open={Boolean(anchor)}
-        anchorEl={anchor}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{
-          paper: {
-            sx: {
-              mt: 0.75, borderRadius: 2.5, border: '1px solid', borderColor: border,
-              boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)', bgcolor: 'background.paper',
-            },
-          },
-        }}
-      >
-        <Box sx={{
-          p: 1.75,
-          '& .rdp-root': {
-            '--rdp-accent-color': '#0d9488',
-            '--rdp-accent-background-color': alpha('#0d9488', 0.1),
-            '--rdp-today-color': '#0d9488',
-            '--rdp-day-width': '36px',
-            '--rdp-day-height': '36px',
-            '--rdp-day_button-width': '34px',
-            '--rdp-day_button-height': '34px',
-            '--rdp-day_button-border-radius': '10px',
-            '--rdp-nav_button-width': '30px',
-            '--rdp-nav_button-height': '30px',
-            '--rdp-nav-height': '38px',
-            '--rdp-dropdown-gap': '0.35rem',
-            '--rdp-weekday-opacity': '1',
-            '--rdp-weekday-padding': '0.35rem 0',
-            fontFamily: 'inherit',
-            fontSize: '0.82rem',
-          },
-          '& .rdp-month_caption': { fontSize: '0.86rem', fontWeight: 700 },
-          '& .rdp-dropdown_root': {
-            px: 0.75, height: 30, borderRadius: 1.5, border: '1px solid', borderColor: border,
-            bgcolor: headerBg, transition: 'border-color 0.15s ease',
-            '&:hover': { borderColor: '#0d9488' },
-          },
-          '& .rdp-dropdown': {
-            appearance: 'none', WebkitAppearance: 'none',
-            border: 'none', background: 'transparent', outline: 'none',
-            fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700,
-            color: 'text.primary', cursor: 'pointer', py: 0, pl: 0.25, pr: 0.5,
-          },
-          '& .rdp-chevron': { width: 13, height: 13, fill: '#0d9488' },
-          '& .rdp-button_previous, & .rdp-button_next': {
-            borderRadius: 1.5, color: '#0d9488', transition: 'background-color 0.15s ease',
-            '&:hover, &:focus-visible': { bgcolor: alpha('#0d9488', 0.1), outline: 'none' },
-          },
-          '& .rdp-weekday': {
-            fontSize: '0.66rem', fontWeight: 700, letterSpacing: 0.6,
-            textTransform: 'uppercase', color: textSecondary,
-          },
-          '& .rdp-day_button': {
-            fontSize: '0.8rem', fontWeight: 500, borderRadius: '10px',
-            transition: 'background-color 0.15s ease, color 0.15s ease',
-            '&:hover': { bgcolor: alpha('#0d9488', 0.09) },
-          },
-          '& .rdp-today:not([data-selected="true"]) .rdp-day_button': {
-            color: '#0d9488', fontWeight: 800, bgcolor: alpha('#0d9488', 0.06),
-          },
-          '& .rdp-selected .rdp-day_button': {
-            bgcolor: '#0d9488', color: '#fff', fontWeight: 700,
-            '&:hover': { bgcolor: '#0b7f75' },
-          },
-          '& .rdp-selected': { fontSize: '0.8rem' },
-          '& .rdp-outside': { opacity: 0.45 },
-        }}>
-          <DayPicker
-            mode="single"
-            captionLayout="dropdown"
-            startMonth={new Date(1950, 0)}
-            endMonth={new Date(today.getFullYear(), 11)}
-            defaultMonth={picked && !isNaN(picked.getTime()) ? picked : new Date(2000, 0)}
-            selected={picked && !isNaN(picked.getTime()) ? picked : undefined}
-            onSelect={(d) => {
-              if (d) {
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                setDraft(null)
-                onChange(iso)
-              }
-              setAnchor(null)
-            }}
-          />
-        </Box>
-      </Popover>
-    </>
-  )
-}
-
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
   borderRadius: 3,
@@ -546,15 +362,8 @@ const sectionCardSx = {
   boxShadow: 'none',
 } as const
 
-/** One control height across text fields and selects in the Student card. */
-const studentFieldSx = { '& .MuiOutlinedInput-root': { height: 48 } } as const
-
 export default function AdmissionWizard() {
   const navigate = useNavigate()
-  const theme = useTheme()
-  const isDark = theme.palette.mode === 'dark'
-  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
-  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
   const { admissionId } = useParams<{ admissionId: string }>()
   const isEdit = Boolean(admissionId)
 
@@ -609,29 +418,23 @@ export default function AdmissionWizard() {
     const allowed = termYears.filter((y) => y >= fiscalCurrentYear)
     return allowed.length > 0 ? allowed : termYears
   }, [termYears, fiscalCurrentYear])
+  const defaultYear = useMemo(() => {
+    const activeYear = terms.find((tm) => tm.status === 'active')?.academic_year
+    if (activeYear && allowedYears.includes(activeYear)) return activeYear
+    return allowedYears.includes(fiscalCurrentYear) ? fiscalCurrentYear : allowedYears[0]
+  }, [terms, allowedYears, fiscalCurrentYear])
   const t = useTerminology()
   const createAdmission = useCreateAdmission()
   const commitAdmission = useCommitAdmission()
   const updateAdmission = useUpdateAdmission()
 
-  const [form, setForm] = useState<WizardForm>(EMPTY_FORM)
-  const { data: programSettings } = useSettings(
-    form.programme_id ? { scope_type: 'program', scope_id: form.programme_id } : undefined,
-  )
-  const classLevels = Array.isArray(programSettings?.class_levels)
-    ? (programSettings.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
-    : Array.isArray(settings?.class_levels)
-      ? (settings.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
-      : []
+  const cleanForm = useMemo(() => emptyForm(), [])
+  const [form, setForm] = useState<WizardForm>(cleanForm)
   const [activeStep, setActiveStep] = useState(0)
   const [serverId, setServerId] = useState<string | undefined>(admissionId)
-  const [savedAt, setSavedAt] = useState<string | null>(null)
   const [hydrated, setHydrated] = useState(false)
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' | 'info' } | null>(null)
   const [verifiedPhone, setVerifiedPhone] = useState<string | null>(null)
-  const [guardianCountry, setGuardianCountry] = useState<string>('India')
-  const [relationOther, setRelationOther] = useState(false)
-  const [occupationOther, setOccupationOther] = useState(false)
 
   // Edit mode: a previously verified guardian phone starts locked.
   useEffect(() => {
@@ -656,7 +459,6 @@ export default function AdmissionWizard() {
         setActiveStep(0)
       }
       setServerId(local.serverId ?? admissionId)
-      setSavedAt(local.savedAt ?? null)
     }
     setHydrated(true)
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -675,15 +477,19 @@ export default function AdmissionWizard() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [isEdit, existing, admissionId])
 
-  // Autosave local draft.
+  // Autosave local draft; a clean form leaves no persisted draft behind.
+  const isCleanForm = JSON.stringify(form) === JSON.stringify(cleanForm) && activeStep === 0 && !serverId
   useEffect(() => {
     if (!hydrated) return
+    if (isCleanForm) {
+      clearDraft(admissionId)
+      return
+    }
     const t = window.setTimeout(() => {
       saveDraft(admissionId, { form, activeStep, serverId })
-      setSavedAt(new Date().toISOString())
     }, 400)
     return () => window.clearTimeout(t)
-  }, [form, activeStep, serverId, admissionId, hydrated])
+  }, [form, activeStep, serverId, admissionId, hydrated, isCleanForm])
 
   const setField = useCallback(<K extends keyof WizardForm>(key: K, value: WizardForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -697,11 +503,17 @@ export default function AdmissionWizard() {
     if (form.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim())) {
       e.guardian_email = 'Enter a valid email'
     }
-    if (form.guardian_phone && !/^[0-9+\-\s()]{7,20}$/.test(form.guardian_phone.trim())) {
-      e.guardian_phone = 'Enter a valid phone number'
+    if (form.guardian_phone && !/^[0-9]{10,15}$/.test(form.guardian_phone.trim())) {
+      e.guardian_phone = 'Enter a 10–15 digit phone number'
     }
-    if (form.pincode && !/^[0-9A-Za-z\-\s]{3,12}$/.test(form.pincode.trim())) {
-      e.pincode = 'Enter a valid pincode'
+    if (form.emergency_phone && !/^[0-9]{10,15}$/.test(form.emergency_phone.trim())) {
+      e.emergency_phone = 'Enter a 10–15 digit phone number'
+    }
+    if (form.performance_phone && !/^[0-9]{10,15}$/.test(form.performance_phone.trim())) {
+      e.performance_phone = 'Enter a 10–15 digit phone number'
+    }
+    if (form.pincode && !/^[0-9]{6}$/.test(form.pincode.trim())) {
+      e.pincode = 'Enter a 6-digit pincode'
     }
     if (form.previous_percentage) {
       const n = Number(form.previous_percentage)
@@ -781,34 +593,64 @@ export default function AdmissionWizard() {
 
   const handleSaveDraft = async () => {
     saveDraft(admissionId, { form, activeStep, serverId })
-    setSavedAt(new Date().toISOString())
     await persistServerDraft()
   }
 
-  const relationIsOther = relationOther || (Boolean(form.guardian_relation) && !GUARDIAN_RELATIONS.includes(form.guardian_relation))
-  const occupationIsOther = occupationOther || (Boolean(form.guardian_occupation) && !GUARDIAN_OCCUPATIONS.includes(form.guardian_occupation))
-  const relationSelectValue = relationIsOther ? 'Other' : (form.guardian_relation || '')
-  const occupationSelectValue = occupationIsOther ? 'Other' : (form.guardian_occupation || '')
-  const stateOptions = guardianCountry === 'India' ? Object.keys(INDIA_STATES) : []
-  const cityOptions = guardianCountry === 'India' && form.state_name ? (INDIA_STATES[form.state_name] ?? []) : []
+  const handleClearDraft = () => {
+    if (!window.confirm('Discard this draft and clear all entered details?')) return
+    clearDraft(admissionId)
+    clearDraft(undefined)
+    clearDraft(serverId)
+    clearOtpState(form.guardian_phone)
+    setForm(cleanForm)
+    setActiveStep(0)
+    setServerId(admissionId)
+    setVerifiedPhone(null)
+    setSnack({ message: 'Draft cleared.', severity: 'info' })
+  }
+
+  const relationSelectValue = !form.guardian_relation
+    ? ''
+    : GUARDIAN_RELATIONS.includes(form.guardian_relation)
+      ? form.guardian_relation
+      : 'Other'
+  const occupationSelectValue = !form.guardian_occupation
+    ? ''
+    : GUARDIAN_OCCUPATIONS.includes(form.guardian_occupation)
+      ? form.guardian_occupation
+      : 'Other'
   const phoneLocked = Boolean(verifiedPhone) && verifiedPhone === form.guardian_phone.trim()
   // Once the guardian phone is OTP-verified, the whole identity block
   // (student + guardian + relation + occupation) locks: that verified
   // information is the onboarding source and the fee-collection contact.
   const identityLocked = phoneLocked
 
-  // Per-course placement options. A course with no sections configured
-  // in Structure simply has no Section field; the same conditional rule
-  // applies to intake batches. Batches with no programme are
-  // institution-wide and always offered.
-  const sectionsForProgramme = form.programme_id
-    ? sections.filter((s) => s.program_id === form.programme_id)
-    : []
-  const batchesForProgramme = batches.filter(
-    (b) => !b.program_id || !form.programme_id || b.program_id === form.programme_id,
+  const sortedPrograms = useMemo(() => sortNatural(programs, (p) => p.name), [programs])
+  const cityOptions = useMemo(() => citiesForState(form.state_name), [form.state_name])
+  // Per-course placement options, naturally sorted (Class 1 … Class 10, never
+  // Class 1, Class 10, Class 2). Batches with no programme are institution-wide.
+  const sectionsForProgramme = useMemo(
+    () => form.programme_id
+      ? sortNatural(sections.filter((s) => s.program_id === form.programme_id), (s) => s.name)
+      : [],
+    [form.programme_id, sections],
+  )
+  const batchesForProgramme = useMemo(
+    () => sortNatural(
+      batches.filter((b) => !b.program_id || !form.programme_id || b.program_id === form.programme_id),
+      (b) => `${b.code ?? ''} · ${b.name}`,
+    ),
+    [batches, form.programme_id],
   )
   const showSection = Boolean(form.programme_id) && sectionsForProgramme.length > 0
   const showBatch = Boolean(form.programme_id) && batchesForProgramme.length > 0
+  const fiscalStartYear = Number(fiscalCurrentYear.slice(0, 4))
+  const defaultBatch = useMemo(
+    () => batchesForProgramme.find((b) => b.admission_year === fiscalStartYear)
+      ?? [...batchesForProgramme].reverse().find((b) => b.admission_year <= fiscalStartYear)
+      ?? batchesForProgramme[0],
+    [batchesForProgramme, fiscalStartYear],
+  )
   // Terms belong to an academic year; the picker only offers terms for the
   // selected year. Active terms are preferred, but a configured draft term
   // is still selectable (enrolment later requires an active one).
@@ -817,15 +659,27 @@ export default function AdmissionWizard() {
     [terms, form.academic_year],
   )
 
-  // Default the academic year to the current fiscal year (forward-only:
-  // past years are never offered, matching the backend floor).
+  // Dynamic defaults: active academic year, single campus, and current intake batch.
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time default when the allowed-years list arrives */
-    if (!form.academic_year && allowedYears.length > 0) {
-      setField('academic_year', allowedYears.includes(fiscalCurrentYear) ? fiscalCurrentYear : allowedYears[0])
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time default when options arrive */
+    if (!form.academic_year && defaultYear) {
+      setField('academic_year', defaultYear)
+    }
+    if (campuses.length === 1 && !campuses.some((c) => c.id === form.campus_id)) {
+      setField('campus_id', campuses[0].id)
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [form.academic_year, allowedYears, fiscalCurrentYear, setField])
+  }, [form.academic_year, form.campus_id, defaultYear, campuses, setField])
+
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- default intake batch from fetched options */
+    if (!defaultBatch) return
+    if (!form.batch_id || !batchesForProgramme.some((b) => String(b.id) === form.batch_id)) {
+      setField('batch_id', String(defaultBatch.id))
+      setField('batch_year', String(defaultBatch.admission_year))
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [defaultBatch, batchesForProgramme, form.batch_id, setField])
 
   // Keep the term consistent with the academic year. Prefer the active term
   // for that year; never leave a term from another year in the payload.
@@ -882,7 +736,7 @@ export default function AdmissionWizard() {
   // context (course) it is priced from, Review comes last.
   const stepValid = (key: StepKey): boolean => {
     if (key === 'student') return !errors.first_name && !errors.last_name
-    if (key === 'guardian') return !errors.guardian_phone
+    if (key === 'guardian') return !errors.guardian_phone && !errors.emergency_phone && !errors.performance_phone && !errors.pincode
     if (key === 'academic') return academicMissing.length === 0
     if (key === 'fee') return applicableFeeStructures.length === 0 || Boolean(form.fee_structure_id)
     return true
@@ -931,12 +785,7 @@ export default function AdmissionWizard() {
         message: `Admission created — student ${result.student_id ? 'added to Students' : 'registered'}${result.admission_no ? ` (${result.admission_no})` : ''}.`,
         severity: 'success',
       })
-      // Land on the admissions list, not Students: admission operators
-      // (e.g. a desk-only accountant on a tenant without attendance_core)
-      // have no Students navigation entry and would hit the permission
-      // gate. Delay so the local success snackbar is actually seen
-      // before this wizard unmounts.
-      window.setTimeout(() => navigate('/dashboard/academic/admissions', { replace: true }), 1200)
+      navigate('/dashboard/academic/students', { replace: true })
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not create admission.'), severity: 'error' })
     }
@@ -945,7 +794,7 @@ export default function AdmissionWizard() {
 
   const stepHasIssue = (key: StepKey) => {
     if (key === 'student') return Boolean(errors.first_name || errors.last_name)
-    if (key === 'guardian') return Boolean(errors.guardian_email || errors.guardian_phone || errors.pincode)
+    if (key === 'guardian') return Boolean(errors.guardian_email || errors.guardian_phone || errors.emergency_phone || errors.performance_phone || errors.pincode)
     if (key === 'academic') return Boolean(errors.previous_percentage) || setupIncomplete
     return false
   }
@@ -957,30 +806,18 @@ export default function AdmissionWizard() {
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1240, mx: 'auto' }}>
       <Reveal>
-        <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" gap={2} sx={{ mb: 2 }}>
-          <Box>
-            <Button
-              startIcon={<ArrowLeft size={16} />}
-              onClick={() => navigate('/dashboard/academic/admissions')}
-              sx={{ mb: 1, px: 0 }}
-            >
-              Back to admissions
-            </Button>
-            <Typography variant="h5" fontWeight={700}>
-              {isEdit ? 'Edit admission draft' : 'New admission'}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Capture details in steps. You can move back and forth, skip optional sections, and save draft anytime.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            <Chip
-              size="small"
-              variant="outlined"
-              label={savedAt ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}` : 'Not saved yet'}
-            />
-          </Stack>
-        </Stack>
+        <Box sx={{ mb: 2 }}>
+          <Button
+            startIcon={<ArrowLeft size={16} />}
+            onClick={() => navigate('/dashboard/academic/admissions')}
+            sx={{ mb: 1, px: 0 }}
+          >
+            Back to admissions
+          </Button>
+          <Typography variant="h5" fontWeight={700}>
+            {isEdit ? 'Edit admission draft' : 'New admission'}
+          </Typography>
+        </Box>
       </Reveal>
 
       {!isEdit && (!setupSettled || setupIncomplete) && (
@@ -990,7 +827,7 @@ export default function AdmissionWizard() {
               <Box>
                 <Typography variant="subtitle1" fontWeight={700}>Institution Settings before admissions</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  An admission places a student into your campus, course and section — set those up first, in this order, so the record validates. Subjects come after enrolment, when classes begin.
+                  Set up campus, course and section before saving an admission.
                 </Typography>
               </Box>
               {!setupSettled ? (
@@ -1013,7 +850,7 @@ export default function AdmissionWizard() {
               ))}
               {setupIncomplete && (
                 <Alert severity="warning" variant="outlined" icon={<AlertTriangle size={18} />}>
-                  Complete the steps above ({missingLabels}) before saving an admission. You can keep filling the form — it autosaves locally.
+                  Complete setup first: {missingLabels}.
                 </Alert>
               )}
             </Stack>
@@ -1027,12 +864,7 @@ export default function AdmissionWizard() {
             {STEPS.map((step, index) => (
               <Step key={step.key} completed={!stepHasIssue(step.key) && index < activeStep}>
                 <StepButton color="inherit" disabled={index > reachableStep} onClick={() => setActiveStep(index)}>
-                  <StepLabel
-                    error={stepHasIssue(step.key)}
-                    optional={step.optional ? <Typography variant="caption">Optional</Typography> : undefined}
-                  >
-                    {step.label}
-                  </StepLabel>
+                  <StepLabel error={stepHasIssue(step.key)}>{step.label}</StepLabel>
                 </StepButton>
               </Step>
             ))}
@@ -1042,264 +874,206 @@ export default function AdmissionWizard() {
 
       <Reveal delay={0.08}>
         <Card sx={sectionCardSx}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-            <Box>
-              <Typography variant="h6" fontWeight={700}>{STEPS[activeStep].label}</Typography>
-              <Typography variant="body2" color="text.secondary">{STEPS[activeStep].description}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                {activeStep === 0 && 'Enter the student\'s name and basic details.'}
-                {activeStep === 1 && 'Enter guardian and address details. All fields are optional; use "Next" or "Skip step".'}
-                {activeStep === 2 && 'Set admission placement and previous education. Use "Next" to continue.'}
-                {activeStep === 3 && 'Pick the fee structure for this admission. Medical and other details are completed after creation.'}
-                {activeStep === 4 && 'Review the summary and click "Create Admission" to register the student directly.'}
-              </Typography>
-            </Box>
-            {activeStep === 0 && (
-              <Box sx={{ px: 2, py: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.default', minWidth: 190 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                  Admission date
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {form.admission_date
-                    ? new Date(`${form.admission_date}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                    : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                </Typography>
-              </Box>
-            )}
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="h6" fontWeight={700}>{STEPS[activeStep].label}</Typography>
           </Box>
 
           {STEPS[activeStep].key === 'student' && (
-            <Box>
-              {/* Live identity preview — initials follow the typed name */}
-              <Stack
-                direction="row" spacing={1.5} alignItems="center"
-                sx={{ p: 1.5, mb: 3, borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border }}
-              >
-                <Avatar sx={{ width: 42, height: 42, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', fontWeight: 700, fontSize: '0.86rem', border: `1px solid ${alpha('#0d9488', 0.25)}` }}>
-                  {((form.first_name?.trim()[0] ?? '') + (form.last_name?.trim()[0] ?? '') || '?').toUpperCase()}
-                </Avatar>
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
-                    {[form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ').trim() || 'Student name preview'}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {identityLocked ? 'Identity verified — locked for onboarding and fees' : 'Enter the name exactly as on the birth certificate'}
-                  </Typography>
-                </Box>
-                {identityLocked && <Lock size={15} color="#10b981" />}
-              </Stack>
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Student name
-              </Typography>
-              <FieldRow>
-                <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} sx={studentFieldSx} /></F>
-              </FieldRow>
-
-              <Divider sx={{ my: 2.5 }} />
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Personal details
-              </Typography>
-              <FieldRow>
-                <F sm={4}><DobField value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
-                <F sm={4}>
-                  <FormControl fullWidth disabled={identityLocked} sx={studentFieldSx}>
-                    <InputLabel>Gender</InputLabel>
-                    <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
-                      <MenuItem value="">Not specified</MenuItem>
-                      <MenuItem value="male">Male</MenuItem>
-                      <MenuItem value="female">Female</MenuItem>
-                      <MenuItem value="other">Other</MenuItem>
-                    </Select>
-                  </FormControl>
+            <FieldRow>
+              {identityLocked && (
+                <F sm={12}>
+                  <Chip icon={<Lock size={13} />} label="Identity verified — student & guardian details locked for onboarding and fees" color="success" variant="outlined" />
                 </F>
-                <F sm={4}>
-                  <FormControl fullWidth disabled={identityLocked} sx={studentFieldSx}>
-                    <InputLabel>Blood group</InputLabel>
-                    <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
-                      <MenuItem value="">Not specified</MenuItem>
-                      {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </F>
-              </FieldRow>
-
-              <Divider sx={{ my: 2.5 }} />
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Admission number
-              </Typography>
-              <FieldRow>
-                <F sm={4}>
-                  <TextField
-                    label="Admission number"
-                    value={form.admission_no}
-                    onChange={(e) => setField('admission_no', e.target.value)}
-                    fullWidth
-                    sx={studentFieldSx}
-                  />
-                </F>
-              </FieldRow>
-            </Box>
+              )}
+              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
+              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
+              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
+              <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
+              <F sm={2}>
+                <FormControl fullWidth disabled={identityLocked}>
+                  <InputLabel>Gender</InputLabel>
+                  <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
+                    <MenuItem value="">Not specified</MenuItem>
+                    <MenuItem value="male">Male</MenuItem>
+                    <MenuItem value="female">Female</MenuItem>
+                    <MenuItem value="other">Other</MenuItem>
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={3}>
+                <FormControl fullWidth disabled={identityLocked}>
+                  <InputLabel>Blood group</InputLabel>
+                  <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
+                    <MenuItem value="">Not specified</MenuItem>
+                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={4}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} disabled /></F>
+              <F sm={4}>
+                <TextField
+                  size="small"
+                  label="Admission number (optional)"
+                  value={form.admission_no}
+                  onChange={(e) => setField('admission_no', e.target.value)}
+                  fullWidth
+                />
+              </F>
+            </FieldRow>
           )}
 
           {STEPS[activeStep].key === 'guardian' && (
-            <Box>
+            <FieldRow>
               {identityLocked && (
-                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 1.5, mb: 2.5, borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border }}>
-                  <Avatar sx={{ width: 40, height: 40, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', fontWeight: 700, fontSize: '0.84rem', border: `1px solid ${alpha('#0d9488', 0.25)}` }}>
-                    {((form.guardian_name?.trim()[0] ?? '') || '?').toUpperCase()}
-                  </Avatar>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
-                      {form.guardian_name?.trim() || 'Guardian name preview'}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Identity verified — guardian details locked for onboarding and fees
-                    </Typography>
-                  </Box>
-                  <Lock size={15} color="#10b981" />
-                </Stack>
+                <F sm={12}>
+                  <Chip icon={<Lock size={13} />} label="Identity verified — guardian details locked for onboarding and fees" color="success" variant="outlined" />
+                </F>
               )}
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Guardian
-              </Typography>
-              <FieldRow>
-                <F sm={4}><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth disabled={identityLocked} sx={studentFieldSx} /></F>
-                <F sm={4}>
-                  <FormControl fullWidth sx={studentFieldSx}>
-                    <InputLabel shrink>Relation</InputLabel>
-                    <Select
-                      label="Relation"
-                      disabled={identityLocked}
-                      value={relationSelectValue}
+              <F sm={4}><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
+              <F sm={4}>
+                <FormControl fullWidth>
+                  <InputLabel>Relation</InputLabel>
+                  <Select
+                    label="Relation"
+                    disabled={identityLocked}
+                    value={relationSelectValue}
+                    onChange={(e) => setField('guardian_relation', e.target.value === 'Other' ? '' : e.target.value)}
+                  >
+                    <MenuItem value="">Select relation</MenuItem>
+                    {GUARDIAN_RELATIONS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              <F sm={4}>
+                <FormControl fullWidth>
+                  <InputLabel>Occupation</InputLabel>
+                  <Select
+                    label="Occupation"
+                    disabled={identityLocked}
+                    value={occupationSelectValue}
+                    onChange={(e) => setField('guardian_occupation', e.target.value === 'Other' ? '' : e.target.value)}
+                  >
+                    <MenuItem value="">Select occupation</MenuItem>
+                    {GUARDIAN_OCCUPATIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </F>
+              {relationSelectValue === 'Other' && (
+                <F sm={4}><TextField label="Other relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Grandmother" /></F>
+              )}
+              {occupationSelectValue === 'Other' && (
+                <F sm={4}><TextField label="Other occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Driver" /></F>
+              )}
+              <F sm={6}>
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <TextField
+                      label="Guardian phone (WhatsApp)"
+                      type="tel"
+                      value={form.guardian_phone}
                       onChange={(e) => {
-                        const v = e.target.value
-                        if (v === 'Other') { setRelationOther(true); setField('guardian_relation', '') }
-                        else { setRelationOther(false); setField('guardian_relation', v) }
+                        const phone = digitsOnly(e.target.value)
+                        setField('guardian_phone', phone)
+                        if (verifiedPhone && phone !== verifiedPhone) {
+                          setVerifiedPhone(null)
+                        }
                       }}
-                    >
-                      <MenuItem value="">Select relation</MenuItem>
-                      {GUARDIAN_RELATIONS.filter((r) => r !== 'Other').map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                      <MenuItem value="Other">Other</MenuItem>
-                    </Select>
-                  </FormControl>
-                </F>
-                <F sm={4}>
-                  <FormControl fullWidth sx={studentFieldSx}>
-                    <InputLabel shrink>Occupation</InputLabel>
-                    <Select
-                      label="Occupation"
-                      disabled={identityLocked}
-                      value={occupationSelectValue}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        if (v === 'Other') { setOccupationOther(true); setField('guardian_occupation', '') }
-                        else { setOccupationOther(false); setField('guardian_occupation', v) }
-                      }}
-                    >
-                      <MenuItem value="">Select occupation</MenuItem>
-                      {GUARDIAN_OCCUPATIONS.filter((o) => o !== 'Other').map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
-                      <MenuItem value="Other">Other</MenuItem>
-                    </Select>
-                  </FormControl>
-                </F>
-                {relationIsOther && (
-                  <F sm={4}><TextField label="Specify relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Grandmother" sx={studentFieldSx} /></F>
-                )}
-                {occupationIsOther && (
-                  <F sm={4}><TextField label="Specify occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Driver" sx={studentFieldSx} /></F>
-                )}
-                <F sm={6}>
-                  <TextField
-                    label="Guardian phone (WhatsApp)"
-                    value={form.guardian_phone}
-                    onChange={(e) => {
-                      setField('guardian_phone', e.target.value)
-                      if (verifiedPhone && e.target.value.trim() !== verifiedPhone) setVerifiedPhone(null)
-                    }}
-                    fullWidth
-                    disabled={phoneLocked}
-                    error={Boolean(errors.guardian_phone)}
-                    helperText={phoneLocked ? 'Verified — locked' : errors.guardian_phone || 'WhatsApp number for OTP verification (optional)'}
-                    sx={studentFieldSx}
-                    InputProps={phoneLocked ? { endAdornment: <InputAdornment position="end"><CheckCircle2 size={16} color="#10b981" /></InputAdornment> } : undefined}
+                      slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 15 } }}
+                      fullWidth
+                      disabled={phoneLocked}
+                      error={Boolean(errors.guardian_phone)}
+                      helperText={phoneLocked ? 'Verified — locked' : errors.guardian_phone}
+                    />
+                    {phoneLocked && (
+                      <Chip icon={<CheckCircle2 size={14} />} label="Verified" color="success" sx={{ mt: 0.75, whiteSpace: 'nowrap' }} />
+                    )}
+                  </Stack>
+                  <GuardianOtpVerification
+                    phone={form.guardian_phone}
+                    parentName={form.guardian_name}
+                    studentName={form.student_name}
+                    verifiedAt={existing?.guardian_phone_verified_at ?? null}
+                    notify={(message, severity) => setSnack({ message, severity })}
+                    onVerified={() => setVerifiedPhone(form.guardian_phone.trim())}
+                    onReset={() => setVerifiedPhone(null)}
                   />
-                </F>
-                <F sm={6}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth disabled={identityLocked} error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} sx={studentFieldSx} /></F>
-              </FieldRow>
-
-              <Box sx={{ mt: 2, px: 1.5, py: 1.25, borderRadius: 2, border: '1px solid', borderColor: border, bgcolor: headerBg }}>
-                <GuardianOtpVerification
-                  phone={form.guardian_phone}
-                  parentName={form.guardian_name}
-                  studentName={form.student_name}
-                  verifiedAt={existing?.guardian_phone_verified_at ?? null}
-                  notify={(message, severity) => setSnack({ message, severity })}
-                  onVerified={() => setVerifiedPhone(form.guardian_phone.trim())}
-                  onReset={() => setVerifiedPhone(null)}
+                </Stack>
+              </F>
+              <F sm={6}>
+                <TextField
+                  label="Email"
+                  value={form.guardian_email}
+                  onChange={(e) => setField('guardian_email', e.target.value)}
+                  fullWidth
+                  disabled={identityLocked}
+                  error={Boolean(errors.guardian_email)}
+                  helperText={errors.guardian_email}
                 />
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Residence address
-              </Typography>
-              <FieldRow>
-                <F sm={3}>
-                  <Autocomplete
-                    options={[...COUNTRIES]}
-                    value={guardianCountry}
-                    onChange={(_, v) => { setGuardianCountry(v || 'India'); if ((v || 'India') !== 'India') { setField('state_name', ''); setField('city', '') } }}
-                    disableClearable
-                    sx={studentFieldSx}
-                    renderInput={(params) => <TextField {...params} label="Country of residence" sx={studentFieldSx} />}
-                  />
-                </F>
-                <F sm={3}>
-                  <Autocomplete
-                    freeSolo
-                    options={stateOptions}
-                    value={form.state_name || ''}
-                    onChange={(_, v) => { const next = typeof v === 'string' ? v : ''; setField('state_name', next); setField('city', '') }}
-                    onInputChange={(_, v, reason) => { if (reason === 'input' || reason === 'clear') setField('state_name', v) }}
-                    sx={studentFieldSx}
-                    renderInput={(params) => <TextField {...params} label="State" sx={studentFieldSx} />}
-                  />
-                </F>
-                <F sm={3}>
-                  <Autocomplete
-                    freeSolo
-                    options={cityOptions}
-                    value={form.city || ''}
-                    onChange={(_, v) => setField('city', typeof v === 'string' ? v : '')}
-                    onInputChange={(_, v, reason) => { if (reason === 'input' || reason === 'clear') setField('city', v) }}
-                    sx={studentFieldSx}
-                    renderInput={(params) => <TextField {...params} label="City" sx={studentFieldSx} />}
-                  />
-                </F>
-                <F sm={3}><TextField label="Pincode" value={form.pincode} onChange={(e) => setField('pincode', e.target.value)} fullWidth error={Boolean(errors.pincode)} helperText={errors.pincode} sx={studentFieldSx} /></F>
-                <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={1} sx={studentFieldSx} /></F>
-              </FieldRow>
-
-              <Divider sx={{ my: 2 }} />
-
-              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-                Emergency & performance contacts
-              </Typography>
-              <FieldRow>
-                <F sm={4}><TextField label="Emergency contact name" value={form.emergency_name} onChange={(e) => setField('emergency_name', e.target.value)} fullWidth sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Emergency phone" value={form.emergency_phone} onChange={(e) => setField('emergency_phone', e.target.value)} fullWidth sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Emergency email" value={form.emergency_email} onChange={(e) => setField('emergency_email', e.target.value)} fullWidth sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Performance contact name" value={form.performance_name} onChange={(e) => setField('performance_name', e.target.value)} fullWidth sx={studentFieldSx} /></F>
-                <F sm={4}><TextField label="Performance phone" value={form.performance_phone} onChange={(e) => setField('performance_phone', e.target.value)} fullWidth sx={studentFieldSx} /></F>
-              </FieldRow>
-            </Box>
+              </F>
+              <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={2} /></F>
+              <F sm={4}>
+                <Autocomplete
+                  size="small"
+                  options={INDIAN_STATES}
+                  value={form.state_name || null}
+                  onChange={(_, value) => {
+                    const state = value ?? ''
+                    setField('state_name', state)
+                    if (form.city && !citiesForState(state).includes(form.city)) setField('city', '')
+                  }}
+                  renderInput={(params) => <TextField {...params} label="State" fullWidth />}
+                />
+              </F>
+              <F sm={4}>
+                <Autocomplete
+                  size="small"
+                  options={cityOptions}
+                  value={form.city || null}
+                  disabled={!form.state_name}
+                  onChange={(_, value) => setField('city', value ?? '')}
+                  renderInput={(params) => <TextField {...params} label="City / District" fullWidth />}
+                />
+              </F>
+              <F sm={4}>
+                <TextField
+                  label="Pincode"
+                  type="tel"
+                  value={form.pincode}
+                  onChange={(e) => setField('pincode', digitsOnly(e.target.value, 6))}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 6 } }}
+                  fullWidth
+                  error={Boolean(errors.pincode)}
+                  helperText={errors.pincode}
+                />
+              </F>
+              <F sm={4}><TextField label="Emergency contact name" value={form.emergency_name} onChange={(e) => setField('emergency_name', e.target.value)} fullWidth /></F>
+              <F sm={4}>
+                <TextField
+                  label="Emergency phone"
+                  type="tel"
+                  value={form.emergency_phone}
+                  onChange={(e) => setField('emergency_phone', digitsOnly(e.target.value))}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 15 } }}
+                  fullWidth
+                  error={Boolean(errors.emergency_phone)}
+                  helperText={errors.emergency_phone}
+                />
+              </F>
+              <F sm={4}><TextField label="Emergency email" value={form.emergency_email} onChange={(e) => setField('emergency_email', e.target.value)} fullWidth /></F>
+              <F sm={6}><TextField label="Performance contact name" value={form.performance_name} onChange={(e) => setField('performance_name', e.target.value)} fullWidth /></F>
+              <F sm={6}>
+                <TextField
+                  label="Performance phone"
+                  type="tel"
+                  value={form.performance_phone}
+                  onChange={(e) => setField('performance_phone', digitsOnly(e.target.value))}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 15 } }}
+                  fullWidth
+                  error={Boolean(errors.performance_phone)}
+                  helperText={errors.performance_phone}
+                />
+              </F>
+            </FieldRow>
           )}
 
           {STEPS[activeStep].key === 'academic' && (
@@ -1323,7 +1097,6 @@ export default function AdmissionWizard() {
                         <MenuItem value="" disabled>{termsForYear.length ? 'Select term' : 'No term configured'}</MenuItem>
                         {termsForYear.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.name || `${tm.academic_year} · ${tm.semester}`}</MenuItem>)}
                       </Select>
-                      <FormHelperText>{termsForYear.length ? 'From your configured academic terms; enrolment needs an active term' : 'Configure terms in Structure first'}</FormHelperText>
                     </FormControl>
                   </F>
                   <F sm={3}>
@@ -1343,7 +1116,6 @@ export default function AdmissionWizard() {
                           <MenuItem value="" disabled>Select quota</MenuItem>
                           {admissionQuotas.map((q) => <MenuItem key={q} value={q}>{q}</MenuItem>)}
                         </Select>
-                        <FormHelperText>Reservation basis — separate from type and service</FormHelperText>
                       </FormControl>
                     </F>
                   )}
@@ -1352,9 +1124,8 @@ export default function AdmissionWizard() {
                       <InputLabel shrink>Admission service</InputLabel>
                       <Select displayEmpty label="Admission service" value={form.category} onChange={(e) => setField('category', e.target.value)}>
                         <MenuItem value="" disabled>Select service</MenuItem>
-                        {admissionServices.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                        {admissionServices.map((s) => <MenuItem key={s} value={s}>{formatAdmissionService(s)}</MenuItem>)}
                       </Select>
-                      <FormHelperText>Day scholar, residential, transport… — set in Institution Settings; drives the fee step</FormHelperText>
                     </FormControl>
                   </F>
                   <F sm={3}>
@@ -1382,21 +1153,7 @@ export default function AdmissionWizard() {
                         }
                       }}>
                         <MenuItem value="" disabled>{`Select ${t.program}`}</MenuItem>
-                        {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
-                      </Select>
-                    </FormControl>
-                  </F>
-                  <F sm={3}>
-                    <FormControl fullWidth>
-                      <InputLabel shrink>{t.class} level</InputLabel>
-                      <Select
-                        displayEmpty
-                        label={`${t.class} level`}
-                        value={form.class_level || ''}
-                        onChange={(e) => setField('class_level', e.target.value)}
-                      >
-                        <MenuItem value="">No {t.class.toLowerCase()} level</MenuItem>
-                        {classLevels.map((level) => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+                        {sortedPrograms.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                       </Select>
                     </FormControl>
                   </F>
@@ -1435,24 +1192,9 @@ export default function AdmissionWizard() {
                           onChange={(e) => setField('batch_year', e.target.value)}
                           fullWidth
                           disabled={Boolean(form.batch_id)}
-                          helperText={form.batch_id ? 'Derived from the intake batch' : undefined}
                         />
                       </F>
                     </>
-                  )}
-                  {!form.programme_id && (
-                    <F sm={12}>
-                      <Typography variant="caption" color="text.secondary">
-                        Choose a course above — its sections and intake batches appear here.
-                      </Typography>
-                    </F>
-                  )}
-                  {Boolean(form.programme_id) && !showSection && !showBatch && (
-                    <F sm={12}>
-                      <Typography variant="caption" color="text.secondary">
-                        No sections or intake batches are configured for this course in Structure setup — nothing to choose here.
-                      </Typography>
-                    </F>
                   )}
                 </FieldRow>
               </Box>
@@ -1480,7 +1222,7 @@ export default function AdmissionWizard() {
                     variant="outlined"
                     action={<Button size="small" onClick={() => navigate('/dashboard/academic/fees')}>Set up fees</Button>}
                   >
-                    No fee structures configured yet. Create one in Fees first — admissions need a fee structure to agree fees.
+                    No fee structures configured yet.
                   </Alert>
                 ) : applicableFeeStructures.length === 0 ? (
                   <Alert
@@ -1488,7 +1230,7 @@ export default function AdmissionWizard() {
                     variant="outlined"
                     action={<Button size="small" onClick={() => navigate('/dashboard/academic/fees')}>Set up fees</Button>}
                   >
-                    No fee structure is configured for the selected course, campus and academic year yet. Create one in Fees for this combination first.
+                    No fee structure matches the selected course, campus and academic year.
                   </Alert>
                 ) : (
                   <>
@@ -1499,11 +1241,6 @@ export default function AdmissionWizard() {
                           <MenuItem key={s.id} value={s.id}>{s.name} ({s.code}) · ₹{s.total.toLocaleString()}</MenuItem>
                         ))}
                       </Select>
-                      <FormHelperText>
-                        {form.programme_id
-                          ? `Structures configured in Fees for the selected course, campus and academic year. Service chosen in the Academic step: ${form.category || '—'}.`
-                          : 'Pick a structure — course-specific ones appear after choosing a course in the Academic step.'} Final agreement happens after Submit, from the admissions list.
-                      </FormHelperText>
                     </FormControl>
                     {selectedFeeStructure && (
                       <Card variant="outlined" sx={{ p: 2, mt: 2 }}>
@@ -1511,7 +1248,7 @@ export default function AdmissionWizard() {
                           <Typography variant="body2"><strong>{selectedFeeStructure.name}</strong> ({selectedFeeStructure.code})</Typography>
                           {form.category && (
                             <Typography variant="body2" color="text.secondary">
-                              Admission service: {form.category}
+                              Admission service: {formatAdmissionService(form.category)}
                             </Typography>
                           )}
                           {selectedFeeStructure.lines && selectedFeeStructure.lines.length > 0 ? (
@@ -1536,9 +1273,6 @@ export default function AdmissionWizard() {
                           <Typography variant="body2" fontWeight={700}>
                             Total payable: ₹{selectedFeeStructure.total.toLocaleString()}
                             {selectedFeeStructure.line_count != null ? ` · ${selectedFeeStructure.line_count} line item(s)` : ''}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Discounts and concessions are configured in Fees — this step only displays what the structure contains.
                           </Typography>
                           {(selectedFeeStructure.academic_year || selectedFeeStructure.effective_from) && (
                             <Typography variant="caption" color="text.secondary">
@@ -1569,10 +1303,10 @@ export default function AdmissionWizard() {
             <Stack spacing={2}>
               <Alert severity={canCreate && !setupIncomplete ? 'success' : 'warning'} variant="outlined">
                 {setupIncomplete
-                  ? 'Institution Settings is incomplete — add the missing campus, course or section above before saving.'
+                  ? `Institution setup incomplete: ${missingLabels}.`
                   : canCreate
-                    ? 'Required information is present. You can save this admission draft now.'
-                    : 'Student name is required before the draft can be created.'}
+                    ? 'Ready to create admission.'
+                    : 'Student name is required.'}
               </Alert>
               <Grid container spacing={2}>
                 {[
@@ -1589,7 +1323,7 @@ export default function AdmissionWizard() {
                   ].filter(Boolean).join(' · ') || '—'],
                   ['Academic term', termsForYear.find((tm) => tm.id === form.term_id)?.name || form.academic_year || '—'],
                   ['Quota / category', form.quota || '—'],
-                  ['Admission service', form.category || '—'],
+                  ['Admission service', form.category ? formatAdmissionService(form.category) : '—'],
                   ['Fee structure', selectedFeeStructure ? `${selectedFeeStructure.name} (₹${selectedFeeStructure.total.toLocaleString()})` : 'Not selected'],
                   ['Previous education', [form.previous_school, form.previous_class, form.previous_board].filter(Boolean).join(' · ') || '—'],
                   ['Source', [form.source, form.campaign, form.counsellor].filter(Boolean).join(' · ') || '—'],
@@ -1602,15 +1336,6 @@ export default function AdmissionWizard() {
                   </Grid>
                 ))}
               </Grid>
-              <Divider />
-              <Box>
-                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documents</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Mandatory documents — Birth Certificate, Transfer Certificate, Student Aadhaar, Passport Photo,
-                  Previous Report Card — are uploaded and verified after the draft is created (Documents tab).
-                  Approval stays blocked until all five are verified.
-                </Typography>
-              </Box>
               <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
                 <Button
                   variant="outlined"
@@ -1620,15 +1345,7 @@ export default function AdmissionWizard() {
                 >
                   Print / download admission form
                 </Button>
-                {!serverId && (
-                  <Typography variant="caption" color="text.secondary">
-                    Save the draft first to print the form here.
-                  </Typography>
-                )}
               </Stack>
-              <FormHelperText>
-                Creating an admission registers the student immediately. Remaining guardian details are collected later through the parent WhatsApp onboarding link.
-              </FormHelperText>
             </Stack>
           )}
 
@@ -1652,16 +1369,9 @@ export default function AdmissionWizard() {
               <Button variant="outlined" startIcon={<Save size={16} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending || setupIncomplete}>
                 Save draft
               </Button>
-              {setupIncomplete && (
-                <Typography variant="caption" color="warning.main">
-                  Finish institution setup above to enable saving.
-                </Typography>
-              )}
-              {STEPS[activeStep].optional && activeStep < STEPS.length - 1 && (
-                <Button variant="text" startIcon={<SkipForward size={16} />} onClick={handleNext}>
-                  Skip step
-                </Button>
-              )}
+              <Button variant="text" color="inherit" startIcon={<Trash2 size={16} />} onClick={handleClearDraft}>
+                Clear draft
+              </Button>
             </Stack>
             <Stack direction="row" spacing={1}>
               <Button variant="text" disabled={activeStep === 0} onClick={handleBack} startIcon={<ArrowLeft size={16} />}>
@@ -1677,9 +1387,9 @@ export default function AdmissionWizard() {
                   color="primary"
                   onClick={handleCreate}
                   disabled={!canCreate || commitAdmission.isPending || createAdmission.isPending || updateAdmission.isPending || setupIncomplete}
-                  startIcon={serverId ? <CheckCircle2 size={16} /> : <FilePlus2 size={16} />}
+                  startIcon={<FilePlus2 size={16} />}
                 >
-                  {serverId ? 'Create Admission' : 'Create Admission'}
+                  Create Admission
                 </Button>
               )}
             </Stack>
