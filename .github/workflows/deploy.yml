@@ -105,7 +105,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          # Production environment protects school-main; checking out the PR
+          # head SHA can resolve to a school-dev commit and be rejected.
+          ref: ${{ github.event_name == 'workflow_run' && 'school-main' || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
