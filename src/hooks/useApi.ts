@@ -1428,6 +1428,9 @@ export interface BoardSecurityEventRecord {
   event_type: string;
   risk_level: string;
   evidence: Record<string, unknown>;
+  source: string;
+  location: string | null;
+  usb_drive_label: string | null;
   detected_at: string;
   received_at: string;
   resolved_at: string | null;
@@ -1460,12 +1463,15 @@ export const useSmartBoards = () =>
     staleTime: 60_000,
   });
 
-export const useBoardSecurityEvents = (boardId?: string) =>
+export const useBoardSecurityEvents = (boardId?: string, source?: 'usb' | 'host') =>
   useQuery<BoardSecurityEventRecord[]>({
-    queryKey: ['admin', 'board-security-events', boardId ?? 'all'],
+    queryKey: ['admin', 'board-security-events', boardId ?? 'all', source ?? 'all'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/admin/security/board-events', {
-        params: boardId ? { board_id: boardId } : undefined,
+        params: {
+          ...(boardId ? { board_id: boardId } : {}),
+          ...(source ? { source } : {}),
+        },
       });
       return assertArray<BoardSecurityEventRecord>(data, 'src/hooks/useApi.ts');
     },

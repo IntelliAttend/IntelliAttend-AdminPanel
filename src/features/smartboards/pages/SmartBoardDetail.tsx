@@ -34,11 +34,12 @@ const SmartBoardDetail: React.FC = () => {
   const navigate = useNavigate();
   const { data: boards, isLoading: boardLoading, error, refetch } = useSmartBoards();
   const { data: allSessions, isLoading: sessionsLoading } = useSessions(100);
+  const [securitySource, setSecuritySource] = useState<'usb' | 'host' | undefined>(undefined);
   const {
     data: securityEvents,
     isLoading: securityEventsLoading,
     error: securityEventsError,
-  } = useBoardSecurityEvents(boardId);
+  } = useBoardSecurityEvents(boardId, securitySource);
   const resolveSecurityEvent = useResolveBoardSecurityEvent();
   const triggerUpdateMutation = useTriggerBoardUpdate();
   const sendCommandMutation = useSendBoardCommand();
@@ -573,6 +574,18 @@ const SmartBoardDetail: React.FC = () => {
 
             {/* ── Host Security Events ─────────────────────────────────────── */}
             <SectionCard title="Security Events" icon={<ShieldOff size={15} />}>
+              <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+                {([undefined, 'usb', 'host'] as const).map((src) => (
+                  <Chip
+                    key={src ?? 'all'}
+                    size="small"
+                    label={src ? src.toUpperCase() : 'ALL'}
+                    color={securitySource === src ? 'primary' : 'default'}
+                    variant={securitySource === src ? 'filled' : 'outlined'}
+                    onClick={() => setSecuritySource(src)}
+                  />
+                ))}
+              </Stack>
               {securityEventsLoading ? (
                 <CardSkeleton rows={3} />
               ) : securityEventsError ? (
@@ -606,6 +619,9 @@ const SmartBoardDetail: React.FC = () => {
                           <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>
                             {ev.event_type.replace(/_/g, ' ').toUpperCase()}
                           </Typography>
+                          {ev.source === 'usb' && (
+                            <Chip size="small" label="USB" color="info" variant="outlined" />
+                          )}
                           <Chip
                             size="small"
                             variant="outlined"
@@ -638,12 +654,30 @@ const SmartBoardDetail: React.FC = () => {
                           </Button>
                         )}
                       </Stack>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" color="text.secondary" component="div">
                         Detected {new Date(ev.detected_at).toLocaleString()}
                         {ev.evidence && typeof ev.evidence.name === 'string'
                           ? ` · ${ev.evidence.name}`
                           : ''}
                       </Typography>
+                      {ev.location && (
+                        <Typography variant="caption" color="text.secondary" component="div">
+                          Location: {ev.location}
+                        </Typography>
+                      )}
+                      {typeof ev.evidence?.relative_path === 'string' && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          component="div"
+                          sx={{ fontFamily: 'monospace' }}
+                        >
+                          {String(ev.evidence.relative_path)}
+                          {typeof ev.evidence.sha256 === 'string'
+                            ? ` · sha256 ${String(ev.evidence.sha256).slice(0, 12)}…`
+                            : ''}
+                        </Typography>
+                      )}
                     </Paper>
                   ))}
                 </Stack>
