@@ -104,3 +104,37 @@ export function useOrgCostAllocations() {
     retry: false,
   })
 }
+
+export interface OrgSharedServiceLink {
+  id: string; organization_id: string; service_domain: string
+  provider_institution_id: string; consumer_institution_id: string
+  status: 'active' | 'suspended' | 'revoked'
+  billing_mode: 'wing_collected' | 'provider_direct'
+}
+export interface OrgSettlementRow {
+  collecting_institution_id: string; beneficiary_institution_id: string
+  service_domain: string; collected_on_behalf: number
+  settled_amount: number; net_payable_balance: number
+}
+export interface OrgSettlementsResponse {
+  organization: { id: string }
+  date_range: OrgDateRange
+  rows: OrgSettlementRow[]
+  totals: { collected_on_behalf: number; settled_amount: number; net_payable_balance: number }
+}
+
+export function useOrgSharedServices() {
+  return useQuery<OrgSharedServiceLink[]>({
+    queryKey: ['org', 'shared-services'],
+    queryFn: async () => (await apiClient.get('/api/v1/org/shared-services')).data,
+    retry: false,
+  })
+}
+
+export function useOrgSettlements(from?: string, to?: string) {
+  return useQuery<OrgSettlementsResponse>({
+    queryKey: ['org', 'overview', 'settlements', from ?? '', to ?? ''],
+    queryFn: async () => (await apiClient.get('/api/v1/org/overview/settlements', { params: { from_date: from, to_date: to } })).data,
+    retry: false,
+  })
+}
