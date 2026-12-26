@@ -1411,6 +1411,27 @@ export interface SmartBoardRecord {
   ram_free_gb: number | null;
   network_latency_ms: number | null;
   live?: boolean;
+  /* Host security posture (contract v1) */
+  security_risk_level?: string | null;
+  av_product?: string | null;
+  av_enabled?: boolean | null;
+  av_up_to_date?: boolean | null;
+  secure_boot?: boolean | null;
+  firewall_enabled?: boolean | null;
+  security_checked_at?: string | null;
+}
+
+export interface BoardSecurityEventRecord {
+  id: string;
+  board_id: string;
+  event_id: string;
+  event_type: string;
+  risk_level: string;
+  evidence: Record<string, unknown>;
+  detected_at: string;
+  received_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
 }
 
 export interface SmartBoardNotifyRequest {
@@ -1438,6 +1459,35 @@ export const useSmartBoards = () =>
     },
     staleTime: 60_000,
   });
+
+export const useBoardSecurityEvents = (boardId?: string) =>
+  useQuery<BoardSecurityEventRecord[]>({
+    queryKey: ['admin', 'board-security-events', boardId ?? 'all'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/admin/security/board-events', {
+        params: boardId ? { board_id: boardId } : undefined,
+      });
+      return assertArray<BoardSecurityEventRecord>(data, 'src/hooks/useApi.ts');
+    },
+    enabled: Boolean(boardId),
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+
+export const useResolveBoardSecurityEvent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (eventId: string) => {
+      const { data } = await apiClient.patch(
+        `/api/v1/admin/security/board-events/${encodeURIComponent(eventId)}/resolve`,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'board-security-events'] });
+    },
+  });
+};
 
 export const useSendSmartBoardNotification = () => {
   return useMutation({
