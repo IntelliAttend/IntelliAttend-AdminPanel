@@ -87,6 +87,11 @@ export const useAdmissions = (params?: {
 }) =>
   useQuery<AdmissionRow[]>({
     queryKey: ['admin', 'admissions', params ?? {}],
+    // The global client sets refetchOnMount:false, which makes an
+    // invalidated list serve its pre-mutation cache when the user lands
+    // on it right after creating an admission (empty list until manual
+    // Refresh). This operational list must always fetch fresh on mount.
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data } = await apiClient.get(ENDPOINT, { params })
       const items = (data as { items?: AdmissionRow[] })?.items
