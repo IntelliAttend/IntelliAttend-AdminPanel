@@ -29,7 +29,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { isRouteAllowedByNavigation, resolveNavPath } from '@shared/lib/navAccess'
+import { isRouteAllowedByNavigation, moduleForPath, resolveNavPath } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
@@ -503,8 +503,24 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const gateReason = (() => {
     if (meLoading) return 'loading'
     if (meError || !meContext) return 'context-unavailable'
+    // Once context has resolved, an empty navigation list fails closed —
+    // only core setup/overview/profile routes remain reachable.
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
-    if (!navigation || navigation.length === 0) return null
+    const requiredModule = moduleForPath(location.pathname)
+    if (requiredModule && !(meContext.modules ?? []).includes(requiredModule)) return 'module'
+    if (!navigation || navigation.length === 0) {
+      const corePaths = [
+        '/dashboard/academic',
+        '/dashboard/academic/structure',
+        '/dashboard/academic/access',
+        '/dashboard/academic/academics',
+        '/dashboard/academic/role-assignments',
+        '/profile',
+      ]
+      return corePaths.some((r) => location.pathname === r || location.pathname.startsWith(`${r}/`))
+        ? null
+        : 'module'
+    }
     if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
