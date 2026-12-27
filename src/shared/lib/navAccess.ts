@@ -31,17 +31,49 @@ export function resolveNavPath(
   return aliases.find((alias) => navigation.some((n) => n.route === alias)) ?? pathname
 }
 
+/** Known module-owned route prefixes, used to render the "Module not enabled" gate. */
+const MODULE_ROUTE_PREFIXES: readonly (readonly [string, string])[] = [
+  ['/dashboard/hostel', 'hostel_seats'],
+  ['/dashboard/kitchen', 'kitchen_inventory'],
+  ['/dashboard/accounts', 'accounts'],
+  ['/dashboard/academic/accounts', 'accounts'],
+  ['/dashboard/stores', 'stores'],
+  ['/dashboard/academic/stores', 'stores'],
+  ['/dashboard/academic/transport', 'transport'],
+  ['/dashboard/transport', 'transport'],
+  ['/dashboard/academic/employees', 'employees'],
+  ['/dashboard/academic/admissions', 'admissions'],
+  ['/dashboard/academic/exam-sessions', 'examinations'],
+  ['/dashboard/academic/exam-series', 'examinations'],
+  ['/dashboard/academic/authority-documents', 'examinations'],
+  ['/dashboard/academic/id-cards', 'id_cards'],
+  ['/dashboard/academic/rfid', 'rfid_access'],
+  ['/dashboard/academic/curriculum', 'syllabus'],
+  ['/dashboard/infrastructure/smartboards', 'smartboard'],
+  ['/dashboard/academic/smartboards', 'smartboard'],
+  ['/dashboard/student-expenses', 'student_expenses'],
+]
+
+/** Module key required by a known feature path, or null for core paths. */
+export function moduleForPath(pathname: string): string | null {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  for (const [prefix, module] of MODULE_ROUTE_PREFIXES) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return module
+  }
+  return null
+}
+
 /**
  * True when `pathname` is covered by at least one navigation route.
- * An empty/undefined list means the context has not loaded yet — fail open so
- * the app never flashes a gated card during first paint.
+ * Fails CLOSED on an empty/undefined navigation list: only the loading state
+ * is allowed to bypass the gate (handled by the caller).
  */
 export function isRouteAllowedByNavigation(
   pathname: string,
   navigation: readonly NavRoute[] | undefined | null,
   layoutRoutes: readonly string[] = [],
 ): boolean {
-  if (!navigation || navigation.length === 0) return true
+  if (!navigation || navigation.length === 0) return false
   const path = pathname.replace(/\/+$/, '') || '/'
   return navigation.some((n) => {
     const route = (n.route || '').replace(/\/+$/, '')
