@@ -9,8 +9,6 @@ export interface ReadinessStep {
   remedy?: string
 }
 
-const SEEDABLE = new Set(['structure', 'time', 'timetable'])
-
 /**
  * The go-live checklist, rendered from the lifecycle API's own steps
  * (label/detail/remedy come from the gate, so the UI can never drift from
@@ -30,7 +28,9 @@ export default function ReadinessPanel({ lifecycle, onSeed, seeding }: {
       </Alert>
     )
   }
-  const showSeed = Boolean(onSeed) && blockers.some((k) => SEEDABLE.has(k))
+  // G-02: academic starter seeding is never required for activation; the
+  // institution admin completes real structure/timetable after go-live.
+  const showSeed = false
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>

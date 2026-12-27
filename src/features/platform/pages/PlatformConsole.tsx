@@ -598,7 +598,8 @@ export default function PlatformConsole() {
                                     <TableCell><Switch checked={!!m.enabled} onChange={(e) => {
                                       const next = e.target.checked
                                       setModule.mutate({ module_code: m.code, enabled: next,
-                                        with_dependencies: next, plan_code: subscription.data?.plan_code },
+                                        with_dependencies: next, plan_code: subscription.data?.plan_code,
+                                        reason: `Super Admin ${next ? 'enabled' : 'disabled'} module ${m.code} via Platform Console` },
                                         { onSuccess: () => ok(`${m.name ?? human(m.code)} ${next ? 'enabled' : 'disabled'}.`), onError: fail })
                                     }} /></TableCell>
                                   </TableRow>

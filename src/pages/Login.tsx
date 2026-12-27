@@ -200,6 +200,20 @@ const Login: React.FC = () => {
         })
       } catch { /* cookie will be set by the bootloader on next token event */ }
 
+      // Org-tier members (chairman / org admin / finance viewer) have no
+      // institution axis: land directly on the group overview (G-16).
+      let orgRole = '';
+      try {
+        const ctxRes = await fetch(`${API_BASE_URL}/api/v1/me/context`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (ctxRes.ok) orgRole = (await ctxRes.json())?.organization?.org_role || '';
+      } catch { /* fall through to institution routing */ }
+      if (orgRole) {
+        navigate('/org/overview');
+        return;
+      }
+
       // UI-036: the server-provided axis and resolved permissions decide the
       // destination. Institution-defined roles are not compared to a fixed list.
       const axisRoutes: Record<string, string> = {

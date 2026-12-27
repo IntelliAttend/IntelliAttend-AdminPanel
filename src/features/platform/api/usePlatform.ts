@@ -81,7 +81,10 @@ function usePlatformMutation<T extends Record<string, unknown>>(url: string | ((
   return useMutation({
     mutationFn: async (values: T) => {
       const path = typeof url === 'function' ? url(values) : url
-      return (await apiClient.post(path, values)).data
+      // Most platform mutation schemas require an auditable `reason`. Supply a
+      // safe default so a UI action never fails 422 on a missing reason (G-15).
+      const body = 'reason' in values ? values : { ...values, reason: 'Super Admin action via Platform Console' }
+      return (await apiClient.post(path, body)).data
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['platform'] })

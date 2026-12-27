@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import {
   Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, TextField, Tooltip, Typography, alpha, useTheme,
+  FormControlLabel, IconButton, MenuItem, Stack, Switch, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, alpha, useTheme,
 } from '@mui/material'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
@@ -185,6 +185,10 @@ const PlanningGrids: React.FC = () => {
             <TextField select label="Scope" value={gridForm.scope_type || 'institution'} onChange={(e) => setGridForm({ ...gridForm, scope_type: e.target.value })} fullWidth size="small">
               {['institution', 'campus', 'department', 'program'].map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
             </TextField>
+            <FormControlLabel
+              control={<Switch checked={Boolean(gridForm.is_default)} onChange={(e) => setGridForm({ ...gridForm, is_default: e.target.checked })} />}
+              label="Set as Active Schedule"
+            />
             {error && <Alert severity="error" sx={{ fontSize: '0.76rem' }}>{error}</Alert>}
           </Stack>
         </DialogContent>
