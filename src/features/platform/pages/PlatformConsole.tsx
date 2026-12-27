@@ -150,6 +150,13 @@ export default function PlatformConsole() {
   const [operatorRole, setOperatorRole] = useState('admin')
   const [provisionedCreds, setProvisionedCreds] = useState<{ email: string; temporary_password: string } | null>(null)
   const [provisioning, setProvisioning] = useState(false)
+  // One-time credentials must never linger on screen after dismiss or tab switch.
+  useEffect(() => {
+    const clearIfHidden = () => { if (document.hidden) setProvisionedCreds(null) }
+    document.addEventListener('visibilitychange', clearIfHidden)
+    return () => document.removeEventListener('visibilitychange', clearIfHidden)
+  }, [])
+  useEffect(() => setProvisionedCreds(null), [selected, detailTab, tab])
   const [supportInfo, setSupportInfo] = useState<any>(null)
   const [featureClient, setFeatureClient] = useState('student_mobile')
   const [matrixTemplate, setMatrixTemplate] = useState('departmental')
@@ -896,7 +903,7 @@ export default function PlatformConsole() {
                         <Typography variant="subtitle2" gutterBottom>Provision operational user</Typography>
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-end' }}>
                           <Field label="Work email" value={operatorEmail} onChange={setOperatorEmail} />
-                          <Field label="Role" select options={['admin', 'accountant', 'admissions_officer']}
+                          <Field label="Role" select options={['admin', 'accountant']}
                             value={operatorRole} onChange={setOperatorRole} />
                           <Button variant="contained" size="small" disabled={!operatorEmail.trim() || provisioning}
                             onClick={async () => {
@@ -917,11 +924,6 @@ export default function PlatformConsole() {
                             {provisioning ? 'Provisioning…' : 'Provision Operator'}
                           </Button>
                         </Stack>
-                        {provisionedCreds && (
-                          <Alert severity="success" sx={{ mt: 1.5 }}>
-                            <strong>{provisionedCreds.email}</strong> · one-time password: <code>{provisionedCreds.temporary_password}</code>
-                          </Alert>
-                        )}
                       </PanelState>
                     )}
                   </CardContent>
@@ -1440,6 +1442,28 @@ export default function PlatformConsole() {
           <Button variant="contained" color={confirm?.action?.includes('suspend') || confirm?.action?.includes('archive') ? 'error' : 'primary'}
             disabled={transition.isPending || (confirm?.requiresReason === true && !confirm.reason.trim())}
             onClick={submitTransition}>Confirm {confirm?.label ?? human(confirm?.action ?? '')}</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ONE-TIME OPERATOR CREDENTIALS — cleared on dismiss / tab switch */}
+      <Dialog open={!!provisionedCreds} onClose={() => setProvisionedCreds(null)} fullWidth maxWidth="xs">
+        <DialogTitle>One-time operator credentials</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5}>
+            <Typography variant="body2">Email: <strong>{provisionedCreds?.email}</strong></Typography>
+            <Typography variant="body2">Temporary password: <code data-testid="one-time-password">{provisionedCreds?.temporary_password}</code></Typography>
+            <Typography variant="caption" color="text.secondary">
+              Copy it now — this password is shown once and cleared when you close this dialog.
+            </Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button size="small" onClick={() => {
+            navigator.clipboard?.writeText(provisionedCreds?.temporary_password ?? '')
+              .then(() => ok('One-time password copied.'))
+              .catch(fail)
+          }}>Copy password</Button>
+          <Button variant="contained" onClick={() => setProvisionedCreds(null)}>Done</Button>
         </DialogActions>
       </Dialog>
 
