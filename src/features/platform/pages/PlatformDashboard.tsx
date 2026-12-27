@@ -61,7 +61,7 @@ export default function PlatformDashboard() {
             <Typography key={i} variant="body2" sx={{ py: 0.5 }}>
               • {a.text}{' '}
               {a.tenant && (
-                <Button size="small" onClick={() => navigate(`/dashboard/infrastructure/platform?tenant=${a.tenant}`)}>Open</Button>
+                <Button size="small" onClick={() => navigate(`/dashboard/infrastructure/platform?tenant=${a.tenant}&tab=tenants`)}>Open</Button>
               )}
             </Typography>
           ))}

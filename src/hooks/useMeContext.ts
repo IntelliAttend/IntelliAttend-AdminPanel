@@ -126,6 +126,8 @@ export interface MeContext {
   template: string
   dashboards: DashboardDeclaration[]
   navigation: NavItem[]
+  /** Route prefix → owning module code, used to distinguish module gates from permission gates. */
+  route_modules?: Record<string, string>
   /** Role the super admin defined for this person (key, label, axis, scope). */
   role_definition: {
     role_key: string

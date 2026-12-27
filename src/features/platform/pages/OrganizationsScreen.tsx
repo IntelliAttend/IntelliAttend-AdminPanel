@@ -13,7 +13,7 @@ import {
 
 const ORG_ROLES = ['org_owner', 'org_admin', 'org_finance_viewer']
 const UNIT_TYPES = ['academic', 'central']
-const INSTITUTION_TYPES = ['k12', 'college', 'central']
+const INSTITUTION_TYPES = ['k12', 'college', 'university', 'coaching']
 
 const list = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
@@ -82,6 +82,14 @@ export default function OrganizationsScreen({ institutions, onManageUnit, notify
     try { await p; notify(message) } catch (e) { fail(e) }
   }
 
+  const attachUnit = () => {
+    const { plan, ...unit } = newUnit
+    return run(
+      createUnit.mutateAsync(plan.trim() ? { ...unit, plan: plan.trim() } : unit),
+      'Unit created',
+    ).then(() => setNewUnit({ ...newUnit, name: '', slug: '', plan: '' }))
+  }
+
   return (
     <Stack spacing={2.5}>
       <Panel title="Organizations" subtitle="Tier 2 groups of academic and central units">
@@ -148,13 +156,9 @@ export default function OrganizationsScreen({ institutions, onManageUnit, notify
                 <Box sx={{ minWidth: 140, flex: 1 }}><Field label="Slug" value={newUnit.slug} onChange={(v) => setNewUnit({ ...newUnit, slug: v })} /></Box>
                 <Box sx={{ minWidth: 140 }}><Field label="Unit type" select options={UNIT_TYPES} value={newUnit.unit_type} onChange={(v) => setNewUnit({ ...newUnit, unit_type: v })} /></Box>
                 <Box sx={{ minWidth: 140 }}><Field label="Institution type" select options={INSTITUTION_TYPES} value={newUnit.institution_type} onChange={(v) => setNewUnit({ ...newUnit, institution_type: v })} /></Box>
-                <Box sx={{ minWidth: 140 }}><Field label="Plan (optional)" value={newUnit.plan} onChange={(v) => setNewUnit({ ...newUnit, plan: v })} /></Box>
+                <Box sx={{ minWidth: 140 }}><Field label="Plan" value={newUnit.plan} onChange={(v) => setNewUnit({ ...newUnit, plan: v })} /></Box>
                 <Button variant="contained" disabled={!newUnit.name.trim() || !newUnit.slug.trim() || createUnit.isPending}
-                  onClick={() => run(createUnit.mutateAsync({
-                    ...newUnit, ...(newUnit.plan.trim() ? {} : { plan: undefined }),
-                  }).then(() => setNewUnit({
-                    name: '', slug: '', unit_type: 'academic', institution_type: 'k12', plan: '',
-                  })), 'Unit created')}>
+                  onClick={attachUnit}>
                   Attach Unit
                 </Button>
               </Stack>

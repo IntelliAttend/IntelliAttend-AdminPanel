@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRouteAllowedByNavigation, moduleForPath, resolveNavPath, type NavRoute } from './navAccess'
+import { findRouteModule, isRouteAllowedByNavigation, resolveNavPath, type NavRoute } from './navAccess'
 
 const NAV: NavRoute[] = [
   { route: '/dashboard/academic' },
@@ -32,22 +32,13 @@ describe('isRouteAllowedByNavigation', () => {
     expect(isRouteAllowedByNavigation('/dashboard/accounts/vouchers-extra', NAV, LAYOUTS)).toBe(false)
   })
 
-  it('fails closed once the context navigation is empty', () => {
+  it('fails closed while the context navigation has not loaded', () => {
     expect(isRouteAllowedByNavigation('/dashboard/hostel', undefined, LAYOUTS)).toBe(false)
     expect(isRouteAllowedByNavigation('/dashboard/hostel', [], LAYOUTS)).toBe(false)
   })
 
   it('tolerates trailing slashes', () => {
     expect(isRouteAllowedByNavigation('/dashboard/academic/admissions/', NAV, LAYOUTS)).toBe(true)
-  })
-})
-
-describe('moduleForPath', () => {
-  it('maps paid feature paths to their module keys', () => {
-    expect(moduleForPath('/dashboard/hostel/allocations')).toBe('hostel_seats')
-    expect(moduleForPath('/dashboard/accounts/vouchers')).toBe('accounts')
-    expect(moduleForPath('/dashboard/academic/employees')).toBe('employees')
-    expect(moduleForPath('/dashboard/academic')).toBeNull()
   })
 })
 
@@ -61,5 +52,25 @@ describe('resolveNavPath', () => {
   it('keeps the canonical path when the caller has no SmartBoards nav entry', () => {
     expect(resolveNavPath('/dashboard/infrastructure/smartboards', NAV)).toBe('/dashboard/infrastructure/smartboards')
     expect(isRouteAllowedByNavigation(resolveNavPath('/dashboard/infrastructure/smartboards', NAV), NAV, [])).toBe(false)
+  })
+})
+
+describe('findRouteModule', () => {
+  const routeModules = {
+    '/dashboard/academic': 'academics',
+    '/dashboard/academic/admissions': 'admissions',
+    '/dashboard/infrastructure/platform': 'platform',
+  }
+
+  it('uses the longest matching route prefix', () => {
+    expect(findRouteModule('/dashboard/academic/admissions/new', routeModules)).toBe('admissions')
+    expect(findRouteModule('/dashboard/academic/fees', routeModules)).toBe('academics')
+    expect(findRouteModule('/dashboard/infrastructure/platform/', routeModules)).toBe('platform')
+  })
+
+  it('does not confuse sibling prefixes and tolerates missing maps', () => {
+    expect(findRouteModule('/dashboard/academic/admissions-extra', routeModules)).toBe('academics')
+    expect(findRouteModule('/dashboard/hostel', routeModules)).toBeNull()
+    expect(findRouteModule('/dashboard/hostel', undefined)).toBeNull()
   })
 })
