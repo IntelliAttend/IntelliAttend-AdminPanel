@@ -29,7 +29,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { isRouteAllowedByNavigation, resolveNavPath } from '@shared/lib/navAccess'
+import { findRouteModule, isRouteAllowedByNavigation, resolveNavPath } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
@@ -503,8 +503,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const gateReason = (() => {
     if (meLoading) return 'loading'
     if (meError || !meContext) return 'context-unavailable'
+    const owningModule = findRouteModule(navPath, meContext.route_modules)
+    if (owningModule && !meContext.modules.includes(owningModule)) return 'module'
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
-    if (!navigation || navigation.length === 0) return null
+    if (!navigation || navigation.length === 0) return 'permission'
     if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()

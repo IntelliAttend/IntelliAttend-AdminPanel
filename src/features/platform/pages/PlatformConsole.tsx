@@ -21,7 +21,7 @@ import {
   useSetCapability, useSetCapabilityTemplate, useSetClient, useSetDomain, useSetFunction,
   useSetModule, useSetPersonaPresence,
   useTenantLifecycle, useTransition, useUpdatePlatformProfile, usePlatformUsers,
-  useTenantRooms, useAssignBoardRoom, useSetBoardStatus, useSeedStarterKit,
+  useTenantRooms, useAssignBoardRoom, useSetBoardStatus,
   useIssueBoardCommand, useBoardCommandHistory,
   useFirmwareReleases, useStageFirmwareRelease, useActivateFirmwareRelease,
   useSetFirmwareRollout, useRollbackFirmware,
@@ -231,7 +231,6 @@ export default function PlatformConsole() {
   const matrix = usePlatformMatrix(selected || null, matrixTemplate)
   const personas = usePlatformPersonas(selected || null)
 
-  const seedStarterKit = useSeedStarterKit()
   const transition = useTransition(selected)
   const archetype = useArchetype(selected)
   const updateProfile = useUpdatePlatformProfile(selected)
@@ -539,14 +538,7 @@ export default function PlatformConsole() {
                           ))}
                         </Stack>
                         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
-                          <ReadinessPanel
-                            lifecycle={lifecycle.data?.readiness}
-                            seeding={seedStarterKit.isPending}
-                            onSeed={() => seedStarterKit.mutate(selected, {
-                              onSuccess: () => ok('Starter structure seeded — review it with the tenant.'),
-                              onError: fail,
-                            })}
-                          />
+                          <ReadinessPanel lifecycle={lifecycle.data?.readiness} />
                         </Box>
                         {FIELD_GROUPS.map((group) => (
                           <Box key={group.title}>

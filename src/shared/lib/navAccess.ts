@@ -33,15 +33,15 @@ export function resolveNavPath(
 
 /**
  * True when `pathname` is covered by at least one navigation route.
- * An empty/undefined list means the context has not loaded yet — fail open so
- * the app never flashes a gated card during first paint.
+ * An empty/undefined list fails closed; the layout handles the unresolved
+ * context via its own `loading` gate before reaching this check.
  */
 export function isRouteAllowedByNavigation(
   pathname: string,
   navigation: readonly NavRoute[] | undefined | null,
   layoutRoutes: readonly string[] = [],
 ): boolean {
-  if (!navigation || navigation.length === 0) return true
+  if (!navigation || navigation.length === 0) return false
   const path = pathname.replace(/\/+$/, '') || '/'
   return navigation.some((n) => {
     const route = (n.route || '').replace(/\/+$/, '')
@@ -52,4 +52,24 @@ export function isRouteAllowedByNavigation(
     if (layoutRoutes.includes(route)) return false
     return path.startsWith(`${route}/`)
   })
+}
+
+/** Longest-prefix match of a URL against the server's `route → module` map. */
+export function findRouteModule(
+  pathname: string,
+  routeModules: Record<string, string> | undefined | null,
+): string | null {
+  if (!routeModules) return null
+  const path = pathname.replace(/\/+$/, '') || '/'
+  let bestModule: string | null = null
+  let bestLength = -1
+  for (const [route, module] of Object.entries(routeModules)) {
+    const prefix = route.replace(/\/+$/, '')
+    if (!prefix || !module) continue
+    if ((path === prefix || path.startsWith(`${prefix}/`)) && prefix.length > bestLength) {
+      bestModule = module
+      bestLength = prefix.length
+    }
+  }
+  return bestModule
 }

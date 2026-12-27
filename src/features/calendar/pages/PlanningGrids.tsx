@@ -4,7 +4,7 @@ import {
   IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField, Tooltip, Typography, alpha, useTheme,
 } from '@mui/material'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import {
   useCreatePlanningGrid, useCreatePlanningPeriod, useDeletePlanningPeriod,
@@ -77,6 +77,22 @@ const PlanningGrids: React.FC = () => {
     }
   }
 
+  // The server clears is_default on all other grids when one is activated.
+  const setActiveSchedule = async (grid: PlanningGrid) => {
+    setError('')
+    try {
+      await updateGrid.mutateAsync({
+        id: grid.id,
+        payload: {
+          code: grid.code, name: grid.name, scope_type: grid.scope_type,
+          scope_id: grid.scope_id || null, is_default: true,
+        },
+      })
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Failed to set active schedule')
+    }
+  }
+
   const savePeriod = async () => {
     setError('')
     if (!selected) return
@@ -125,9 +141,20 @@ const PlanningGrids: React.FC = () => {
                     <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>{grid.code}</Typography>
                   </Box>
                   {grid.is_default && <Chip size="small" label="default" sx={{ fontSize: '0.58rem', height: 18 }} />}
+                  <Tooltip title="Set as Active Schedule">
+                    <span>
+                      <IconButton aria-label={`Set ${grid.name} as Active Schedule`} size="small"
+                        disabled={grid.is_default || updateGrid.isPending}
+                        onClick={(e) => { e.stopPropagation(); void setActiveSchedule(grid) }}
+                        sx={{ color: grid.is_default ? 'success.main' : brand }}>
+                        <CheckCircle2 size={13} />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                   <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={(e) => { e.stopPropagation(); openGridForm(grid) }} sx={{ color: brand }}><Pencil size={12} /></IconButton></Tooltip>
                 </Box>
               ))}
+              {error && !gridDialog && !periodDialog && <Alert severity="error" sx={{ fontSize: '0.72rem', mx: 1 }}>{error}</Alert>}
             </Stack>
           </Card>
 

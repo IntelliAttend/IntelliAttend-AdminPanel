@@ -766,7 +766,6 @@ function App() {
 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="attendance"            element={<AdminAttendance />} />
-                <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
                 <Route path="notifications"         element={<NotificationsList />} />
                 <Route path="notifications/create"      element={<NotificationCreate />} />

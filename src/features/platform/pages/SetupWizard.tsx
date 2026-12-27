@@ -20,7 +20,7 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
-  useTenantLifecycle, useTransition, useSeedStarterKit,
+  useTenantLifecycle, useTransition,
 } from '../api/usePlatform'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import GateSteps from '../components/GateSteps'
@@ -128,7 +128,6 @@ export default function SetupWizard() {
   const drafts = useDrafts(institutionId || undefined)
   const lifecycle = useTenantLifecycle(institutionId || null)
   const transition = useTransition(institutionId || 'pending')
-  const seedStarterKit = useSeedStarterKit()
   const handoverState = useHandoverState(institutionId || null)
   const [handoverDone, setHandoverDone] = useState(false)
   const handedOver = Boolean(handoverState.data?.handed_over) || handoverDone
@@ -621,7 +620,7 @@ export default function SetupWizard() {
         <Stack spacing={3} sx={{ p: 1 }}>
           {step === 0 && (
             <Box>
-              <SectionTitle note="Core decisions are yours; the tenant never changes them.">Setup mode</SectionTitle>
+              <SectionTitle note="Super Admin provisions modules and config; the tenant chooses its institution type and profile while configuring, which lock once active.">Setup mode</SectionTitle>
               <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                 {(['new', 'update', 'subscription'] as Mode[]).map((m) => (
                   <Chip key={m}
@@ -1000,14 +999,7 @@ export default function SetupWizard() {
                 </Typography>
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2">4 · Readiness & go-live</Typography>
-                <ReadinessPanel
-                  lifecycle={lifecycle.data?.readiness}
-                  seeding={seedStarterKit.isPending}
-                  onSeed={() => seedStarterKit.mutate(institutionId, {
-                    onSuccess: () => setNotice({ text: 'Starter structure seeded — readiness updated.', tone: 'success' }),
-                    onError: (e) => setNotice({ text: apiErrorDetail(e, 'Seeding the starter structure failed.'), tone: 'error' }),
-                  })}
-                />
+                <ReadinessPanel lifecycle={lifecycle.data?.readiness} />
                 <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
                   onClick={() => void runActivation()}>
                   Run readiness & activate

@@ -16,6 +16,7 @@ import { CheckCircle2, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { InlineLoader, PageHeader, Panel } from '@features/platform/ui'
 import { useOnboardingSummary, useSettings, useSetupFlow, useUpdateInstitutionIdentity, useUpdateSettings, type SetupFlowStep } from '@hooks/useApi'
+import { useMeContext } from '@hooks/useMeContext'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { ADMISSION_READY_STEPS, useInstitutionSetup } from '../api/useInstitutionSetup'
 import NumberingAdmin from '../components/NumberingAdmin'
@@ -97,6 +98,8 @@ const WEEK_DAYS = [
 export default function InstitutionSetup() {
   const navigate = useNavigate()
   const { steps, byKey, loading } = useInstitutionSetup()
+  const { data: meContext } = useMeContext()
+  const institutionActive = meContext?.institution?.status === 'active'
 
   const doneCount = steps.filter((s) => s.count > 0).length
   const admissionReady = ADMISSION_READY_STEPS.every((k) => byKey[k].count > 0)
@@ -303,7 +306,7 @@ export default function InstitutionSetup() {
     <Box>
       <PageHeader
         title="Institution Settings"
-        subtitle="Everything this institution is and how it runs: identity, language, numbering, admissions and fee rules. Set by your super admin at onboarding, customised here where you are allowed."
+        subtitle="Everything this institution is and how it runs: identity, language, numbering, admissions and fee rules. Your super admin provisions the tenant and modules; your institution sets its type and profile while configuring."
         breadcrumb="Academic / Institution Settings"
         actions={
           <Button
@@ -319,7 +322,7 @@ export default function InstitutionSetup() {
       <Box sx={{ mt: 2 }} id="setup-step-1">
         <Panel
           title={`Your setup — ${flow?.total ?? 0} steps · ${flow?.completed ?? 0} done`}
-          subtitle={`The steps below are generated from your saved institution type (${TYPE_LABELS[flow?.institution_type || ''] || flow?.institution_type || 'not set'}). Each one unlocks the next only when real data has been saved. Your super admin only provisioned the tenant.`}
+          subtitle={`The steps below are generated from your saved institution type (${TYPE_LABELS[flow?.institution_type || ''] || flow?.institution_type || 'not set'}). Each one unlocks the next only when real data has been saved. Your institution chooses its type while configuring; it locks once active.`}
           actions={<Button size="small" variant="outlined" onClick={() => void refetchFlow()}>Refresh steps</Button>}
         >
           {flowLoading && <InlineLoader label="Reading your setup progress…" />}
@@ -351,7 +354,7 @@ export default function InstitutionSetup() {
             <Grid size={{ xs: 12, sm: 4 }}>
               <FormControl fullWidth size="small">
                 <InputLabel>Institution type</InputLabel>
-                <Select label="Institution type" value={chosenType} onChange={(e) => {
+                <Select label="Institution type" value={chosenType} disabled={institutionActive} onChange={(e) => {
                   setChosenType(e.target.value)
                   setChosenSubtype('')
                   setInstitutionBands([])
@@ -361,6 +364,11 @@ export default function InstitutionSetup() {
                   <MenuItem value="university">University</MenuItem>
                   <MenuItem value="coaching">Coaching / training</MenuItem>
                 </Select>
+                {institutionActive && (
+                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                    Locked — institution is already active.
+                  </Typography>
+                )}
               </FormControl>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
@@ -374,7 +382,7 @@ export default function InstitutionSetup() {
               </FormControl>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
-              <Button size="small" variant="contained" disabled={updateIdentity.isPending || !chosenSubtype} onClick={() => void saveIdentity()}>
+              <Button size="small" variant="contained" disabled={institutionActive || updateIdentity.isPending || !chosenSubtype} onClick={() => void saveIdentity()}>
                 Save my institution type
               </Button>
             </Grid>
@@ -383,8 +391,8 @@ export default function InstitutionSetup() {
                 Defaults adopted for a {TYPE_LABELS[chosenType]?.toLowerCase() || 'institution'}:{' '}
                 <strong>{DEFAULTS_BY_TYPE[chosenType]?.terms}</strong> · {DEFAULTS_BY_TYPE[chosenType]?.levels} · admission types: {DEFAULTS_BY_TYPE[chosenType]?.admission}
               </Alert>
-              <Typography variant="caption" color="text.secondary">
-                Changing type here keeps type and preset in agreement automatically. Legal facts locked at onboarding stay read-only and need a new platform snapshot to change.
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                Choosing a type keeps type and preset in agreement automatically. Institution type locks once the institution is active; legal facts and statutory codes stay read-only.
               </Typography>
             </Grid>
           </Grid>
@@ -394,7 +402,7 @@ export default function InstitutionSetup() {
       <Box sx={{ mt: 2 }} id="identity-levels">
         <Panel
           title="Identity & levels you serve"
-          subtitle="Your super admin provisioned the institution and locked the legal facts at onboarding. Everything here is yours to set for your own institution."
+          subtitle="Your super admin provisioned the tenant and modules. Your institution sets its own identity and setup while configuring; once active, legal facts and institution type are locked."
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -417,7 +425,7 @@ export default function InstitutionSetup() {
                 <Button size="small" variant="outlined" disabled={updateSettings.isPending} onClick={() => void saveGroup({ progression_rule: draft.progression_rule }, 'Progression rule')}>Save</Button>
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                Legal facts, statutory codes and contracts were locked at onboarding and are shown read-only below.
+                Legal facts, statutory codes and contracts are read-only here and lock when the institution becomes active.
               </Typography>
               {statutoryPairs.length > 0 && (
                 <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
