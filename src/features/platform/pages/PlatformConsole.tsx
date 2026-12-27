@@ -302,7 +302,9 @@ export default function PlatformConsole() {
         .filter(([cap]) => !capabilitySearch || `${persona} ${cap}`.toLowerCase().includes(capabilitySearch.toLowerCase()))
         .map(([cap, allowed]) => ({ persona, cap, allowed })))
 
-  if (busyAny) return <InlineLoader label="Loading platform console…" />
+  // G-15: a slow/failed dashboard query must not block the Organizations,
+  // Tenants or Subscription tabs from rendering.
+  if (busyAny && tab === 0) return <InlineLoader label="Loading platform console…" />
 
   const sections = [
     { label: 'Overview', icon: '◫', note: 'Fleet health' },
