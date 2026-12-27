@@ -156,6 +156,21 @@ const Login: React.FC = () => {
         }
       }
 
+      // Org-tier members are not in the school users table either; /me/context
+      // is the authoritative source of organization membership and org_role.
+      if (!backendRole) {
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/v1/me/context`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            backendRole = (await res.json())?.organization?.org_role || '';
+          }
+        } catch {
+          // Not an org member — role stays empty.
+        }
+      }
+
       // UI-036: role names are tenant-defined. There is no hardcoded
       // "known roles" list; the backend already decided this account is valid.
       if (!backendRole) {
