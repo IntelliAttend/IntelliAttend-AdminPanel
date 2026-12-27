@@ -146,6 +146,10 @@ export default function PlatformConsole() {
   const [newDomain, setNewDomain] = useState('')
   const [domainError, setDomainError] = useState('')
   const [supportReason, setSupportReason] = useState('')
+  const [operatorEmail, setOperatorEmail] = useState('')
+  const [operatorRole, setOperatorRole] = useState('admin')
+  const [provisionedCreds, setProvisionedCreds] = useState<{ email: string; temporary_password: string } | null>(null)
+  const [provisioning, setProvisioning] = useState(false)
   const [supportInfo, setSupportInfo] = useState<any>(null)
   const [featureClient, setFeatureClient] = useState('student_mobile')
   const [matrixTemplate, setMatrixTemplate] = useState('departmental')
@@ -888,6 +892,36 @@ export default function PlatformConsole() {
                             </Table>
                           )}
                         </Box>
+                        <Divider sx={{ my: 2 }} />
+                        <Typography variant="subtitle2" gutterBottom>Provision operational user</Typography>
+                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-end' }}>
+                          <Field label="Work email" value={operatorEmail} onChange={setOperatorEmail} />
+                          <Field label="Role" select options={['admin', 'accountant', 'admissions_officer']}
+                            value={operatorRole} onChange={setOperatorRole} />
+                          <Button variant="contained" size="small" disabled={!operatorEmail.trim() || provisioning}
+                            onClick={async () => {
+                              setProvisioning(true)
+                              try {
+                                const res = await apiClient.post('/api/v1/platform/setup/operators', {
+                                  institution_id: selected,
+                                  name: operatorEmail.split('@')[0],
+                                  email: operatorEmail.trim(),
+                                  responsibilities: [{ role: operatorRole }],
+                                })
+                                setProvisionedCreds(res.data)
+                                setOperatorEmail('')
+                                ok('Operator provisioned — copy the one-time password now.')
+                                void tenantUsers.refetch()
+                              } catch (e) { fail(e) } finally { setProvisioning(false) }
+                            }}>
+                            {provisioning ? 'Provisioning…' : 'Provision Operator'}
+                          </Button>
+                        </Stack>
+                        {provisionedCreds && (
+                          <Alert severity="success" sx={{ mt: 1.5 }}>
+                            <strong>{provisionedCreds.email}</strong> · one-time password: <code>{provisionedCreds.temporary_password}</code>
+                          </Alert>
+                        )}
                       </PanelState>
                     )}
                   </CardContent>
