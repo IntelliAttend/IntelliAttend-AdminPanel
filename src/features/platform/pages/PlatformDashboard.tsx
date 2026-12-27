@@ -61,14 +61,14 @@ export default function PlatformDashboard() {
             <Typography key={i} variant="body2" sx={{ py: 0.5 }}>
               • {a.text}{' '}
               {a.tenant && (
-                <Button size="small" onClick={() => navigate(`/dashboard/infrastructure/platform/institutions/${a.tenant}`)}>Open</Button>
+                <Button size="small" onClick={() => navigate(`/dashboard/infrastructure/platform?tenant=${a.tenant}`)}>Open</Button>
               )}
             </Typography>
           ))}
         </Box>
       )}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 3 }}>
-        <Button variant="contained" onClick={() => navigate('/dashboard/infrastructure/platform/institutions')}>Give modules → Institutions</Button>
+        <Button variant="contained" onClick={() => navigate('/dashboard/infrastructure/platform')}>Give modules → Institutions</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/catalog')}>Module catalog</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/audit')}>Audit ledger</Button>
         <Button variant="outlined" onClick={() => navigate('/dashboard/infrastructure/platform/onboard')}>Onboard school</Button>

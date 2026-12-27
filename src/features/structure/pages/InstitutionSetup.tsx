@@ -274,12 +274,14 @@ export default function InstitutionSetup() {
     setNewBlock('')
   }
 
+  const typeLocked = String(onboarding?.status ?? '').toLowerCase() === 'active'
+
   const saveIdentity = async () => {
     setCustomError(null)
     setCustomNotice(null)
     try {
       await updateIdentity.mutateAsync({
-        institution_type: chosenType,
+        institution_type: typeLocked ? String(identity.institution_type || chosenType) : chosenType,
         institution_subtype: chosenSubtype || null,
         institution_bands: institutionBands,
       })
@@ -351,7 +353,7 @@ export default function InstitutionSetup() {
             <Grid size={{ xs: 12, sm: 4 }}>
               <FormControl fullWidth size="small">
                 <InputLabel>Institution type</InputLabel>
-                <Select label="Institution type" value={chosenType} onChange={(e) => {
+                <Select label="Institution type" value={chosenType} disabled={typeLocked} onChange={(e) => {
                   setChosenType(e.target.value)
                   setChosenSubtype('')
                   setInstitutionBands([])
@@ -362,6 +364,11 @@ export default function InstitutionSetup() {
                   <MenuItem value="coaching">Coaching / training</MenuItem>
                 </Select>
               </FormControl>
+              {typeLocked && (
+                <Typography variant="caption" color="text.secondary">
+                  Institution type is locked once the unit is active.
+                </Typography>
+              )}
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
               <FormControl fullWidth size="small">
