@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRouteAllowedByNavigation, resolveNavPath, type NavRoute } from './navAccess'
+import { isRouteAllowedByNavigation, moduleForPath, resolveNavPath, type NavRoute } from './navAccess'
 
 const NAV: NavRoute[] = [
   { route: '/dashboard/academic' },
@@ -32,13 +32,22 @@ describe('isRouteAllowedByNavigation', () => {
     expect(isRouteAllowedByNavigation('/dashboard/accounts/vouchers-extra', NAV, LAYOUTS)).toBe(false)
   })
 
-  it('fails open while the context navigation has not loaded', () => {
-    expect(isRouteAllowedByNavigation('/dashboard/hostel', undefined, LAYOUTS)).toBe(true)
-    expect(isRouteAllowedByNavigation('/dashboard/hostel', [], LAYOUTS)).toBe(true)
+  it('fails closed once the context navigation is empty', () => {
+    expect(isRouteAllowedByNavigation('/dashboard/hostel', undefined, LAYOUTS)).toBe(false)
+    expect(isRouteAllowedByNavigation('/dashboard/hostel', [], LAYOUTS)).toBe(false)
   })
 
   it('tolerates trailing slashes', () => {
     expect(isRouteAllowedByNavigation('/dashboard/academic/admissions/', NAV, LAYOUTS)).toBe(true)
+  })
+})
+
+describe('moduleForPath', () => {
+  it('maps paid feature paths to their module keys', () => {
+    expect(moduleForPath('/dashboard/hostel/allocations')).toBe('hostel_seats')
+    expect(moduleForPath('/dashboard/accounts/vouchers')).toBe('accounts')
+    expect(moduleForPath('/dashboard/academic/employees')).toBe('employees')
+    expect(moduleForPath('/dashboard/academic')).toBeNull()
   })
 })
 

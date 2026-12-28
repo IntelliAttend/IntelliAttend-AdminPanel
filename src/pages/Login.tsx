@@ -156,6 +156,21 @@ const Login: React.FC = () => {
         }
       }
 
+      // Org-tier members are not in the school users table either; /me/context
+      // is the authoritative source of organization membership and org_role.
+      if (!backendRole) {
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/v1/me/context`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            backendRole = (await res.json())?.organization?.org_role || '';
+          }
+        } catch {
+          // Not an org member — role stays empty.
+        }
+      }
+
       // UI-036: role names are tenant-defined. There is no hardcoded
       // "known roles" list; the backend already decided this account is valid.
       if (!backendRole) {
@@ -199,6 +214,20 @@ const Login: React.FC = () => {
           body: JSON.stringify({ id_token: idToken }),
         })
       } catch { /* cookie will be set by the bootloader on next token event */ }
+
+      // Org-tier members (chairman / org admin / finance viewer) have no
+      // institution axis: land directly on the group overview (G-16).
+      let orgRole = '';
+      try {
+        const ctxRes = await fetch(`${API_BASE_URL}/api/v1/me/context`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (ctxRes.ok) orgRole = (await ctxRes.json())?.organization?.org_role || '';
+      } catch { /* fall through to institution routing */ }
+      if (orgRole) {
+        navigate('/org/overview');
+        return;
+      }
 
       // UI-036: the server-provided axis and resolved permissions decide the
       // destination. Institution-defined roles are not compared to a fixed list.

@@ -67,7 +67,7 @@ export default function OrganizationsScreen({ institutions, onManageUnit, notify
   const [newUnit, setNewUnit] = useState<{
     name: string; slug: string; unit_type: 'academic' | 'central'; institution_type: string; plan: string
   }>({
-    name: '', slug: '', unit_type: 'academic', institution_type: 'k12', plan: 'campus_core',
+    name: '', slug: '', unit_type: 'academic', institution_type: 'k12', plan: '',
   })
   const [newDomain, setNewDomain] = useState('')
   const [newDomainPrimary, setNewDomainPrimary] = useState(false)
@@ -148,9 +148,13 @@ export default function OrganizationsScreen({ institutions, onManageUnit, notify
                 <Box sx={{ minWidth: 140, flex: 1 }}><Field label="Slug" value={newUnit.slug} onChange={(v) => setNewUnit({ ...newUnit, slug: v })} /></Box>
                 <Box sx={{ minWidth: 140 }}><Field label="Unit type" select options={UNIT_TYPES} value={newUnit.unit_type} onChange={(v) => setNewUnit({ ...newUnit, unit_type: v })} /></Box>
                 <Box sx={{ minWidth: 140 }}><Field label="Institution type" select options={INSTITUTION_TYPES} value={newUnit.institution_type} onChange={(v) => setNewUnit({ ...newUnit, institution_type: v })} /></Box>
-                <Box sx={{ minWidth: 140 }}><Field label="Plan" value={newUnit.plan} onChange={(v) => setNewUnit({ ...newUnit, plan: v })} /></Box>
+                <Box sx={{ minWidth: 140 }}><Field label="Plan (optional)" value={newUnit.plan} onChange={(v) => setNewUnit({ ...newUnit, plan: v })} /></Box>
                 <Button variant="contained" disabled={!newUnit.name.trim() || !newUnit.slug.trim() || createUnit.isPending}
-                  onClick={() => run(createUnit.mutateAsync(newUnit).then(() => setNewUnit({ ...newUnit, name: '', slug: '' })), 'Unit created')}>
+                  onClick={() => run(createUnit.mutateAsync({
+                    ...newUnit, ...(newUnit.plan.trim() ? {} : { plan: undefined }),
+                  }).then(() => setNewUnit({
+                    name: '', slug: '', unit_type: 'academic', institution_type: 'k12', plan: '',
+                  })), 'Unit created')}>
                   Attach Unit
                 </Button>
               </Stack>

@@ -491,6 +491,9 @@ export const useCreateFeeStructure = () => {
 export const useFeeReceipts = (params?: { studentId?: string; number?: string; includeCancelled?: boolean }) =>
   useQuery({
     queryKey: ['admin','fees','receipts',params?.studentId ?? '',params?.number ?? '', params?.includeCancelled ? '1':'0'],
+    // Fresh on mount: global refetchOnMount:false otherwise serves the
+    // pre-collection cache when landing here after issuing a receipt.
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data } = await apiClient.get(`${FEES}/receipts`, { params: { student_id: params?.studentId || undefined, number: params?.number || undefined, include_cancelled: params?.includeCancelled || undefined } })
       return assertArray<any>((data as any)?.items, `${FEES}/receipts`)
@@ -509,6 +512,7 @@ export const useFeeRefunds = (studentId?: string) =>
 export const useCollectionSummary = (dateFrom?: string, dateTo?: string, groupBy?: string) =>
   useQuery({
     queryKey: ['admin','fees','collection-summary',dateFrom ?? '',dateTo ?? '', groupBy ?? 'day'],
+    refetchOnMount: 'always',
     queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/collection-summary`, { params: { date_from: dateFrom || undefined, date_to: dateTo || undefined, group_by: groupBy || undefined } }); return data as any },
   })
 
@@ -544,12 +548,14 @@ export const useRejectAdjustment = () => {
 export const useCollectionRows = (dateFrom?: string, dateTo?: string) =>
   useQuery({
     queryKey: ['admin','fees','collection-rows',dateFrom ?? '',dateTo ?? ''],
+    refetchOnMount: 'always',
     queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/collection-rows`, { params: { date_from: dateFrom || undefined, date_to: dateTo || undefined } }); return assertArray<any>((data as any)?.items, `${FEES}/reports/collection-rows`) },
   })
 
 export const useDebtAnalysis = () =>
   useQuery({
     queryKey: ['admin','fees','debt-analysis'],
+    refetchOnMount: 'always',
     queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/debt-analysis`); return data as any },
   })
 
@@ -564,14 +570,15 @@ export const useApplyStructureGroup = () => {
   })
 }
 
-export const useDuesProjection = () => useQuery({ queryKey: ['admin','fees','dues-projection'], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/dues-projection`); return data as any } })
-export const useBranchCollection = () => useQuery({ queryKey: ['admin','fees','branch-collection'], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/branch-collection`); return data as any } })
+export const useDuesProjection = () => useQuery({ queryKey: ['admin','fees','dues-projection'], refetchOnMount: 'always', queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/dues-projection`); return data as any } })
+export const useBranchCollection = () => useQuery({ queryKey: ['admin','fees','branch-collection'], refetchOnMount: 'always', queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/branch-collection`); return data as any } })
 export const useStudentFeeStructureReport = (studentId: string) => useQuery({ queryKey: ['admin','fees','student-structure-report',studentId], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/student-fee-structure/${studentId}`); return data as any }, enabled: !!studentId })
 export const useStudentTransactionsReport = (studentId: string) => useQuery({ queryKey: ['admin','fees','student-transactions-report',studentId], queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/student-transactions/${studentId}`); return data as any }, enabled: !!studentId })
 
 export const useDuesSummary = () =>
   useQuery({
     queryKey: ['admin','fees','dues-summary'],
+    refetchOnMount: 'always',
     queryFn: async () => { const { data } = await apiClient.get(`${FEES}/reports/dues-summary`); return data as any },
   })
 

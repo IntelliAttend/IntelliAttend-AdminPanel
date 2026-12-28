@@ -739,7 +739,12 @@ export default function AdmissionWizard() {
         message: `Admission created — student ${result.student_id ? 'added to Students' : 'registered'}${result.admission_no ? ` (${result.admission_no})` : ''}.`,
         severity: 'success',
       })
-      navigate('/dashboard/academic/students', { replace: true })
+      // Land on the admissions list, not Students: admission operators
+      // (e.g. a desk-only accountant on a tenant without attendance_core)
+      // have no Students navigation entry and would hit the permission
+      // gate. Delay so the local success snackbar is actually seen
+      // before this wizard unmounts.
+      window.setTimeout(() => navigate('/dashboard/academic/admissions', { replace: true }), 1200)
     } catch (e: unknown) {
       setSnack({ message: apiErrorDetail(e, 'Could not create admission.'), severity: 'error' })
     }
