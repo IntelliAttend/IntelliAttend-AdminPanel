@@ -63,8 +63,11 @@ export interface FeeReceipt {
   student_id: string
   amount: number
   mode: string
-  head_id: string | null
+  head_id?: string | null
   period_label: string | null
+  academic_year?: string | null
+  reference?: string | null
+  remarks?: string | null
   received_at: string | null
 }
 
@@ -604,3 +607,47 @@ export const useAdjustFee = () => {
     onSuccess: () => invalidateFinancialFees(qc),
   })
 }
+
+/** Student directory enriched for fee collection (name, class, section, guardian). */
+export interface FeeStudentInfo {
+  student_id: string
+  name?: string
+  class_level?: string | null
+  section?: string | null
+  father_name?: string | null
+  phone?: string | null
+  email?: string
+  roll_number?: string | null
+  admission_no?: string | null
+}
+
+export const useFeeStudentDirectory = () =>
+  useQuery<Record<string, FeeStudentInfo>>({
+    queryKey: ['admin', 'fees', 'student-directory'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v2/admin/students', { params: { limit: 5000 } })
+      const rows = assertArray<FeeStudentInfo>(data, '/api/v2/admin/students')
+      return Object.fromEntries(rows.map((r) => [r.student_id, r]))
+    },
+    staleTime: 60_000,
+  })
+
+export const useAdmissionBatches = () =>
+  useQuery<Array<{ id: number; code: string; name: string; admission_year: number; is_active: boolean }>>({
+    queryKey: ['admin', 'fees', 'admission-batches'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/academics/batches')
+      return assertArray<any>((data as any)?.items ?? data, '/api/v1/academics/batches')
+    },
+    staleTime: 60_000,
+  })
+
+export const useFeeStudentTransactions = (studentId: string | undefined) =>
+  useQuery<any>({
+    queryKey: ['admin', 'fees', 'student-transactions', studentId ?? ''],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/reports/student-transactions/${studentId}`)
+      return data
+    },
+    enabled: Boolean(studentId),
+  })
