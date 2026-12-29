@@ -614,7 +614,10 @@ export interface FeeStudentInfo {
   name?: string
   class_level?: string | null
   section?: string | null
+  village?: string | null
   father_name?: string | null
+  guardian_name?: string | null
+  guardian_phone?: string | null
   phone?: string | null
   email?: string
   roll_number?: string | null
