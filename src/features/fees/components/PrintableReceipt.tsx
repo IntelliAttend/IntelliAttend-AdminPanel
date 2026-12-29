@@ -1,6 +1,5 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material'
 import { Printer } from 'lucide-react'
-import { printViaCounterAgent } from '@shared/services/counterPrint'
 import { buildReceiptText, type ReceiptInstitution } from '../utils/receiptText'
 import { type FeeStudentInfo } from '../hooks/useFees'
 
@@ -34,10 +33,10 @@ function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo, institu
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] || c))
   return `<!doctype html><html><head><meta charset="ascii"><title>Receipt ${esc(r.number)}</title>
 <style>
-  @page{size:80mm auto;margin:10mm 5mm}
+  @page{size:80mm 160mm;margin:8mm 5mm}
   html,body{margin:0;padding:0}
   body{display:flex;justify-content:center;font:9pt 'Courier New',Courier,monospace;
-       white-space:pre;line-height:1.35;break-inside:avoid;
+       white-space:pre;line-height:1.0;break-inside:avoid;
        -webkit-print-color-adjust:exact;print-color-adjust:exact}
   pre{margin:0;font:inherit;white-space:pre}
 </style></head><body><pre>${esc(buildReceiptText(r, student, institution))}</pre></body></html>`
@@ -46,12 +45,7 @@ function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo, institu
 
 export default function PrintableReceipt({ receipt, student, institution, onClose }: Props) {
   if (!receipt) return null
-  const print = async () => {
-    const sent = await printViaCounterAgent(
-      buildReceiptText(receipt, student, institution),
-      `${receipt.number}:${receipt.amount}`,
-    )
-    if (sent) { onClose(); return }
+  const print = () => {
     const iframe = document.createElement('iframe')
     iframe.setAttribute('aria-hidden', 'true')
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0'
