@@ -1,5 +1,7 @@
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material'
+import { useState } from 'react'
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material'
 import { Printer } from 'lucide-react'
+import { printViaCounterAgent } from '@shared/services/counterPrint'
 import { buildReceiptText, type ReceiptInstitution } from '../utils/receiptText'
 import { type FeeStudentInfo } from '../hooks/useFees'
 
@@ -29,39 +31,16 @@ interface Props {
   onClose: () => void
 }
 
-function buildReceiptHtml(r: ReceiptPrintData, student?: FeeStudentInfo, institution?: ReceiptInstitution): string {
-  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] || c))
-  return `<!doctype html><html><head><meta charset="ascii"><title>Receipt ${esc(r.number)}</title>
-<style>
-  @page{size:80mm 160mm;margin:8mm 5mm}
-  html,body{margin:0;padding:0}
-  body{display:flex;justify-content:center;font:9pt 'Courier New',Courier,monospace;
-       white-space:pre;line-height:1.0;break-inside:avoid;
-       -webkit-print-color-adjust:exact;print-color-adjust:exact}
-  pre{margin:0;font:inherit;white-space:pre}
-</style></head><body><pre>${esc(buildReceiptText(r, student, institution))}</pre></body></html>`
-}
-
-
 export default function PrintableReceipt({ receipt, student, institution, onClose }: Props) {
+  const [printError, setPrintError] = useState<string | null>(null)
   if (!receipt) return null
-  const print = () => {
-    const iframe = document.createElement('iframe')
-    iframe.setAttribute('aria-hidden', 'true')
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0'
-    document.body.appendChild(iframe)
-    const doc = iframe.contentDocument
-    if (!doc) { iframe.remove(); return }
-    const cleanup = () => iframe.remove()
-    iframe.contentWindow?.addEventListener('afterprint', cleanup, { once: true })
-    doc.open()
-    doc.write(buildReceiptHtml(receipt, student, institution))
-    doc.close()
-    iframe.onload = () => {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-    }
-    setTimeout(cleanup, 60000)
+  const print = async () => {
+    const sent = await printViaCounterAgent(
+      buildReceiptText(receipt, student, institution),
+      `${receipt.number}:${receipt.amount}`,
+    )
+    if (sent) { setPrintError(null); onClose(); return }
+    setPrintError('Counter print agent is offline or not paired. Start IntelliAttend Print Agent on the counter PC.')
   }
   return (
     <Dialog open={Boolean(receipt)} onClose={onClose} maxWidth="sm" fullWidth>
@@ -79,6 +58,7 @@ export default function PrintableReceipt({ receipt, student, institution, onClos
           />
         </Box>
       </DialogContent>
+      {printError && <Box sx={{ px: 3, pb: 1 }}><Alert severity="error">{printError}</Alert></Box>}
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
         <Button variant="contained" startIcon={<Printer size={16} />} onClick={print}>Print receipt</Button>
