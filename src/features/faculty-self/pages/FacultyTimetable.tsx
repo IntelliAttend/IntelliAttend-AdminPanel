@@ -1,3 +1,4 @@
+import { useMeContext } from '@hooks/useMeContext'
 import { useState, useMemo, useRef, useLayoutEffect } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -288,6 +289,7 @@ const SEMESTERS_BY_STUDY_YEAR: Record<number, number[]> = {
 const SYLLABUS_REGULATION = 'R22'
 
 const FacultyTimetable = () => {
+  const { data: me } = useMeContext()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [weekStart] = useState(getWeekStart(new Date()))
@@ -612,6 +614,7 @@ const { slots: slotDefinitions } = useSlotDefinitions()
       const semester = await inferSemester(studyYear, [...seen])
 
       await generateTimetablePdf({
+        institutionLogoUrl: me?.institution?.logo_url,
         departmentLabel: identity.department || facultyDepartment,
         section: showSection ? identity.letter : '',
         classLevel: studyYear

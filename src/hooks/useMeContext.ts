@@ -28,6 +28,23 @@ export interface InstitutionIdentity {
   affiliation_board: string | null
   affiliation_code: string | null
   logo_url?: string | null
+  banner_url?: string | null
+  watermark_url?: string | null
+  motto?: string | null
+  managing_trust_name?: string | null
+  established_year?: number | null
+  website_url?: string | null
+  district?: string | null
+  admissions_phone?: string | null
+  whatsapp_number?: string | null
+  official_codes?: Record<string, string>
+  branding?: {
+    primary_color: string | null
+    watermark_mode: 'auto' | 'custom' | 'text' | 'off'
+    watermark_opacity: number
+    watermark_placement: 'center' | 'tiled'
+    watermark_apply_to: Record<string, boolean>
+  }
   address_line1: string | null
   address_line2: string | null
   city: string | null
