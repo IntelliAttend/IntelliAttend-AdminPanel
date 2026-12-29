@@ -146,6 +146,8 @@ export interface TimetablePdfOptions {
   subjects: TimetablePdfSubject[]
   /** When true, returns a blob URL instead of triggering a download. */
   preview?: boolean
+  /** Tenant logo from the institution profile; replaces the bundled default crest. */
+  institutionLogoUrl?: string | null
 }
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
@@ -695,7 +697,7 @@ export async function generateTimetablePdf(
   opts: TimetablePdfOptions,
 ): Promise<string | void> {
   const [collegeLogoBase64, appLogoBase64] = await Promise.all([
-    fetchAssetAsBase64(collegeCrestUrl),
+    fetchAssetAsBase64(opts.institutionLogoUrl || collegeCrestUrl),
     fetchAssetAsBase64(appLogoUrl),
   ])
 

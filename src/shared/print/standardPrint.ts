@@ -25,7 +25,13 @@ export interface PrintInstitution {
   display_name?: string | null
   code?: string | null
   affiliation_board?: string | null
+  affiliation_code?: string | null
+  managing_trust_name?: string | null
+  website_url?: string | null
+  district?: string | null
+  official_codes?: Record<string, string>
   logo_url?: string | null
+  watermark_url?: string | null
   fiscal_year_start_month?: number | null
   address?: InstitutionIdentity['address'] | null
   contact?: InstitutionIdentity['contact'] | null
@@ -102,18 +108,28 @@ export function printAmountInWords(amount: number): string {
 }
 
 export function printInstitutionLines(institution?: PrintInstitution | null): string[] {
-  const name = institution?.display_name || institution?.name || 'IntelliAttend'
-  const address = institution?.address
+  if (!institution) return ['IntelliAttend']
+  const codes = institution.official_codes ?? {}
+  const board = [
+    institution.affiliation_board, institution.affiliation_code,
+    codes.board_school_code, codes.udise_code, codes.aishe_code,
+  ].filter(Boolean).join('  |  ')
+  const address = institution.address
   const addressLine = address
-    ? [address.line1, address.line2, address.city, address.state, address.postal_code]
-        .filter(Boolean)
-        .join(', ')
+    ? [address.line1, address.line2, address.city,
+        institution.district && institution.district !== address.city ? institution.district : null,
+        address.state, address.postal_code].filter(Boolean).join(', ')
     : ''
-  const contact = institution?.contact
-  const contactLine = contact
-    ? [contact.phone, contact.email].filter(Boolean).join('  •  ')
-    : ''
-  return [name, addressLine, contactLine].filter(Boolean)
+  const contact = institution.contact
+  const contactLine = [contact?.phone, contact?.email, institution.website_url]
+    .filter(Boolean).join('  •  ')
+  return [
+    institution.managing_trust_name,
+    institution.display_name || institution.name || 'IntelliAttend',
+    board || null,
+    addressLine || null,
+    contactLine || null,
+  ].filter(Boolean) as string[]
 }
 
 let cachedLogo: string | null = null
@@ -284,7 +300,12 @@ export function drawStandardHeader(
   doc.setLineWidth(0.4)
   doc.line(29, 10, 29, 27)
 
-  const nameText = (lines[0] || 'IntelliAttend').toUpperCase()
+  if (institution?.managing_trust_name) {
+    doc.setFontSize(7.5)
+    doc.setTextColor(...PRINT_GREY)
+    doc.text(institution.managing_trust_name.slice(0, 90), 31.5, 12)
+  }
+  const nameText = (institution?.display_name || institution?.name || lines[0] || 'IntelliAttend').toUpperCase()
   doc.setTextColor(...PRINT_NAVY)
   doc.setFont('helvetica', 'bold')
   let nameSize = 15
@@ -297,7 +318,9 @@ export function drawStandardHeader(
 
   doc.setFontSize(8.5)
   doc.setTextColor(...PRINT_GREY)
-  const affiliation = institution?.affiliation_board?.trim()
+  const codes = institution?.official_codes ?? {}
+  const affiliation = [institution?.affiliation_board, institution?.affiliation_code, codes.board_school_code, codes.udise_code, codes.aishe_code]
+    .filter(Boolean).join('  |  ').trim()
   if (affiliation) {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
