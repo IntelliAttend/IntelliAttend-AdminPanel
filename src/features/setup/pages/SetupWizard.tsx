@@ -12,6 +12,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, Lock } from 'lucide-react'
 import { InlineLoader } from '@features/platform/ui'
 import { useSetupFlow, type SetupFlowStep } from '@hooks/useApi'
+import InstitutionProfileStep from '../steps/InstitutionProfileStep'
 import TypeKindStep from '../steps/TypeKindStep'
 import LevelsStep from '../steps/LevelsStep'
 import ClassLevelsStep from '../steps/ClassLevelsStep'
@@ -22,6 +23,7 @@ import LinkedScreenStep from '../steps/LinkedScreenStep'
 type StepScreen = ComponentType<{ step: SetupFlowStep }>
 
 const STEP_SCREENS: Record<string, StepScreen> = {
+  profile: () => <InstitutionProfileStep />,
   type_kind: () => <TypeKindStep />,
   levels: () => <LevelsStep />,
   class_levels: () => <ClassLevelsStep />,
@@ -68,7 +70,17 @@ export default function SetupWizard() {
   const { stepKey } = useParams()
   const navigate = useNavigate()
   const { data: flow, isLoading, isError, refetch } = useSetupFlow()
-  const steps = flow?.steps ?? []
+  // Step 1 is local to the wizard: the backend's setup-flow starts at type & kind,
+  // while the tenant's name/logo/contact details live on /institution/profile.
+  const steps: SetupFlowStep[] = [
+    {
+      key: 'profile', label: 'Institution profile', detail: 'Name, logo and contact details',
+      href: '/dashboard/academic/settings/profile', control: 'settings',
+      done: true, count: null, locked: false, source: 'profile',
+    },
+    ...(flow?.steps ?? []),
+  ]
+  const completed = (flow?.completed ?? 0) + 1
   const index = Math.max(0, steps.findIndex((s) => s.key === stepKey))
   const active = steps[index]
   const stepPath = (key: string) => `/dashboard/academic/settings/${key}`
@@ -98,9 +110,9 @@ export default function SetupWizard() {
       <Paper variant="outlined" sx={{ p: 2, width: { xs: '100%', md: 290 }, flexShrink: 0, position: { md: 'sticky' }, top: 80, maxHeight: { md: 'calc(100vh - 100px)' }, overflowY: 'auto' }}>
         <Stack spacing={1}>
           <Typography variant="subtitle2" fontWeight={700}>
-            Institution setup — {flow?.completed ?? 0} of {flow?.total ?? steps.length} done
+            Institution setup — {completed} of {steps.length} done
           </Typography>
-          <LinearProgress variant="determinate" value={steps.length ? ((flow?.completed ?? 0) / steps.length) * 100 : 0} />
+          <LinearProgress variant="determinate" value={steps.length ? (completed / steps.length) * 100 : 0} />
           <Typography variant="caption" color="text.secondary">
             Complete each step in order to open the next one.
           </Typography>
