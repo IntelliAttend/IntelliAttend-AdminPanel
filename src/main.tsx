@@ -27,6 +27,17 @@ if (localStorage.getItem('ia_admin_token') === 'mock-token') {
   localStorage.removeItem('ia_admin_permissions')
 }
 
+// After a Pages deploy an open tab can hold an old entry bundle referencing a
+// replaced lazy chunk; reload once from fresh HTML instead of failing to boot.
+window.addEventListener('error', (event) => {
+  if (!String(event?.message || '').includes('Failed to fetch dynamically imported module')) return
+  const key = 'ia.chunkReloadAt'
+  const last = Number(sessionStorage.getItem(key) || 0)
+  if (Date.now() - last < 10000) return
+  sessionStorage.setItem(key, String(Date.now()))
+  window.location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
