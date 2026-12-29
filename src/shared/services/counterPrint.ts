@@ -17,7 +17,22 @@ async function getPairingToken(): Promise<string | null> {
   }
 }
 
+/** Chrome requires an explicit local-network-access grant from a user gesture. */
+export async function ensureLocalNetworkAccess(): Promise<boolean> {
+  const perms = navigator.permissions as Permissions & {
+    request?: (descriptor: PermissionDescriptor) => Promise<PermissionStatus>
+  }
+  if (!perms?.request) return true
+  try {
+    const status = await perms.request({ name: 'local-network-access' as PermissionName })
+    return status.state === 'granted'
+  } catch {
+    return true // browsers that do not implement this permission proceed normally
+  }
+}
+
 export async function printViaCounterAgent(text: string, idempotencyKey: string): Promise<boolean> {
+  if (!(await ensureLocalNetworkAccess())) return false
   let token = await getPairingToken()
   if (!token) return false
   const send = async (authToken: string) => {
