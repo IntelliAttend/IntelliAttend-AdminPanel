@@ -1,9 +1,9 @@
-/** WhatsApp / LinkedIn-style "Move and scale" crop modal driven by locked presets. */
+/** "Move and scale" crop modal using the unified IntelliAttend light/navy/teal theme. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
 import 'react-easy-crop/react-easy-crop.css'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Slider, Stack, Tooltip, Typography,
 } from '@mui/material'
 import { RotateCw, RotateCcw, ZoomIn, ZoomOut, Maximize } from 'lucide-react'
@@ -18,6 +18,8 @@ interface Props {
   onCancel: () => void
   onConfirm: (file: File) => Promise<unknown> | unknown
 }
+
+const GUIDE_COLOR = 'rgba(20, 184, 166, 0.8)'
 
 export default function ImageCropDialog({ open, preset, source, busy = false, onCancel, onConfirm }: Props) {
   const config = MEDIA_PRESETS[preset]
@@ -80,23 +82,30 @@ export default function ImageCropDialog({ open, preset, source, busy = false, on
   const pending = exporting || busy
 
   return (
-    <Dialog open={open} onClose={(_, reason) => { if (!pending && reason !== 'backdropClick') onCancel() }}
-      maxWidth="sm" fullWidth aria-label="Move and scale"
-      PaperProps={{ sx: { bgcolor: '#0f172a', color: '#fff', borderRadius: 2 } }}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
+    <Dialog
+      open={open}
+      onClose={(_, reason) => { if (!pending && reason !== 'backdropClick') onCancel() }}
+      maxWidth="sm"
+      fullWidth
+      aria-label="Move and scale"
+      PaperProps={{ sx: { borderRadius: 2, border: '1px solid', borderColor: 'divider' } }}
+    >
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pb: 1.5 }}>
         <Stack direction="row" spacing={1} alignItems="center">
           <Typography variant="subtitle1" fontWeight={700}>Move and scale</Typography>
-          <Typography variant="caption" sx={{ px: 1, py: 0.25, borderRadius: 3, bgcolor: 'rgba(255,255,255,0.12)' }}>
-            {config.label} · {config.aspectLabel}
-          </Typography>
+          <Chip size="small" label={`${config.label} · ${config.aspectLabel}`}
+            sx={{ bgcolor: 'primary.light', color: 'primary.dark', fontWeight: 600 }} />
         </Stack>
-        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.65)' }}>
+        <Typography variant="caption" color="text.secondary">
           {config.outputWidth} × {config.outputHeight}
         </Typography>
       </DialogTitle>
-      <DialogContent sx={{ px: 2, pb: 1 }}>
-        {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
-        <Box sx={{ position: 'relative', width: '100%', height: 340, bgcolor: '#020617', borderRadius: 1, overflow: 'hidden' }}>
+      <DialogContent sx={{ px: 3, pb: 1 }}>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <Box sx={{
+          position: 'relative', width: '100%', height: 340, borderRadius: 2,
+          bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', overflow: 'hidden',
+        }}>
           {imageSrc && (
             <Cropper
               image={imageSrc}
@@ -116,51 +125,50 @@ export default function ImageCropDialog({ open, preset, source, busy = false, on
               onCropComplete={onCropComplete}
               mediaProps={{ onError: () => setError('Could not load this image. Try a PNG, JPG or WebP under 5 MB.') }}
               style={{
-                containerStyle: { background: '#020617' },
-                cropAreaStyle: { border: '1.5px solid rgba(255,255,255,0.85)' },
+                containerStyle: { background: 'rgba(15, 23, 42, 0.52)' },
+                cropAreaStyle: { border: `2px solid ${GUIDE_COLOR}` },
               }}
             />
           )}
           {config.visualGuide === 'circle-safe-zone' && (
             <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-              <Box sx={{ height: '78%', aspectRatio: '1', borderRadius: '50%', border: '1.5px dashed rgba(255,255,255,0.6)' }} />
+              <Box sx={{ height: '78%', aspectRatio: '1', borderRadius: '50%', border: `1.5px dashed ${GUIDE_COLOR}` }} />
             </Box>
           )}
           {config.visualGuide === 'head-shoulders' && (
             <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-              <Box sx={{ width: '52%', height: '62%', borderRadius: '45% 45% 30% 30%', border: '1.5px dashed rgba(255,255,255,0.55)' }} />
+              <Box sx={{ width: '52%', height: '62%', borderRadius: '45% 45% 30% 30%', border: `1.5px dashed ${GUIDE_COLOR}` }} />
             </Box>
           )}
           {config.visualGuide === 'baseline' && (
-            <Box sx={{ position: 'absolute', left: '15%', right: '15%', bottom: '22%', borderBottom: '1.5px dashed rgba(255,255,255,0.6)', pointerEvents: 'none' }} />
+            <Box sx={{ position: 'absolute', left: '15%', right: '15%', bottom: '22%', borderBottom: `1.5px dashed ${GUIDE_COLOR}`, pointerEvents: 'none' }} />
           )}
         </Box>
         {config.visualGuide === 'circle-safe-zone' && (
-          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.7)', display: 'block', mt: 1 }}>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
             Keep the emblem inside the dashed ring for circular avatars and receipts.
           </Typography>
         )}
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 2 }}>
-          <Tooltip title="Zoom out"><span><IconButton size="small" onClick={() => setZoom((z) => Math.max(config.minZoom, +(z - 0.15).toFixed(2)))} sx={{ color: '#fff' }}><ZoomOut size={17} /></IconButton></span></Tooltip>
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1.5 }}>
+          <Tooltip title="Zoom out"><span><IconButton size="small" onClick={() => setZoom((z) => Math.max(config.minZoom, +(z - 0.15).toFixed(2)))}><ZoomOut size={17} /></IconButton></span></Tooltip>
           <Slider size="small" min={config.minZoom} max={3} step={0.05} value={zoom}
             onChange={(_, v) => setZoom(v as number)} aria-label="Zoom" sx={{ flex: 1 }} />
-          <Tooltip title="Zoom in"><span><IconButton size="small" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))} sx={{ color: '#fff' }}><ZoomIn size={17} /></IconButton></span></Tooltip>
-          <Tooltip title="Rotate 90°"><IconButton size="small" onClick={() => setRotation((r) => (r + 90) % 360)} sx={{ color: '#fff' }}><RotateCw size={17} /></IconButton></Tooltip>
+          <Tooltip title="Zoom in"><span><IconButton size="small" onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}><ZoomIn size={17} /></IconButton></span></Tooltip>
+          <Tooltip title="Rotate 90°"><IconButton size="small" onClick={() => setRotation((r) => (r + 90) % 360)}><RotateCw size={17} /></IconButton></Tooltip>
           {config.allowFitPadding && (
             <Tooltip title="Fit with padding (never cut off crest edges)">
-              <Button size="small" variant="outlined" startIcon={<Maximize size={14} />} onClick={fit}
-                sx={{ color: '#fff', borderColor: 'rgba(255,255,255,0.4)', textTransform: 'none' }}>
+              <Button size="small" variant="outlined" startIcon={<Maximize size={14} />} onClick={fit}>
                 Fit
               </Button>
             </Tooltip>
           )}
-          <Tooltip title="Reset"><IconButton size="small" onClick={fit} sx={{ color: '#fff' }}><RotateCcw size={17} /></IconButton></Tooltip>
+          <Tooltip title="Reset"><IconButton size="small" onClick={fit}><RotateCcw size={17} /></IconButton></Tooltip>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 2, pb: 2 }}>
-        <Button onClick={onCancel} disabled={pending} sx={{ color: '#fff', textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={() => void choose()} disabled={pending || !pixels || !imageSrc}
-          sx={{ textTransform: 'none', minWidth: 110 }}>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onCancel} disabled={pending} sx={{ color: 'text.primary' }}>Cancel</Button>
+        <Button variant="contained" color="primary" onClick={() => void choose()} disabled={pending || !pixels || !imageSrc}
+          sx={{ minWidth: 110 }}>
           {pending ? 'Applying…' : 'Choose'}
         </Button>
       </DialogActions>
