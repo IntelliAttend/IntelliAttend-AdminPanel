@@ -5,7 +5,7 @@
  * → optional statutory codes. A sticky 3-tab live preview shows exactly how the
  * data will print on receipts, the portal and ID cards before saving.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Avatar, Box, Button,
   Checkbox, Chip, Divider, FormControl, FormControlLabel, Grid, InputLabel,
@@ -13,6 +13,7 @@ import {
 } from '@mui/material'
 import { ChevronDown } from 'lucide-react'
 import { InlineLoader, PageHeader, Panel } from '@features/platform/ui'
+import { ImageUploadField } from '@shared/components/media'
 import {
   useInstitutionProfile, useRemoveInstitutionBanner, useRemoveInstitutionLogo,
   useRemoveInstitutionWatermark, useUpdateInstitutionProfile, useUploadInstitutionBanner,
@@ -63,9 +64,6 @@ export default function InstitutionProfileStep() {
   const removeBanner = useRemoveInstitutionBanner()
   const uploadWatermark = useUploadInstitutionWatermark()
   const removeWatermark = useRemoveInstitutionWatermark()
-  const logoRef = useRef<HTMLInputElement>(null)
-  const bannerRef = useRef<HTMLInputElement>(null)
-  const watermarkRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<Draft>({})
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -119,18 +117,11 @@ export default function InstitutionProfileStep() {
     } catch (e: unknown) { setError(apiErrorDetail(e, `Could not save ${label.toLowerCase()}.`)) }
   }
 
-  const onUpload = async (file: File | undefined, kind: 'logo' | 'banner' | 'watermark') => {
-    if (!file) return
+  const uploadAsset = async (file: File, kind: 'logo' | 'banner' | 'watermark') => {
     setNotice(null); setError(null)
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Image must be a PNG, JPG or WebP under 5 MB.')
-      return
-    }
     const fn = kind === 'logo' ? uploadLogo : kind === 'banner' ? uploadBanner : uploadWatermark
-    try {
-      await fn.mutateAsync(file)
-      setNotice(`${kind === 'watermark' ? 'Custom watermark' : kind} updated — variants regenerated automatically.`)
-    } catch (e: unknown) { setError(apiErrorDetail(e, 'Could not upload image.')) }
+    await fn.mutateAsync(file)
+    setNotice(`${kind === 'watermark' ? 'Custom watermark' : kind} updated — variants regenerated automatically.`)
   }
 
   const removeAsset = async (kind: 'logo' | 'banner' | 'watermark') => {
@@ -149,7 +140,6 @@ export default function InstitutionProfileStep() {
     : ['college', 'university'].includes(type)
       ? [['aishe_code', 'AISHE Code (C-/U-/S-)'], ['affiliating_university', 'Affiliating University'], ['university_college_code', 'University College Code'], ['regulatory_approvals', 'Regulatory Approvals (AICTE / UGC / NAAC)']]
       : []
-  const uploadBusy = uploadLogo.isPending || uploadBanner.isPending || uploadWatermark.isPending
 
   return (
     <Stack spacing={2}>
@@ -213,46 +203,21 @@ export default function InstitutionProfileStep() {
           <Panel title="Branding & document assets"
             subtitle="Upload once — logos, variants and print-safe watermarks propagate automatically.">
             <Stack spacing={2}>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-                {logoUrl ? (
-                  <Avatar src={logoUrl} alt="Institution logo" sx={{ width: 76, height: 76 }} />
-                ) : (
-                  <Avatar sx={{ width: 76, height: 76, bgcolor: primaryColor, fontSize: 26 }}>{initials}</Avatar>
-                )}
-                <Box>
-                  <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
-                    onChange={(e) => { void onUpload(e.target.files?.[0], 'logo'); e.target.value = '' }} />
-                  <Stack direction="row" spacing={1}>
-                    <Button size="small" variant="outlined" disabled={uploadBusy} onClick={() => logoRef.current?.click()}>
-                      {logoUrl ? 'Replace logo' : 'Upload logo'}
-                    </Button>
-                    {logoUrl && <Button size="small" color="error" disabled={uploadBusy} onClick={() => void removeAsset('logo')}>Remove</Button>}
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
-                    PNG (transparent), JPG or WebP ≤ 5 MB. Auto-generates grayscale watermark + dominant brand colour.
-                  </Typography>
-                </Box>
-              </Stack>
+              <ImageUploadField
+                preset="logo" value={logoUrl} uploading={uploadLogo.isPending} removing={removeLogo.isPending}
+                fallback={<Avatar sx={{ width: 76, height: 76, bgcolor: primaryColor, fontSize: 26 }}>{initials}</Avatar>}
+                hint="Transparent PNG, 512×512 · auto-generates grayscale watermark and dominant brand colour."
+                onUpload={(file) => uploadAsset(file, 'logo')}
+                onRemove={() => removeAsset('logo')}
+              />
               <Divider />
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-                {bannerUrl ? (
-                  <Box component="img" src={bannerUrl} alt="Portal banner"
-                    sx={{ width: 140, height: 52, objectFit: 'cover', borderRadius: 1, border: '1px solid', borderColor: 'divider' }} />
-                ) : (
-                  <Box sx={{ width: 140, height: 52, borderRadius: 1, background: `linear-gradient(120deg, ${primaryColor}, #0F172A)` }} />
-                )}
-                <Box>
-                  <input ref={bannerRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
-                    onChange={(e) => { void onUpload(e.target.files?.[0], 'banner'); e.target.value = '' }} />
-                  <Stack direction="row" spacing={1}>
-                    <Button size="small" variant="outlined" disabled={uploadBusy} onClick={() => bannerRef.current?.click()}>
-                      {bannerUrl ? 'Replace banner' : 'Upload portal banner'}
-                    </Button>
-                    {bannerUrl && <Button size="small" color="error" disabled={uploadBusy} onClick={() => void removeAsset('banner')}>Remove</Button>}
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary" display="block">Optional 16:9 / 3:1 hero, ≤ 5 MB.</Typography>
-                </Box>
-              </Stack>
+              <ImageUploadField
+                preset="banner" value={bannerUrl} uploading={uploadBanner.isPending} removing={removeBanner.isPending}
+                fallback={<Box sx={{ width: 140, height: 52, borderRadius: 1, background: `linear-gradient(120deg, ${primaryColor}, #0F172A)` }} />}
+                hint="Optional 4:1 portal hero · 1600×400 WebP/JPG."
+                onUpload={(file) => uploadAsset(file, 'banner')}
+                onRemove={() => removeAsset('banner')}
+              />
               <Divider />
               <Grid container spacing={2} alignItems="center">
                 <Grid size={{ xs: 12, sm: 5 }}>
@@ -275,14 +240,14 @@ export default function InstitutionProfileStep() {
                 </Grid>
                 {draft.watermark_mode === 'custom' && (
                   <Grid size={{ xs: 12 }}>
-                    <input ref={watermarkRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
-                      onChange={(e) => { void onUpload(e.target.files?.[0], 'watermark'); e.target.value = '' }} />
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Button size="small" variant="outlined" disabled={uploadBusy} onClick={() => watermarkRef.current?.click()}>
-                        {branding?.signature_present ? 'Upload custom watermark' : 'Upload custom watermark'}
-                      </Button>
-                      {watermarkUrl && <Button size="small" color="error" onClick={() => void removeAsset('watermark')}>Remove custom</Button>}
-                    </Stack>
+                    <ImageUploadField
+                      preset="watermark_seal" value={watermarkUrl}
+                      uploading={uploadWatermark.isPending} removing={removeWatermark.isPending}
+                      fallback={<Avatar sx={{ width: 76, height: 76, bgcolor: 'action.disabledBackground', fontSize: 12 }}>WM</Avatar>}
+                      hint="Custom circular seal / watermark · transparent PNG 512×512."
+                      onUpload={(file) => uploadAsset(file, 'watermark')}
+                      onRemove={() => removeAsset('watermark')}
+                    />
                   </Grid>
                 )}
                 <Grid size={{ xs: 12, sm: 6 }}>
