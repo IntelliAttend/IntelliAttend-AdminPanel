@@ -40,7 +40,7 @@ export default function PrintableReceipt({ receipt, student, institution, onClos
       `${receipt.number}:${receipt.amount}`,
     )
     if (sent) { setPrintError(null); onClose(); return }
-    setPrintError('Counter print agent is offline or not paired. Start IntelliAttend Print Agent on the counter PC.')
+    setPrintError('Allow local network access when Chrome asks, and ensure IntelliAttend Print Agent is running on the counter PC.')
   }
   return (
     <Dialog open={Boolean(receipt)} onClose={onClose} maxWidth="sm" fullWidth>
