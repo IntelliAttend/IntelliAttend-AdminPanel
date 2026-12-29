@@ -15,6 +15,7 @@ import { useMeContext } from '@hooks/useMeContext'
 import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
 import {
   Alert,
+  Autocomplete,
   Box,
   Divider,
   Button,
@@ -93,6 +94,9 @@ export default function Fees() {
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
   const [range, setRange] = useState<DateRange | undefined>()
   const [calendarAnchor, setCalendarAnchor] = useState<HTMLElement | null>(null)
+  const [txFilters, setTxFilters] = useState<{ years: string[]; cashiers: string[]; payers: string[]; classes: string[]; sections: string[] }>({
+    years: [], cashiers: [], payers: [], classes: [], sections: [],
+  })
   const [duesOffset, setDuesOffset] = useState(0)
   const [pageSize, setPageSize] = useState(200)
   const [collectStep, setCollectStep] = useState<0 | 1 | 2>(0)
@@ -186,12 +190,29 @@ export default function Fees() {
   const activeBatch = batches.find((b) => b.is_active) ?? batches[0]
   const toUtcIso = (d: Date, endOfDay: boolean) => {
     const day = new Date(d.getFullYear(), d.getMonth(), d.getDate(), endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0)
-    return day.toISOString().replace('Z', '')
+    return day.toISOString().replace('Z', '+00:00')
   }
   const dateFrom = range?.from ? toUtcIso(range.from, false) : undefined
   const dateTo = range?.to ? toUtcIso(range.to, true) : (range?.from ? toUtcIso(range.from, true) : undefined)
   const { data: rangeRows = [], isLoading: rangeLoading } = useCollectionRows(dateFrom, dateTo)
-  const rangeTotal = rangeRows.reduce((sum, r) => sum + Number(r.amount || 0), 0)
+  const unique = (values: Array<string | null | undefined>) => Array.from(new Set(values.filter((v): v is string => Boolean(v && v.trim())))).sort((a, b) => a.localeCompare(b))
+  const filterOptions = useMemo(() => ({
+    years: unique(rangeRows.map((r) => r.academic_year)),
+    cashiers: unique(rangeRows.map((r) => r.received_by)),
+    payers: unique(rangeRows.map((r) => r.received_from)),
+    classes: unique(Object.values(studentDirectory).map((s) => s.class_level)),
+    sections: unique(Object.values(studentDirectory).map((s) => s.section)),
+  }), [rangeRows, studentDirectory])
+  const txRows = rangeRows.filter((r) => {
+    const info = studentDirectory[r.student_id]
+    return (!txFilters.years.length || txFilters.years.includes(r.academic_year || ''))
+      && (!txFilters.cashiers.length || txFilters.cashiers.includes(r.received_by || ''))
+      && (!txFilters.payers.length || txFilters.payers.includes(r.received_from || ''))
+      && (!txFilters.classes.length || txFilters.classes.includes(info?.class_level || ''))
+      && (!txFilters.sections.length || txFilters.sections.includes(info?.section || ''))
+  })
+  const txTotal = txRows.reduce((sum, r) => sum + Number(r.amount || 0), 0)
+  const anyTxFilter = Object.values(txFilters).some((v) => v.length > 0)
   const rangeLabel = range?.from
     ? `${range.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}${range.to && range.to.getTime() !== range.from.getTime() ? ` – ${range.to.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`
     : ''
@@ -363,34 +384,71 @@ export default function Fees() {
 
       {range?.from && (
         <Reveal delay={0.03}>
-          <Card sx={{ mb: 2, p: 2 }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+          <Card sx={{ mb: 2, p: 2, maxHeight: 520, display: 'flex', flexDirection: 'column' }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
               <Typography fontWeight={700}>Fee transactions · {rangeLabel}</Typography>
-              <Typography variant="body2" color="text.secondary">{rangeRows.length} receipts · {money(rangeTotal)}</Typography>
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Typography variant="body2" color="text.secondary">{txRows.length} receipts · {money(txTotal)}</Typography>
+                {anyTxFilter && <Button size="small" onClick={() => setTxFilters({ years: [], cashiers: [], payers: [], classes: [], sections: [] })}>Clear filters</Button>}
+              </Stack>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
+              {([
+                ['years', 'Academic year', filterOptions.years],
+                ['cashiers', 'Cashier / collected by', filterOptions.cashiers],
+                ['payers', 'Paid by', filterOptions.payers],
+                ['classes', 'Class', filterOptions.classes],
+                ['sections', 'Section', filterOptions.sections],
+              ] as const).map(([key, label, options]) => (
+                <Autocomplete
+                  key={key}
+                  multiple
+                  size="small"
+                  limitTags={2}
+                  options={options as string[]}
+                  value={txFilters[key]}
+                  onChange={(_, value) => setTxFilters((prev) => ({ ...prev, [key]: value }))}
+                  renderInput={(params) => <TextField {...params} label={label} sx={{ minWidth: 180 }} />}
+                  sx={{ flex: '1 1 180px' }}
+                />
+              ))}
             </Stack>
             {rangeLoading ? (
               <Skeleton variant="text" height={28} />
-            ) : rangeRows.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No fee transactions for this range.</Typography>
+            ) : txRows.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                {anyTxFilter ? 'No transactions match these filters.' : 'No fee transactions for this range.'}
+              </Typography>
             ) : (
-              <Table size="small">
-                <TableHead><TableRow>
-                  <TableCell>Receipt</TableCell><TableCell>Student</TableCell><TableCell>Date & time</TableCell>
-                  <TableCell>Mode</TableCell><TableCell>Reference</TableCell><TableCell align="right">Amount</TableCell>
-                </TableRow></TableHead>
-                <TableBody>
-                  {rangeRows.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>{r.number}</TableCell>
-                      <TableCell>{studentLabel(r.student_id)}</TableCell>
-                      <TableCell>{r.received_at ? new Date(r.received_at).toLocaleString('en-IN') : '—'}</TableCell>
-                      <TableCell>{r.mode}</TableCell>
-                      <TableCell>{r.reference || '—'}</TableCell>
-                      <TableCell align="right">{money(Number(r.amount || 0))}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <TableContainer sx={{ overflowY: 'auto', flex: 1 }}>
+                <Table size="small" stickyHeader>
+                  <TableHead><TableRow>
+                    <TableCell>Receipt</TableCell><TableCell>Student</TableCell><TableCell>Class / Sec</TableCell>
+                    <TableCell>Academic year</TableCell><TableCell>Date & time</TableCell>
+                    <TableCell>Mode</TableCell><TableCell>Reference</TableCell><TableCell>Cashier</TableCell>
+                    <TableCell>Paid by</TableCell><TableCell align="right">Amount</TableCell>
+                  </TableRow></TableHead>
+                  <TableBody>
+                    {txRows.map((r) => {
+                      const info = studentDirectory[r.student_id]
+                      return (
+                        <TableRow key={r.id}>
+                          <TableCell>{r.number}</TableCell>
+                          <TableCell>{studentLabel(r.student_id)}</TableCell>
+                          <TableCell>{[info?.class_level, info?.section && `Sec ${info.section}`].filter(Boolean).join(' / ') || '—'}</TableCell>
+                          <TableCell>{r.academic_year || '—'}</TableCell>
+                          <TableCell>{r.received_at ? new Date(r.received_at).toLocaleString('en-IN') : '—'}</TableCell>
+                          <TableCell>{r.mode}</TableCell>
+                          <TableCell>{r.reference || '—'}</TableCell>
+                          <TableCell>{r.received_by || '—'}</TableCell>
+                          <TableCell>{r.received_from || '—'}</TableCell>
+                          <TableCell align="right">{money(Number(r.amount || 0))}</TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
             )}
           </Card>
         </Reveal>
