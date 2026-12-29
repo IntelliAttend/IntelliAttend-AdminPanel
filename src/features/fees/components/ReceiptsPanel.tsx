@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { Alert, Button, Card, Checkbox, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { useCancelReceipt, useFeeReceipts, useReactivateReceipt } from '../hooks/useFees'
-import apiClient from '@config/apiClient'
 import { formatCurrency } from '@shared/utils/currency'
 
 export default function ReceiptsPanel() {
@@ -14,15 +13,6 @@ export default function ReceiptsPanel() {
   const cancelReceipt = useCancelReceipt()
   const reactivateReceipt = useReactivateReceipt()
   const [msg, setMsg] = useState<string | null>(null)
-  const selectedIds = rows.filter((r: any) => selected[r.id]).map((r: any) => r.id)
-
-  const bulkPrint = async (ids: string[]) => {
-    try {
-      const res = await apiClient.post('/api/v1/fees/receipts/bulk-print', { receipt_ids: ids }, { responseType: 'text' })
-      const w = window.open('', '_blank'); if (w) { w.document.write(res.data as string); w.document.close() }
-    } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) }
-  }
-
   return (
     <Stack spacing={2}>
       {msg && <Alert severity={msg.includes('Failed') ? 'error' : 'success'} onClose={() => setMsg(null)}>{msg}</Alert>}
@@ -32,8 +22,6 @@ export default function ReceiptsPanel() {
           <TextField size="small" label="Receipt number" value={number} onChange={e => setNumber(e.target.value)} />
           <TextField size="small" label="Student ID" value={studentId} onChange={e => setStudentId(e.target.value)} />
           <Button size="small" variant={includeCancelled ? 'contained' : 'outlined'} onClick={() => setIncludeCancelled(v => !v)}>{includeCancelled ? 'Including cancelled' : 'Show cancelled'}</Button>
-          <Button size="small" variant="outlined" disabled={selectedIds.length === 0} onClick={() => bulkPrint(selectedIds)}>Print selected ({selectedIds.length})</Button>
-          <Button size="small" variant="outlined" disabled={rows.length === 0} onClick={() => bulkPrint(rows.map((r: any) => r.id))}>Bulk print visible</Button>
         </Stack>
         {isLoading && <Typography>Loading...</Typography>}
         {isError && <Typography color="error">Failed to load receipts.</Typography>}
@@ -49,15 +37,6 @@ export default function ReceiptsPanel() {
                     {r.cancelled_at
                       ? <Button size="small" onClick={async () => { try { await reactivateReceipt.mutateAsync({ receiptId: r.id }); setMsg('Reactivated') } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) } }}>Reactivate</Button>
                       : <Button size="small" color="warning" onClick={async () => { try { await cancelReceipt.mutateAsync({ receiptId: r.id }); setMsg('Receipt cancelled') } catch (e: any) { setMsg(apiErrorDetail(e, 'Failed')) } }}>Cancel</Button>}
-                    <Button size="small" onClick={async () => {
-                      try {
-                        // A direct window.open carries no Authorization header.
-                        const res = await apiClient.get(`/api/v1/fees/receipts/${r.id}/print`, { responseType: 'text' })
-                        const w = window.open('', '_blank')
-                        if (w) { w.document.write(String(res.data)); w.document.close() }
-                        else setMsg('Allow pop-ups to print receipts')
-                      } catch (e: any) { setMsg(apiErrorDetail(e, 'Print failed')) }
-                    }}>Print</Button>
                   </Stack>
                 </TableCell>
               </TableRow>
