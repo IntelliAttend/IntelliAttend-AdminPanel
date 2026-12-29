@@ -177,7 +177,7 @@ export const useDues = (limit = 200, academicYear?: string, offset = 0) =>
     queryKey: ['admin', 'fees', 'dues', limit, academicYear ?? 'current', offset],
     queryFn: async () => {
       const { data } = await apiClient.get(`${FEES}/dues`, {
-        params: { limit, offset, ...(academicYear ? { academic_year: academicYear } : {}) },
+        params: { limit, offset, include_clear: true, ...(academicYear ? { academic_year: academicYear } : {}) },
       })
       const students = assertArray<DueStudent>((data as any)?.students, `${FEES}/dues`)
       return {
@@ -187,6 +187,26 @@ export const useDues = (limit = 200, academicYear?: string, offset = 0) =>
         limit: Number((data as any)?.limit ?? limit),
         offset: Number((data as any)?.offset ?? offset),
       }
+    },
+  })
+
+export const useFeeCollectionBoard = (academicYear?: string, limit = 200, offset = 0) =>
+  useQuery<{
+    students: DueStudent[]
+    total: number
+    totals: { agreed: number; paid: number; due: number }
+    limit: number
+    offset: number
+    receipts: any[]
+    student_context: Record<string, FeeStudentInfo>
+    year_options: string[]
+  }>({
+    queryKey: ['admin', 'fees', 'collection-board', academicYear ?? 'current', limit, offset],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${FEES}/collection-board`, {
+        params: { limit, offset, ...(academicYear ? { academic_year: academicYear } : {}) },
+      })
+      return data
     },
   })
 
@@ -614,7 +634,10 @@ export interface FeeStudentInfo {
   name?: string
   class_level?: string | null
   section?: string | null
+  village?: string | null
   father_name?: string | null
+  guardian_name?: string | null
+  guardian_phone?: string | null
   phone?: string | null
   email?: string
   roll_number?: string | null
