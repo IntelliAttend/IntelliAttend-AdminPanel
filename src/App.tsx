@@ -133,6 +133,13 @@ const Structure = lazyPage(() => import('@features/structure/pages/Structure'))
 const WorkflowInbox = lazyPage(() => import('@features/workflow/pages/WorkflowInbox'))
 const DocumentSeries = lazyPage(() => import('@features/documents/pages/DocumentSeries'))
 const Fees = lazyPage(() => import('@features/fees/pages/Fees'))
+const FeesCatalogue = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesCatalogue')
+const FeesStructures = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesStructures')
+const FeesOperations = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesOperations')
+const FeesReceipts = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesReceipts')
+const FeesRefunds = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesRefunds')
+const FeesReports = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesReports')
+const FeesInstalments = lazyPage(() => import('@features/fees/pages/FeesScreens'), 'FeesInstalments')
 const Exams = lazyPage(() => import('@features/exams/pages/Exams'))
 const ExamTemplateLibrary = lazyPage(() => import('@features/exam-management/pages/TemplateLibrary'))
 const ExamTemplateDetail = lazyPage(() => import('@features/exam-management/pages/TemplateDetail'))
@@ -736,6 +743,13 @@ function App() {
                 <Route path="workflow"              element={<WorkflowInbox />} />
                 <Route path="documents"             element={<DocumentSeries />} />
                 <Route path="fees"                  element={<Fees />} />
+                <Route path="fees/catalogue"        element={<FeesCatalogue />} />
+                <Route path="fees/structures"       element={<FeesStructures />} />
+                <Route path="fees/operations"       element={<FeesOperations />} />
+                <Route path="fees/receipts"         element={<FeesReceipts />} />
+                <Route path="fees/refunds"          element={<FeesRefunds />} />
+                <Route path="fees/reports"          element={<FeesReports />} />
+                <Route path="fees/instalments"      element={<FeesInstalments />} />
                 <Route path="exams"                 element={<Exams />} />
                 <Route path="transfers"             element={<ExitRequests />} />
                 <Route path="withdrawal"            element={<Withdrawal />} />

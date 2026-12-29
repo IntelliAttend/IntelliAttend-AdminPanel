@@ -8,6 +8,8 @@
  */
 
 import { useMemo, useState } from 'react'
+import { DayPicker, type DateRange } from 'react-day-picker'
+import 'react-day-picker/dist/style.css'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { useMeContext } from '@hooks/useMeContext'
 import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
@@ -28,6 +30,7 @@ import {
   InputAdornment,
   InputLabel,
   MenuItem,
+  Popover,
   Select,
   Skeleton,
   Snackbar,
@@ -35,18 +38,16 @@ import {
   Step,
   StepLabel,
   Stepper,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
   Typography,
 } from '@mui/material'
-import { Banknote, Lock, Pencil, Printer, Search, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, CalendarDays, Lock, Pencil, Printer, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
@@ -62,14 +63,9 @@ import {
   useFeeStudentDirectory,
   useAdmissionBatches,
   useFeeStudentTransactions,
+  useCollectionRows,
 } from '../hooks/useFees'
 import PrintableReceipt, { type ReceiptPrintData } from '../components/PrintableReceipt'
-import CatalogueManager from '../components/CatalogueManager'
-import StructureManager from '../components/StructureManager'
-import FeeOperations from '../components/FeeOperations'
-import ReceiptsPanel from '../components/ReceiptsPanel'
-import RefundsAdjustmentsPanel from '../components/RefundsAdjustmentsPanel'
-import FeeReportsPanel from '../components/FeeReportsPanel'
 import SetupGuide from '../../structure/components/SetupGuide'
 
 import { formatCurrency } from '@shared/utils/currency'
@@ -94,9 +90,9 @@ export default function Fees() {
   const [reason, setReason] = useState('')
   const [refundReceiptId, setRefundReceiptId] = useState('')
   const [refundHeadId, setRefundHeadId] = useState('')
-  const [instStudent, setInstStudent] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
-  const [tab, setTab] = useState(0)
+  const [range, setRange] = useState<DateRange | undefined>()
+  const [calendarAnchor, setCalendarAnchor] = useState<HTMLElement | null>(null)
   const [duesOffset, setDuesOffset] = useState(0)
   const [pageSize, setPageSize] = useState(200)
   const [collectStep, setCollectStep] = useState<0 | 1 | 2>(0)
@@ -105,20 +101,23 @@ export default function Fees() {
   const [historyYear, setHistoryYear] = useState('all')
   const [issuedReceipt, setIssuedReceipt] = useState<ReceiptPrintData | null>(null)
 
-  const { data: duesResp, isLoading, isError: duesError, refetch: refetchDues } = useDues(pageSize, academicYear || undefined, duesOffset)
+  const { data: batches = [] } = useAdmissionBatches()
+  const batchYear = (b: { admission_year: number } | undefined) => b ? `${b.admission_year}-${String(b.admission_year + 1).slice(-2)}` : undefined
+  const yearOptions = useMemo(() => Array.from(new Set(batches.map(batchYear).filter(Boolean) as string[])).sort().reverse(), [batches])
+  const effectiveYear = academicYear || yearOptions[0] || ''
+
+  const { data: duesResp, isLoading, isError: duesError, refetch: refetchDues } = useDues(pageSize, effectiveYear || undefined, duesOffset)
   const dues = duesResp?.students ?? []
   const duesTotal = duesResp?.total ?? 0
   const selectedDueRow = dues.find((d) => d.student_id === selected)
-  const { data: ledger } = useFeeLedger(selected ?? undefined, selectedDueRow?.academic_year || academicYear || undefined)
+  const { data: ledger } = useFeeLedger(selected ?? undefined, selectedDueRow?.academic_year || effectiveYear || undefined)
   const collect = useCollectFee()
   const requestRefund = useRequestFeeRefund()
-  const { data: instalments = [], isLoading: instalmentsLoading } = useFeeInstalments(instStudent || undefined)
   const { data: refundReceipts = [] } = useFeeReceipts({ studentId: selected ?? undefined })
   const { data: catalogueFirms = [] } = useFeeCatalogue()
   const feeHeads = catalogueFirms.flatMap((f) => f.heads.map((h) => ({ ...h, firm: f.code })))
   const { data: studentDirectory = {} } = useFeeStudentDirectory()
   const { data: meContext } = useMeContext()
-  const { data: batches = [] } = useAdmissionBatches()
   const { data: transactions } = useFeeStudentTransactions(paidHistoryOpen || detailsOpen ? (selected ?? undefined) : undefined)
   const { data: selectedInstalments = [] } = useFeeInstalments(selected ?? undefined)
   const studentInfo = selected ? studentDirectory[selected] : undefined
@@ -185,7 +184,17 @@ export default function Fees() {
     return next
   }
   const activeBatch = batches.find((b) => b.is_active) ?? batches[0]
-  const batchYear = (b: { admission_year: number } | undefined) => b ? `${b.admission_year}-${String(b.admission_year + 1).slice(-2)}` : undefined
+  const toUtcIso = (d: Date, endOfDay: boolean) => {
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate(), endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0)
+    return day.toISOString().replace('Z', '')
+  }
+  const dateFrom = range?.from ? toUtcIso(range.from, false) : undefined
+  const dateTo = range?.to ? toUtcIso(range.to, true) : (range?.from ? toUtcIso(range.from, true) : undefined)
+  const { data: rangeRows = [], isLoading: rangeLoading } = useCollectionRows(dateFrom, dateTo)
+  const rangeTotal = rangeRows.reduce((sum, r) => sum + Number(r.amount || 0), 0)
+  const rangeLabel = range?.from
+    ? `${range.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}${range.to && range.to.getTime() !== range.from.getTime() ? ` – ${range.to.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`
+    : ''
 
   const resetCollect = () => {
     setCollectStep(0)
@@ -227,7 +236,7 @@ export default function Fees() {
       return
     }
     const batch = activeBatch
-    const year = batchYear(batch) || academicYear.trim() || selectedDueRow?.academic_year || undefined
+    const year = batchYear(batch) || effectiveYear || selectedDueRow?.academic_year || undefined
     const backendMode: Record<string, string> = {
       CASH: 'cash', CHEQUE: 'cheque', UPI: 'upi', CARD: 'card', ONLINE: 'online', DD: 'dd',
       BANK_TRANSFER: 'transfer', NEFT: 'transfer', RTGS: 'transfer', TRANSFER: 'transfer', OTHER: 'cash',
@@ -298,47 +307,94 @@ export default function Fees() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
-      <Reveal>
-        <Typography variant="h5" fontWeight={700} sx={{ mb: 0.5 }}>
-          Fees
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dues are recomputed by the server on every read, for one academic year at a time.
-        </Typography>
-      </Reveal>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'flex-end' }} justifyContent="space-between" sx={{ mb: 2 }}>
+        <Reveal>
+          <Typography variant="h5" fontWeight={700} sx={{ mb: 0.5 }}>
+            Fees · Dues & Ledger
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Dues are recomputed by the server on every read, for one academic year at a time.
+          </Typography>
+        </Reveal>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <TextField
+            select
+            size="small"
+            label="Academic year"
+            value={effectiveYear}
+            onChange={(e) => { setAcademicYear(e.target.value); setDuesOffset(0) }}
+            sx={{ minWidth: 160 }}
+          >
+            {yearOptions.length === 0 && <MenuItem value="">Current year</MenuItem>}
+            {yearOptions.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+          </TextField>
+          <IconButton
+            aria-label="Select transaction date range"
+            onClick={(e) => setCalendarAnchor(e.currentTarget)}
+            sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}
+          >
+            <CalendarDays size={18} />
+          </IconButton>
+        </Stack>
+      </Stack>
+
+      <Popover
+        open={Boolean(calendarAnchor)}
+        anchorEl={calendarAnchor}
+        onClose={() => setCalendarAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <Box sx={{ p: 2, width: 320 }}>
+          <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
+            <Button size="small" variant="outlined" onClick={() => { const t = new Date(); setRange({ from: t, to: t }) }}>Today</Button>
+            <Button size="small" variant="outlined" onClick={() => { const y = new Date(); y.setDate(y.getDate() - 1); setRange({ from: y, to: y }) }}>Yesterday</Button>
+            <Button size="small" variant="outlined" onClick={() => { const t = new Date(); const s = new Date(); s.setDate(s.getDate() - 6); setRange({ from: s, to: t }) }}>Last 7 days</Button>
+            <Button size="small" onClick={() => setRange(undefined)}>Clear</Button>
+          </Stack>
+          <DayPicker mode="range" selected={range} onSelect={setRange} showOutsideDays numberOfMonths={1} />
+        </Box>
+      </Popover>
 
       <SetupGuide
         required={['campus', 'course']}
         contextLine="Fee structures belong to a course (and its intake batch). Create the campus and course first, then configure fees here — admissions cannot agree a fee until a structure exists."
       />
 
-      <Card sx={{ mb: 2 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          <Tab label="Dues & Ledger" />
-          <Tab label="Catalogue" />
-          <Tab label="Structures" />
-          <Tab label="Operations" />
-          <Tab label="Receipts" />
-          <Tab label="Refunds & Adjustments" />
-          <Tab label="Reports & Coverage" />
-          <Tab label="Instalments" />
-        </Tabs>
-      </Card>
-
-      {tab === 0 && (<>
-      <Reveal delay={0.04}>
-        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-          <TextField
-            label="Academic year"
-            placeholder="2026-27"
-            value={academicYear}
-            onChange={(e) => { setAcademicYear(e.target.value); setDuesOffset(0) }}
-            size="small"
-            sx={{ minWidth: 180 }}
-            helperText="Blank = current year"
-          />
-        </Stack>
-      </Reveal>
+      {range?.from && (
+        <Reveal delay={0.03}>
+          <Card sx={{ mb: 2, p: 2 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+              <Typography fontWeight={700}>Fee transactions · {rangeLabel}</Typography>
+              <Typography variant="body2" color="text.secondary">{rangeRows.length} receipts · {money(rangeTotal)}</Typography>
+            </Stack>
+            {rangeLoading ? (
+              <Skeleton variant="text" height={28} />
+            ) : rangeRows.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No fee transactions for this range.</Typography>
+            ) : (
+              <Table size="small">
+                <TableHead><TableRow>
+                  <TableCell>Receipt</TableCell><TableCell>Student</TableCell><TableCell>Date & time</TableCell>
+                  <TableCell>Mode</TableCell><TableCell>Reference</TableCell><TableCell align="right">Amount</TableCell>
+                </TableRow></TableHead>
+                <TableBody>
+                  {rangeRows.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell>{r.number}</TableCell>
+                      <TableCell>{studentLabel(r.student_id)}</TableCell>
+                      <TableCell>{r.received_at ? new Date(r.received_at).toLocaleString('en-IN') : '—'}</TableCell>
+                      <TableCell>{r.mode}</TableCell>
+                      <TableCell>{r.reference || '—'}</TableCell>
+                      <TableCell align="right">{money(Number(r.amount || 0))}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+        </Reveal>
+      )}
 
       <Reveal delay={0.06}>
         <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
@@ -512,14 +568,6 @@ export default function Fees() {
           </TableContainer>
         </Card>
       </Reveal>
-
-      </>)}
-      {tab === 1 && <CatalogueManager />}
-      {tab === 2 && <StructureManager />}
-      {tab === 3 && <FeeOperations />}
-      {tab === 4 && <ReceiptsPanel />}
-      {tab === 5 && <RefundsAdjustmentsPanel />}
-      {tab === 6 && <FeeReportsPanel />}
 
       {/* step-by-step fee collection */}
       <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="md" fullWidth>
@@ -1014,39 +1062,6 @@ export default function Fees() {
       </Dialog>
 
       <PrintableReceipt receipt={issuedReceipt} student={issuedReceipt ? studentDirectory[issuedReceipt.student_id] : undefined} institution={meContext?.institution ?? undefined} onClose={() => setIssuedReceipt(null)} />
-
-      {tab === 7 && (
-        <Card sx={{ p: 2, mb: 2 }}>
-          <Typography fontWeight={700} sx={{ mb: 1 }}>Instalment schedule</Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
-            <TextField size="small" label="Student ID" value={instStudent} onChange={(e) => setInstStudent(e.target.value)} sx={{ minWidth: 280 }} />
-          </Stack>
-          {!instStudent && <Typography color="text.secondary" variant="body2">Enter a student ID to view its dated instalments.</Typography>}
-          {instStudent && instalmentsLoading && <Typography variant="body2">Loading...</Typography>}
-          {instStudent && !instalmentsLoading && instalments.length === 0 && (
-            <Typography color="text.secondary" variant="body2">No instalments for the current academic year.</Typography>
-          )}
-          {instalments.length > 0 && (
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>#</TableCell><TableCell>Head</TableCell><TableCell>Due date</TableCell>
-                <TableCell align="right">Amount</TableCell><TableCell>Currency</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {instalments.map((inst) => (
-                  <TableRow key={inst.id}>
-                    <TableCell>{inst.sequence}</TableCell>
-                    <TableCell>{inst.head_name ?? inst.head_code ?? inst.head_id ?? '-'}</TableCell>
-                    <TableCell>{inst.due_date ? new Date(inst.due_date).toLocaleDateString() : '-'}</TableCell>
-                    <TableCell align="right">{formatCurrency(inst.amount, inst.currency_code ?? 'INR')}</TableCell>
-                    <TableCell>{inst.currency_code ?? 'INR'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
-      )}
 
       {/* refund */}
       <Dialog open={refundOpen} onClose={() => setRefundOpen(false)} maxWidth="xs" fullWidth>
