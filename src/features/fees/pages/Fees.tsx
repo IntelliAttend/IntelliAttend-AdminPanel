@@ -877,7 +877,7 @@ export default function Fees() {
                 !mode ||
                 (receivedFromOther && !receivedFrom.trim()) ||
                 (requiresReference && !reference.trim()) ||
-                (mode !== '' && !isCashMode && eligibleAccounts.length === 0)
+                (mode !== '' && !isCashMode && (!selectedAccount || eligibleAccounts.length === 0))
               }
               onClick={() => setCollectStep(2)}
             >

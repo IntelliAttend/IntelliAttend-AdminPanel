@@ -23,6 +23,7 @@ export interface ReceiptTextData {
   received_by?: string | null
   reference?: string | null
   cancelled_at?: string | null
+  account?: string | null
   due_after?: number | null
   splits?: Array<{ head: string; amount: number }>
 }
@@ -133,6 +134,7 @@ export function buildReceiptText(
     ...fieldLines('Received Fr', r.received_from || '-'),
     ...fieldLines('Mode', modeLabel),
     ...fieldLines('Reference', r.reference || (modeLabel === 'Cash' ? 'N/A (Cash)' : '-')),
+    ...(modeLabel !== 'Cash' && r.account ? fieldLines('Account', r.account) : []),
     rule('-'),
   )
   if (r.cancelled_at) lines.push('', center('*** CANCELLED ***'))
