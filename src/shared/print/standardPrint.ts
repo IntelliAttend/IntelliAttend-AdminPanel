@@ -32,6 +32,11 @@ export interface PrintInstitution {
   official_codes?: Record<string, string>
   logo_url?: string | null
   watermark_url?: string | null
+  branding?: {
+    watermark_mode?: string
+    watermark_apply_to?: Record<string, boolean>
+    primary_color?: string | null
+  }
   fiscal_year_start_month?: number | null
   address?: InstitutionIdentity['address'] | null
   contact?: InstitutionIdentity['contact'] | null

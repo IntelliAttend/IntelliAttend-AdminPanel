@@ -100,6 +100,7 @@ export default function Fees() {
   const [paidHistoryOpen, setPaidHistoryOpen] = useState(false)
   const [historyYear, setHistoryYear] = useState('all')
   const [issuedReceipt, setIssuedReceipt] = useState<ReceiptPrintData | null>(null)
+  const [isReprint, setIsReprint] = useState(false)
 
   const { data: duesResp, isLoading, isError: duesError, refetch: refetchDues } = useDues(pageSize, academicYear || undefined, duesOffset)
   const dues = duesResp?.students ?? []
@@ -1021,6 +1022,7 @@ export default function Fees() {
                     <TableCell>{r.remarks || '—'}</TableCell>
                     <TableCell>
                       <Button size="small" startIcon={<Printer size={13} />} onClick={() => {
+                        setIsReprint(true)
                         setIssuedReceipt({
                           number: r.number, student_id: r.student_id, amount: r.amount, mode: r.mode,
                           received_at: r.received_at || '', academic_year: r.academic_year, period_label: r.period_label,
@@ -1038,7 +1040,7 @@ export default function Fees() {
         <DialogActions><Button onClick={() => setPaidHistoryOpen(false)}>Close</Button></DialogActions>
       </Dialog>
 
-      <PrintableReceipt receipt={issuedReceipt} student={issuedReceipt ? studentDirectory[issuedReceipt.student_id] : undefined} onClose={() => setIssuedReceipt(null)} />
+      <PrintableReceipt receipt={issuedReceipt} student={issuedReceipt ? studentDirectory[issuedReceipt.student_id] : undefined} duplicate={isReprint} onClose={() => { setIssuedReceipt(null); setIsReprint(false) }} />
 
       {tab === 7 && (
         <Card sx={{ p: 2, mb: 2 }}>
