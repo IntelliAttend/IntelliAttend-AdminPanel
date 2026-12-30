@@ -401,6 +401,11 @@ function DobField({ value, onChange, disabled }: {
 
   const picked = value ? new Date(`${value}T00:00:00`) : undefined
   const today = new Date()
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.09) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.04) : '#f8fafc'
+  const textSecondary = theme.palette.text.secondary
   return (
     <>
       <TextField
@@ -428,8 +433,71 @@ function DobField({ value, onChange, disabled }: {
         anchorEl={anchor}
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 0.75, borderRadius: 2.5, border: '1px solid', borderColor: border,
+              boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)', bgcolor: 'background.paper',
+            },
+          },
+        }}
       >
-        <Box sx={{ p: 2 }}>
+        <Box sx={{
+          p: 1.75,
+          '& .rdp-root': {
+            '--rdp-accent-color': '#0d9488',
+            '--rdp-accent-background-color': alpha('#0d9488', 0.1),
+            '--rdp-today-color': '#0d9488',
+            '--rdp-day-width': '36px',
+            '--rdp-day-height': '36px',
+            '--rdp-day_button-width': '34px',
+            '--rdp-day_button-height': '34px',
+            '--rdp-day_button-border-radius': '10px',
+            '--rdp-nav_button-width': '30px',
+            '--rdp-nav_button-height': '30px',
+            '--rdp-nav-height': '38px',
+            '--rdp-dropdown-gap': '0.35rem',
+            '--rdp-weekday-opacity': '1',
+            '--rdp-weekday-padding': '0.35rem 0',
+            fontFamily: 'inherit',
+            fontSize: '0.82rem',
+          },
+          '& .rdp-month_caption': { fontSize: '0.86rem', fontWeight: 700 },
+          '& .rdp-dropdown_root': {
+            px: 0.75, height: 30, borderRadius: 1.5, border: '1px solid', borderColor: border,
+            bgcolor: headerBg, transition: 'border-color 0.15s ease',
+            '&:hover': { borderColor: '#0d9488' },
+          },
+          '& .rdp-dropdown': {
+            appearance: 'none', WebkitAppearance: 'none',
+            border: 'none', background: 'transparent', outline: 'none',
+            fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700,
+            color: 'text.primary', cursor: 'pointer', py: 0, pl: 0.25, pr: 0.5,
+          },
+          '& .rdp-chevron': { width: 13, height: 13, fill: '#0d9488' },
+          '& .rdp-button_previous, & .rdp-button_next': {
+            borderRadius: 1.5, color: '#0d9488', transition: 'background-color 0.15s ease',
+            '&:hover, &:focus-visible': { bgcolor: alpha('#0d9488', 0.1), outline: 'none' },
+          },
+          '& .rdp-weekday': {
+            fontSize: '0.66rem', fontWeight: 700, letterSpacing: 0.6,
+            textTransform: 'uppercase', color: textSecondary,
+          },
+          '& .rdp-day_button': {
+            fontSize: '0.8rem', fontWeight: 500, borderRadius: '10px',
+            transition: 'background-color 0.15s ease, color 0.15s ease',
+            '&:hover': { bgcolor: alpha('#0d9488', 0.09) },
+          },
+          '& .rdp-today:not([data-selected="true"]) .rdp-day_button': {
+            color: '#0d9488', fontWeight: 800, bgcolor: alpha('#0d9488', 0.06),
+          },
+          '& .rdp-selected .rdp-day_button': {
+            bgcolor: '#0d9488', color: '#fff', fontWeight: 700,
+            '&:hover': { bgcolor: '#0b7f75' },
+          },
+          '& .rdp-selected': { fontSize: '0.8rem' },
+          '& .rdp-outside': { opacity: 0.45 },
+        }}>
           <DayPicker
             mode="single"
             captionLayout="dropdown"
