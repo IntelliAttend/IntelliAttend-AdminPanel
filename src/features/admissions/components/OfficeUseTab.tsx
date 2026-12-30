@@ -6,14 +6,12 @@ import {
   MenuItem,
   Stack,
   Switch,
-  TextField,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material'
 import { BadgeCheck, ClipboardList, FileText, MessageSquare, Plus, Trash2 } from 'lucide-react'
-import DateField from '@shared/components/DateField'
-import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentOfficeFlag, StudentOfficeUse } from '../types'
 
 interface Props {
@@ -21,6 +19,8 @@ interface Props {
   onChange: (next: StudentOfficeUse) => void
   onSave: () => void
   saving: boolean
+  readOnly?: boolean
+  facilitiesReadOnly?: boolean
 }
 
 const EMPTY: StudentOfficeUse = {
@@ -38,7 +38,7 @@ const EMPTY: StudentOfficeUse = {
   flags: [],
 }
 
-export default function OfficeUseTab({ value, onChange, onSave, saving }: Props) {
+export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly = false, facilitiesReadOnly = false }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const v: StudentOfficeUse = { ...EMPTY, ...(value ?? {}), remarks: value?.remarks?.length ? value.remarks : EMPTY.remarks, flags: value?.flags ?? [] }
@@ -68,17 +68,21 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
       bgcolor: checked ? alpha('#0ea5e9', isDark ? 0.14 : 0.05) : 'background.paper',
     }}>
       <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{label}</Typography>
-      <Switch
-        size="small"
-        checked={checked}
-        onChange={(e) => onToggle(e.target.checked)}
-        slotProps={{ input: { 'aria-label': ariaLabel } }}
-      />
+      {facilitiesReadOnly ? (
+        <Typography variant="body2" sx={{ fontWeight: 700, flexShrink: 0 }}>{checked ? 'Yes' : 'No'}</Typography>
+      ) : (
+        <Switch
+          size="small"
+          checked={checked}
+          onChange={(e) => onToggle(e.target.checked)}
+          slotProps={{ input: { 'aria-label': ariaLabel } }}
+        />
+      )}
     </Box>
   )
 
   return (
-    <AdmissionTab title="Office use" onSave={onSave} saving={saving} saveLabel="Save office use">
+    <AdmissionTab title="Office use" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save office use">
       <AdmissionSectionCard
         icon={ClipboardList}
         title="Admission & facilities"
@@ -87,20 +91,20 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <TextField select size="small" label="Admission status" fullWidth value={v.admission_status ?? ''} onChange={(e) => set({ admission_status: e.target.value })}>
+            <AdmissionTextField select size="small" label="Admission status" fullWidth value={v.admission_status ?? ''} onChange={(e) => set({ admission_status: e.target.value })} readOnly={readOnly}>
               <MenuItem value="Admitted">Admitted</MenuItem>
               <MenuItem value="Pending">Pending</MenuItem>
               <MenuItem value="Waitlisted">Waitlisted</MenuItem>
               {v.admission_status && !['Admitted', 'Pending', 'Waitlisted'].includes(v.admission_status) && (
                 <MenuItem value={v.admission_status}>{v.admission_status}</MenuItem>
               )}
-            </TextField>
+            </AdmissionTextField>
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <TextField size="small" label="Stage" fullWidth value={v.stage ?? ''} onChange={(e) => set({ stage: e.target.value })} />
+            <AdmissionTextField size="small" label="Stage" fullWidth value={v.stage ?? ''} onChange={(e) => set({ stage: e.target.value })}  readOnly={readOnly || facilitiesReadOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <TextField size="small" label="Bus route" fullWidth value={v.bus_route ?? ''} onChange={(e) => set({ bus_route: e.target.value })} />
+            <AdmissionTextField size="small" label="Bus route" fullWidth value={v.bus_route ?? ''} onChange={(e) => set({ bus_route: e.target.value })}  readOnly={readOnly || facilitiesReadOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
             {facilityToggle(Boolean(v.hostel_allotted), (next) => set({ hostel_allotted: next }), 'Hostel allotted', 'Office hostel allotted')}
@@ -119,19 +123,19 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField size="small" label="Special care" fullWidth value={v.special_care ?? ''} onChange={(e) => set({ special_care: e.target.value })} />
+            <AdmissionTextField size="small" label="Special care" fullWidth value={v.special_care ?? ''} onChange={(e) => set({ special_care: e.target.value })}  readOnly={readOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField size="small" label="Declaration" fullWidth value={v.declaration ?? ''} onChange={(e) => set({ declaration: e.target.value })} />
+            <AdmissionTextField size="small" label="Declaration" fullWidth value={v.declaration ?? ''} onChange={(e) => set({ declaration: e.target.value })}  readOnly={readOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField size="small" label="Special observations" fullWidth multiline minRows={2} value={v.special_observations ?? ''} onChange={(e) => set({ special_observations: e.target.value })} />
+            <AdmissionTextField size="small" label="Special observations" fullWidth multiline minRows={2} value={v.special_observations ?? ''} onChange={(e) => set({ special_observations: e.target.value })}  readOnly={readOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField size="small" label="Special instructions" fullWidth multiline minRows={2} value={v.special_instructions ?? ''} onChange={(e) => set({ special_instructions: e.target.value })} />
+            <AdmissionTextField size="small" label="Special instructions" fullWidth multiline minRows={2} value={v.special_instructions ?? ''} onChange={(e) => set({ special_instructions: e.target.value })}  readOnly={readOnly} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField size="small" label="Fee adjustments" fullWidth value={v.fee_adjustments ?? ''} onChange={(e) => set({ fee_adjustments: e.target.value })} />
+            <AdmissionTextField size="small" label="Fee adjustments" fullWidth value={v.fee_adjustments ?? ''} onChange={(e) => set({ fee_adjustments: e.target.value })}  readOnly={readOnly} />
           </Grid>
         </Grid>
       </AdmissionSectionCard>
@@ -145,7 +149,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
         <Grid container spacing={2}>
           {remarks.slice(0, 5).map((r, i) => (
             <Grid key={i} size={{ xs: 12, sm: 6 }}>
-              <TextField
+              <AdmissionTextField
                 size="small"
                 label={`Remark ${i + 1}`}
                 fullWidth
@@ -153,7 +157,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
                 minRows={2}
                 value={r}
                 onChange={(e) => { const next = [...remarks]; next[i] = e.target.value; set({ remarks: next.slice(0, 5) }) }}
-              />
+               readOnly={readOnly} />
             </Grid>
           ))}
         </Grid>
@@ -164,18 +168,18 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
         title="Approval / collection flags"
         subtitle="Track approvals, issued items and collections for this student."
         tint="#0d9488"
-        action={(
+        action={(readOnly ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add flag
           </Button>
-        )}
+        )))}
       >
         {flags.length === 0 ? (
           <AdmissionEmptyState
             icon={BadgeCheck}
             title="No approval / collection flags"
-            hint="Add a flag to track an item."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add flag</Button>}
+            hint={readOnly ? 'No flags recorded.' : 'Add a flag to track an item.'}
+            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add flag</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -186,30 +190,38 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
                     Flag {i + 1}{f.particular ? ` · ${f.particular}` : ''}
                   </Typography>
                   <Stack direction="row" spacing={0.75} alignItems="center">
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Approved</Typography>
-                    <Switch size="small" checked={!!f.approved} onChange={(e) => updateFlag(i, { approved: e.target.checked })} slotProps={{ input: { 'aria-label': `Flag ${i + 1} approved` } }} />
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Collected</Typography>
-                    <Switch size="small" checked={!!f.collected} onChange={(e) => updateFlag(i, { collected: e.target.checked })} slotProps={{ input: { 'aria-label': `Flag ${i + 1} collected` } }} />
-                    <IconButton size="small" aria-label={`Remove flag ${i + 1}`} onClick={() => setFlags(flags.filter((_, idx) => idx !== i))} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                    {readOnly ? (
+                      <>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Approved: {f.approved ? 'Yes' : 'No'} · Collected: {f.collected ? 'Yes' : 'No'}</Typography>
+                      </>
+                    ) : (
+                      <>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Approved</Typography>
+                        <Switch size="small" checked={!!f.approved} onChange={(e) => updateFlag(i, { approved: e.target.checked })} slotProps={{ input: { 'aria-label': `Flag ${i + 1} approved` } }} />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Collected</Typography>
+                        <Switch size="small" checked={!!f.collected} onChange={(e) => updateFlag(i, { collected: e.target.checked })} slotProps={{ input: { 'aria-label': `Flag ${i + 1} collected` } }} />
+                      </>
+                    )}
+                    {!readOnly && (<IconButton size="small" aria-label={`Remove flag ${i + 1}`} onClick={() => setFlags(flags.filter((_, idx) => idx !== i))} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                       <Trash2 size={14} />
-                    </IconButton>
+                    </IconButton>)}
                   </Stack>
                 </Stack>
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                    <TextField size="small" label="Particular" fullWidth value={f.particular ?? ''} onChange={(e) => updateFlag(i, { particular: e.target.value })} />
+                    <AdmissionTextField size="small" label="Particular" fullWidth value={f.particular ?? ''} onChange={(e) => updateFlag(i, { particular: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                    <DateField size="small" label="Approval date" value={f.approval_date ?? ''} onChange={(next) => updateFlag(i, { approval_date: next || null })} />
+                    <AdmissionDateField size="small" label="Approval date" value={f.approval_date ?? ''} onChange={(next) => updateFlag(i, { approval_date: next || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                    <DateField size="small" label="Issued date" value={f.issued_date ?? ''} onChange={(next) => updateFlag(i, { issued_date: next || null })} />
+                    <AdmissionDateField size="small" label="Issued date" value={f.issued_date ?? ''} onChange={(next) => updateFlag(i, { issued_date: next || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                    <DateField size="small" label="Collected date" value={f.collected_date ?? ''} onChange={(next) => updateFlag(i, { collected_date: next || null })} />
+                    <AdmissionDateField size="small" label="Collected date" value={f.collected_date ?? ''} onChange={(next) => updateFlag(i, { collected_date: next || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 8 }}>
-                    <TextField size="small" label="Remarks" fullWidth value={f.remarks ?? ''} onChange={(e) => updateFlag(i, { remarks: e.target.value })} />
+                    <AdmissionTextField size="small" label="Remarks" fullWidth value={f.remarks ?? ''} onChange={(e) => updateFlag(i, { remarks: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                 </Grid>
               </Box>

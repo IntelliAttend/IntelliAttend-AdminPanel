@@ -1,7 +1,6 @@
-import { Box, Button, Grid, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, Grid, IconButton, Stack, Typography } from '@mui/material'
 import { HeartPulse, Plus, Stethoscope, Thermometer, Trash2 } from 'lucide-react'
-import DateField from '@shared/components/DateField'
-import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import type { AdmissionCreatePayload, StudentIllnessRecord, StudentMedicalObservation } from '../types'
 
 interface Props {
@@ -9,9 +8,10 @@ interface Props {
   onChange: (patch: Partial<AdmissionCreatePayload>) => void
   onSave: () => void
   saving: boolean
+  readOnly?: boolean
 }
 
-export default function MedicalRecordTab({ value, onChange, onSave, saving }: Props) {
+export default function MedicalRecordTab({ value, onChange, onSave, saving, readOnly = false }: Props) {
   const noteText = value.medical_note?.notes ?? ''
   const observations = value.medical_observations ?? []
   const illnessRecords = value.illness_records ?? []
@@ -31,14 +31,14 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
   const removeIllness = (i: number) => setIllness(illnessRecords.filter((_, idx) => idx !== i))
 
   return (
-    <AdmissionTab title="Medical record" onSave={onSave} saving={saving} saveLabel="Save medical record">
+    <AdmissionTab title="Medical record" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save medical record">
       <AdmissionSectionCard
         icon={Stethoscope}
         title="Medical notes"
         subtitle="Allergies, ongoing conditions or any medical context the school should know."
         tint="#ef4444"
       >
-        <TextField
+        <AdmissionTextField
           size="small"
           label="Medical notes"
           fullWidth
@@ -46,7 +46,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
           minRows={3}
           value={noteText}
           onChange={(e) => setNote(e.target.value)}
-        />
+         readOnly={readOnly} />
       </AdmissionSectionCard>
 
       <AdmissionSectionCard
@@ -54,18 +54,18 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
         title="Observations"
         subtitle="Measured observations such as height, weight or vision."
         tint="#8b5cf6"
-        action={(
+        action={(readOnly ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add observation
           </Button>
-        )}
+        )))}
       >
         {observations.length === 0 ? (
           <AdmissionEmptyState
             icon={HeartPulse}
             title="No observations recorded"
-            hint="Add a measured observation if available."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add observation</Button>}
+            hint={readOnly ? 'No observations recorded.' : 'Add a measured observation if available.'}
+            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add observation</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -73,19 +73,19 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
               <Box key={o.id ?? i} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Observation {i + 1}</Typography>
-                  <IconButton size="small" aria-label={`Remove observation ${i + 1}`} onClick={() => removeObs(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                  {!readOnly && (<IconButton size="small" aria-label={`Remove observation ${i + 1}`} onClick={() => removeObs(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                     <Trash2 size={14} />
-                  </IconButton>
+                    </IconButton>)}
                 </Stack>
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <DateField size="small" label="Observed on" value={o.observed_on ?? ''} onChange={(next) => updateObs(i, { observed_on: next || null })} />
+                    <AdmissionDateField size="small" label="Observed on" value={o.observed_on ?? ''} onChange={(next) => updateObs(i, { observed_on: next || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField size="small" label="Type" fullWidth value={o.obs_type ?? ''} onChange={(e) => updateObs(i, { obs_type: e.target.value })} />
+                    <AdmissionTextField size="small" label="Type" fullWidth value={o.obs_type ?? ''} onChange={(e) => updateObs(i, { obs_type: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField size="small" label="Result" fullWidth value={o.result ?? ''} onChange={(e) => updateObs(i, { result: e.target.value })} />
+                    <AdmissionTextField size="small" label="Result" fullWidth value={o.result ?? ''} onChange={(e) => updateObs(i, { result: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                 </Grid>
               </Box>
@@ -99,18 +99,18 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
         title="Illness records"
         subtitle="Incidents reported at school with treatment and follow-up details."
         tint="#f59e0b"
-        action={(
+        action={(readOnly ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add illness record
           </Button>
-        )}
+        )))}
       >
         {illnessRecords.length === 0 ? (
           <AdmissionEmptyState
             icon={Thermometer}
             title="No illness records"
-            hint="Add a record when a student reports an illness at school."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add illness record</Button>}
+            hint={readOnly ? 'No illness records recorded.' : 'Add a record when a student reports an illness at school.'}
+            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add illness record</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -118,28 +118,28 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
               <Box key={r.id ?? i} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Illness record {i + 1}</Typography>
-                  <IconButton size="small" aria-label={`Remove illness record ${i + 1}`} onClick={() => removeIllness(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                  {!readOnly && (<IconButton size="small" aria-label={`Remove illness record ${i + 1}`} onClick={() => removeIllness(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                     <Trash2 size={14} />
-                  </IconButton>
+                    </IconButton>)}
                 </Stack>
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <DateField size="small" label="Recorded on" value={r.recorded_on ?? ''} onChange={(next) => updateIllness(i, { recorded_on: next || null })} />
+                    <AdmissionDateField size="small" label="Recorded on" value={r.recorded_on ?? ''} onChange={(next) => updateIllness(i, { recorded_on: next || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TextField size="small" type="time" label="Time" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={r.recorded_at ?? ''} onChange={(e) => updateIllness(i, { recorded_at: e.target.value || null })} />
+                    <AdmissionTextField size="small" type="time" label="Time" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={r.recorded_at ?? ''} onChange={(e) => updateIllness(i, { recorded_at: e.target.value || null })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TextField size="small" label="Reported by" fullWidth value={r.reported_by ?? ''} onChange={(e) => updateIllness(i, { reported_by: e.target.value })} />
+                    <AdmissionTextField size="small" label="Reported by" fullWidth value={r.reported_by ?? ''} onChange={(e) => updateIllness(i, { reported_by: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, md: 9 }}>
-                    <TextField size="small" label="Illness details" fullWidth multiline minRows={2} value={r.illness_details ?? ''} onChange={(e) => updateIllness(i, { illness_details: e.target.value })} />
+                    <AdmissionTextField size="small" label="Illness details" fullWidth multiline minRows={2} value={r.illness_details ?? ''} onChange={(e) => updateIllness(i, { illness_details: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, md: 6 }}>
-                    <TextField size="small" label="Treatment details" fullWidth multiline minRows={2} value={r.treatment_details ?? ''} onChange={(e) => updateIllness(i, { treatment_details: e.target.value })} />
+                    <AdmissionTextField size="small" label="Treatment details" fullWidth multiline minRows={2} value={r.treatment_details ?? ''} onChange={(e) => updateIllness(i, { treatment_details: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                   <Grid size={{ xs: 12, md: 6 }}>
-                    <TextField size="small" label="Further details" fullWidth multiline minRows={2} value={r.further_details ?? ''} onChange={(e) => updateIllness(i, { further_details: e.target.value })} />
+                    <AdmissionTextField size="small" label="Further details" fullWidth multiline minRows={2} value={r.further_details ?? ''} onChange={(e) => updateIllness(i, { further_details: e.target.value })}  readOnly={readOnly} />
                   </Grid>
                 </Grid>
               </Box>

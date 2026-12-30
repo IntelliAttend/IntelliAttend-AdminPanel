@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
-import { Box, Button, Stack, Typography, alpha, useTheme } from '@mui/material'
+import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
+import { Box, Button, Stack, TextField, Typography, alpha, useTheme, type TextFieldProps } from '@mui/material'
 import { Save } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import DateField from '@shared/components/DateField'
 
 /** Shared card shell for every editable admission tab. */
 export function AdmissionSectionCard({
@@ -107,6 +108,73 @@ export function AdmissionTab({
       <Stack spacing={2}>{children}</Stack>
     </Box>
   )
+}
+
+/** Direct text display for read-only admission values (never an input). */
+export function AdmissionText({
+  label,
+  value,
+  mono = false,
+  multiline = false,
+}: {
+  label?: string
+  value?: unknown
+  mono?: boolean
+  multiline?: boolean
+}) {
+  const text = value === null || value === undefined || value === '' ? '—' : String(value)
+  return (
+    <Box sx={{ minWidth: 0, py: 0.35 }}>
+      {label && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.68rem', fontWeight: 600, mb: 0.35 }}>
+          {label}
+        </Typography>
+      )}
+      <Typography
+        variant="body2"
+        sx={{
+          fontWeight: 700, fontSize: '0.86rem', lineHeight: 1.45,
+          fontFamily: mono ? 'monospace' : undefined,
+          whiteSpace: multiline ? 'pre-wrap' : 'normal',
+          wordBreak: 'break-word',
+        }}
+      >
+        {text}
+      </Typography>
+    </Box>
+  )
+}
+
+/** Drop-in TextField that renders plain text when an area is locked. */
+export function AdmissionTextField({
+  readOnly = false,
+  mono = false,
+  ...props
+}: TextFieldProps & { readOnly?: boolean; mono?: boolean }) {
+  if (!readOnly) return <TextField size="small" {...props} />
+  const selected = Children.toArray(props.children).reduce<ReactNode>((found, child) => {
+    if (found !== null) return found
+    if (!isValidElement<{ value?: unknown; children?: ReactNode }>(child)) return null
+    return child.props.value === props.value ? child.props.children : null
+  }, null)
+  return (
+    <AdmissionText
+      label={typeof props.label === 'string' ? props.label : undefined}
+      value={selected ?? props.value}
+      mono={mono}
+      multiline={Boolean(props.multiline)}
+    />
+  )
+}
+
+/** Drop-in DateField that renders plain text when an area is locked. */
+export function AdmissionDateField({
+  readOnly = false,
+  onChange,
+  ...props
+}: ComponentProps<typeof DateField> & { readOnly?: boolean }) {
+  if (readOnly) return <AdmissionText label={props.label} value={props.value} />
+  return <DateField {...props} onChange={(next) => onChange(next)} />
 }
 
 /** Shared dashed empty state used inside admission section cards. */

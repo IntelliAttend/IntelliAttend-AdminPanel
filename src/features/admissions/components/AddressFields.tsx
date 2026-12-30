@@ -1,14 +1,16 @@
-import { Box, Grid, Stack, TextField, Typography, alpha, useTheme } from '@mui/material'
+import { Box, Grid, Stack, Typography, alpha, useTheme } from '@mui/material'
 import { Building2, Home } from 'lucide-react'
+import { AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentAddress } from '../types'
 
 interface Props {
   kind: 'correspondence' | 'permanent'
   value: StudentAddress | undefined
   onChange: (next: StudentAddress) => void
+  readOnly?: boolean
 }
 
-export default function AddressFields({ kind, value, onChange }: Props) {
+export default function AddressFields({ kind, value, onChange, readOnly = false }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const v = value ?? { kind }
@@ -40,22 +42,22 @@ export default function AddressFields({ kind, value, onChange }: Props) {
       </Stack>
       <Grid container spacing={1.5} sx={{ p: 1.75 }}>
         <Grid size={{ xs: 12, sm: 4 }}>
-          <TextField size="small" label="H.No" fullWidth value={v.house_no ?? ''} onChange={(e) => set({ house_no: e.target.value })} />
+          <AdmissionTextField size="small" label="H.No" fullWidth value={v.house_no ?? ''} onChange={(e) => set({ house_no: e.target.value })}  readOnly={readOnly} />
         </Grid>
         <Grid size={{ xs: 12, sm: 8 }}>
-          <TextField size="small" label="Street" fullWidth value={v.street ?? ''} onChange={(e) => set({ street: e.target.value })} />
+          <AdmissionTextField size="small" label="Street" fullWidth value={v.street ?? ''} onChange={(e) => set({ street: e.target.value })}  readOnly={readOnly} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="City" fullWidth value={v.city ?? ''} onChange={(e) => set({ city: e.target.value })} />
+          <AdmissionTextField size="small" label="City" fullWidth value={v.city ?? ''} onChange={(e) => set({ city: e.target.value })}  readOnly={readOnly} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="State" fullWidth value={v.state_name ?? ''} onChange={(e) => set({ state_name: e.target.value })} />
+          <AdmissionTextField size="small" label="State" fullWidth value={v.state_name ?? ''} onChange={(e) => set({ state_name: e.target.value })}  readOnly={readOnly} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="Country" fullWidth value={v.country ?? ''} onChange={(e) => set({ country: e.target.value })} />
+          <AdmissionTextField size="small" label="Country" fullWidth value={v.country ?? ''} onChange={(e) => set({ country: e.target.value })}  readOnly={readOnly} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="Pincode" fullWidth value={v.pincode ?? ''} onChange={(e) => set({ pincode: e.target.value })} />
+          <AdmissionTextField size="small" label="Pincode" fullWidth value={v.pincode ?? ''} onChange={(e) => set({ pincode: e.target.value })}  readOnly={readOnly} />
         </Grid>
       </Grid>
     </Box>

@@ -1,9 +1,8 @@
-import { Alert, Box, Button, Chip, Grid, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography, alpha, useTheme } from '@mui/material'
+import { Alert, Box, Button, Chip, Grid, IconButton, MenuItem, Stack, Switch, Tooltip, Typography, alpha, useTheme } from '@mui/material'
 import { useState, type ReactNode } from 'react'
 import { FileText, FileUp, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import apiClient from '@config/apiClient'
-import DateField from '@shared/components/DateField'
-import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import { useAdmissionChecklist, useVerifyDocument } from '../hooks/useAdmissions'
 import type { StudentDocument } from '../types'
 
@@ -13,6 +12,7 @@ interface Props {
   onChange: (next: StudentDocument[]) => void
   onSave: () => void
   saving: boolean
+  readOnly?: boolean
 }
 
 const DOC_TYPES = ['Birth Certificate', 'Transfer Certificate', 'Student Aadhaar', 'Passport Photo', 'Previous Report Card', 'Fee Particulars', 'Mother Aadhaar', 'Father Aadhaar', 'Others']
@@ -34,7 +34,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export default function DocumentsTab({ admissionId, value, onChange, onSave, saving }: Props) {
+export default function DocumentsTab({ admissionId, value, onChange, onSave, saving, readOnly = false }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const checklist = useAdmissionChecklist(admissionId)
@@ -95,7 +95,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
   }
 
   return (
-    <AdmissionTab title="Documents" onSave={onSave} saving={saving} saveLabel="Save documents">
+    <AdmissionTab title="Documents" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save documents">
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 2 }}>{error}</Alert>}
 
       {admissionId && checklist.data && (
@@ -104,7 +104,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
           title="Mandatory document checklist"
           subtitle="Approval requires every mandatory document present and verified."
           tint="#0d9488"
-          action={(
+          action={(readOnly ? undefined : ((
             <Chip
               size="small"
               label={checklist.data.complete ? 'Complete — approval unlocked' : 'Incomplete — approval blocked'}
@@ -114,7 +114,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                 color: checklist.data.complete ? '#0f766e' : '#b45309',
               }}
             />
-          )}
+          )))}
         >
           <Stack spacing={1}>
             {checklist.data.required.map((req) => (
@@ -142,7 +142,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                   }}
                 />
                 <Box sx={{ flex: 1 }} />
-                {req.present && req.document_id && (
+                {req.present && req.document_id && !readOnly && (
                   <Button
                     size="small"
                     variant="outlined"
@@ -162,7 +162,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         </AdmissionSectionCard>
       )}
 
-      {editorOpen && (
+      {editorOpen && !readOnly && (
         <AdmissionSectionCard
           icon={editingIndex !== null ? Pencil : FileUp}
           title={editingIndex !== null ? 'Edit document' : 'Add document'}
@@ -171,38 +171,38 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <DateField size="small" label="Received on" value={form.received_on ?? ''} onChange={(next) => setForm({ ...form, received_on: next || null })} />
+              <AdmissionDateField size="small" label="Received on" value={form.received_on ?? ''} onChange={(next) => setForm({ ...form, received_on: next || null })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField
+              <AdmissionTextField
                 select
                 size="small"
                 label="Document title"
                 fullWidth
                 value={form.document_title ?? ''}
                 onChange={(e) => setForm({ ...form, document_title: e.target.value, doc_type: e.target.value })}
-              >
+               readOnly={readOnly}>
                 <MenuItem value="">Select document</MenuItem>
                 {DOC_TYPES.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-              </TextField>
+              </AdmissionTextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField size="small" label="Received by" fullWidth value={form.received_by ?? ''} onChange={(e) => setForm({ ...form, received_by: e.target.value })} />
+              <AdmissionTextField size="small" label="Received by" fullWidth value={form.received_by ?? ''} onChange={(e) => setForm({ ...form, received_by: e.target.value })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField size="small" label="Doc location (BIN)" fullWidth value={form.doc_location ?? ''} onChange={(e) => setForm({ ...form, doc_location: e.target.value })} />
+              <AdmissionTextField size="small" label="Doc location (BIN)" fullWidth value={form.doc_location ?? ''} onChange={(e) => setForm({ ...form, doc_location: e.target.value })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField size="small" label="Collected by" fullWidth value={form.collected_by ?? ''} onChange={(e) => setForm({ ...form, collected_by: e.target.value })} />
+              <AdmissionTextField size="small" label="Collected by" fullWidth value={form.collected_by ?? ''} onChange={(e) => setForm({ ...form, collected_by: e.target.value })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField size="small" label="Remarks" fullWidth value={form.remarks ?? ''} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+              <AdmissionTextField size="small" label="Remarks" fullWidth value={form.remarks ?? ''} onChange={(e) => setForm({ ...form, remarks: e.target.value })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <DateField size="small" label="Returned on" value={form.returned_on ?? ''} onChange={(next) => setForm({ ...form, returned_on: next || null })} />
+              <AdmissionDateField size="small" label="Returned on" value={form.returned_on ?? ''} onChange={(next) => setForm({ ...form, returned_on: next || null })}  readOnly={readOnly} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <TextField size="small" label="Returned by" fullWidth value={form.returned_by ?? ''} onChange={(e) => setForm({ ...form, returned_by: e.target.value })} />
+              <AdmissionTextField size="small" label="Returned by" fullWidth value={form.returned_by ?? ''} onChange={(e) => setForm({ ...form, returned_by: e.target.value })}  readOnly={readOnly} />
             </Grid>
           </Grid>
 
@@ -236,18 +236,18 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         title="Document files"
         subtitle={`${value.length} document${value.length === 1 ? '' : 's'} recorded`}
         tint="#8b5cf6"
-        action={(
+        action={(readOnly ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add document
           </Button>
-        )}
+        )))}
       >
         {value.length === 0 ? (
           <AdmissionEmptyState
             icon={FileUp}
             title="No documents yet"
-            hint="Add a document to track receipt, storage and return."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add document</Button>}
+            hint={readOnly ? 'No documents recorded.' : 'Add a document to track receipt, storage and return.'}
+            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add document</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -266,16 +266,16 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                     </Typography>
                   </Stack>
                   <Stack direction="row" spacing={0.25}>
-                    <Tooltip title="Edit document">
-                      <IconButton size="small" aria-label={`Edit document ${d.document_title || i + 1}`} onClick={() => startEdit(i)}>
+                    {!readOnly && (<Tooltip title="Edit document">
+                      {!readOnly && (<IconButton size="small" aria-label={`Edit document ${d.document_title || i + 1}`} onClick={() => startEdit(i)}>
                         <Pencil size={14} />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Remove document">
-                      <IconButton size="small" aria-label={`Remove document ${d.document_title || i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                    </IconButton>)}
+                    </Tooltip>)}
+                    {!readOnly && (<Tooltip title="Remove document">
+                      {!readOnly && (<IconButton size="small" aria-label={`Remove document ${d.document_title || i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                         <Trash2 size={14} />
-                      </IconButton>
-                    </Tooltip>
+                    </IconButton>)}
+                    </Tooltip>)}
                   </Stack>
                 </Stack>
                 <Grid container spacing={1.5} rowSpacing={1}>

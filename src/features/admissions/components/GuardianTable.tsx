@@ -6,23 +6,24 @@ import {
   MenuItem,
   Stack,
   Switch,
-  TextField,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material'
 import { Plus, Trash2, UserPlus, Users } from 'lucide-react'
+import { AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentGuardian } from '../types'
 
 interface Props {
   value: StudentGuardian[]
   onChange: (next: StudentGuardian[]) => void
+  readOnly?: boolean
 }
 
 const RELATIONS = ['Father', 'Mother', 'Guardian', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Grandfather', 'Grandmother', 'Other']
 const TEAL = '#0d9488'
 
-export default function GuardianTable({ value, onChange }: Props) {
+export default function GuardianTable({ value, onChange, readOnly = false }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
 
@@ -42,9 +43,11 @@ export default function GuardianTable({ value, onChange }: Props) {
           <Typography variant="body2" sx={{ fontWeight: 700 }}>No guardians added yet</Typography>
           <Typography variant="caption" color="text.secondary">Add a parent or guardian contact for this student.</Typography>
         </Box>
-        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
-          Add guardian
-        </Button>
+        {!readOnly && (
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
+            Add guardian
+          </Button>
+        )}
       </Box>
     )
   }
@@ -106,46 +109,48 @@ export default function GuardianTable({ value, onChange }: Props) {
 
             <Grid container spacing={1.5} sx={{ p: 1.75 }}>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField select size="small" label="Relation" fullWidth value={g.relation ?? ''} onChange={(e) => update(i, { relation: e.target.value })}>
+                <AdmissionTextField select size="small" label="Relation" fullWidth value={g.relation ?? ''} onChange={(e) => update(i, { relation: e.target.value })} readOnly={readOnly}>
                   <MenuItem value="">Select relation</MenuItem>
                   {g.relation && !RELATIONS.includes(g.relation) && (
                     <MenuItem value={g.relation}>{g.relation}</MenuItem>
                   )}
                   {RELATIONS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                </TextField>
+                </AdmissionTextField>
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Name" fullWidth value={g.name} onChange={(e) => update(i, { name: e.target.value })} />
+                <AdmissionTextField size="small" label="Name" fullWidth value={g.name} onChange={(e) => update(i, { name: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Occupation" fullWidth value={g.occupation ?? ''} onChange={(e) => update(i, { occupation: e.target.value })} />
+                <AdmissionTextField size="small" label="Occupation" fullWidth value={g.occupation ?? ''} onChange={(e) => update(i, { occupation: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Qualification" fullWidth value={g.qualification ?? ''} onChange={(e) => update(i, { qualification: e.target.value })} />
+                <AdmissionTextField size="small" label="Qualification" fullWidth value={g.qualification ?? ''} onChange={(e) => update(i, { qualification: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Annual income" type="number" fullWidth value={g.annual_income ?? ''} onChange={(e) => update(i, { annual_income: e.target.value ? Number(e.target.value) : null })} />
+                <AdmissionTextField size="small" label="Annual income" type="number" fullWidth value={g.annual_income ?? ''} onChange={(e) => update(i, { annual_income: e.target.value ? Number(e.target.value) : null })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Mobile" fullWidth value={g.mobile_phone ?? ''} onChange={(e) => update(i, { mobile_phone: e.target.value })} />
+                <AdmissionTextField size="small" label="Mobile" fullWidth value={g.mobile_phone ?? ''} onChange={(e) => update(i, { mobile_phone: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Land phone" fullWidth value={g.land_phone ?? ''} onChange={(e) => update(i, { land_phone: e.target.value })} />
+                <AdmissionTextField size="small" label="Land phone" fullWidth value={g.land_phone ?? ''} onChange={(e) => update(i, { land_phone: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="Email" fullWidth value={g.email ?? ''} onChange={(e) => update(i, { email: e.target.value })} />
+                <AdmissionTextField size="small" label="Email" fullWidth value={g.email ?? ''} onChange={(e) => update(i, { email: e.target.value })}  readOnly={readOnly} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <TextField size="small" label="PAN (last 4)" fullWidth value={g.pancard_no ?? ''} onChange={(e) => update(i, { pancard_no: e.target.value })} placeholder="••••••••XXXX" />
+                <AdmissionTextField size="small" label="PAN (last 4)" fullWidth value={g.pancard_no ?? ''} onChange={(e) => update(i, { pancard_no: e.target.value })} placeholder="••••••••XXXX"  readOnly={readOnly} />
               </Grid>
             </Grid>
           </Box>
         )
       })}
       <Box>
-        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
-          Add guardian
-        </Button>
+        {!readOnly && (
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
+            Add guardian
+          </Button>
+        )}
       </Box>
     </Stack>
   )

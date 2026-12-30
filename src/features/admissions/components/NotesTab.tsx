@@ -1,7 +1,7 @@
-import { Box, Button, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, Stack, Typography } from '@mui/material'
 import { History, MessageSquarePlus, StickyNote } from 'lucide-react'
 import { useState } from 'react'
-import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentNote } from '../types'
 
 interface Props {
@@ -9,9 +9,10 @@ interface Props {
   onChange: (next: StudentNote[]) => void
   onSave: () => void
   saving: boolean
+  readOnly?: boolean
 }
 
-export default function NotesTab({ value, onChange, onSave, saving }: Props) {
+export default function NotesTab({ value, onChange, onSave, saving, readOnly = false }: Props) {
   const [draft, setDraft] = useState('')
 
   const addNote = () => {
@@ -22,35 +23,38 @@ export default function NotesTab({ value, onChange, onSave, saving }: Props) {
   }
 
   return (
-    <AdmissionTab title="Notes" onSave={onSave} saving={saving} saveLabel="Save notes">
-      <AdmissionSectionCard
-        icon={MessageSquarePlus}
-        title="Add note"
-        subtitle="Notes are kept as a running log for this admission."
-        tint="#6366f1"
-      >
-        <TextField
-          size="small"
-          label="New note"
-          fullWidth
-          multiline
-          minRows={3}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
-          <Button
+    <AdmissionTab title="Notes" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save notes">
+      {!readOnly && (
+        <AdmissionSectionCard
+          icon={MessageSquarePlus}
+          title="Add note"
+          subtitle="Notes are kept as a running log for this admission."
+          tint="#6366f1"
+        >
+          <AdmissionTextField
             size="small"
-            variant="outlined"
-            startIcon={<MessageSquarePlus size={14} />}
-            onClick={addNote}
-            disabled={!draft.trim()}
-            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
-          >
-            Add note
-          </Button>
-        </Box>
-      </AdmissionSectionCard>
+            label="New note"
+            fullWidth
+            multiline
+            minRows={3}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            readOnly={false}
+          />
+          <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<MessageSquarePlus size={14} />}
+              onClick={addNote}
+              disabled={!draft.trim()}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              Add note
+            </Button>
+          </Box>
+        </AdmissionSectionCard>
+      )}
 
       <AdmissionSectionCard
         icon={History}
@@ -62,7 +66,7 @@ export default function NotesTab({ value, onChange, onSave, saving }: Props) {
           <AdmissionEmptyState
             icon={StickyNote}
             title="No notes yet"
-            hint="Add the first note using the section above."
+            hint={readOnly ? 'No notes were recorded.' : 'Add the first note using the section above.'}
           />
         ) : (
           <Stack spacing={1.25}>

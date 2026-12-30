@@ -6,8 +6,10 @@ import {
 import { ArrowLeft, CheckCircle2, CircleSlash, Lock, Printer, RotateCcw, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '@features/auth/store/authStore'
+import { useMeContext } from '@hooks/useMeContext'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { PageHeader } from '@features/platform/ui'
+import { allAdmissionLocks, parseAdmissionLocks, type AdmissionLocks } from '../locks'
 import ProgressDial from '@shared/components/ProgressDial'
 import { formatCurrency } from '@shared/utils/currency'
 import {
@@ -158,6 +160,14 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const deleteAdmission = useDeleteAdmission()
   const attestAdmission = useAttestAdmission()
   const role = useAuthStore((s) => s.role)
+  const { data: me } = useMeContext()
+  const canWrite = !me || (
+    !me.capability_denied.includes('admissions.verify') && me.permissions.includes('admission:submit')
+  )
+  const locks: AdmissionLocks = canWrite
+    ? parseAdmissionLocks(formOptions?.settings?.admission_edit_locks)
+    : allAdmissionLocks()
+  const isLocked = (area: keyof AdmissionLocks) => isDeleted || Boolean(locks[area])
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
@@ -447,28 +457,15 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
           tab === 9 ? <SubjectsTab admissionId={serverId} items={existing?.subjects ?? []} /> : <DeletedRecordView tab={tab} detail={existing!} />
         ) : (<>
         {tab === 0 && (
-          editMode ? (
-            <AdmissionInfoTab
-              value={form}
-              onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
-              onSave={save}
-              saving={saving}
-              applicationNo={existing?.application_no}
-            />
-          ) : (
-            <Box component="fieldset" disabled sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
-              <Alert severity="info" variant="outlined" icon={<Lock size={16} />} sx={{ m: 2, mb: 0 }}>
-                Captured during admission — locked. Corrections are recorded in Office Use notes.
-              </Alert>
-              <AdmissionInfoTab
-                value={form}
-                onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
-                onSave={save}
-                saving={saving}
-                applicationNo={existing?.application_no}
-              />
-            </Box>
-          )
+          <AdmissionInfoTab
+            value={form}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            onSave={save}
+            saving={saving}
+            applicationNo={existing?.application_no}
+            locks={locks}
+            readOnly={!editMode}
+          />
         )}
         {tab === 1 && (
           <AdditionalInfoTab
@@ -476,6 +473,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('additional_info')}
           />
         )}
         {tab === 2 && (
@@ -490,6 +488,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('medical')}
           />
         )}
         {tab === 4 && (
@@ -498,6 +497,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(siblings) => setForm((prev) => ({ ...prev, siblings }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('siblings')}
           />
         )}
         {tab === 5 && (
@@ -506,6 +506,8 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(office_use) => setForm((prev) => ({ ...prev, office_use }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('office_use')}
+            facilitiesReadOnly={isLocked('hostel_transport')}
           />
         )}
         {tab === 6 && (
@@ -515,6 +517,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(documents) => setForm((prev) => ({ ...prev, documents }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('documents')}
           />
         )}
         {tab === 7 && (
@@ -524,6 +527,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(family_photos) => setForm((prev) => ({ ...prev, family_photos }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('family_photos')}
           />
         )}
         {tab === 8 && (
@@ -532,6 +536,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             onChange={(notes) => setForm((prev) => ({ ...prev, notes }))}
             onSave={save}
             saving={saving}
+            readOnly={isLocked('notes')}
           />
         )}
         {tab === 9 && <SubjectsTab admissionId={serverId} items={existing?.subjects ?? []} />}

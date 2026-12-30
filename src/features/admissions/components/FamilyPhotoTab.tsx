@@ -11,9 +11,10 @@ interface Props {
   onChange: (next: StudentFamilyPhoto[]) => void
   onSave: () => void
   saving: boolean
+  readOnly?: boolean
 }
 
-export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, saving }: Props) {
+export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, saving, readOnly = false }: Props) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [uploading, setUploading] = useState(false)
@@ -67,7 +68,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
   )
 
   return (
-    <AdmissionTab title="Family photo" onSave={onSave} saving={saving} saveLabel="Save photos" actions={uploadButton()}>
+    <AdmissionTab title="Family photo" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save photos" actions={readOnly ? undefined : uploadButton()}>
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 2 }}>{error}</Alert>}
 
       <AdmissionSectionCard
@@ -80,8 +81,8 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
           <AdmissionEmptyState
             icon={Images}
             title="No photos uploaded yet"
-            hint="Upload a family photograph (under 5MB)."
-            action={uploadButton()}
+            hint={readOnly ? 'No family photographs recorded.' : 'Upload a family photograph (under 5MB).'}
+            action={(readOnly ? undefined : (uploadButton()))}
           />
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
@@ -113,7 +114,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
                       </Typography>
                     )}
                   </Box>
-                  <Button
+                  {!readOnly && <Button
                     size="small"
                     color="error"
                     startIcon={<Trash2 size={13} />}
@@ -121,7 +122,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
                     sx={{ textTransform: 'none', fontWeight: 600, flexShrink: 0 }}
                   >
                     Remove
-                  </Button>
+                  </Button>}
                 </Stack>
               </Box>
             ))}

@@ -147,6 +147,7 @@ export interface AdmissionFormOptions {
     admission_types?: string[]
     admission_quotas?: string[]
     class_levels?: string[]
+    admission_edit_locks?: import('../locks').AdmissionLocks
   }
 }
 
