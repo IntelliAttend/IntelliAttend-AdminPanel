@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import {
-  Alert, alpha, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
-  DialogTitle, LinearProgress, Snackbar, Stack, Tab, Tabs, Typography,
+  Alert, alpha, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
+  DialogTitle, Divider, Snackbar, Stack, Tab, Tabs, Typography, useTheme,
 } from '@mui/material'
-import { CheckCircle2, CircleSlash, Lock, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, CircleSlash, Lock, Printer, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
+import { PageHeader } from '@features/platform/ui'
+import ProgressDial from '@shared/components/ProgressDial'
+import { useFeeCollectionBoard } from '../../fees/hooks/useFees'
+import { formatCurrency } from '@shared/utils/currency'
+import { useSections } from '@hooks/useApi'
 import {
   printAdmissionForm, useAdmission, useAdmissionAction, useAdmissionReadiness,
   useAttestAdmission, useCreateAdmission, useDeleteAdmission, useUpdateAdmission,
@@ -54,7 +59,10 @@ const TAB_PROGRESS: { key: string; label: string; attest?: string }[] = [
   { key: 'subjects', label: 'Subjects' },
 ]
 
-const progressTierColor = (pct: number) => (pct >= 75 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444')
+const TAB_KEYS = [
+  'admission_info', 'additional_info', 'fee_record', 'medical', 'sibling',
+  'office_use', 'documents', 'family_photos', 'notes', 'subjects',
+]
 
 export default function AdmissionEntryPage() {
   const navigate = useNavigate()
@@ -68,25 +76,37 @@ export default function AdmissionEntryPage() {
   const [tab, setTab] = useState(0)
   const [form, setForm] = useState<AdmissionCreatePayload>(EMPTY)
   const [serverId, setServerId] = useState<string | undefined>(admissionId)
+  const [hydratedId, setHydratedId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [snack, setSnack] = useState<{ severity: 'success' | 'error' | 'info'; message: string } | null>(null)
   const actAdmission = useAdmissionAction()
   const deleteAdmission = useDeleteAdmission()
   const attestAdmission = useAttestAdmission()
   const role = useAuthStore((s) => s.role)
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
+  const { data: sections = [] } = useSections()
+  const { data: feeBoard } = useFeeCollectionBoard()
   const [confirmKind, setConfirmKind] = useState<'cancel' | 'resume' | 'delete' | null>(null)
 
   const isDeleted = Boolean(existing?.deleted_at)
-  const progressPct = existing?.onboarding_progress ?? 0
   const progressTabs = existing?.onboarding_tabs ?? {}
   const doneCount = TAB_PROGRESS.filter((t) => progressTabs[t.key]).length
   const canCancel = ['draft', 'registered', 'fee_agreed', 'fee_selected'].includes(existing?.state ?? '')
   const canResume = existing?.state === 'cancelled'
   const canDelete = !isDeleted && existing?.state !== 'student' && ['admin', 'principal', 'super_admin'].includes(role ?? '')
+  const fee = existing?.admission_no
+    ? (feeBoard?.students ?? []).find((s) => (feeBoard?.student_context?.[s.student_id]?.admission_no || s.student_id) === existing.admission_no)
+    : undefined
+  const sectionName = sections.find((s) => s.id === existing?.section_id)?.name ?? existing?.section_id ?? '—'
+  const initials = (existing?.full_name || existing?.student_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
 
-  // hydrate from server detail once (effect, not render-time setState)
+  // hydrate from server detail once per admission id (effect, not render-time setState)
   useEffect(() => {
-    if (existing && existing.id !== serverId) {
+    if (existing && existing.id !== hydratedId) {
+      setHydratedId(existing.id)
       setServerId(existing.id)
       // Map the server detail into the wizard payload (nested lists included).
       setForm({
@@ -121,7 +141,7 @@ export default function AdmissionEntryPage() {
         ...(existing as any).student_id ? { student_id: (existing as any).student_id } : {},
       } as any)
     }
-  }, [existing])
+  }, [existing, hydratedId])
 
   // This page edits an existing admission; it is not a creation flow.
   if (!admissionId) {
@@ -189,128 +209,191 @@ export default function AdmissionEntryPage() {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1280, mx: 'auto' }}>
-      <Typography variant="h5" fontWeight={700} sx={{ mb: 0.5 }}>Admission entry</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Capture the student's full record across the tabs below. Save each tab; the workflow
-        actions (submit, agree fee, approve, enrol) run from the admissions list.
-      </Typography>
+    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1280, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <PageHeader
+        title={existing?.full_name || existing?.student_name || 'Admission entry'}
+        subtitle="Complete candidate record, onboarding progress and enrolment readiness."
+        breadcrumb={`Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
+        actions={
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+            <Button size="small" variant="outlined" startIcon={<ArrowLeft size={15} />}
+              onClick={() => navigate('/dashboard/academic/admissions')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+              Back
+            </Button>
+            <Button size="small" variant="outlined" startIcon={<Printer size={15} />} disabled={!serverId}
+              onClick={() => serverId && printAdmissionForm(serverId).catch((e: any) =>
+                setSnack({ severity: 'error', message: String(e?.response?.data?.detail ?? e?.message ?? 'Print failed') }))}
+              sx={{ borderRadius: 2, textTransform: 'none' }}>
+              Print form
+            </Button>
+            {canResume && (
+              <Button size="small" variant="outlined" color="success" startIcon={<RotateCcw size={15} />} onClick={() => setConfirmKind('resume')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                Resume
+              </Button>
+            )}
+            {canCancel && (
+              <Button size="small" variant="outlined" color="error" startIcon={<CircleSlash size={15} />} onClick={() => setConfirmKind('cancel')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                Cancel
+              </Button>
+            )}
+            {canDelete && (
+              <Button size="small" variant="outlined" color="error" startIcon={<Trash2 size={15} />} onClick={() => setConfirmKind('delete')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                Delete
+              </Button>
+            )}
+          </Stack>
+        }
+      />
 
       {isDeleted && (
-        <Alert severity="error" variant="outlined" icon={<Lock size={18} />} sx={{ mb: 2 }}>
+        <Alert severity="error" variant="outlined" icon={<Lock size={18} />} sx={{ borderRadius: 2.5 }}>
           This admission was deleted — the record below is read-only and kept for audit. It cannot be edited or restored.
         </Alert>
       )}
 
-      {existing && !isDeleted && (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-          {canResume && (
-            <Button size="small" variant="outlined" color="success" startIcon={<RotateCcw size={15} />} onClick={() => setConfirmKind('resume')}>
-              Resume admission
-            </Button>
-          )}
-          {canCancel && (
-            <Button size="small" variant="outlined" color="error" startIcon={<CircleSlash size={15} />} onClick={() => setConfirmKind('cancel')}>
-              Cancel admission
-            </Button>
-          )}
-          {canDelete && (
-            <Button size="small" variant="outlined" color="error" startIcon={<Trash2 size={15} />} onClick={() => setConfirmKind('delete')}>
-              Delete admission
-            </Button>
-          )}
-        </Stack>
-      )}
-
-      {existing && !isDeleted && (
-        <Card variant="outlined" sx={{ p: 2, mb: 2 }}>
-          <Stack spacing={1.5}>
-            <Stack direction="row" alignItems="center" spacing={2}>
-              <Box sx={{ flexGrow: 1 }}>
-                <Typography variant="subtitle1" fontWeight={700}>Admission onboarding</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {doneCount} of {TAB_PROGRESS.length} sections complete — 100% means the student is fully onboarded.
+      {/* Candidate identity + guardian + fee context — real server data only */}
+      {existing && (
+        <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: headerBg }}>
+          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems={{ lg: 'center' }} justifyContent="space-between">
+            <Stack direction="row" spacing={2} alignItems="center">
+              <Avatar sx={{ width: 48, height: 48, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', border: `1px solid ${alpha('#0d9488', 0.25)}`, fontWeight: 700, fontSize: '0.95rem' }}>
+                {initials}
+              </Avatar>
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Typography fontWeight={700}>{existing.full_name || existing.student_name}</Typography>
+                  <Chip size="small" label={existing.state ?? '—'} sx={{ height: 20, fontSize: '0.66rem', fontWeight: 600, borderRadius: 1.5, bgcolor: '#0d9488', color: '#fff' }} />
+                </Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                  {existing.guardian_relation ? `${existing.guardian_relation}: ` : ''}{existing.guardian_name || 'Guardian not recorded'}
+                  {existing.guardian_phone ? ` · ${existing.guardian_phone}` : ''}
+                  {existing.guardian_phone_verified_at ? ' · OTP verified' : ''}
                 </Typography>
               </Box>
-              <Typography sx={{ fontWeight: 800, fontSize: '1.4rem', color: progressTierColor(progressPct), lineHeight: 1 }}>
-                {progressPct}%
-              </Typography>
             </Stack>
-            <LinearProgress
-              variant="determinate"
-              value={progressPct}
-              sx={{
-                height: 10, borderRadius: 5,
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? alpha('#fff', 0.06) : alpha('#000', 0.06)),
-                '& .MuiLinearProgress-bar': { borderRadius: 5, bgcolor: progressTierColor(progressPct) },
-              }}
-            />
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {TAB_PROGRESS.map((t) => {
-                const done = Boolean(progressTabs[t.key])
-                const attestable = Boolean(t.attest) && !done
-                return (
-                  <Chip
-                    key={t.key}
-                    size="small"
-                    label={t.label}
-                    icon={done ? <CheckCircle2 size={13} /> : undefined}
-                    color={done ? 'success' : attestable ? 'warning' : 'default'}
-                    variant={done ? 'filled' : 'outlined'}
-                    onClick={attestable ? () => void handleAttest(t.attest as string, t.label) : undefined}
-                    sx={attestable ? { cursor: 'pointer' } : undefined}
-                    title={attestable ? `Confirm: no ${t.label.toLowerCase()} to record` : undefined}
-                  />
-                )
-              })}
-            </Box>
-            <Typography variant="caption" color="text.secondary">
-              Highlighted sections can be tapped to confirm there is nothing to record for them.
-            </Typography>
+            <Stack direction="row" spacing={2.5} alignItems="center" flexWrap="wrap" useFlexGap>
+              {([
+                ['ADMISSION NO', existing.admission_no || '—'],
+                ['APPLICATION NO', existing.application_no || '—'],
+                ['SECTION', sectionName],
+                ['ACADEMIC YEAR', existing.academic_year || '—'],
+              ] as const).map(([label, value]) => (
+                <Box key={label}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>
+                    {label}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{value}</Typography>
+                </Box>
+              ))}
+              {fee && (
+                <ProgressDial
+                  value={Number(fee.paid)} max={Number(fee.agreed)}
+                  label={formatCurrency(Number(fee.paid))}
+                  hint={Number(fee.due) > 0 ? `Due ${formatCurrency(Number(fee.due))}` : 'Fully paid'}
+                />
+              )}
+            </Stack>
           </Stack>
         </Card>
       )}
 
+      {existing && !isDeleted && (
+        <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+            <ProgressDial size={56} value={doneCount} max={TAB_PROGRESS.length} label={`${doneCount} of ${TAB_PROGRESS.length}`} hint="sections completed" />
+            <Box>
+              <Typography variant="subtitle1" fontWeight={700}>Admission onboarding</Typography>
+              <Typography variant="caption" color="text.secondary">
+                Tap a highlighted section to confirm nothing is to record.
+              </Typography>
+            </Box>
+          </Stack>
+          <Divider sx={{ mb: 2 }} />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(5, 1fr)' }, gap: 1 }}>
+            {TAB_PROGRESS.map((t) => {
+              const done = Boolean(progressTabs[t.key])
+              const attestable = Boolean(t.attest) && !done
+              return (
+                <Box
+                  key={t.key}
+                  onClick={attestable ? () => void handleAttest(t.attest as string, t.label) : undefined}
+                  title={attestable ? `Confirm: no ${t.label.toLowerCase()} to record` : undefined}
+                  sx={{
+                    display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 1, borderRadius: 2,
+                    border: '1px solid', borderColor: done ? alpha('#10b981', 0.25) : attestable ? alpha('#f59e0b', 0.3) : border,
+                    bgcolor: done ? alpha('#10b981', 0.08) : attestable ? alpha('#f59e0b', 0.08) : headerBg,
+                    cursor: attestable ? 'pointer' : 'default',
+                    '&:hover': attestable ? { borderColor: alpha('#f59e0b', 0.55) } : {},
+                  }}
+                >
+                  {done
+                    ? <CheckCircle2 size={15} color="#10b981" style={{ flexShrink: 0 }} />
+                    : <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: attestable ? '#f59e0b' : 'text.disabled', flexShrink: 0 }} />}
+                  <Typography variant="caption" noWrap sx={{ fontWeight: 600, color: done ? '#0f766e' : attestable ? '#b45309' : 'text.secondary' }}>
+                    {t.label}
+                  </Typography>
+                </Box>
+              )
+            })}
+          </Box>
+        </Card>
+      )}
+
       {readiness && !isDeleted && (
-        <Card variant="outlined" sx={{ p: 2, mb: 2 }}>
-          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5 }}>
+        <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
+          <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mb: 0.5 }}>
+            <ShieldCheck size={18} color={readiness.can_enrol ? '#10b981' : '#f59e0b'} />
             <Typography variant="subtitle1" fontWeight={700}>Ready to enrol</Typography>
             <Chip
               size="small"
-              color={readiness.can_enrol ? 'success' : 'warning'}
-              label={readiness.can_enrol ? 'All checks passed' : `${readiness.blocking.length} blocking item(s)`}
+              label={readiness.can_enrol ? 'All checks passed' : `${readiness.blocking.length} blocking`}
+              sx={{ height: 22, borderRadius: 2, fontWeight: 700, fontSize: '0.68rem', bgcolor: readiness.can_enrol ? alpha('#10b981', 0.12) : alpha('#f59e0b', 0.14), color: readiness.can_enrol ? '#10b981' : '#b45309' }}
             />
-            <Typography variant="caption" color="text.secondary">
-              Enrol is available from the admissions list — these checks run again at enrolment.
-            </Typography>
           </Stack>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+            Enrol is available from the admissions list — these checks run again at enrolment.
+          </Typography>
+          <Divider sx={{ mb: 2 }} />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 4, rowGap: 1 }}>
             {readiness.checks.map((c) => (
-              <Chip
-                key={c.key}
-                size="small"
-                label={`${c.label}: ${c.ok ? 'OK' : 'Pending'}${c.required ? '' : ' (optional)'}`}
-                color={c.ok ? 'success' : c.required ? 'error' : 'default'}
-                variant="outlined"
-                title={c.detail}
-              />
+              <Stack key={c.key} direction="row" alignItems="center" justifyContent="space-between" spacing={2} title={c.detail} sx={{ py: 0.5, borderBottom: '1px solid', borderColor: alpha('#000', 0.04) }}>
+                <Typography variant="body2" noWrap sx={{ color: 'text.primary' }}>
+                  {c.label}{c.required ? '' : ' (optional)'}
+                </Typography>
+                <Typography variant="caption" sx={{ fontWeight: 800, flexShrink: 0, color: c.ok ? '#10b981' : c.required ? '#ef4444' : 'text.secondary' }}>
+                  {c.ok ? 'OK' : 'PENDING'}
+                </Typography>
+              </Stack>
             ))}
           </Box>
           {readiness.blocking.length > 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
               Complete first: {readiness.blocking.join(', ')}
             </Typography>
           )}
         </Card>
       )}
 
-      <Card sx={{ mb: 2 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          {TABS.map((t, i) => <Tab key={t} label={t} value={i} />)}
+      <Card sx={{ p: 0.75, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: headerBg, overflow: 'hidden' }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto"
+          sx={{ flexWrap: 'nowrap', whiteSpace: 'nowrap', minHeight: 42,
+            '& .MuiTabs-flexContainer': { flexWrap: 'nowrap' },
+            '& .MuiTabs-indicator': { height: 3, borderRadius: 2, bgcolor: '#0d9488' },
+            '& .MuiTab-root': { minHeight: 42, py: 0.75, px: 1.5, flexShrink: 0, whiteSpace: 'nowrap', textTransform: 'none', fontWeight: 600, fontSize: '0.82rem', borderRadius: 2, '&.Mui-selected': { color: '#0d9488' } } }}>
+          {TABS.map((t, i) => (
+            <Tab key={t} value={i}
+              label={
+                <Stack direction="row" spacing={0.6} alignItems="center" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  {Boolean(progressTabs[TAB_KEYS[i]]) && <CheckCircle2 size={13} color="#10b981" />}
+                  <span>{t}</span>
+                </Stack>
+              }
+            />
+          ))}
         </Tabs>
       </Card>
 
-      <Card>
+      <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Box component="fieldset" disabled={isDeleted} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
         {isDeleted ? (
           tab === 9 ? <SubjectsTab admissionId={serverId} /> : <DeletedRecordView tab={tab} detail={existing!} />
@@ -403,19 +486,17 @@ export default function AdmissionEntryPage() {
         </Box>
       </Card>
 
-      <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Button variant="text" onClick={() => navigate('/dashboard/academic/admissions')}>Back to admissions</Button>
-        <Button variant="outlined" disabled={!serverId}
-          onClick={() => serverId && printAdmissionForm(serverId).catch((e: any) =>
-            setSnack({ severity: 'error', message: String(e?.response?.data?.detail ?? e?.message ?? 'Print failed') }))}>
-          Print admission form
-        </Button>
-      </Box>
-      <Dialog open={Boolean(confirmKind)} onClose={() => setConfirmKind(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>
+      <Dialog
+        open={Boolean(confirmKind)}
+        onClose={() => setConfirmKind(null)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, bgcolor: headerBg }}>
           {confirmKind === 'delete' ? 'Delete admission?' : confirmKind === 'cancel' ? 'Cancel admission?' : 'Resume admission?'}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent dividers>
           <Typography variant="body2" color="text.secondary">
             {confirmKind === 'delete'
               ? 'This permanently deletes the admission. The record stays visible read-only for audit but can never be edited or restored.'
@@ -424,7 +505,7 @@ export default function AdmissionEntryPage() {
                 : 'The admission returns to draft so the office can continue working on it.'}
           </Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 2, pb: 1.5 }}>
           <Button onClick={() => setConfirmKind(null)}>Keep</Button>
           <Button
             variant="contained"
