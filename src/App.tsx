@@ -119,6 +119,7 @@ const SetupWizard = lazyPage(() => import('@features/platform/pages/SetupWizard'
 const R2StorageScreen = lazyPage(() => import('@features/platform/pages/R2StorageScreen'))
 const Admissions = lazyPage(() => import('@features/admissions/pages/Admissions'))
 const SectionAllotment = lazyPage(() => import('@features/admissions/pages/SectionAllotment'))
+const AdmissionEditor = lazyPage(() => import('@features/admissions/pages/AdmissionEditor'))
 const AdmissionWizard = lazyPage(() => import('@features/admissions/pages/AdmissionWizard'))
 const AdmissionEntryPage = lazyPage(() => import('@features/admissions/pages/AdmissionEntryPage'))
 const PublicApplyPage = lazyPage(() => import('@features/admissions/pages/PublicApplyPage'))
@@ -733,6 +734,8 @@ function App() {
                 <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/section-allotment" element={<SectionAllotment />} />
+                <Route path="admissions/edit" element={<AdmissionEditor />} />
+                <Route path="admissions/edit/:admissionId" element={<AdmissionEditor />} />
                 <Route path="employees"             element={<EmployeesPage />} />
 <Route path="employees/new"         element={<EnrollEmployeePage />} />
 <Route path="employees/manage"      element={<ManageEmployeesPage />} />

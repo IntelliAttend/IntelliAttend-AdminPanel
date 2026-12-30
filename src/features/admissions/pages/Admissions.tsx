@@ -55,6 +55,7 @@ import {
   Layers,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   UserCheck,
   X,
 } from 'lucide-react'
@@ -676,13 +677,22 @@ export default function Admissions() {
             ),
           }}
           trailing={{
-            width: 180,
+            width: 215,
             header: 'Next step',
             render: (row) => (
               <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
                 <Tooltip title="View details">
                   <IconButton size="small" aria-label="View details" onClick={(e) => { e.stopPropagation(); setDetailsRow(row) }}>
                     <Info size={16} />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Edit admission">
+                  <IconButton
+                    size="small"
+                    aria-label="Edit admission"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/academic/admissions/edit/${row.id}`) }}
+                  >
+                    <SlidersHorizontal size={16} />
                   </IconButton>
                 </Tooltip>
                 {rowPrimary(row.state) && (
@@ -1055,9 +1065,14 @@ export default function Admissions() {
                         </TableCell>
                         <TableCell>{STATE_LABELS[detailsRow.state] ?? detailsRow.state}</TableCell>
                         <TableCell align="right" sx={{ position: 'sticky', right: 0, bgcolor: 'background.paper', zIndex: 1, boxShadow: '-8px 0 12px -10px rgba(0,0,0,0.35)' }}>
-                          <Button size="small" variant="outlined" sx={{ borderRadius: 2, textTransform: 'none', whiteSpace: 'nowrap' }} onClick={() => { setDetailsRow(null); navigate(`/dashboard/academic/admissions/${detailsRow.id}/entry`) }}>
-                            Open admission
-                          </Button>
+                          <Stack direction="row" spacing={1} justifyContent="flex-end">
+                            <Button size="small" variant="outlined" startIcon={<SlidersHorizontal size={14} />} sx={{ borderRadius: 2, textTransform: 'none', whiteSpace: 'nowrap' }} onClick={() => { setDetailsRow(null); navigate(`/dashboard/academic/admissions/edit/${detailsRow.id}`) }}>
+                              Edit admission
+                            </Button>
+                            <Button size="small" variant="outlined" sx={{ borderRadius: 2, textTransform: 'none', whiteSpace: 'nowrap' }} onClick={() => { setDetailsRow(null); navigate(`/dashboard/academic/admissions/${detailsRow.id}/entry`) }}>
+                              Open admission
+                            </Button>
+                          </Stack>
                         </TableCell>
                       </TableRow>
                     </TableBody>
