@@ -1,4 +1,5 @@
 import { Box, Button, Card, Checkbox, Grid, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import DateField from '@shared/components/DateField'
 import type { StudentOfficeFlag, StudentOfficeUse } from '../types'
 
 interface Props {
@@ -97,10 +98,10 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
               <TableRow key={f.id ?? i}>
                 <TableCell><TextField size="small" value={f.particular ?? ''} onChange={(e) => { const next = [...flags]; next[i] = { ...f, particular: e.target.value }; setFlags(next) }} /></TableCell>
                 <TableCell><Checkbox checked={!!f.approved} onChange={(e) => { const next = [...flags]; next[i] = { ...f, approved: e.target.checked }; setFlags(next) }} /></TableCell>
-                <TableCell><TextField size="small" type="date" value={f.approval_date ?? ''} onChange={(e) => { const next = [...flags]; next[i] = { ...f, approval_date: e.target.value || null }; setFlags(next) }} InputLabelProps={{ shrink: true }} /></TableCell>
-                <TableCell><TextField size="small" type="date" value={f.issued_date ?? ''} onChange={(e) => { const next = [...flags]; next[i] = { ...f, issued_date: e.target.value || null }; setFlags(next) }} InputLabelProps={{ shrink: true }} /></TableCell>
+                <TableCell><DateField size="small" fullWidth={false} placeholder="Select date" sx={{ width: 140 }} value={f.approval_date ?? ''} onChange={(next) => { const rows = [...flags]; rows[i] = { ...f, approval_date: next || null }; setFlags(rows) }} /></TableCell>
+                <TableCell><DateField size="small" fullWidth={false} placeholder="Select date" sx={{ width: 140 }} value={f.issued_date ?? ''} onChange={(next) => { const rows = [...flags]; rows[i] = { ...f, issued_date: next || null }; setFlags(rows) }} /></TableCell>
                 <TableCell><Checkbox checked={!!f.collected} onChange={(e) => { const next = [...flags]; next[i] = { ...f, collected: e.target.checked }; setFlags(next) }} /></TableCell>
-                <TableCell><TextField size="small" type="date" value={f.collected_date ?? ''} onChange={(e) => { const next = [...flags]; next[i] = { ...f, collected_date: e.target.value || null }; setFlags(next) }} InputLabelProps={{ shrink: true }} /></TableCell>
+                <TableCell><DateField size="small" fullWidth={false} placeholder="Select date" sx={{ width: 140 }} value={f.collected_date ?? ''} onChange={(next) => { const rows = [...flags]; rows[i] = { ...f, collected_date: next || null }; setFlags(rows) }} /></TableCell>
                 <TableCell><TextField size="small" value={f.remarks ?? ''} onChange={(e) => { const next = [...flags]; next[i] = { ...f, remarks: e.target.value }; setFlags(next) }} /></TableCell>
               </TableRow>
             ))}

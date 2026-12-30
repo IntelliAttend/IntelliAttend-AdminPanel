@@ -2,6 +2,7 @@ import { Autocomplete, Box, Button, Checkbox, Grid, Stack, TextField, Typography
 import { useSections, useSettings } from '@hooks/useApi'
 import { useCampuses, usePrograms, useTerms } from '../../structure/api/useStructure'
 import { useFeeStructures } from '../../fees/hooks/useFees'
+import DateField from '@shared/components/DateField'
 import type { AdmissionCreatePayload, StudentAddress, StudentOfficeUse } from '../types'
 import GuardianTable from './GuardianTable'
 import AddressFields from './AddressFields'
@@ -229,10 +230,10 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Admission date" type="date" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={value.admission_date ?? ''} onChange={(e) => onChange({ admission_date: e.target.value || null })} />
+          <DateField size="small" label="Admission date" value={value.admission_date ?? ''} onChange={(next) => onChange({ admission_date: next || null })} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Date of joining" type="date" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={value.date_of_joining ?? ''} onChange={(e) => onChange({ date_of_joining: e.target.value || null })} />
+          <DateField size="small" label="Date of joining" value={value.date_of_joining ?? ''} onChange={(next) => onChange({ date_of_joining: next || null })} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <TextField size="small" label="Board" fullWidth value={value.branch ?? ''} onChange={(e) => onChange({ branch: e.target.value || null })} />
@@ -254,7 +255,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           <TextField size="small" label="Last name" fullWidth value={value.last_name ?? ''} onChange={(e) => onChange({ last_name: e.target.value || null })} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Student name (canonical) *" fullWidth required value={value.student_name} onChange={(e) => onChange({ student_name: e.target.value })} />
+          <TextField size="small" label="Student name (canonical)" fullWidth required value={value.student_name} onChange={(e) => onChange({ student_name: e.target.value })} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <TextField size="small" label="Student mobile" fullWidth value={value.student_mobile ?? ''} onChange={(e) => onChange({ student_mobile: e.target.value || null })} />

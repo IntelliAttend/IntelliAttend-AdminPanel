@@ -14,6 +14,7 @@ import {
   usePublicApply, usePublicLinkInfo, usePublicParentComplete, usePublicParentOtp,
   usePublicPortalInfo,
 } from '../hooks/useAdmissions'
+import DateField from '@shared/components/DateField'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 
 export default function PublicApplyPage() {
@@ -181,7 +182,7 @@ export default function PublicApplyPage() {
         <Stack spacing={2}>
           <TextField label="Student name *" value={form.student_name ?? ''} onChange={(e) => set('student_name', e.target.value)} fullWidth disabled={Boolean(token)} />
           <Stack direction="row" spacing={2}>
-            <TextField label="Date of birth" type="date" value={form.dob ?? ''} onChange={(e) => set('dob', e.target.value)} InputLabelProps={{ shrink: true }} fullWidth disabled={Boolean(token)} />
+            <DateField label="Date of birth" value={form.dob ?? ''} onChange={(next) => set('dob', next)} fullWidth disabled={Boolean(token)} />
             <TextField select label="Gender" value={form.gender ?? ''} onChange={(e) => set('gender', e.target.value)} fullWidth disabled={Boolean(token)}>
               <MenuItem value="">—</MenuItem>
               <MenuItem value="F">Female</MenuItem>

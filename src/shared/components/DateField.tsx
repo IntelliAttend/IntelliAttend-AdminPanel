@@ -10,19 +10,23 @@
  * APIs already accept/return.
  */
 import { useState } from 'react'
-import { IconButton, InputAdornment, Popover, TextField } from '@mui/material'
+import { IconButton, InputAdornment, Popover, TextField, type TextFieldProps } from '@mui/material'
 import { CalendarDays } from 'lucide-react'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/dist/style.css'
 
 interface Props {
-  label: string
+  label?: string
   value: string
   onChange: (value: string) => void
   required?: boolean
   helperText?: string
   error?: boolean
   disabled?: boolean
+  size?: 'small' | 'medium'
+  fullWidth?: boolean
+  placeholder?: string
+  sx?: TextFieldProps['sx']
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -30,7 +34,10 @@ const toValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 const parseValue = (v: string): Date | undefined =>
   /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : undefined
 
-export default function DateField({ label, value, onChange, required, helperText, error, disabled }: Props) {
+export default function DateField({
+  label, value, onChange, required, helperText, error, disabled,
+  size, fullWidth = true, placeholder = 'Select date', sx,
+}: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const parsed = parseValue(value)
   const display = parsed
@@ -46,8 +53,10 @@ export default function DateField({ label, value, onChange, required, helperText
         error={error}
         helperText={helperText}
         disabled={disabled}
-        fullWidth
-        placeholder="Select date"
+        size={size}
+        fullWidth={fullWidth}
+        placeholder={placeholder}
+        sx={sx}
         slotProps={{
           input: {
             readOnly: true,
@@ -57,7 +66,7 @@ export default function DateField({ label, value, onChange, required, helperText
                 <IconButton
                   size="small"
                   disabled={disabled}
-                  aria-label={`Choose ${label}`}
+                  aria-label={label ? `Choose ${label}` : 'Choose date'}
                   onClick={(e) => setAnchor(e.currentTarget)}
                 >
                   <CalendarDays size={16} />

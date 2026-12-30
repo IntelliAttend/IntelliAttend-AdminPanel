@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import apiClient from '@config/apiClient'
+import DateField from '@shared/components/DateField'
 import { useAdmissionChecklist, useVerifyDocument } from '../hooks/useAdmissions'
 import type { StudentDocument } from '../types'
 
@@ -118,7 +119,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         <Card sx={{ p: 3, mb: 3 }}>
           <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>{editingIndex !== null ? 'Edit document' : 'Manage document'}</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1.5 }}>
-            <TextField size="small" label="Received on" type="date" value={form.received_on ?? ''} onChange={(e) => setForm({ ...form, received_on: e.target.value || null })} InputLabelProps={{ shrink: true }} />
+            <DateField size="small" label="Received on" value={form.received_on ?? ''} onChange={(next) => setForm({ ...form, received_on: next || null })} />
             <TextField size="small" select label="Document title" SelectProps={{ native: true }} value={form.document_title ?? ''} onChange={(e) => setForm({ ...form, document_title: e.target.value, doc_type: e.target.value })}>
               <option value="">Select</option>
               {DOC_TYPES.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -127,7 +128,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
             <TextField size="small" label="Doc location (BIN)" value={form.doc_location ?? ''} onChange={(e) => setForm({ ...form, doc_location: e.target.value })} />
             <TextField size="small" label="Collected by" value={form.collected_by ?? ''} onChange={(e) => setForm({ ...form, collected_by: e.target.value })} />
             <TextField size="small" label="Remarks" value={form.remarks ?? ''} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
-            <TextField size="small" label="Returned on" type="date" value={form.returned_on ?? ''} onChange={(e) => setForm({ ...form, returned_on: e.target.value || null })} InputLabelProps={{ shrink: true }} />
+            <DateField size="small" label="Returned on" value={form.returned_on ?? ''} onChange={(next) => setForm({ ...form, returned_on: next || null })} />
             <TextField size="small" label="Returned by" value={form.returned_by ?? ''} onChange={(e) => setForm({ ...form, returned_by: e.target.value })} />
           </Box>
           <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>

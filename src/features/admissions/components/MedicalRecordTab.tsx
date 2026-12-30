@@ -1,4 +1,5 @@
 import { Box, Button, Card, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import DateField from '@shared/components/DateField'
 import type { AdmissionCreatePayload, StudentIllnessRecord, StudentMedicalObservation } from '../types'
 
 interface Props {
@@ -60,7 +61,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
               <TableRow><TableCell colSpan={4} align="center"><Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No observations.</Typography></TableCell></TableRow>
             ) : observations.map((o, i) => (
               <TableRow key={o.id ?? i}>
-                <TableCell><TextField size="small" type="date" value={o.observed_on ?? ''} onChange={(e) => updateObs(i, { observed_on: e.target.value || null })} InputLabelProps={{ shrink: true }} /></TableCell>
+                <TableCell><DateField size="small" fullWidth={false} placeholder="Select date" sx={{ width: 140 }} value={o.observed_on ?? ''} onChange={(next) => updateObs(i, { observed_on: next || null })} /></TableCell>
                 <TableCell><TextField size="small" value={o.obs_type ?? ''} onChange={(e) => updateObs(i, { obs_type: e.target.value })} /></TableCell>
                 <TableCell><TextField size="small" value={o.result ?? ''} onChange={(e) => updateObs(i, { result: e.target.value })} /></TableCell>
                 <TableCell><Button size="small" onClick={() => removeObs(i)}>Remove</Button></TableCell>
@@ -90,7 +91,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
               <TableRow><TableCell colSpan={7} align="center"><Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No illness records.</Typography></TableCell></TableRow>
             ) : illnessRecords.map((r, i) => (
               <TableRow key={r.id ?? i}>
-                <TableCell><TextField size="small" type="date" value={r.recorded_on ?? ''} onChange={(e) => updateIllness(i, { recorded_on: e.target.value || null })} InputLabelProps={{ shrink: true }} /></TableCell>
+                <TableCell><DateField size="small" fullWidth={false} placeholder="Select date" sx={{ width: 140 }} value={r.recorded_on ?? ''} onChange={(next) => updateIllness(i, { recorded_on: next || null })} /></TableCell>
                 <TableCell><TextField size="small" type="time" value={r.recorded_at ?? ''} onChange={(e) => updateIllness(i, { recorded_at: e.target.value || null })} InputLabelProps={{ shrink: true }} /></TableCell>
                 <TableCell><TextField size="small" value={r.reported_by ?? ''} onChange={(e) => updateIllness(i, { reported_by: e.target.value })} /></TableCell>
                 <TableCell><TextField size="small" value={r.illness_details ?? ''} onChange={(e) => updateIllness(i, { illness_details: e.target.value })} /></TableCell>
