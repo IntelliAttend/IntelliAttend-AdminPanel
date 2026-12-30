@@ -13,6 +13,7 @@ import { useMeContext } from '@hooks/useMeContext'
 import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
 import {
   Alert,
+  alpha,
   Box,
   Divider,
   Button,
@@ -35,47 +36,59 @@ import {
   Step,
   StepLabel,
   Stepper,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
+  Tooltip,
   Typography,
+  useTheme,
 } from '@mui/material'
-import { Banknote, Lock, Pencil, Printer, Search, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, Download, Info, Lock, Pencil, Search, TrendingUp, Wallet } from 'lucide-react'
 import { Reveal } from '@shared/components/Reveal'
+import { PageHeader } from '@features/platform/ui'
+import { buildReceiptText } from '../utils/receiptText'
+import { printViaCounterAgent } from '@shared/services/counterPrint'
 import { Can } from '@shared/components/Can'
 import { Permission } from '@shared/lib/rbac'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useCollectFee,
-  useDues,
+  useFeeCollectionBoard,
   useFeeLedger,
   useFeeCatalogue,
   useFeeInstalments,
-  useFeeReceipts,
   useRequestFeeRefund,
-  useFeeStudentDirectory,
-  useAdmissionBatches,
   useFeeStudentTransactions,
 } from '../hooks/useFees'
 import PrintableReceipt, { type ReceiptPrintData } from '../components/PrintableReceipt'
-import CatalogueManager from '../components/CatalogueManager'
-import StructureManager from '../components/StructureManager'
-import FeeOperations from '../components/FeeOperations'
-import ReceiptsPanel from '../components/ReceiptsPanel'
-import RefundsAdjustmentsPanel from '../components/RefundsAdjustmentsPanel'
-import FeeReportsPanel from '../components/FeeReportsPanel'
+import ProgressDial from '@shared/components/ProgressDial'
 import SetupGuide from '../../structure/components/SetupGuide'
 
 import { formatCurrency } from '@shared/utils/currency'
 const money = (n: number | null | undefined) => formatCurrency(n)
 
+/** Same header cell style as Admissions / Faculty Student Directory. */
+const HEAD_CELL_SX = {
+  fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled',
+  textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75, whiteSpace: 'nowrap',
+} as const
+
+/** Pinned Actions column while the detail columns scroll left/right. */
+const STICKY_ACTIONS_SX = {
+  position: 'sticky', right: 0, zIndex: 2,
+  bgcolor: 'background.paper',
+  boxShadow: '-8px 0 12px -10px rgba(0,0,0,0.35)',
+} as const
+
 export default function Fees() {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [academicYear, setAcademicYear] = useState('')
@@ -94,9 +107,7 @@ export default function Fees() {
   const [reason, setReason] = useState('')
   const [refundReceiptId, setRefundReceiptId] = useState('')
   const [refundHeadId, setRefundHeadId] = useState('')
-  const [instStudent, setInstStudent] = useState('')
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
-  const [tab, setTab] = useState(0)
   const [duesOffset, setDuesOffset] = useState(0)
   const [pageSize, setPageSize] = useState(200)
   const [collectStep, setCollectStep] = useState<0 | 1 | 2>(0)
@@ -105,21 +116,28 @@ export default function Fees() {
   const [historyYear, setHistoryYear] = useState('all')
   const [issuedReceipt, setIssuedReceipt] = useState<ReceiptPrintData | null>(null)
 
-  const { data: duesResp, isLoading, isError: duesError, refetch: refetchDues } = useDues(pageSize, academicYear || undefined, duesOffset)
-  const dues = duesResp?.students ?? []
-  const duesTotal = duesResp?.total ?? 0
+  const {
+    data: board,
+    isLoading,
+    isError: duesError,
+    refetch: refetchDues,
+  } = useFeeCollectionBoard(academicYear || undefined, pageSize, duesOffset)
+  const yearOptions = board?.year_options ?? []
+  const effectiveYear = academicYear || yearOptions[0] || ''
+  const dues = board?.students ?? []
+  const duesTotal = board?.total ?? 0
+  const totals = board?.totals ?? { agreed: 0, paid: 0, due: 0 }
+  const studentDirectory = board?.student_context ?? {}
+  const allReceipts = board?.receipts ?? []
+  const refundReceipts = selected ? allReceipts.filter((r) => r.student_id === selected) : allReceipts
   const selectedDueRow = dues.find((d) => d.student_id === selected)
-  const { data: ledger } = useFeeLedger(selected ?? undefined, selectedDueRow?.academic_year || academicYear || undefined)
+  const { data: ledger } = useFeeLedger(selected ?? undefined, selectedDueRow?.academic_year || effectiveYear || undefined)
   const collect = useCollectFee()
   const requestRefund = useRequestFeeRefund()
-  const { data: instalments = [], isLoading: instalmentsLoading } = useFeeInstalments(instStudent || undefined)
-  const { data: refundReceipts = [] } = useFeeReceipts({ studentId: selected ?? undefined })
   const { data: catalogueFirms = [] } = useFeeCatalogue()
   const feeHeads = catalogueFirms.flatMap((f) => f.heads.map((h) => ({ ...h, firm: f.code })))
-  const { data: studentDirectory = {} } = useFeeStudentDirectory()
   const { data: meContext } = useMeContext()
-  const { data: batches = [] } = useAdmissionBatches()
-  const { data: transactions } = useFeeStudentTransactions(paidHistoryOpen || detailsOpen ? (selected ?? undefined) : undefined)
+  const { data: transactions } = useFeeStudentTransactions(detailsOpen ? (selected ?? undefined) : undefined)
   const { data: selectedInstalments = [] } = useFeeInstalments(selected ?? undefined)
   const studentInfo = selected ? studentDirectory[selected] : undefined
   const payable = selectedDueRow?.due ?? 0
@@ -184,9 +202,6 @@ export default function Fees() {
     }
     return next
   }
-  const activeBatch = batches.find((b) => b.is_active) ?? batches[0]
-  const batchYear = (b: { admission_year: number } | undefined) => b ? `${b.admission_year}-${String(b.admission_year + 1).slice(-2)}` : undefined
-
   const resetCollect = () => {
     setCollectStep(0)
     setAmount('')
@@ -207,10 +222,6 @@ export default function Fees() {
     return dues.filter((d) => d.student_id.toLowerCase().includes(term) || (studentDirectory[d.student_id]?.name || '').toLowerCase().includes(term))
   }, [dues, search, studentDirectory])
 
-  // UI-015: use server-side totals over all matching students. The dues array
-  // is page-capped, so summing it locally undercounts beyond the page size.
-  const totals = duesResp?.totals ?? { agreed: 0, paid: 0, due: 0 }
-
   const doCollect = async () => {
     if (!selected) return
     const value = Number(amount)
@@ -226,8 +237,7 @@ export default function Fees() {
       setSnack({ message: `Allocate the full ${money(value)} across fee head bookmarks first (${money(remaining)} left).`, severity: 'error' })
       return
     }
-    const batch = activeBatch
-    const year = batchYear(batch) || academicYear.trim() || selectedDueRow?.academic_year || undefined
+    const year = academicYear || selectedDueRow?.academic_year || effectiveYear || undefined
     const backendMode: Record<string, string> = {
       CASH: 'cash', CHEQUE: 'cheque', UPI: 'upi', CARD: 'card', ONLINE: 'online', DD: 'dd',
       BANK_TRANSFER: 'transfer', NEFT: 'transfer', RTGS: 'transfer', TRANSFER: 'transfer', OTHER: 'cash',
@@ -239,7 +249,7 @@ export default function Fees() {
         amount: value,
         mode: backendMode[mode] || 'cash',
         headId: positiveSplits.length === 1 ? positiveSplits[0][0] : undefined,
-        periodLabel: batch?.code || undefined,
+        periodLabel: undefined,
         receivedFrom: from || undefined,
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
@@ -252,7 +262,7 @@ export default function Fees() {
         mode: paymentModes.find((m) => m.value === mode)?.label || mode,
         received_at: res?.received_at || new Date().toISOString(),
         academic_year: year,
-        period_label: batch?.name || undefined,
+        period_label: undefined,
         head_name: positiveSplits.length === 1 ? headName(positiveSplits[0][0]) : undefined,
         splits: positiveSplits.map(([hid, amt]) => ({ head: headName(hid), amount: amt })),
         account: selectedAccount ? `${selectedAccount.name}${selectedAccount.bank_name ? ` · ${selectedAccount.bank_name}` : ''}${selectedAccount.bank_account_number ? ` · ${selectedAccount.bank_account_number}` : ''}` : undefined,
@@ -296,15 +306,43 @@ export default function Fees() {
     }
   }
 
+  const printReceiptDirect = async (r: any) => {
+    const text = buildReceiptText({
+      number: r.number, student_id: r.student_id, amount: r.amount, mode: r.mode,
+      received_at: r.received_at, academic_year: r.academic_year, period_label: r.period_label,
+      received_from: r.received_from,
+      received_by: r.received_by, reference: r.reference,
+      splits: [{ head: headName(r.head_id), amount: Number(r.amount || 0) }],
+    }, studentDirectory[r.student_id], meContext?.institution ?? undefined)
+    const ok = await printViaCounterAgent(text, `${r.number}:${r.amount}`)
+    setSnack(ok
+      ? { message: `Receipt ${r.number} printed.`, severity: 'success' }
+      : { message: 'Counter print agent is offline — use the info icon to preview and print.', severity: 'error' })
+  }
+
   return (
-    <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+    <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto', display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <Reveal>
-        <Typography variant="h5" fontWeight={700} sx={{ mb: 0.5 }}>
-          Fees
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dues are recomputed by the server on every read, for one academic year at a time.
-        </Typography>
+        <PageHeader
+          title="Fees"
+          subtitle="All students with their agreed, paid and due amounts for one academic year."
+          breadcrumb="Academic / Fees"
+          actions={
+            <Stack direction="row" spacing={1}>
+              <TextField
+                select
+                size="small"
+                value={effectiveYear}
+                onChange={(e) => { setAcademicYear(e.target.value); setDuesOffset(0) }}
+                sx={{ minWidth: { xs: '100%', sm: 170 } }}
+                slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } }, select: { displayEmpty: true } }}
+              >
+                {yearOptions.length === 0 && <MenuItem value="">All Years</MenuItem>}
+                {yearOptions.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+              </TextField>
+            </Stack>
+          }
+        />
       </Reveal>
 
       <SetupGuide
@@ -312,123 +350,102 @@ export default function Fees() {
         contextLine="Fee structures belong to a course (and its intake batch). Create the campus and course first, then configure fees here — admissions cannot agree a fee until a structure exists."
       />
 
-      <Card sx={{ mb: 2 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          <Tab label="Dues & Ledger" />
-          <Tab label="Catalogue" />
-          <Tab label="Structures" />
-          <Tab label="Operations" />
-          <Tab label="Receipts" />
-          <Tab label="Refunds & Adjustments" />
-          <Tab label="Reports & Coverage" />
-          <Tab label="Instalments" />
-        </Tabs>
-      </Card>
-
-      {tab === 0 && (<>
-      <Reveal delay={0.04}>
-        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-          <TextField
-            label="Academic year"
-            placeholder="2026-27"
-            value={academicYear}
-            onChange={(e) => { setAcademicYear(e.target.value); setDuesOffset(0) }}
-            size="small"
-            sx={{ minWidth: 180 }}
-            helperText="Blank = current year"
-          />
-        </Stack>
-      </Reveal>
-
       <Reveal delay={0.06}>
-        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-          <Card sx={{ flex: '1 1 180px', p: 2 }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Wallet size={18} color="#0d9488" />
-              <Typography variant="caption" color="text.secondary">
-                Agreed
-              </Typography>
-            </Stack>
-            <Typography variant="h6" fontWeight={700}>
-              {money(totals.agreed)}
-            </Typography>
-          </Card>
-          <Card sx={{ flex: '1 1 180px', p: 2 }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Banknote size={18} color="#10b981" />
-              <Typography variant="caption" color="text.secondary">
-                Collected
-              </Typography>
-            </Stack>
-            <Typography variant="h6" fontWeight={700} color="success.main">
-              {money(totals.paid)}
-            </Typography>
-          </Card>
-          <Card sx={{ flex: '1 1 180px', p: 2 }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <TrendingUp size={18} color="#ef4444" />
-              <Typography variant="caption" color="text.secondary">
-                Outstanding
-              </Typography>
-            </Stack>
-            <Typography variant="h6" fontWeight={700} color="error.main">
-              {money(totals.due)}
-            </Typography>
-          </Card>
-        </Stack>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+          {([
+            ['Agreed', money(totals.agreed), '#0d9488', <Wallet size={18} key="w" />],
+            ['Collected', money(totals.paid), '#10b981', <Banknote size={18} key="b" />],
+            ['Outstanding', money(totals.due), '#ef4444', <TrendingUp size={18} key="t" />],
+          ] as const).map(([label, value, color, icon]) => (
+            <Card key={label} sx={{
+              px: 2, py: 1.25, borderRadius: 2.5, border: '1px solid', borderColor: border,
+              bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1.5,
+              flex: { xs: 1, sm: 'none' }, boxShadow: 'none',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-2px)', borderColor: alpha(color, 0.35),
+                boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : `0 4px 14px ${alpha(color, 0.08)}`,
+              },
+            }}>
+              <Box sx={{ width: 36, height: 36, borderRadius: 2, bgcolor: alpha(color, 0.12), color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {icon}
+              </Box>
+              <Box>
+                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+                  {label}
+                </Typography>
+                <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', color, lineHeight: 1.1 }}>
+                  {value}
+                </Typography>
+              </Box>
+            </Card>
+          ))}
+        </Box>
       </Reveal>
 
       <Reveal delay={0.1}>
-        <TextField
-          size="small"
-          placeholder="Search by student name or id"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          sx={{ mb: 2, minWidth: 300 }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Search size={16} />
-              </InputAdornment>
-            ),
-          }}
-        />
+        <Card sx={{ p: 1.75, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, mb: 2 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+            <TextField
+              size="small"
+              placeholder="Search by student name or id"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 280 } }}
+              slotProps={{
+                input: {
+                  startAdornment: <InputAdornment position="start"><Search size={16} color={theme.palette.text.disabled} /></InputAdornment>,
+                  sx: { borderRadius: 2, fontSize: '0.85rem' },
+                },
+              }}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+              Total: {duesTotal} · Showing {dues.length}
+            </Typography>
+            <TextField select size="small" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setDuesOffset(0) }} sx={{ minWidth: 110 }} slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } } }}>
+              {[50,100,200,500].map(n => <MenuItem key={n} value={n}>Page size {n}</MenuItem>)}
+            </TextField>
+            <Button size="small" disabled={duesOffset <= 0} onClick={() => setDuesOffset(Math.max(0, duesOffset - pageSize))}>Prev</Button>
+            <Button size="small" disabled={duesOffset + pageSize >= duesTotal} onClick={() => setDuesOffset(Math.max(0, duesOffset + pageSize))}>Next</Button>
+          </Box>
+        </Card>
       </Reveal>
 
-      <Reveal delay={0.14}>
-        <Card sx={{ mb: 3 }}>
-          <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-            <Typography variant="body2" color="text.secondary">Total: {duesTotal} · Showing {dues.length}</Typography>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <TextField select size="small" label="Page size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setDuesOffset(0) }} sx={{ width: 110 }}>
-                {[50,100,200,500].map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
-              </TextField>
-              <Button size="small" disabled={duesOffset <= 0} onClick={() => setDuesOffset(Math.max(0, duesOffset - pageSize))}>Prev</Button>
-              <Button size="small" disabled={duesOffset + pageSize >= duesTotal} onClick={() => setDuesOffset(duesOffset + pageSize)}>Next</Button>
-            </Stack>
-          </Stack>
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
+      <Reveal delay={0.14} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <TableContainer
+            sx={{
+              flex: 1, overflowX: 'auto',
+              '& .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 1, backgroundColor: headerBg },
+            }}
+          >
+            <Table size="small" sx={{
+              minWidth: 900, tableLayout: 'fixed',
+              '& .MuiTableCell-root': { px: 1 },
+              '& .MuiTableCell-body': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+            }}>
+              <colgroup>
+                <col style={{ width: 120 }} /><col style={{ width: 190 }} /><col style={{ width: 110 }} />
+                <col style={{ width: 220 }} /><col style={{ width: 260 }} />
+              </colgroup>
+              <TableHead sx={{ bgcolor: headerBg }}>
                 <TableRow>
-                  <TableCell>Admission No</TableCell>
-                  <TableCell>Student name</TableCell>
-                  <TableCell>Academic year</TableCell>
-                  <TableCell align="right">Agreed</TableCell>
-                  <TableCell align="right">Paid</TableCell>
-                  <TableCell align="right">Due</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Admission No</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Student name</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Academic year</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Amount paid</TableCell>
+                  <TableCell sx={{ ...HEAD_CELL_SX, ...STICKY_ACTIONS_SX, bgcolor: headerBg, zIndex: 3 }} align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {isLoading && Array.from({ length: 6 }).map((_, i) => (
                   <TableRow key={`sk-${i}`}>
-                    <TableCell colSpan={7}><Skeleton variant="text" height={28} /></TableCell>
+                    <TableCell colSpan={6}><Skeleton variant="text" height={28} /></TableCell>
                   </TableRow>
                 ))}
                 {!isLoading && duesError && (
                   <TableRow>
-                    <TableCell colSpan={7}>
+                    <TableCell colSpan={6}>
                       <Stack spacing={1} alignItems="center" sx={{ py: 3 }}>
                         <Typography variant="body2" color="error">Failed to load dues. Check permissions or try again.</Typography>
                         <Button size="small" variant="outlined" onClick={() => refetchDues()}>Retry</Button>
@@ -438,9 +455,9 @@ export default function Fees() {
                 )}
                 {!isLoading && !duesError && filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7}>
+                    <TableCell colSpan={6}>
                       <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
-                        {search.trim() ? 'No matching students.' : 'Nobody owes anything.'}
+                        {search.trim() ? 'No matching students.' : 'No students found.'}
                       </Typography>
                     </TableCell>
                   </TableRow>
@@ -458,23 +475,19 @@ export default function Fees() {
                       </Typography>
                     </TableCell>
                     <TableCell>{row.academic_year ?? '—'}</TableCell>
-                    <TableCell align="right">{money(row.agreed)}</TableCell>
-                    <TableCell align="right">{money(row.paid)}</TableCell>
-                    <TableCell align="right">
-                      <Typography
-                        variant="body2"
-                        fontWeight={row.due > 0 ? 700 : 400}
-                        color={row.due > 0 ? 'error.main' : 'text.primary'}
-                      >
-                        {money(row.due)}
-                      </Typography>
+                    <TableCell>
+                      <ProgressDial
+                        value={Number(row.paid)} max={Number(row.agreed)} label={money(row.paid)}
+                        hint={Number(row.due) > 0 ? `Due ${money(row.due)}` : 'Fully paid'}
+                      />
                     </TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                    <TableCell align="right" sx={STICKY_ACTIONS_SX}>
+                      <Stack direction="row" spacing={0.5} justifyContent="flex-end" sx={{ flexWrap: 'nowrap' }}>
                         <Can permission={Permission.FEE_COLLECT}>
                           <Button
                             size="small"
                             variant="text"
+                            sx={{ whiteSpace: 'nowrap', px: 0.75 }}
                             onClick={() => {
                               setSelected(row.student_id)
                               resetCollect()
@@ -487,14 +500,16 @@ export default function Fees() {
                         <Button
                           size="small"
                           variant="text"
+                          sx={{ whiteSpace: 'nowrap', px: 0.75 }}
                           onClick={() => { setSelected(row.student_id); setPaidHistoryOpen(true) }}
                         >
-                          Paid details
+                          Details
                         </Button>
                         <Can permission={Permission.REFUND_SUBMIT}>
                           <Button
                             size="small"
                             variant="text"
+                            sx={{ whiteSpace: 'nowrap', px: 0.75 }}
                             onClick={() => {
                               setSelected(row.student_id)
                               setRefundOpen(true)
@@ -512,14 +527,6 @@ export default function Fees() {
           </TableContainer>
         </Card>
       </Reveal>
-
-      </>)}
-      {tab === 1 && <CatalogueManager />}
-      {tab === 2 && <StructureManager />}
-      {tab === 3 && <FeeOperations />}
-      {tab === 4 && <ReceiptsPanel />}
-      {tab === 5 && <RefundsAdjustmentsPanel />}
-      {tab === 6 && <FeeReportsPanel />}
 
       {/* step-by-step fee collection */}
       <Dialog open={collectOpen} onClose={() => setCollectOpen(false)} maxWidth="md" fullWidth>
@@ -661,7 +668,7 @@ export default function Fees() {
                     <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>SELECT FEE HEADS · SPLIT {money(enteredAmount)}</Typography>
                     <Stack direction="row" spacing={1}>
                       <Button size="small" onClick={() => setDetailsOpen(true)}>Fee details</Button>
-                      <Button size="small" onClick={() => setPaidHistoryOpen(true)}>Paid details</Button>
+                      <Button size="small" onClick={() => setPaidHistoryOpen(true)}>Details</Button>
                     </Stack>
                   </Stack>
                   <Table sx={{ '& .MuiTableCell-root': { py: 1.5, fontSize: '0.95rem' }, '& .MuiTableCell-head': { fontWeight: 700, color: 'text.secondary' } }}>
@@ -844,7 +851,7 @@ export default function Fees() {
                 ['Guardian / Father', guardianName || receivedFrom || '—'],
                 ['Received from', receivedFromOther ? receivedFrom || '—' : guardianName || '—'],
                 ['Course / Section', [studentInfo?.class_level, studentInfo?.section && `Sec ${studentInfo.section}`].filter(Boolean).join(' / ') || '—'],
-                ['Academic batch', activeBatch ? `${batchYear(activeBatch)} · ${activeBatch.name}` : selectedDueRow?.academic_year || 'Current batch'],
+                ['Academic batch', selectedDueRow?.academic_year || effectiveYear || 'Current batch'],
                 ['Mode', paymentModes.find((m) => m.value === mode)?.label || mode],
                 ['Institutional account', !isCashMode ? (selectedAccount ? `${selectedAccount.name}${selectedAccount.bank_account_number ? ` · ${selectedAccount.bank_account_number}` : ''}` : 'Not configured') : '—'],
                 ['Collected by', collectedBy || 'Authenticated staff'],
@@ -964,89 +971,99 @@ export default function Fees() {
         </DialogActions>
       </Dialog>
 
-      {/* previously paid details: this year + prior years */}
-      <Dialog open={paidHistoryOpen} onClose={() => setPaidHistoryOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Paid details · {studentLabel(selected ?? '')}</DialogTitle>
+      {/* transaction details: this year + prior years */}
+      <Dialog
+        open={paidHistoryOpen}
+        onClose={() => setPaidHistoryOpen(false)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, bgcolor: headerBg }}>Details · {studentLabel(selected ?? '')}</DialogTitle>
         <DialogContent dividers>
-          <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
-            <Chip size="small" label="All years" color={historyYear === 'all' ? 'primary' : 'default'} onClick={() => setHistoryYear('all')} />
+          <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Chip
+              size="small" label="All years"
+              onClick={() => setHistoryYear('all')}
+              sx={{ borderRadius: 2, bgcolor: historyYear === 'all' ? '#0d9488' : headerBg, color: historyYear === 'all' ? '#fff' : 'text.primary', fontWeight: 600 }}
+            />
             {historyYears.map((y) => (
-              <Chip key={y} size="small" label={y} color={historyYear === y ? 'primary' : 'default'} onClick={() => setHistoryYear(y)} />
+              <Chip
+                key={y} size="small" label={y}
+                onClick={() => setHistoryYear(y)}
+                sx={{ borderRadius: 2, bgcolor: historyYear === y ? '#0d9488' : headerBg, color: historyYear === y ? '#fff' : 'text.primary', fontWeight: 600 }}
+              />
             ))}
-            <Chip size="small" variant="outlined" label={`Total ${money(historyTotal)}`} sx={{ ml: 'auto', fontWeight: 700 }} />
+            <Chip size="small" variant="outlined" label={`Total ${money(historyTotal)}`} sx={{ ml: 'auto', borderRadius: 2, borderColor: border, fontWeight: 700 }} />
           </Stack>
           {historyRows.length === 0 ? (
             <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No receipts recorded for this student.</Typography>
           ) : (
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>Receipt</TableCell><TableCell>Date</TableCell><TableCell>Batch</TableCell>
-                <TableCell>Fee head</TableCell><TableCell>Mode</TableCell><TableCell align="right">Amount</TableCell>
-                <TableCell>Remarks</TableCell><TableCell>Print</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {historyRows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell sx={{ fontFamily: 'monospace' }}>{r.number}</TableCell>
-                    <TableCell>{r.received_at ? new Date(r.received_at).toLocaleDateString('en-IN') : '—'}</TableCell>
-                    <TableCell>{r.academic_year || r.period_label || '—'}</TableCell>
-                    <TableCell>{headName((r as any).head_id)}</TableCell>
-                    <TableCell>{r.mode}</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>{money(r.amount)}</TableCell>
-                    <TableCell>{r.remarks || '—'}</TableCell>
-                    <TableCell>
-                      <Button size="small" startIcon={<Printer size={13} />} onClick={() => {
-                        setIssuedReceipt({
-                          number: r.number, student_id: r.student_id, amount: r.amount, mode: r.mode,
-                          received_at: r.received_at || '', academic_year: r.academic_year, period_label: r.period_label,
-                          head_name: headName((r as any).head_id), remarks: r.remarks,
-                        })
-                        setPaidHistoryOpen(false)
-                      }}>Print</Button>
-                    </TableCell>
+            <TableContainer sx={{ overflowX: 'auto' }}>
+              <Table size="small" sx={{
+                minWidth: 1060, tableLayout: 'fixed',
+                '& .MuiTableCell-root': { px: 1 },
+                '& .MuiTableCell-body': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+              }}>
+                <colgroup>
+                  <col style={{ width: 150 }} /><col style={{ width: 135 }} /><col style={{ width: 130 }} />
+                  <col style={{ width: 140 }} /><col style={{ width: 120 }} /><col style={{ width: 225 }} />
+                  <col style={{ width: 160 }} />
+                </colgroup>
+                <TableHead sx={{ bgcolor: headerBg }}>
+                  <TableRow>
+                    <TableCell sx={HEAD_CELL_SX}>Receipt</TableCell>
+                    <TableCell sx={HEAD_CELL_SX} align="right">Amount</TableCell>
+                    <TableCell sx={HEAD_CELL_SX}>Mode</TableCell>
+                    <TableCell sx={HEAD_CELL_SX}>Date</TableCell>
+                    <TableCell sx={HEAD_CELL_SX}>Batch</TableCell>
+                    <TableCell sx={HEAD_CELL_SX}>Fee head</TableCell>
+                    <TableCell sx={{ ...HEAD_CELL_SX, ...STICKY_ACTIONS_SX, bgcolor: headerBg, zIndex: 3 }} align="right">Actions</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {historyRows.map((r) => (
+                    <TableRow key={r.id} hover>
+                      <TableCell sx={{ fontFamily: 'monospace' }}>{r.number}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{money(r.amount)}</TableCell>
+                      <TableCell>{r.mode}</TableCell>
+                      <TableCell>{r.received_at ? new Date(r.received_at).toLocaleDateString('en-IN') : '—'}</TableCell>
+                      <TableCell>{r.academic_year || r.period_label || '—'}</TableCell>
+                      <TableCell>{headName((r as any).head_id)}</TableCell>
+                      <TableCell align="right" sx={STICKY_ACTIONS_SX}>
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <Tooltip title="View transaction details">
+                            <IconButton size="small" onClick={() => {
+                              setIssuedReceipt({
+                                number: r.number, student_id: r.student_id, amount: r.amount, mode: r.mode,
+                                received_at: r.received_at || '', academic_year: r.academic_year, period_label: r.period_label,
+                                head_name: headName((r as any).head_id), remarks: r.remarks,
+                                received_from: r.received_from, received_by: r.received_by, reference: r.reference,
+                                splits: [{ head: headName((r as any).head_id), amount: Number(r.amount || 0) }],
+                              })
+                              setPaidHistoryOpen(false)
+                            }}>
+                              <Info size={16} />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Print receipt">
+                            <IconButton size="small" onClick={() => void printReceiptDirect(r)}>
+                              <Download size={16} />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           )}
         </DialogContent>
-        <DialogActions><Button onClick={() => setPaidHistoryOpen(false)}>Close</Button></DialogActions>
+        <DialogActions sx={{ px: 2, pb: 1.5 }}><Button onClick={() => setPaidHistoryOpen(false)}>Close</Button></DialogActions>
       </Dialog>
 
       <PrintableReceipt receipt={issuedReceipt} student={issuedReceipt ? studentDirectory[issuedReceipt.student_id] : undefined} institution={meContext?.institution ?? undefined} onClose={() => setIssuedReceipt(null)} />
-
-      {tab === 7 && (
-        <Card sx={{ p: 2, mb: 2 }}>
-          <Typography fontWeight={700} sx={{ mb: 1 }}>Instalment schedule</Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
-            <TextField size="small" label="Student ID" value={instStudent} onChange={(e) => setInstStudent(e.target.value)} sx={{ minWidth: 280 }} />
-          </Stack>
-          {!instStudent && <Typography color="text.secondary" variant="body2">Enter a student ID to view its dated instalments.</Typography>}
-          {instStudent && instalmentsLoading && <Typography variant="body2">Loading...</Typography>}
-          {instStudent && !instalmentsLoading && instalments.length === 0 && (
-            <Typography color="text.secondary" variant="body2">No instalments for the current academic year.</Typography>
-          )}
-          {instalments.length > 0 && (
-            <Table size="small">
-              <TableHead><TableRow>
-                <TableCell>#</TableCell><TableCell>Head</TableCell><TableCell>Due date</TableCell>
-                <TableCell align="right">Amount</TableCell><TableCell>Currency</TableCell>
-              </TableRow></TableHead>
-              <TableBody>
-                {instalments.map((inst) => (
-                  <TableRow key={inst.id}>
-                    <TableCell>{inst.sequence}</TableCell>
-                    <TableCell>{inst.head_name ?? inst.head_code ?? inst.head_id ?? '-'}</TableCell>
-                    <TableCell>{inst.due_date ? new Date(inst.due_date).toLocaleDateString() : '-'}</TableCell>
-                    <TableCell align="right">{formatCurrency(inst.amount, inst.currency_code ?? 'INR')}</TableCell>
-                    <TableCell>{inst.currency_code ?? 'INR'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
-      )}
 
       {/* refund */}
       <Dialog open={refundOpen} onClose={() => setRefundOpen(false)} maxWidth="xs" fullWidth>

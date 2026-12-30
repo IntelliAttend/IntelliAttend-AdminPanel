@@ -14,9 +14,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Alert,
   alpha,
   Avatar,
@@ -51,19 +48,20 @@ import {
 } from '@mui/material'
 import {
   CheckCircle2,
-  ChevronDown,
   CircleSlash,
   Clock,
   FilePlus2,
   Filter,
   GraduationCap,
+  Info,
   RefreshCw,
+  Wallet,
+  AlertCircle,
   Search,
   UserCheck,
   Users,
   X,
 } from 'lucide-react'
-import { CircleProgress } from '@/components/ui/circle-progress'
 import { useNavigate } from 'react-router-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { TableSkeleton } from '@shared/components/CardSkeleton'
@@ -79,8 +77,10 @@ import {
   type AdmissionRow,
 } from '../hooks/useAdmissions'
 import GuardianOtpVerification from '../components/GuardianOtpVerification'
-import { useFeeStructures } from '../../fees/hooks/useFees'
-import { useAllotRollNumbers, useAllotSection, useSections } from '@hooks/useApi'
+import { useFeeCollectionBoard, useFeeStructures } from '../../fees/hooks/useFees'
+import ProgressDial from '@shared/components/ProgressDial'
+import { formatCurrency } from '@shared/utils/currency'
+import { useSections } from '@hooks/useApi'
 import { useRollSuggestion, useTerms } from '../../structure/api/useStructure'
 
 import { STATE_LABELS, STATE_COLORS } from '../constants'
@@ -121,10 +121,6 @@ const EMPTY_DIALOG: ActionDialogState = { open: false, row: null, action: null, 
 const getInitials = (name?: string | null): string =>
   (name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
 
-/** Progress tiers — same thresholds/colours as faculty attendance. */
-const progressTierColor = (pct: number) => (pct >= 75 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444')
-const progressTierLabel = (pct: number) =>
-  pct >= 100 ? 'Complete' : pct >= 75 ? 'On track' : pct >= 50 ? 'In progress' : 'Incomplete'
 
 /** Faculty table header cell style (Student Directory). */
 const HEAD_CELL_SX = {
@@ -135,7 +131,7 @@ const HEAD_CELL_SX = {
 interface StatPillProps {
   icon: React.ReactNode
   label: string
-  value: number
+  value: number | string
   color: string
   border: string
   headerBg: string
@@ -188,6 +184,7 @@ export default function Admissions() {
   }, [search])
   const [stateFilter, setStateFilter] = useState<string>('')
   const [dialog, setDialog] = useState<ActionDialogState>(EMPTY_DIALOG)
+  const [detailsRow, setDetailsRow] = useState<AdmissionRow | null>(null)
   const [comment, setComment] = useState('')
   const [feeStructureId, setFeeStructureId] = useState('')
   const [rollNumber, setRollNumber] = useState('')
@@ -198,9 +195,6 @@ export default function Admissions() {
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
-  const [allotSectionId, setAllotSectionId] = useState('')
-  const [allotStudentIds, setAllotStudentIds] = useState('')
-  const [rollAssignments, setRollAssignments] = useState('')
 
   const [yearFilter, setYearFilter] = useState('')
   // Search runs server-side (debounced) over every collected detail, so it
@@ -216,8 +210,6 @@ export default function Admissions() {
   const { data: feeStructures = [] } = useFeeStructures()
   const { data: sections = [] } = useSections()
   const { data: terms = [] } = useTerms()
-  const allotSection = useAllotSection()
-  const allotRolls = useAllotRollNumbers()
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
   // Human in the loop: the section series proposes a number, a person accepts
@@ -266,18 +258,22 @@ export default function Admissions() {
     setYearFilter('')
   }
 
-  const parsedStudentIds = allotStudentIds.split(',').map((s) => s.trim()).filter(Boolean)
-  const rollLines = rollAssignments.split('\n').filter((l) => l.trim())
-  const parsedRolls = rollLines
-    .map((l) => {
-      const [student_id, roll_number] = l.split(':').map((s) => s.trim())
-      return { student_id, roll_number }
-    })
-    .filter((r) => r.student_id && r.roll_number)
-  const invalidRollCount = rollLines.length - parsedRolls.length
-
   const sectionName = (sectionId: string | null | undefined) =>
     sections.find((s) => s.id === sectionId)?.name ?? sectionId ?? '—'
+
+  // Fee amounts already collected from each candidate — shared cached board
+  // query with the Fees screen, so no extra request when navigating here.
+  const { data: feeBoard } = useFeeCollectionBoard()
+  const feeByAdmission = useMemo(() => {
+    const map: Record<string, { agreed: number; paid: number; due: number; class_level?: string | null }> = {}
+    for (const s of feeBoard?.students ?? []) {
+      const ctx = feeBoard?.student_context?.[s.student_id]
+      const key = ctx?.admission_no || s.student_id
+      map[key] = { agreed: s.agreed, paid: s.paid, due: s.due, class_level: ctx?.class_level }
+    }
+    return map
+  }, [feeBoard])
+  const feeFor = (row: AdmissionRow) => feeByAdmission[row.admission_no || ''] ?? null
 
   // One clear primary next step per row; the destructive step (cancel /
   // reject) is a compact icon action so rows never wrap or clip.
@@ -334,25 +330,13 @@ export default function Admissions() {
     }
   }
 
-  const handleAllotSection = () => {
-    void allotSection.mutateAsync({ sectionId: allotSectionId, studentIds: parsedStudentIds })
-      .then(() => setSnack({ message: 'Sections allotted.', severity: 'success' }))
-      .catch((e: unknown) => setSnack({ message: apiErrorDetail(e, 'Allotment failed.'), severity: 'error' }))
-  }
-
-  const handleAllotRolls = () => {
-    void allotRolls.mutateAsync(parsedRolls)
-      .then(() => setSnack({ message: 'Roll numbers allotted.', severity: 'success' }))
-      .catch((e: unknown) => setSnack({ message: apiErrorDetail(e, 'Roll allotment failed.'), severity: 'error' }))
-  }
-
   const enrolYearOptions = useMemo(
     () => Array.from(new Set([academicYear, ...termYears].filter(Boolean))),
     [academicYear, termYears],
   )
 
   return (
-    <Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <Reveal>
         <PageHeader
           title="Admissions"
@@ -392,6 +376,8 @@ export default function Admissions() {
           <StatPill icon={<Users size={18} />} label="Total Applications" value={countsAdmissions.length} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} plainValue />
           <StatPill icon={<Clock size={18} />} label="In Progress" value={inProgressCount} color="#f59e0b" border={border} headerBg={headerBg} isDark={isDark} />
           <StatPill icon={<CheckCircle2 size={18} />} label="Enrolled" value={counts.student ?? 0} color="#10b981" border={border} headerBg={headerBg} isDark={isDark} />
+          <StatPill icon={<Wallet size={18} />} label="Fees collected" value={formatCurrency(Number(feeBoard?.totals?.paid ?? 0))} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} />
+          <StatPill icon={<AlertCircle size={18} />} label="Outstanding" value={formatCurrency(Number(feeBoard?.totals?.due ?? 0))} color="#ef4444" border={border} headerBg={headerBg} isDark={isDark} />
         </Box>
       </Reveal>
 
@@ -476,34 +462,32 @@ export default function Admissions() {
       </Reveal>
 
       {/* The list — the primary work on this screen */}
-      <Reveal delay={0.08}>
-        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', mb: 2 }}>
+      <Reveal delay={0.08} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
           <TableContainer
             sx={{
-              overflowX: 'auto',
-              overflowY: 'auto',
-              maxHeight: 'calc(100vh - 380px)',
+              flex: 1, overflowX: 'auto',
               '& .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 1, backgroundColor: headerBg },
             }}
           >
-            <Table size="small" sx={{ minWidth: 720, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
+            <Table size="small" sx={{ minWidth: 940, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
               <colgroup>
-                <col style={{ width: 118 }} />
-                <col style={{ width: 90 }} />
-                <col style={{ width: 100 }} />
-                <col style={{ width: 60 }} />
-                <col style={{ width: 112 }} />
-                <col style={{ width: 160 }} />
+                <col style={{ width: 70 }} />
+                <col style={{ width: 105 }} />
+                <col style={{ width: 170 }} />
+                <col style={{ width: 105 }} />
+                <col style={{ width: 220 }} />
+                <col style={{ width: 110 }} />
                 <col style={{ width: 160 }} />
               </colgroup>
               <TableHead sx={{ bgcolor: headerBg }}>
                 <TableRow>
-                  <TableCell sx={HEAD_CELL_SX}>Student</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Profile</TableCell>
                   <TableCell sx={HEAD_CELL_SX}>Admission</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Guardian</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Name</TableCell>
                   <TableCell sx={HEAD_CELL_SX}>Section</TableCell>
+                  <TableCell sx={HEAD_CELL_SX}>Amount paid</TableCell>
                   <TableCell sx={HEAD_CELL_SX}>State</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Progress</TableCell>
                   <TableCell align="right" sx={{ ...HEAD_CELL_SX, position: 'sticky', right: 0, bgcolor: headerBg, zIndex: 2 }}>Next step</TableCell>
                 </TableRow>
               </TableHead>
@@ -538,7 +522,7 @@ export default function Admissions() {
                   </TableRow>
                 )}
                 {filtered.map((row) => {
-                  const pct = row.onboarding_progress ?? 0
+                  const fee = feeFor(row)
                   return (
                   <TableRow
                     key={row.id}
@@ -546,33 +530,23 @@ export default function Admissions() {
                     onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
                     sx={{ cursor: 'pointer', '&:last-child td': { borderBottom: 'none' }, transition: 'background-color 0.15s ease' }}
                   >
-                    {/* Student — faculty directory cell: initials avatar + name + application no */}
+                    {/* 1. Student profile */}
                     <TableCell sx={{ py: 1.5 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Avatar
-                          sx={{
-                            width: 36, height: 36,
-                            bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1),
-                            color: '#0d9488',
-                            border: `1px solid ${isDark ? alpha('#0d9488', 0.3) : alpha('#0d9488', 0.2)}`,
-                            fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.02em',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                          }}
-                        >
-                          {getInitials(row.student_name)}
-                        </Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" noWrap title={row.student_name} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
-                            {row.student_name}
-                          </Typography>
-                          <Typography variant="caption" noWrap sx={{ color: 'text.secondary', fontWeight: 400, fontSize: '0.74rem', display: 'block' }}>
-                            {row.application_no}
-                          </Typography>
-                        </Box>
-                      </Box>
+                      <Avatar
+                        sx={{
+                          width: 36, height: 36,
+                          bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1),
+                          color: '#0d9488',
+                          border: `1px solid ${isDark ? alpha('#0d9488', 0.3) : alpha('#0d9488', 0.2)}`,
+                          fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.02em',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        }}
+                      >
+                        {getInitials(row.student_name)}
+                      </Avatar>
                     </TableCell>
 
-                    {/* Admission number — faculty roll-number pill */}
+                    {/* 2. Admission number — faculty roll-number pill */}
                     <TableCell sx={{ py: 1.5 }}>
                       {row.admission_no ? (
                         <Box
@@ -589,25 +563,20 @@ export default function Admissions() {
                         <Typography variant="caption" sx={{ color: 'text.disabled' }}>—</Typography>
                       )}
                     </TableCell>
+
+                    {/* 3. Full name + guardian relation */}
                     <TableCell sx={{ py: 1.5 }}>
-                      <Typography variant="body2" noWrap title={row.guardian_name ?? undefined} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
-                        {row.guardian_name ?? '—'}
+                      <Typography variant="body2" noWrap title={row.full_name || row.student_name} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
+                        {row.full_name || row.student_name}
                       </Typography>
-                      {row.guardian_phone && (
-                        <Typography variant="caption" noWrap sx={{ color: 'text.secondary', fontWeight: 400, fontSize: '0.74rem', display: 'block' }}>
-                          {row.guardian_phone}
+                      {row.guardian_name && (
+                        <Typography variant="caption" noWrap title={row.guardian_name} sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block' }}>
+                          {row.guardian_relation ? `${row.guardian_relation}: ` : ''}{row.guardian_name}
                         </Typography>
                       )}
-                      {row.guardian_phone_verified_at && (
-                        <Chip
-                          icon={<CheckCircle2 size={11} />}
-                          label="OTP Verified"
-                          color="success"
-                          size="small"
-                          sx={{ height: 18, fontSize: '0.62rem', mt: 0.3, '& .MuiChip-label': { px: 0.6 } }}
-                        />
-                      )}
                     </TableCell>
+
+                    {/* 4. Section */}
                     <TableCell sx={{ py: 1.5 }}>
                       <Chip
                         label={sectionName(row.section_id)}
@@ -620,6 +589,16 @@ export default function Admissions() {
                         }}
                       />
                     </TableCell>
+
+                    {/* 5. Amount paid with % ring */}
+                    <TableCell sx={{ py: 1.5 }}>
+                      <ProgressDial
+                        value={Number(fee?.paid ?? 0)} max={Number(fee?.agreed ?? 0)} label={formatCurrency(Number(fee?.paid ?? 0))}
+                        hint={Number(fee?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(fee?.due ?? 0))}` : 'Fully paid'}
+                      />
+                    </TableCell>
+
+                    {/* 6. State */}
                     <TableCell sx={{ py: 1.5 }}>
                       <Chip
                         size="small"
@@ -627,47 +606,13 @@ export default function Admissions() {
                         color={STATE_COLORS[row.state] ?? 'default'}
                       />
                     </TableCell>
-                    {/* Overall progress — faculty attendance ring + tier chip */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      <Box
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
-                        title={row.onboarding_tabs
-                          ? Object.entries(row.onboarding_tabs).map(([k, v]) => `${v ? '✓' : '○'} ${k}`).join(' · ')
-                          : undefined}
-                      >
-                        <CircleProgress
-                          value={pct}
-                          maxValue={100}
-                          size={34}
-                          strokeWidth={3.5}
-                          trackColor={isDark ? 'rgba(255, 255, 255, 0.2)' : '#e2e8f0'}
-                          useGradient
-                          gradientColors={
-                            pct >= 80 ? ['#10b981', '#059669']
-                              : pct >= 65 ? ['#f59e0b', '#d97706']
-                              : ['#ef4444', '#dc2626']
-                          }
-                        />
-                        <Box>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: progressTierColor(pct), fontSize: '0.86rem', lineHeight: 1.1 }}>
-                            {pct}%
-                          </Typography>
-                          <Box sx={{ mt: 0.25 }}>
-                            <Chip
-                              label={progressTierLabel(pct)}
-                              size="small"
-                              sx={{
-                                height: 17, fontSize: '0.63rem', fontWeight: 600, px: 0.1,
-                                bgcolor: alpha(progressTierColor(pct), 0.1),
-                                color: progressTierColor(pct), border: 'none',
-                              }}
-                            />
-                          </Box>
-                        </Box>
-                      </Box>
-                    </TableCell>
                     <TableCell align="right" sx={{ py: 1.5, whiteSpace: 'nowrap', position: 'sticky', right: 0, bgcolor: 'background.paper', zIndex: 1, boxShadow: '-8px 0 12px -8px rgba(0,0,0,0.18)' }}>
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                        <Tooltip title="View details">
+                          <IconButton size="small" aria-label="View details" onClick={(e) => { e.stopPropagation(); setDetailsRow(row) }}>
+                            <Info size={16} />
+                          </IconButton>
+                        </Tooltip>
                         {rowPrimary(row.state) && (
                           <Button
                             size="small"
@@ -710,92 +655,18 @@ export default function Admissions() {
       </Reveal>
 
 
-      {/* Bulk operations — powerful but niche: collapsed until needed */}
-      <Reveal delay={0.16}>
-        <Accordion variant="outlined" sx={{ mb: 2 }}>
-          <AccordionSummary expandIcon={<ChevronDown size={18} />}>
-            <Typography variant="subtitle2" fontWeight={700}>
-              Bulk allotment <Typography component="span" variant="caption" color="text.secondary">(enrolled students)</Typography>
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <Stack spacing={1.5}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>Section</InputLabel>
-                    <Select
-                      label="Section"
-                      value={allotSectionId}
-                      onChange={(e) => setAllotSectionId(e.target.value)}
-                      displayEmpty
-                    >
-                      <MenuItem value="">Select a section</MenuItem>
-                      {sections.map((s) => <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                  <TextField
-                    size="small"
-                    label="Student IDs"
-                    placeholder="stu_1, stu_2, stu_3"
-                    value={allotStudentIds}
-                    onChange={(e) => setAllotStudentIds(e.target.value)}
-                    helperText={allotStudentIds.trim() ? `${parsedStudentIds.length} student ID(s) parsed` : 'Comma-separated student IDs'}
-                  />
-                  <Box>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={!allotSectionId || parsedStudentIds.length === 0 || allotSection.isPending}
-                      onClick={handleAllotSection}
-                    >
-                      Allot section
-                    </Button>
-                  </Box>
-                </Stack>
-              </Grid>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <Stack spacing={1.5}>
-                  <TextField
-                    size="small"
-                    label="Roll assignments"
-                    placeholder={'stu_1:101\nstu_2:102'}
-                    value={rollAssignments}
-                    onChange={(e) => setRollAssignments(e.target.value)}
-                    multiline
-                    minRows={3}
-                    helperText={
-                      rollLines.length === 0
-                        ? 'One per line: student_id:roll_number'
-                        : invalidRollCount > 0
-                          ? `${parsedRolls.length} valid · ${invalidRollCount} line(s) need student_id:roll format`
-                          : `${parsedRolls.length} assignment(s) parsed`
-                    }
-                    error={invalidRollCount > 0}
-                  />
-                  <Box>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={parsedRolls.length === 0 || invalidRollCount > 0 || allotRolls.isPending}
-                      onClick={handleAllotRolls}
-                    >
-                      Allot roll numbers
-                    </Button>
-                  </Box>
-                </Stack>
-              </Grid>
-            </Grid>
-          </AccordionDetails>
-        </Accordion>
-      </Reveal>
-
       {/* the workflow action */}
-      <Dialog open={dialog.open} onClose={() => setDialog(EMPTY_DIALOG)} maxWidth="sm" fullWidth>
-        <DialogTitle>{dialog.label}</DialogTitle>
-        <DialogContent>
+      <Dialog
+        open={dialog.open}
+        onClose={() => setDialog(EMPTY_DIALOG)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, bgcolor: headerBg }}>{dialog.label}</DialogTitle>
+        <DialogContent dividers>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {dialog.row?.student_name} · {dialog.row?.application_no}
+            {dialog.row?.full_name || dialog.row?.student_name} · {dialog.row?.admission_no || dialog.row?.application_no}
           </Typography>
           <Stack spacing={2}>
             {dialog.action === 'agree_fee' && (
@@ -955,7 +826,7 @@ export default function Admissions() {
             )}
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 2, pb: 1.5 }}>
           <Button onClick={() => setDialog(EMPTY_DIALOG)}>Cancel</Button>
           <Button
             variant="contained"
@@ -966,6 +837,108 @@ export default function Admissions() {
             {dialog.label}
           </Button>
         </DialogActions>
+      </Dialog>
+
+      {/* Candidate details — horizontally scrollable with pinned actions */}
+      <Dialog
+        open={Boolean(detailsRow)}
+        onClose={() => setDetailsRow(null)}
+        maxWidth="lg"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 2.5, border: '1px solid', borderColor: border, boxShadow: 'none' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, bgcolor: headerBg }}>
+          Details · {detailsRow?.full_name || detailsRow?.student_name}
+        </DialogTitle>
+        <DialogContent dividers>
+          {detailsRow && (() => {
+            const fee = feeFor(detailsRow)
+            const course = feeFor(detailsRow)?.class_level || '—'
+            const info: Array<[string, string]> = [
+              ['Application no', detailsRow.application_no ?? '—'],
+              ['Course / Class', course],
+              ['Academic year', detailsRow.academic_year ?? '—'],
+              ['Date of joining', detailsRow.date_of_joining ?? '—'],
+              ['Guardian relation', detailsRow.guardian_relation ?? '—'],
+              ['Guardian email', detailsRow.guardian_email ?? '—'],
+              ['Guardian occupation', detailsRow.guardian_occupation ?? '—'],
+              ['Address', [detailsRow.address, detailsRow.city, detailsRow.state_name, detailsRow.pincode].filter(Boolean).join(', ') || '—'],
+              ['Fee agreed / paid / due', fee ? `${formatCurrency(fee.agreed)} / ${formatCurrency(fee.paid)} / ${formatCurrency(fee.due)}` : '—'],
+            ]
+            return (
+              <Stack spacing={2}>
+                <Box sx={{ p: 2, borderRadius: 2.5, border: '1px solid', borderColor: border, bgcolor: headerBg, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 1.25 }}>
+                  {info.map(([label, value]) => (
+                    <Box key={label}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 700, fontSize: '0.68rem' }}>
+                        {label}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{value}</Typography>
+                    </Box>
+                  ))}
+                </Box>
+                <TableContainer sx={{ overflowX: 'auto' }}>
+                  <Table size="small" sx={{
+                    minWidth: 1260, tableLayout: 'fixed',
+                    '& .MuiTableCell-root': { px: 1 },
+                    '& .MuiTableCell-body': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                  }}>
+                    <colgroup>
+                      <col style={{ width: 60 }} /><col style={{ width: 105 }} /><col style={{ width: 170 }} />
+                      <col style={{ width: 105 }} /><col style={{ width: 130 }} /><col style={{ width: 210 }} />
+                      <col style={{ width: 220 }} /><col style={{ width: 110 }} /><col style={{ width: 150 }} />
+                    </colgroup>
+                    <TableHead sx={{ bgcolor: headerBg }}>
+                      <TableRow>
+                        <TableCell sx={HEAD_CELL_SX}>Profile</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Admission no</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Name</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Section</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Course / Class</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Guardian</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>Amount paid</TableCell>
+                        <TableCell sx={HEAD_CELL_SX}>State</TableCell>
+                        <TableCell align="right" sx={{ ...HEAD_CELL_SX, position: 'sticky', right: 0, bgcolor: headerBg, zIndex: 2, boxShadow: '-8px 0 12px -10px rgba(0,0,0,0.35)' }}>
+                          Actions
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      <TableRow hover>
+                        <TableCell>
+                          <Avatar sx={{ width: 30, height: 30, bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1), color: '#0d9488', fontSize: '0.7rem', fontWeight: 700 }}>
+                            {getInitials(detailsRow.student_name)}
+                          </Avatar>
+                        </TableCell>
+                        <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{detailsRow.admission_no || '—'}</TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>{detailsRow.full_name || detailsRow.student_name}</TableCell>
+                        <TableCell>{sectionName(detailsRow.section_id)}</TableCell>
+                        <TableCell>{course}</TableCell>
+                        <TableCell>
+                          {detailsRow.guardian_name || '—'}
+                          {detailsRow.guardian_phone ? ` · ${detailsRow.guardian_phone}` : ''}
+                        </TableCell>
+                        <TableCell>
+                          <ProgressDial
+                        value={Number(fee?.paid ?? 0)} max={Number(fee?.agreed ?? 0)} label={formatCurrency(Number(fee?.paid ?? 0))}
+                        hint={Number(fee?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(fee?.due ?? 0))}` : 'Fully paid'}
+                      />
+                        </TableCell>
+                        <TableCell>{STATE_LABELS[detailsRow.state] ?? detailsRow.state}</TableCell>
+                        <TableCell align="right" sx={{ position: 'sticky', right: 0, bgcolor: 'background.paper', zIndex: 1, boxShadow: '-8px 0 12px -10px rgba(0,0,0,0.35)' }}>
+                          <Button size="small" variant="outlined" sx={{ borderRadius: 2, textTransform: 'none', whiteSpace: 'nowrap' }} onClick={() => { setDetailsRow(null); navigate(`/dashboard/academic/admissions/${detailsRow.id}/entry`) }}>
+                            Open admission
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Stack>
+            )
+          })()}
+        </DialogContent>
+        <DialogActions sx={{ px: 2, pb: 1.5 }}><Button onClick={() => setDetailsRow(null)}>Close</Button></DialogActions>
       </Dialog>
 
       <Snackbar
