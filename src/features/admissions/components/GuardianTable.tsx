@@ -88,23 +88,29 @@ export default function GuardianTable({ value, onChange, readOnly = false }: Pro
                 Guardian {i + 1}
                 {g.name ? <Box component="span" sx={{ fontWeight: 500, color: 'text.secondary' }}>{` · ${g.name}`}</Box> : null}
               </Typography>
-              <Stack direction="row" spacing={0.5} alignItems="center">
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Primary</Typography>
-                <Switch
-                  size="small"
-                  checked={primary}
-                  onChange={(e) => update(i, { is_primary: e.target.checked })}
-                  slotProps={{ input: { 'aria-label': `Guardian ${i + 1} primary contact` } }}
-                />
-              </Stack>
-              <IconButton
-                size="small"
-                aria-label={`Remove guardian ${i + 1}`}
-                onClick={() => remove(i)}
-                sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
-              >
-                <Trash2 size={15} />
-              </IconButton>
+              {readOnly ? (
+                primary && <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Primary</Typography>
+              ) : (
+                <>
+                  <Stack direction="row" spacing={0.5} alignItems="center">
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Primary</Typography>
+                    <Switch
+                      size="small"
+                      checked={primary}
+                      onChange={(e) => update(i, { is_primary: e.target.checked })}
+                      slotProps={{ input: { 'aria-label': `Guardian ${i + 1} primary contact` } }}
+                    />
+                  </Stack>
+                  <IconButton
+                    size="small"
+                    aria-label={`Remove guardian ${i + 1}`}
+                    onClick={() => remove(i)}
+                    sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                  >
+                    <Trash2 size={15} />
+                  </IconButton>
+                </>
+              )}
             </Stack>
 
             <Grid container spacing={1.5} sx={{ p: 1.75 }}>

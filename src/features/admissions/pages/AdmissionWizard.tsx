@@ -235,6 +235,13 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     const n = num(v)
     return n == null ? null : Math.trunc(n)
   }
+  const guardianName = trim(form.guardian_name)
+  const address = {
+    street: trim(form.address),
+    city: trim(form.city),
+    state_name: trim(form.state_name),
+    pincode: trim(form.pincode),
+  }
   return {
     student_name: form.student_name.trim() || [form.first_name, form.middle_name, form.last_name].filter((p) => p.trim()).join(' '),
     first_name: trim(form.first_name),
@@ -259,6 +266,15 @@ function toPayload(form: WizardForm): AdmissionCreatePayload {
     class_level: trim(form.class_level) || null,
     batch_id: form.batch_id ? Number(form.batch_id) : null,
     batch_year: int(form.batch_year),
+    guardians: guardianName ? [{
+      name: guardianName,
+      relation: trim(form.guardian_relation),
+      mobile_phone: trim(form.guardian_phone),
+      email: trim(form.guardian_email),
+      occupation: trim(form.guardian_occupation),
+      is_primary: true,
+    }] : [],
+    addresses: Object.values(address).some(Boolean) ? [{ kind: 'correspondence' as const, ...address }] : [],
     contacts: [
       ...(form.emergency_name.trim() ? [{ kind: 'emergency', name: form.emergency_name.trim(), phone: trim(form.emergency_phone), email: trim(form.emergency_email) }] : []),
       ...(form.performance_name.trim() ? [{ kind: 'performance', name: form.performance_name.trim(), phone: trim(form.performance_phone) }] : []),
