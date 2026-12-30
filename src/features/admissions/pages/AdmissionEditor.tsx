@@ -250,7 +250,7 @@ export default function AdmissionEditor() {
                   navigate(`/dashboard/academic/admissions/edit/${row.id}`)
                 }}
                 sx={{
-                  borderRadius: 2, textTransform: 'none', fontWeight: 650,
+                  borderRadius: 2, textTransform: 'none', fontWeight: 600,
                   fontSize: '0.74rem', whiteSpace: 'nowrap', px: 1,
                 }}
               >

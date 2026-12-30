@@ -72,7 +72,7 @@ export default function FeeRecordTab({ studentId, ledger: embeddedLedger }: Prop
                   <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block' }}>
                     {c.label}
                   </Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 750, color: c.color, lineHeight: 1.25, mt: 0.25 }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, color: c.color, lineHeight: 1.25, mt: 0.25 }}>
                     {formatCurrency(Number(c.value ?? 0))}
                   </Typography>
                 </Box>

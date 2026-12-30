@@ -55,7 +55,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
         subtitle="Measured observations such as height, weight or vision."
         tint="#8b5cf6"
         action={(
-          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add observation
           </Button>
         )}
@@ -65,7 +65,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
             icon={HeartPulse}
             title="No observations recorded"
             hint="Add a measured observation if available."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>Add observation</Button>}
+            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add observation</Button>}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -100,7 +100,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
         subtitle="Incidents reported at school with treatment and follow-up details."
         tint="#f59e0b"
         action={(
-          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add illness record
           </Button>
         )}
@@ -110,7 +110,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving }: Pr
             icon={Thermometer}
             title="No illness records"
             hint="Add a record when a student reports an illness at school."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>Add illness record</Button>}
+            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add illness record</Button>}
           />
         ) : (
           <Stack spacing={1.5}>

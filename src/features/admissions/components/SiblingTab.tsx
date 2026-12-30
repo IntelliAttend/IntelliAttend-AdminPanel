@@ -24,7 +24,7 @@ export default function SiblingTab({ value, onChange, onSave, saving }: Props) {
         subtitle="Brothers or sisters studying in this or another institution."
         tint="#ec4899"
         action={(
-          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add sibling
           </Button>
         )}
@@ -34,7 +34,7 @@ export default function SiblingTab({ value, onChange, onSave, saving }: Props) {
             icon={UsersRound}
             title="No siblings added"
             hint="Add a sibling if one is linked to this student."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>Add sibling</Button>}
+            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add sibling</Button>}
           />
         ) : (
           <Stack spacing={1.5}>

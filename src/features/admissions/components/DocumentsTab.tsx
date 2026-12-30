@@ -151,7 +151,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                       { admissionId: admissionId as string, documentId: req.document_id as string, verified: !req.verified },
                       { onError: (e: any) => setError(String(e?.response?.data?.detail ?? 'Verify failed')) },
                     )}
-                    sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+                    sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
                   >
                     {req.verified ? 'Unverify' : 'Verify'}
                   </Button>
@@ -207,7 +207,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
           </Grid>
 
           <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            <Button size="small" component="label" variant="outlined" startIcon={<FileUp size={14} />} disabled={uploading || !admissionId} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+            <Button size="small" component="label" variant="outlined" startIcon={<FileUp size={14} />} disabled={uploading || !admissionId} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
               {uploading ? 'Uploading...' : (form.attachment_name ? `Attached: ${form.attachment_name}` : 'Browse document')}
               <input hidden type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f, (meta) => setForm((prev) => ({ ...prev, ...meta }))) }} />
             </Button>
@@ -224,7 +224,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
 
           <Box sx={{ mt: 2, display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             <Button size="small" onClick={() => { setEditorOpen(false); setEditingIndex(null); setForm(EMPTY) }}>Cancel</Button>
-            <Button size="small" variant="contained" onClick={addDoc} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+            <Button size="small" variant="contained" onClick={addDoc} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
               {editingIndex !== null ? 'Save document' : 'Add document'}
             </Button>
           </Box>
@@ -237,7 +237,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         subtitle={`${value.length} document${value.length === 1 ? '' : 's'} recorded`}
         tint="#8b5cf6"
         action={(
-          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add document
           </Button>
         )}
@@ -247,7 +247,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
             icon={FileUp}
             title="No documents yet"
             hint="Add a document to track receipt, storage and return."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>Add document</Button>}
+            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add document</Button>}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -261,7 +261,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                     }}>
                       <FileText size={14} />
                     </Box>
-                    <Typography variant="body2" sx={{ fontWeight: 750 }} noWrap>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>
                       {d.document_title || 'Untitled document'}
                     </Typography>
                   </Stack>

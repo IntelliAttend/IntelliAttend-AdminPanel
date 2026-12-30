@@ -45,7 +45,7 @@ export default function NotesTab({ value, onChange, onSave, saving }: Props) {
             startIcon={<MessageSquarePlus size={14} />}
             onClick={addNote}
             disabled={!draft.trim()}
-            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
           >
             Add note
           </Button>

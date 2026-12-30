@@ -67,7 +67,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
       borderColor: checked ? alpha('#0ea5e9', 0.45) : 'divider',
       bgcolor: checked ? alpha('#0ea5e9', isDark ? 0.14 : 0.05) : 'background.paper',
     }}>
-      <Typography variant="body2" sx={{ fontWeight: 650, flex: 1 }}>{label}</Typography>
+      <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{label}</Typography>
       <Switch
         size="small"
         checked={checked}
@@ -165,7 +165,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
         subtitle="Track approvals, issued items and collections for this student."
         tint="#0d9488"
         action={(
-          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+          <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add flag
           </Button>
         )}
@@ -175,7 +175,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving }: Props)
             icon={BadgeCheck}
             title="No approval / collection flags"
             hint="Add a flag to track an item."
-            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>Add flag</Button>}
+            action={<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add flag</Button>}
           />
         ) : (
           <Stack spacing={1.5}>

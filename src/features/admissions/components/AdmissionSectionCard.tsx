@@ -45,7 +45,7 @@ export function AdmissionSectionCard({
           <Icon size={17} />
         </Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 750, lineHeight: 1.25 }}>{title}</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.25 }}>{title}</Typography>
           {subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography>}
         </Box>
         {action}
@@ -85,7 +85,7 @@ export function AdmissionTab({
         sx={{ mb: 2.5 }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="h6" fontWeight={750}>{title}</Typography>
+          <Typography variant="h6" fontWeight={700}>{title}</Typography>
           {subtitle && <Typography variant="caption" color="text.secondary">{subtitle}</Typography>}
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>

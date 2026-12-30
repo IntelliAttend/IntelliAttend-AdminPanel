@@ -59,7 +59,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
       component="label"
       startIcon={<Upload size={14} />}
       disabled={uploading || !admissionId}
-      sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+      sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
     >
       {uploading ? 'Uploading...' : label}
       <input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = '' }} />
@@ -104,7 +104,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
                 )}
                 <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.25, py: 1 }}>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography variant="caption" noWrap title={p.attachment_name ?? ''} sx={{ display: 'block', fontWeight: 650 }}>
+                    <Typography variant="caption" noWrap title={p.attachment_name ?? ''} sx={{ display: 'block', fontWeight: 600 }}>
                       {p.attachment_name || 'Family photo'}
                     </Typography>
                     {p.caption && (
@@ -118,7 +118,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
                     color="error"
                     startIcon={<Trash2 size={13} />}
                     onClick={() => remove(i)}
-                    sx={{ textTransform: 'none', fontWeight: 650, flexShrink: 0 }}
+                    sx={{ textTransform: 'none', fontWeight: 600, flexShrink: 0 }}
                   >
                     Remove
                   </Button>

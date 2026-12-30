@@ -36,7 +36,7 @@ export default function AddressFields({ kind, value, onChange }: Props) {
         }}>
           <Icon size={14} />
         </Box>
-        <Typography variant="body2" sx={{ fontWeight: 750 }}>{label}</Typography>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>{label}</Typography>
       </Stack>
       <Grid container spacing={1.5} sx={{ p: 1.75 }}>
         <Grid size={{ xs: 12, sm: 4 }}>

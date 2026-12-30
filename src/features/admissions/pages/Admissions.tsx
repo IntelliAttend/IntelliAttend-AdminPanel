@@ -700,7 +700,7 @@ export default function Admissions() {
                     size="small"
                     variant="outlined"
                     color="primary"
-                    sx={{ whiteSpace: 'nowrap', borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+                    sx={{ whiteSpace: 'nowrap', borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
                     startIcon={actionIcon(rowPrimary(row.state)!.action)}
                     onClick={(e) => { e.stopPropagation(); openAction(row, rowPrimary(row.state)!.action, rowPrimary(row.state)!.label) }}
                   >

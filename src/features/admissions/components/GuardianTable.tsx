@@ -42,7 +42,7 @@ export default function GuardianTable({ value, onChange }: Props) {
           <Typography variant="body2" sx={{ fontWeight: 700 }}>No guardians added yet</Typography>
           <Typography variant="caption" color="text.secondary">Add a parent or guardian contact for this student.</Typography>
         </Box>
-        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
           Add guardian
         </Button>
       </Box>
@@ -81,7 +81,7 @@ export default function GuardianTable({ value, onChange }: Props) {
               }}>
                 <Users size={14} />
               </Box>
-              <Typography variant="body2" sx={{ fontWeight: 750, flex: 1 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, flex: 1 }}>
                 Guardian {i + 1}
                 {g.name ? <Box component="span" sx={{ fontWeight: 500, color: 'text.secondary' }}>{` · ${g.name}`}</Box> : null}
               </Typography>
@@ -143,7 +143,7 @@ export default function GuardianTable({ value, onChange }: Props) {
         )
       })}
       <Box>
-        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
+        <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
           Add guardian
         </Button>
       </Box>
