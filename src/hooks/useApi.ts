@@ -1773,7 +1773,10 @@ export interface SectionRecord {
   batch_id?: number;
   academic_year: string;
   semester: string;
+  capacity?: number | null;
+  color?: string | null;
   student_count: number;
+  roster_count?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -1846,7 +1849,7 @@ export const useSectionDetail = (sectionId: string | undefined) =>
 export const useCreateSection = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { name: string; class_level?: string; program_id?: string; term_id?: string; batch_id?: number; academic_year: string; semester: string }) => {
+    mutationFn: async (payload: { name: string; class_level?: string; program_id?: string; term_id?: string; batch_id?: number; academic_year: string; semester: string; capacity?: number; color?: string }) => {
       const { data } = await apiClient.post('/api/v2/admin/sections', payload);
       return data;
     },

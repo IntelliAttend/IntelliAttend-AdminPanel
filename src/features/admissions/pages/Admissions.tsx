@@ -12,7 +12,7 @@
  * the fold; niche bulk operations stay one click away.
  */
 
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   alpha,
@@ -48,22 +48,18 @@ import {
 } from '@mui/material'
 import {
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleSlash,
   FilePlus2,
   GraduationCap,
-  GripVertical,
   Info,
+  Layers,
   RefreshCw,
   Search,
   UserCheck,
   X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { flushSync } from 'react-dom'
 import { Reveal } from '@shared/components/Reveal'
-import { TableSkeleton } from '@shared/components/CardSkeleton'
 import { PageHeader } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
@@ -79,6 +75,7 @@ import {
 import GuardianOtpVerification from '../components/GuardianOtpVerification'
 import { useFeeCollectionBoard, useFeeStructures } from '../../fees/hooks/useFees'
 import ProgressDial from '@shared/components/ProgressDial'
+import ReorderableTable, { type ReorderableTableColumn } from '@shared/components/ReorderableTable'
 import { formatCurrency } from '@shared/utils/currency'
 import { useSections } from '@hooks/useApi'
 import { useCampuses, usePrograms, useRollSuggestion, useTerms } from '../../structure/api/useStructure'
@@ -165,59 +162,6 @@ const SORT_OPTIONS = [
 ]
 
 const PAGE_SIZES = [25, 50, 100]
-
-/** Pinned edge columns; the middle data columns are reorderable by drag. */
-const PROFILE_COL_WIDTH = 60
-const NEXT_STEP_COL_WIDTH = 180
-const COLUMN_ORDER_KEY = 'ia_admissions_column_order'
-const DEFAULT_DATA_COLUMN_IDS = [
-  'admission_no', 'application_no', 'name', 'gender', 'dob', 'class_level',
-  'section', 'academic_year', 'admission_type', 'category_quota', 'roll_number',
-  'campus', 'programme', 'fee_structure', 'guardian', 'guardian_phone',
-  'guardian_email', 'student_mobile', 'student_email', 'city_state',
-  'previous_school', 'date_of_joining', 'admission_date', 'source', 'counsellor',
-  'onboarding', 'amount_paid', 'state',
-] as const
-
-/** Persisted column order; unknown/stale ids are dropped, new columns appended. */
-function loadColumnOrder(): string[] {
-  try {
-    const raw = localStorage.getItem(COLUMN_ORDER_KEY)
-    if (!raw) return [...DEFAULT_DATA_COLUMN_IDS]
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return [...DEFAULT_DATA_COLUMN_IDS]
-    const valid = (parsed as unknown[]).filter(
-      (id): id is string => typeof id === 'string' && (DEFAULT_DATA_COLUMN_IDS as readonly string[]).includes(id),
-    )
-    const unique = Array.from(new Set(valid))
-    const missing = DEFAULT_DATA_COLUMN_IDS.filter((id) => !unique.includes(id))
-    return [...unique, ...missing]
-  } catch {
-    return [...DEFAULT_DATA_COLUMN_IDS]
-  }
-}
-
-interface AdmissionColumn {
-  id: string
-  label: string
-  width: number
-  render: (row: AdmissionRow) => ReactNode
-}
-
-function setColumnDragBodyState(active: boolean): void {
-  document.body.style.cursor = active ? 'grabbing' : ''
-  document.body.style.userSelect = active ? 'none' : ''
-}
-
-interface ColumnDragSession {
-  id: string
-  startOrder: string[]
-  currentOrder: string[]
-  startX: number
-  startY: number
-  started: boolean
-  scrollEl: HTMLDivElement | null
-}
 
 const fmtDate = (value?: string | null): string => {
   if (!value) return '—'
@@ -307,29 +251,6 @@ export default function Admissions() {
   const { data: campuses = [] } = useCampuses()
   const { data: programmes = [] } = usePrograms()
   const programmeList = programmes as unknown as Array<{ id: string; name?: string; code?: string }>
-  const tableScrollRef = useRef<HTMLDivElement>(null)
-  const scrollColumns = (direction: number) =>
-    tableScrollRef.current?.scrollBy({ left: direction * 680, behavior: 'smooth' })
-  const [columnOrder, setColumnOrder] = useState<string[]>(loadColumnOrder)
-  const [previewOrder, setPreviewOrder] = useState<string[] | null>(null)
-  const [draggedColumn, setDraggedColumn] = useState<string | null>(null)
-  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null)
-  const dragSessionRef = useRef<ColumnDragSession | null>(null)
-  const dragCleanupRef = useRef<(() => void) | null>(null)
-  const columnAnimationsRef = useRef<Map<HTMLElement, Animation>>(new Map())
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(columnOrder))
-    } catch {
-      /* storage unavailable — order stays for this session */
-    }
-  }, [columnOrder])
-  useEffect(() => () => {
-    dragCleanupRef.current?.()
-    columnAnimationsRef.current.forEach((animation) => animation.cancel())
-    columnAnimationsRef.current.clear()
-    setColumnDragBodyState(false)
-  }, [])
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
   // Human in the loop: the section series proposes a number, a person accepts
@@ -493,7 +414,7 @@ export default function Admissions() {
     '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
   } as const
 
-  const dataColumns: AdmissionColumn[] = [
+  const dataColumns: ReorderableTableColumn<AdmissionRow>[] = [
     {
       id: 'admission_no', label: 'Admission', width: 110,
       render: (row) => row.admission_no ? (
@@ -588,180 +509,6 @@ export default function Admissions() {
     },
   ]
 
-  const columnMap = new Map(dataColumns.map((column) => [column.id, column]))
-  const effectiveOrder = previewOrder ?? columnOrder
-  const orderedColumns = effectiveOrder
-    .map((id) => columnMap.get(id))
-    .filter((column): column is AdmissionColumn => Boolean(column))
-  const draggedLabel = draggedColumn ? columnMap.get(draggedColumn)?.label ?? draggedColumn : null
-  const draggedPosition = draggedColumn ? effectiveOrder.indexOf(draggedColumn) + 1 : 0
-  const tableWidth =
-    PROFILE_COL_WIDTH + orderedColumns.reduce((sum, column) => sum + column.width, 0) + NEXT_STEP_COL_WIDTH
-  const columnCount = orderedColumns.length + 2
-  const orderChanged =
-    columnOrder.length !== DEFAULT_DATA_COLUMN_IDS.length ||
-    columnOrder.some((id, index) => id !== DEFAULT_DATA_COLUMN_IDS[index])
-
-  // FLIP animation: columns that change position glide from their previous
-  // visual x to the new layout x (header + every cell together) so live swaps
-  // and end moves feel smooth instead of snapping.
-  const animateColumnReorder = (previousOrder: string[], nextOrder: string[]) => {
-    const movedIds = nextOrder.filter((id, index) => previousOrder[index] !== id)
-    if (!movedIds.length) return
-    const movedSet = new Set(movedIds)
-    const elements: HTMLElement[] = []
-    document
-      .querySelectorAll<HTMLElement>('thead th[data-col-id], tbody td[data-col-id]')
-      .forEach((element) => {
-        const id = element.dataset.colId
-        if (id && movedSet.has(id)) elements.push(element)
-      })
-    // FLIP with batched reads/writes: First pass reads every current visual
-    // left (including any in-flight animation), then all old animations are
-    // cancelled, the new order is committed, every new layout left is read in
-    // one pass, and only then are new animations written. This avoids layout
-    // thrashing and prevents animated transforms feeding back into measurement.
-    const before = new Map<HTMLElement, number>()
-    for (const element of elements) {
-      before.set(element, element.getBoundingClientRect().left)
-    }
-    for (const element of elements) {
-      const previousAnimation = columnAnimationsRef.current.get(element)
-      if (previousAnimation) {
-        previousAnimation.cancel()
-        columnAnimationsRef.current.delete(element)
-      }
-    }
-    flushSync(() => setPreviewOrder(nextOrder))
-    const deltas = new Map<HTMLElement, number>()
-    for (const element of elements) {
-      const oldLeft = before.get(element)
-      if (oldLeft === undefined) continue
-      const delta = oldLeft - element.getBoundingClientRect().left
-      if (Math.abs(delta) >= 0.5) deltas.set(element, delta)
-    }
-    for (const [element, delta] of deltas) {
-      const animation = element.animate(
-        [{ transform: `translateX(${delta}px)` }, { transform: 'translateX(0)' }],
-        { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-      )
-      columnAnimationsRef.current.set(element, animation)
-      animation.onfinish = () => {
-        columnAnimationsRef.current.delete(element)
-      }
-    }
-  }
-
-  // Pointer-driven column drag (not native HTML5 DnD — reordering a dragged
-  // DOM node mid-drag cancels a native drag in Chromium). Hovering another
-  // column swaps the two complete columns immediately (immediate mode).
-  const finishColumnDrag = (commit: boolean) => {
-    const session = dragSessionRef.current
-    if (!session) return
-    setColumnDragBodyState(false)
-    dragCleanupRef.current?.()
-    dragCleanupRef.current = null
-    dragSessionRef.current = null
-    if (commit && session.started && session.currentOrder.join('|') !== session.startOrder.join('|')) {
-      setColumnOrder(session.currentOrder)
-    }
-    setPreviewOrder(null)
-    setDraggedColumn(null)
-    setDragOverColumn(null)
-  }
-
-  const startColumnDrag = (event: ReactPointerEvent<HTMLTableCellElement>, column: AdmissionColumn) => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    const startOrder = [...effectiveOrder]
-    const session: ColumnDragSession = {
-      id: column.id,
-      startOrder,
-      currentOrder: [...startOrder],
-      startX: event.clientX,
-      startY: event.clientY,
-      started: false,
-      scrollEl: tableScrollRef.current,
-    }
-    dragSessionRef.current = session
-
-    const onMove = (moveEvent: PointerEvent) => {
-      const current = dragSessionRef.current
-      if (!current) return
-      if (!current.started) {
-        if (Math.hypot(moveEvent.clientX - current.startX, moveEvent.clientY - current.startY) < 5) return
-        current.started = true
-        setColumnDragBodyState(true)
-        setPreviewOrder(current.startOrder)
-        setDraggedColumn(current.id)
-      }
-      const scroller = current.scrollEl
-      if (scroller) {
-        const scrollerRect = scroller.getBoundingClientRect()
-        if (moveEvent.clientX < scrollerRect.left + 56) scroller.scrollLeft -= 16
-        else if (moveEvent.clientX > scrollerRect.right - 56) scroller.scrollLeft += 16
-      }
-      // Hit-test against LAYOUT geometry (table left + known column widths),
-      // never against animated cell rects — getBoundingClientRect() includes
-      // in-flight transforms, which would feed moving columns back into the
-      // swap detection and cause oscillation/flicker.
-      const tableElement = scroller?.querySelector('table')
-      if (!scroller || !tableElement) return
-      const scrollerRect = scroller.getBoundingClientRect()
-      const tableRect = tableElement.getBoundingClientRect()
-      let targetId: string | null = null
-      if (moveEvent.clientX > scrollerRect.right - NEXT_STEP_COL_WIDTH) {
-        targetId = '__end__'
-      } else if (moveEvent.clientX >= scrollerRect.left + PROFILE_COL_WIDTH) {
-        let columnLeft = tableRect.left + PROFILE_COL_WIDTH
-        for (const id of current.currentOrder) {
-          const width = columnMap.get(id)?.width ?? 0
-          if (moveEvent.clientX >= columnLeft && moveEvent.clientX < columnLeft + width) {
-            targetId = id
-            break
-          }
-          columnLeft += width
-        }
-      }
-      if (!targetId || targetId === current.id) return
-      if (targetId === '__end__') {
-        if (current.currentOrder[current.currentOrder.length - 1] === current.id) return
-        const previous = current.currentOrder
-        const next = [...previous.filter((id) => id !== current.id), current.id]
-        current.currentOrder = next
-        animateColumnReorder(previous, next)
-        setDragOverColumn('__end__')
-        return
-      }
-      if (!current.currentOrder.includes(targetId)) return
-      const sourceIndex = current.currentOrder.indexOf(current.id)
-      const targetIndex = current.currentOrder.indexOf(targetId)
-      if (sourceIndex === targetIndex) return
-      const previous = current.currentOrder
-      const next = [...previous]
-      next[sourceIndex] = targetId
-      next[targetIndex] = current.id
-      current.currentOrder = next
-      animateColumnReorder(previous, next)
-      setDragOverColumn(targetId)
-    }
-    const onUp = () => finishColumnDrag(true)
-    const onCancel = () => finishColumnDrag(false)
-    const onKeyDown = (keyEvent: KeyboardEvent) => {
-      if (keyEvent.key === 'Escape') finishColumnDrag(false)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('keydown', onKeyDown)
-    dragCleanupRef.current = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <Reveal>
@@ -771,6 +518,13 @@ export default function Admissions() {
           breadcrumb="Academic / Admissions"
           actions={
             <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                startIcon={<Layers size={16} />}
+                onClick={() => navigate('/dashboard/academic/admissions/section-allotment')}
+              >
+                Section allotment
+              </Button>
               <Button
                 variant="outlined"
                 onClick={() => void refetch()}
@@ -894,321 +648,141 @@ export default function Admissions() {
 
       {/* The list — the primary work on this screen */}
       <Reveal delay={0.08} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
-            px: 2, py: 1, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, flexWrap: 'wrap',
-          }}>
-            <Typography variant="caption" color="text.secondary">
-              Drag column headers to reorder · Swipe or scroll left / right for every detail
-            </Typography>
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              {orderChanged && (
-                <Button
-                  size="small"
-                  variant="text"
-                  onClick={() => setColumnOrder([...DEFAULT_DATA_COLUMN_IDS])}
-                  sx={{ textTransform: 'none', fontSize: '0.75rem' }}
-                >
-                  Reset order
+        <ReorderableTable<AdmissionRow>
+          columns={dataColumns}
+          rows={admissions}
+          rowKey={(row) => row.id}
+          storageKey="ia_admissions_column_order"
+          hint="Drag column headings to reorder · Swipe or scroll left / right for every detail"
+          loading={isLoading}
+          loadingRows={5}
+          onRowClick={(row) => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
+          leading={{
+            width: 60,
+            header: 'Profile',
+            render: (row) => (
+              <Avatar
+                sx={{
+                  width: 36, height: 36,
+                  bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1),
+                  color: '#0d9488',
+                  border: `1px solid ${isDark ? alpha('#0d9488', 0.3) : alpha('#0d9488', 0.2)}`,
+                  fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.02em',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                }}
+              >
+                {getInitials(row.student_name)}
+              </Avatar>
+            ),
+          }}
+          trailing={{
+            width: 180,
+            header: 'Next step',
+            render: (row) => (
+              <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                <Tooltip title="View details">
+                  <IconButton size="small" aria-label="View details" onClick={(e) => { e.stopPropagation(); setDetailsRow(row) }}>
+                    <Info size={16} />
+                  </IconButton>
+                </Tooltip>
+                {rowPrimary(row.state) && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    sx={{ whiteSpace: 'nowrap', borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+                    startIcon={actionIcon(rowPrimary(row.state)!.action)}
+                    onClick={(e) => { e.stopPropagation(); openAction(row, rowPrimary(row.state)!.action, rowPrimary(row.state)!.label) }}
+                  >
+                    {rowPrimary(row.state)!.label}
+                  </Button>
+                )}
+                {rowDestructive(row.state) && (
+                  <Tooltip title={rowDestructive(row.state)!.label}>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      aria-label={rowDestructive(row.state)!.label}
+                      sx={{ width: 32, height: 32, borderRadius: 1.75, border: `1px solid ${border}` }}
+                      onClick={(e) => { e.stopPropagation(); openAction(row, rowDestructive(row.state)!.action, rowDestructive(row.state)!.label) }}
+                    >
+                      <CircleSlash size={16} />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {!rowPrimary(row.state) && !rowDestructive(row.state) && (
+                  <Typography variant="caption" color="text.secondary">
+                    complete
+                  </Typography>
+                )}
+              </Stack>
+            ),
+          }}
+          empty={(
+            <Stack alignItems="center" spacing={1.5} sx={{ py: 4 }}>
+              <Typography variant="body2" color="text.secondary">
+                {hasFilters
+                  ? 'No admissions match your search or filters.'
+                  : 'No admissions yet.'}
+              </Typography>
+              {hasFilters ? (
+                <Button size="small" variant="outlined" onClick={clearFilters}>Clear filters</Button>
+              ) : (
+                <Button size="small" variant="outlined" startIcon={<FilePlus2 size={15} />} onClick={() => navigate('/dashboard/academic/admissions/new')}>
+                  New admission
                 </Button>
               )}
-              <IconButton size="small" aria-label="Scroll columns left" onClick={() => scrollColumns(-1)}>
-                <ChevronLeft size={16} />
-              </IconButton>
-              <IconButton size="small" aria-label="Scroll columns right" onClick={() => scrollColumns(1)}>
-                <ChevronRight size={16} />
-              </IconButton>
             </Stack>
-          </Box>
-          {draggedColumn && (
+          )}
+          footer={(
             <Box sx={{
-              position: 'fixed', top: 76, left: '50%', transform: 'translateX(-50%)', zIndex: 1500,
-              px: 1.75, py: 0.85, borderRadius: 2.5,
-              bgcolor: isDark ? 'rgba(18,18,18,0.78)' : 'rgba(255,255,255,0.82)',
-              backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
-              border: '1px solid', borderColor: alpha(theme.palette.primary.main, 0.4),
-              boxShadow: `0 10px 28px ${alpha(theme.palette.primary.main, 0.18)}`,
-              display: 'flex', alignItems: 'center', gap: 0.75, pointerEvents: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              gap: 1.5, px: 2, py: 1.25, borderTop: '1px solid', borderColor: border, flexWrap: 'wrap',
             }}>
-              <GripVertical size={14} />
-              <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.2 }}>
-                Moving “{draggedLabel}” → column {draggedPosition} of {effectiveOrder.length} — release to place
+              <Typography variant="caption" color="text.secondary">
+                {total === 0
+                  ? 'No results'
+                  : `Showing ${page * pageSize + 1}–${Math.min(total, (page + 1) * pageSize)} of ${total}`}
               </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TextField
+                  select
+                  size="small"
+                  value={String(pageSize)}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0) }}
+                  sx={{ minWidth: 105 }}
+                  slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.8rem' } }, select: { displayEmpty: true } }}
+                >
+                  {PAGE_SIZES.map((size) => (
+                    <MenuItem key={size} value={String(size)}>{size} / page</MenuItem>
+                  ))}
+                </TextField>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={page === 0 || isFetching}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  sx={{ textTransform: 'none', borderRadius: 2 }}
+                >
+                  Previous
+                </Button>
+                <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  Page {page + 1} of {Math.max(1, Math.ceil(total / pageSize))}
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={(page + 1) * pageSize >= total || isFetching}
+                  onClick={() => setPage((p) => p + 1)}
+                  sx={{ textTransform: 'none', borderRadius: 2 }}
+                >
+                  Next
+                </Button>
+              </Stack>
             </Box>
           )}
-          <TableContainer
-            ref={tableScrollRef}
-            sx={{
-              flex: 1, overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollBehavior: 'smooth',
-              '& .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 1, backgroundColor: headerBg },
-            }}
-          >
-            <Table size="small" sx={{
-              minWidth: tableWidth,
-              tableLayout: 'fixed',
-              '& .MuiTableCell-root': { px: 1 },
-              // Column dividers live on the headings only.
-              '& .MuiTableCell-head': { borderRight: '1px solid', borderColor: border },
-              '& .MuiTableCell-head:last-child': { borderRight: 'none' },
-            }}>
-              <colgroup>
-                <col style={{ width: PROFILE_COL_WIDTH }} />
-                {orderedColumns.map((column) => (
-                  <col key={column.id} style={{ width: column.width }} />
-                ))}
-                <col style={{ width: NEXT_STEP_COL_WIDTH }} />
-              </colgroup>
-              <TableHead sx={{ bgcolor: headerBg }}>
-                <TableRow>
-                  <TableCell sx={{ ...HEAD_CELL_SX, left: 0, zIndex: 3 }}>Profile</TableCell>
-                  {orderedColumns.map((column) => (
-                    <TableCell
-                      key={column.id}
-                      data-col-id={column.id}
-                      title={`${column.label} — drag to move`}
-                      onPointerDown={(event) => startColumnDrag(event, column)}
-                      sx={{
-                        ...HEAD_CELL_SX,
-                        cursor: draggedColumn === column.id ? 'grabbing' : 'grab',
-                        userSelect: 'none',
-                        whiteSpace: 'nowrap',
-                        touchAction: 'none',
-                        transition: 'box-shadow 0.15s ease, background-color 0.15s ease',
-                        bgcolor: draggedColumn && column.id === draggedColumn
-                          ? alpha(theme.palette.primary.main, isDark ? 0.2 : 0.08)
-                          : undefined,
-                        boxShadow: draggedColumn && column.id === draggedColumn
-                          ? `inset 3px 0 0 ${theme.palette.primary.main}, 0 10px 24px ${alpha(theme.palette.primary.main, 0.14)}`
-                          : undefined,
-                        '&::before': draggedColumn ? (
-                          column.id === draggedColumn
-                            ? {
-                                content: '""',
-                                position: 'absolute',
-                                left: -1,
-                                top: 4,
-                                bottom: 4,
-                                width: 5,
-                                borderRadius: 4,
-                                background: theme.palette.primary.main,
-                                boxShadow: `0 0 12px ${theme.palette.primary.main}`,
-                              }
-                            : {
-                                content: '""',
-                                position: 'absolute',
-                                left: -1,
-                                top: 9,
-                                bottom: 9,
-                                width: 2,
-                                borderRadius: 2,
-                                borderLeft: `2px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
-                              }
-                        ) : undefined,
-                      }}
-                    >
-                      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
-                        <GripVertical size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
-                        {column.label}
-                      </Box>
-                    </TableCell>
-                  ))}
-                  <TableCell
-                    align="right"
-                    data-col-id="__end__"
-                    sx={{
-                      ...HEAD_CELL_SX,
-                      position: 'sticky',
-                      right: 0,
-                      bgcolor: draggedColumn && dragOverColumn === '__end__'
-                        ? alpha(theme.palette.primary.main, isDark ? 0.2 : 0.08)
-                        : headerBg,
-                      zIndex: 2,
-                      transition: 'background-color 0.16s ease, box-shadow 0.16s ease',
-                      boxShadow: draggedColumn && dragOverColumn === '__end__'
-                        ? `inset 3px 0 0 ${theme.palette.primary.main}, 0 10px 24px ${alpha(theme.palette.primary.main, 0.14)}`
-                        : undefined,
-                      '&::before': draggedColumn ? (
-                        dragOverColumn === '__end__'
-                          ? {
-                              content: '""',
-                              position: 'absolute',
-                              left: -1,
-                              top: 4,
-                              bottom: 4,
-                              width: 5,
-                              borderRadius: 4,
-                              background: theme.palette.primary.main,
-                              boxShadow: `0 0 12px ${theme.palette.primary.main}`,
-                            }
-                          : {
-                              content: '""',
-                              position: 'absolute',
-                              left: -1,
-                              top: 9,
-                              bottom: 9,
-                              width: 2,
-                              borderRadius: 2,
-                              borderLeft: `2px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
-                            }
-                      ) : undefined,
-                    }}
-                  >
-                    Next step
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody sx={{ transition: 'opacity 0.18s ease', opacity: draggedColumn ? 0.92 : 1 }}>
-                {isLoading && (
-                  <TableRow>
-                    <TableCell colSpan={columnCount} sx={{ p: 0 }}>
-                      <TableSkeleton rows={5} columns={columnCount} />
-                    </TableCell>
-                  </TableRow>
-                )}
-                {!isLoading && admissions.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={columnCount}>
-                      <Stack alignItems="center" spacing={1.5} sx={{ py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          {hasFilters
-                            ? 'No admissions match your search or filters.'
-                            : 'No admissions yet.'}
-                        </Typography>
-                        {hasFilters ? (
-                          <Button size="small" variant="outlined" onClick={clearFilters}>Clear filters</Button>
-                        ) : (
-                          <Button size="small" variant="outlined" startIcon={<FilePlus2 size={15} />} onClick={() => navigate('/dashboard/academic/admissions/new')}>
-                            New admission
-                          </Button>
-                        )}
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                )}
-                {admissions.map((row) => {
-                  return (
-                  <TableRow
-                    key={row.id}
-                    hover
-                    onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
-                    sx={{ cursor: 'pointer', '&:last-child td': { borderBottom: 'none' }, transition: 'background-color 0.15s ease' }}
-                  >
-                    {/* 1. Student profile — pinned left while scrolling */}
-                    <TableCell sx={{ py: 1.5, position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1 }}>
-                      <Avatar
-                        sx={{
-                          width: 36, height: 36,
-                          bgcolor: isDark ? alpha('#0d9488', 0.15) : alpha('#0d9488', 0.1),
-                          color: '#0d9488',
-                          border: `1px solid ${isDark ? alpha('#0d9488', 0.3) : alpha('#0d9488', 0.2)}`,
-                          fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.02em',
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                        }}
-                      >
-                        {getInitials(row.student_name)}
-                      </Avatar>
-                    </TableCell>
-                    {orderedColumns.map((column) => (
-                      <TableCell key={column.id} data-col-id={column.id} sx={{ py: 1.5 }}>
-                        {column.render(row)}
-                      </TableCell>
-                    ))}
-                    <TableCell align="right" sx={{ py: 1.5, whiteSpace: 'nowrap', position: 'sticky', right: 0, bgcolor: 'background.paper', zIndex: 1, boxShadow: '-8px 0 12px -8px rgba(0,0,0,0.18)' }}>
-                      <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
-                        <Tooltip title="View details">
-                          <IconButton size="small" aria-label="View details" onClick={(e) => { e.stopPropagation(); setDetailsRow(row) }}>
-                            <Info size={16} />
-                          </IconButton>
-                        </Tooltip>
-                        {rowPrimary(row.state) && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="primary"
-                            sx={{ whiteSpace: 'nowrap', borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
-                            startIcon={actionIcon(rowPrimary(row.state)!.action)}
-                            onClick={(e) => { e.stopPropagation(); openAction(row, rowPrimary(row.state)!.action, rowPrimary(row.state)!.label) }}
-                          >
-                            {rowPrimary(row.state)!.label}
-                          </Button>
-                        )}
-                        {rowDestructive(row.state) && (
-                          <Tooltip title={rowDestructive(row.state)!.label}>
-                            <IconButton
-                              size="small"
-                              color="error"
-                              aria-label={rowDestructive(row.state)!.label}
-                              sx={{ width: 32, height: 32, borderRadius: 1.75, border: `1px solid ${border}` }}
-                              onClick={(e) => { e.stopPropagation(); openAction(row, rowDestructive(row.state)!.action, rowDestructive(row.state)!.label) }}
-                            >
-                              <CircleSlash size={16} />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                        {!rowPrimary(row.state) && !rowDestructive(row.state) && (
-                          <Typography variant="caption" color="text.secondary">
-                            complete
-                          </Typography>
-                        )}
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          <Box sx={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            gap: 1.5, px: 2, py: 1.25, borderTop: '1px solid', borderColor: border, flexWrap: 'wrap',
-            transition: 'opacity 0.18s ease',
-            opacity: draggedColumn ? 0.92 : 1,
-          }}>
-            <Typography variant="caption" color="text.secondary">
-              {total === 0
-                ? 'No results'
-                : `Showing ${page * pageSize + 1}–${Math.min(total, (page + 1) * pageSize)} of ${total}`}
-            </Typography>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <TextField
-                select
-                size="small"
-                value={String(pageSize)}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0) }}
-                sx={{ minWidth: 105 }}
-                slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.8rem' } }, select: { displayEmpty: true } }}
-              >
-                {PAGE_SIZES.map((size) => (
-                  <MenuItem key={size} value={String(size)}>{size} / page</MenuItem>
-                ))}
-              </TextField>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={page === 0 || isFetching}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                sx={{ textTransform: 'none', borderRadius: 2 }}
-              >
-                Previous
-              </Button>
-              <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                Page {page + 1} of {Math.max(1, Math.ceil(total / pageSize))}
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={(page + 1) * pageSize >= total || isFetching}
-                onClick={() => setPage((p) => p + 1)}
-                sx={{ textTransform: 'none', borderRadius: 2 }}
-              >
-                Next
-              </Button>
-            </Stack>
-          </Box>
-        </Card>
+        />
       </Reveal>
-
 
       {/* the workflow action */}
       <Dialog
