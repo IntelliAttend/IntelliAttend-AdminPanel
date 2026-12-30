@@ -1,4 +1,29 @@
-import { Autocomplete, Box, Button, Checkbox, Grid, Stack, TextField, Typography } from '@mui/material'
+import type { ReactNode } from 'react'
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Grid,
+  InputAdornment,
+  MenuItem,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+  alpha,
+  useTheme,
+} from '@mui/material'
+import {
+  BedDouble,
+  Bus,
+  GraduationCap,
+  IdCard,
+  Lock,
+  MapPin,
+  Save,
+  UserRound,
+  Users,
+} from 'lucide-react'
 import DateField from '@shared/components/DateField'
 import { useAdmissionFormOptions } from '../hooks/useAdmissions'
 import type { AdmissionCreatePayload, StudentAddress, StudentOfficeUse } from '../types'
@@ -32,7 +57,55 @@ function feeServiceKey(
   return (category || '').trim() || null
 }
 
+function SectionCard({
+  icon: Icon,
+  title,
+  subtitle,
+  tint,
+  children,
+}: {
+  icon: typeof UserRound
+  title: string
+  subtitle?: string
+  tint: string
+  children: ReactNode
+}) {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  return (
+    <Box sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Stack
+        direction="row"
+        spacing={1.25}
+        alignItems="center"
+        sx={{
+          px: { xs: 2, md: 2.5 },
+          py: 1.5,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          bgcolor: isDark ? alpha('#fff', 0.02) : '#fafbfc',
+        }}
+      >
+        <Box sx={{
+          width: 34, height: 34, borderRadius: 1.75, flexShrink: 0,
+          display: 'grid', placeItems: 'center',
+          bgcolor: alpha(tint, isDark ? 0.2 : 0.1), color: tint,
+        }}>
+          <Icon size={17} />
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 750, lineHeight: 1.25 }}>{title}</Typography>
+          {subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography>}
+        </Box>
+      </Stack>
+      <Box sx={{ p: { xs: 2, md: 2.5 } }}>{children}</Box>
+    </Box>
+  )
+}
+
 export default function AdmissionInfoTab({ value, onChange, onSave, saving, applicationNo }: Props) {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const { data: options } = useAdmissionFormOptions()
   const sections = options?.sections ?? []
   const campuses = options?.campuses ?? []
@@ -204,248 +277,403 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
   const correspondence = value.addresses?.find((a) => a.kind === 'correspondence')
   const permanent = value.addresses?.find((a) => a.kind === 'permanent')
   const setAddresses = (next: StudentAddress[]) => onChange({ addresses: next })
+  const selectedFee = feeStructures.find((fee) => fee.id === value.fee_structure_id)
+
+  const hostelOn = Boolean(office.hostel_allotted)
+  const transportOn = Boolean(office.transport_allotted)
+
+  const facilityTile = (
+    checked: boolean,
+    onToggle: (next: boolean) => void,
+    title: string,
+    caption: string,
+    tint: string,
+    Icon: typeof Bus,
+    ariaLabel: string,
+  ) => (
+    <Box sx={{
+      display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: 1.25,
+      borderRadius: 2.25, border: '1px solid',
+      borderColor: checked ? alpha(tint, 0.45) : 'divider',
+      bgcolor: checked ? alpha(tint, isDark ? 0.14 : 0.05) : 'background.paper',
+      transition: 'border-color 0.15s ease, background-color 0.15s ease',
+    }}>
+      <Box sx={{
+        width: 34, height: 34, borderRadius: 1.75, flexShrink: 0,
+        display: 'grid', placeItems: 'center',
+        bgcolor: alpha(tint, isDark ? 0.24 : 0.12), color: tint,
+      }}>
+        <Icon size={17} />
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{title}</Typography>
+        <Typography variant="caption" color="text.secondary">{caption}</Typography>
+      </Box>
+      <Switch
+        checked={checked}
+        onChange={(event) => onToggle(event.target.checked)}
+        slotProps={{ input: { 'aria-label': ariaLabel } }}
+      />
+    </Box>
+  )
 
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>Admission info</Typography>
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: 'text.secondary' }}>Admission number & dates</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Admission number" fullWidth value={value.admission_no ?? ''} onChange={(e) => onChange({ admission_no: e.target.value || null })} slotProps={{ input: { sx: { fontFamily: 'monospace', fontWeight: 700 } } }} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Roll number" fullWidth value={value.roll_number ?? ''} onChange={(e) => onChange({ roll_number: e.target.value || null })} slotProps={{ input: { sx: { fontFamily: 'monospace', fontWeight: 700 } } }} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField
-            size="small"
-            label="Application number"
-            fullWidth
-            disabled
-            value={applicationNo ?? ''}
-            helperText="System-allocated; cannot be changed."
-            slotProps={{ input: { sx: { fontFamily: 'monospace' } } }}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <DateField size="small" label="Admission date" value={value.admission_date ?? ''} onChange={(next) => onChange({ admission_date: next || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <DateField size="small" label="Date of joining" value={value.date_of_joining ?? ''} onChange={(next) => onChange({ date_of_joining: next || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Board" fullWidth value={value.branch ?? ''} onChange={(e) => onChange({ branch: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Study session" fullWidth value={value.study_session ?? ''} onChange={(e) => onChange({ study_session: e.target.value || null })} placeholder="2026-27" />
-        </Grid>
-      </Grid>
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: 'text.secondary' }}>Student & contact</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="First name" fullWidth value={value.first_name ?? ''} onChange={(e) => onChange({ first_name: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Middle name" fullWidth value={value.middle_name ?? ''} onChange={(e) => onChange({ middle_name: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Last name" fullWidth value={value.last_name ?? ''} onChange={(e) => onChange({ last_name: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Student name (canonical)" fullWidth required value={value.student_name} onChange={(e) => onChange({ student_name: e.target.value })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Student mobile" fullWidth value={value.student_mobile ?? ''} onChange={(e) => onChange({ student_mobile: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Student email" fullWidth value={value.student_email ?? ''} onChange={(e) => onChange({ student_email: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Performance contact" fullWidth value={value.performance_contact ?? ''} onChange={(e) => onChange({ performance_contact: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Emergency contact" fullWidth value={value.emergency_contact ?? ''} onChange={(e) => onChange({ emergency_contact: e.target.value || null })} />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" label="Contact emails" fullWidth value={value.contact_emails ?? ''} onChange={(e) => onChange({ contact_emails: e.target.value || null })} />
-        </Grid>
-      </Grid>
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: 'text.secondary' }}>Course, class & admission details</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Course / programme" fullWidth SelectProps={{ native: true }} value={value.programme_id ?? ''} onChange={(e) => changeProgramme(e.target.value)}>
-            <option value="">Select course / programme</option>
-            {value.programme_id && !programs.some((p) => p.id === value.programme_id) && (
-              <option value={value.programme_id}>{value.programme_id}</option>
-            )}
-            {programs.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <Autocomplete
-            freeSolo
-            options={classLevels}
-            value={value.class_level ?? ''}
-            onChange={(_event, next) => changeClass(typeof next === 'string' ? next : '')}
-            onInputChange={(_event, next, reason) => {
-              if (reason === 'input' || reason === 'clear') changeClass(next)
-            }}
-            renderInput={(params) => (
-              <TextField {...params} size="small" label="Class" fullWidth placeholder="e.g. Grade 1, LKG" />
-            )}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Section" fullWidth SelectProps={{ native: true }} value={value.section_id ?? ''} onChange={(e) => changeSection(e.target.value)}>
-            <option value="">Select section</option>
-            {filteredSections.map((s) => <option key={s.id} value={s.id}>{s.name}{s.class_level ? ` · ${s.class_level}` : ''}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Academic year" fullWidth SelectProps={{ native: true }} value={value.academic_year ?? ''} onChange={(e) => changeYear(e.target.value)}>
-            <option value="">Select academic year</option>
-            {value.academic_year && !years.includes(value.academic_year) && (
-              <option value={value.academic_year}>{value.academic_year}</option>
-            )}
-            {years.map((year) => <option key={year} value={year}>{year}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Academic term" fullWidth SelectProps={{ native: true }} value={value.term_id ?? ''} onChange={(e) => onChange({ term_id: e.target.value || null })}>
-            <option value="">No term</option>
-            {value.term_id && !filteredTerms.some((t) => t.id === value.term_id) && (
-              <option value={value.term_id}>{value.term_id}</option>
-            )}
-            {filteredTerms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.status ? ` · ${term.status}` : ''}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Campus" fullWidth SelectProps={{ native: true }} value={value.campus_id ?? ''} onChange={(e) => changeCampus(e.target.value)}>
-            <option value="">Select campus</option>
-            {value.campus_id && !campuses.some((c) => c.id === value.campus_id) && (
-              <option value={value.campus_id}>{value.campus_id}</option>
-            )}
-            {campuses.map((c) => <option key={c.id} value={c.id}>{c.name ?? c.code ?? c.id}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Student type" fullWidth SelectProps={{ native: true }} value={value.category ?? ''} onChange={(e) => changeCategory(e.target.value)}>
-            <option value="">Select student type</option>
-            {value.category && !categories.includes(value.category) && (
-              <option value={value.category}>{value.category}</option>
-            )}
-            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Admission type" fullWidth SelectProps={{ native: true }} value={value.admission_type ?? ''} onChange={(e) => onChange({ admission_type: e.target.value || null })}>
-            <option value="">Select type</option>
-            {value.admission_type && !admissionTypes.includes(value.admission_type) && (
-              <option value={value.admission_type}>{value.admission_type}</option>
-            )}
-            {admissionTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Quota" fullWidth SelectProps={{ native: true }} value={value.quota ?? ''} onChange={(e) => onChange({ quota: e.target.value || null })}>
-            <option value="">No quota</option>
-            {value.quota && !quotas.includes(value.quota) && (
-              <option value={value.quota}>{value.quota}</option>
-            )}
-            {quotas.map((quota) => <option key={quota} value={quota}>{quota}</option>)}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField
-            size="small"
-            select
-            label="Fee structure"
-            fullWidth
-            SelectProps={{ native: true }}
-            value={value.fee_structure_id ?? ''}
-            onChange={(e) => onChange({ fee_structure_id: e.target.value || null })}
-            helperText={(() => {
-              const selectedFee = feeStructures.find((fee) => fee.id === value.fee_structure_id)
-              return selectedFee
-                ? `${selectedFee.service || 'All student types'} · total ₹${Number(selectedFee.total).toLocaleString('en-IN')}`
-                : 'Auto-updates with course, year, campus and student type.'
-            })()}
-          >
-            <option value="">No fee structure</option>
-            {value.fee_structure_id && !filteredFees.some((fee) => fee.id === value.fee_structure_id) && (
-              <option value={value.fee_structure_id}>{value.fee_structure_id}</option>
-            )}
-            {filteredFees.map((fee) => <option key={fee.id} value={fee.id}>{fee.name}{fee.code ? ` · ${fee.code}` : ''}</option>)}
-          </TextField>
-        </Grid>
-      </Grid>
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: 'text.secondary' }}>Hostel & transport</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Checkbox
-              checked={Boolean(office.hostel_allotted)}
-              onChange={(e) => {
-                applyContextPatch({
-                  office_use: { ...office, hostel_allotted: e.target.checked } as StudentOfficeUse,
-                })
-              }}
-              slotProps={{ input: { 'aria-label': 'Hostel allotted' } }}
-            />
-            <Typography variant="body2">Hostel allotted</Typography>
-          </Stack>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Checkbox checked={Boolean(office.transport_allotted)} onChange={(e) => {
-              const checked = e.target.checked
-              applyContextPatch({
-                office_use: {
-                  ...office,
-                  transport_allotted: checked,
-                  ...(checked ? {} : { bus_route: '', stage: '' }),
-                } as StudentOfficeUse,
-              })
-            }} slotProps={{ input: { 'aria-label': 'Transport allotted' } }} />
-            <Typography variant="body2">Transport / bus allotted</Typography>
-          </Stack>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="Bus route" fullWidth value={office.bus_route ?? ''} onChange={(e) => setOffice({ bus_route: e.target.value })} placeholder="e.g. Route 4 — Kukatpally" />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField size="small" label="Stage" fullWidth value={office.stage ?? ''} onChange={(e) => setOffice({ stage: e.target.value })} placeholder="e.g. Stage 2 — Miyapur" />
-        </Grid>
-      </Grid>
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: 'text.secondary' }}>Guardians</Typography>
-      <GuardianTable value={value.guardians ?? []} onChange={(g) => onChange({ guardians: g })} />
-
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mt: 3, mb: 1.5, color: 'text.secondary' }}>Addresses</Typography>
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <AddressFields kind="correspondence" value={correspondence} onChange={(a) => {
-            const rest = (value.addresses ?? []).filter((x) => x.kind !== 'correspondence')
-            setAddresses([...rest, a])
-          }} />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <AddressFields kind="permanent" value={permanent} onChange={(a) => {
-            const rest = (value.addresses ?? []).filter((x) => x.kind !== 'permanent')
-            setAddresses([...rest, a])
-          }} />
-        </Grid>
-      </Grid>
-
-      <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
-        <Button variant="contained" onClick={onSave} disabled={saving || !value.student_name.trim()}>
-          {saving ? 'Saving...' : 'Save admission info'}
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        spacing={1.5}
+        sx={{ mb: 2.5 }}
+      >
+        <Typography variant="h6" fontWeight={750}>Admission info</Typography>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<Save size={15} />}
+          onClick={onSave}
+          disabled={saving || !value.student_name.trim()}
+          sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 2.25 }}
+        >
+          {saving ? 'Saving…' : 'Save admission info'}
         </Button>
-      </Box>
+      </Stack>
+
+      <Stack spacing={2}>
+        <SectionCard
+          icon={IdCard}
+          title="Admission number & dates"
+          subtitle="Admission number and roll number are editable; the application number is read-only."
+          tint="#0d9488"
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField
+                size="small"
+                label="Admission number"
+                fullWidth
+                value={value.admission_no ?? ''}
+                onChange={(e) => onChange({ admission_no: e.target.value || null })}
+                slotProps={{ input: { sx: { fontFamily: 'monospace', fontWeight: 700 } } }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField
+                size="small"
+                label="Roll number"
+                fullWidth
+                value={value.roll_number ?? ''}
+                onChange={(e) => onChange({ roll_number: e.target.value || null })}
+                slotProps={{ input: { sx: { fontFamily: 'monospace', fontWeight: 700 } } }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField
+                size="small"
+                label="Application number"
+                fullWidth
+                value={applicationNo ?? ''}
+                helperText="System-allocated; cannot be changed."
+                slotProps={{
+                  input: {
+                    readOnly: true,
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Lock size={14} />
+                      </InputAdornment>
+                    ),
+                    sx: { fontFamily: 'monospace', fontWeight: 600 },
+                  },
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <DateField
+                size="small"
+                label="Admission date"
+                value={value.admission_date ?? ''}
+                onChange={(next) => onChange({ admission_date: next || null })}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <DateField
+                size="small"
+                label="Date of joining"
+                value={value.date_of_joining ?? ''}
+                onChange={(next) => onChange({ date_of_joining: next || null })}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField
+                size="small"
+                label="Board"
+                fullWidth
+                value={value.branch ?? ''}
+                onChange={(e) => onChange({ branch: e.target.value || null })}
+                placeholder="e.g. CBSE / State Board"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField
+                size="small"
+                label="Study session"
+                fullWidth
+                value={value.study_session ?? ''}
+                onChange={(e) => onChange({ study_session: e.target.value || null })}
+                placeholder="e.g. 2026-27"
+              />
+            </Grid>
+          </Grid>
+        </SectionCard>
+
+        <SectionCard
+          icon={UserRound}
+          title="Student & contact"
+          subtitle={`${value.full_name || value.student_name || 'Student'} · personal and contact details`}
+          tint="#6366f1"
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="First name" fullWidth value={value.first_name ?? ''} onChange={(e) => onChange({ first_name: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Middle name" fullWidth value={value.middle_name ?? ''} onChange={(e) => onChange({ middle_name: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Last name" fullWidth value={value.last_name ?? ''} onChange={(e) => onChange({ last_name: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Student name (canonical)" fullWidth required value={value.student_name} onChange={(e) => onChange({ student_name: e.target.value })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Student mobile" fullWidth value={value.student_mobile ?? ''} onChange={(e) => onChange({ student_mobile: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Student email" fullWidth value={value.student_email ?? ''} onChange={(e) => onChange({ student_email: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Performance contact" fullWidth value={value.performance_contact ?? ''} onChange={(e) => onChange({ performance_contact: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Emergency contact" fullWidth value={value.emergency_contact ?? ''} onChange={(e) => onChange({ emergency_contact: e.target.value || null })} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField size="small" label="Contact emails" fullWidth value={value.contact_emails ?? ''} onChange={(e) => onChange({ contact_emails: e.target.value || null })} />
+            </Grid>
+          </Grid>
+        </SectionCard>
+
+        <SectionCard
+          icon={GraduationCap}
+          title="Course, class & admission details"
+          subtitle="Fees follow the selected course, year, campus and student type automatically."
+          tint="#8b5cf6"
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Course / programme" fullWidth value={value.programme_id ?? ''} onChange={(e) => changeProgramme(e.target.value)}>
+                <MenuItem value="">Select course / programme</MenuItem>
+                {value.programme_id && !programs.some((p) => p.id === value.programme_id) && (
+                  <MenuItem value={value.programme_id}>{value.programme_id}</MenuItem>
+                )}
+                {programs.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <Autocomplete
+                freeSolo
+                options={classLevels}
+                value={value.class_level ?? ''}
+                onChange={(_event, next) => changeClass(typeof next === 'string' ? next : '')}
+                onInputChange={(_event, next, reason) => {
+                  if (reason === 'input' || reason === 'clear') changeClass(next)
+                }}
+                renderInput={(params) => (
+                  <TextField {...params} size="small" label="Class" fullWidth placeholder="e.g. Grade 1, LKG" />
+                )}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Section" fullWidth value={value.section_id ?? ''} onChange={(e) => changeSection(e.target.value)}>
+                <MenuItem value="">Select section</MenuItem>
+                {filteredSections.map((s) => (
+                  <MenuItem key={s.id} value={s.id}>{s.name}{s.class_level ? ` · ${s.class_level}` : ''}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Academic year" fullWidth value={value.academic_year ?? ''} onChange={(e) => changeYear(e.target.value)}>
+                <MenuItem value="">Select academic year</MenuItem>
+                {value.academic_year && !years.includes(value.academic_year) && (
+                  <MenuItem value={value.academic_year}>{value.academic_year}</MenuItem>
+                )}
+                {years.map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Academic term" fullWidth value={value.term_id ?? ''} onChange={(e) => onChange({ term_id: e.target.value || null })}>
+                <MenuItem value="">No term</MenuItem>
+                {value.term_id && !filteredTerms.some((t) => t.id === value.term_id) && (
+                  <MenuItem value={value.term_id}>{value.term_id}</MenuItem>
+                )}
+                {filteredTerms.map((term) => (
+                  <MenuItem key={term.id} value={term.id}>{term.name}{term.status ? ` · ${term.status}` : ''}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Campus" fullWidth value={value.campus_id ?? ''} onChange={(e) => changeCampus(e.target.value)}>
+                <MenuItem value="">Select campus</MenuItem>
+                {value.campus_id && !campuses.some((c) => c.id === value.campus_id) && (
+                  <MenuItem value={value.campus_id}>{value.campus_id}</MenuItem>
+                )}
+                {campuses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name ?? c.code ?? c.id}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Student type" fullWidth value={value.category ?? ''} onChange={(e) => changeCategory(e.target.value)}>
+                <MenuItem value="">Select student type</MenuItem>
+                {value.category && !categories.includes(value.category) && (
+                  <MenuItem value={value.category}>{value.category}</MenuItem>
+                )}
+                {categories.map((category) => <MenuItem key={category} value={category}>{category}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Admission type" fullWidth value={value.admission_type ?? ''} onChange={(e) => onChange({ admission_type: e.target.value || null })}>
+                <MenuItem value="">Select type</MenuItem>
+                {value.admission_type && !admissionTypes.includes(value.admission_type) && (
+                  <MenuItem value={value.admission_type}>{value.admission_type}</MenuItem>
+                )}
+                {admissionTypes.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+              <TextField select size="small" label="Quota" fullWidth value={value.quota ?? ''} onChange={(e) => onChange({ quota: e.target.value || null })}>
+                <MenuItem value="">No quota</MenuItem>
+                {value.quota && !quotas.includes(value.quota) && (
+                  <MenuItem value={value.quota}>{value.quota}</MenuItem>
+                )}
+                {quotas.map((quota) => <MenuItem key={quota} value={quota}>{quota}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <TextField
+                select
+                size="small"
+                label="Fee structure"
+                fullWidth
+                value={value.fee_structure_id ?? ''}
+                onChange={(e) => onChange({ fee_structure_id: e.target.value || null })}
+                helperText={selectedFee
+                  ? `${selectedFee.service || 'All student types'} · total ₹${Number(selectedFee.total).toLocaleString('en-IN')}`
+                  : 'Auto-updates with course, year, campus and student type.'}
+              >
+                <MenuItem value="">No fee structure</MenuItem>
+                {value.fee_structure_id && !filteredFees.some((fee) => fee.id === value.fee_structure_id) && (
+                  <MenuItem value={value.fee_structure_id}>{value.fee_structure_id}</MenuItem>
+                )}
+                {filteredFees.map((fee) => (
+                  <MenuItem key={fee.id} value={fee.id}>{fee.name}{fee.code ? ` · ${fee.code}` : ''}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+          </Grid>
+        </SectionCard>
+
+        <SectionCard
+          icon={Bus}
+          title="Hostel & transport"
+          subtitle="Switch student type or facilities; transport-specific fees apply automatically."
+          tint="#0ea5e9"
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              {facilityTile(
+                hostelOn,
+                (next) => applyContextPatch({ office_use: { ...office, hostel_allotted: next } as StudentOfficeUse }),
+                'Hostel allotted',
+                'Residential / boarding accommodation',
+                '#8b5cf6',
+                BedDouble,
+                'Hostel allotted',
+              )}
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              {facilityTile(
+                transportOn,
+                (next) => applyContextPatch({
+                  office_use: {
+                    ...office,
+                    transport_allotted: next,
+                    ...(next ? {} : { bus_route: '', stage: '' }),
+                  } as StudentOfficeUse,
+                }),
+                'Transport / bus allotted',
+                'School transport with route and stage',
+                '#0ea5e9',
+                Bus,
+                'Transport allotted',
+              )}
+            </Grid>
+            {transportOn && (
+              <>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    size="small"
+                    label="Bus route"
+                    fullWidth
+                    value={office.bus_route ?? ''}
+                    onChange={(e) => setOffice({ bus_route: e.target.value })}
+                    placeholder="e.g. Route 4 — Kukatpally"
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    size="small"
+                    label="Stage"
+                    fullWidth
+                    value={office.stage ?? ''}
+                    onChange={(e) => setOffice({ stage: e.target.value })}
+                    placeholder="e.g. Stage 2 — Miyapur"
+                  />
+                </Grid>
+              </>
+            )}
+          </Grid>
+        </SectionCard>
+
+        <SectionCard
+          icon={Users}
+          title="Guardians"
+          subtitle="Parents / guardians linked to this admission."
+          tint="#f59e0b"
+        >
+          <GuardianTable value={value.guardians ?? []} onChange={(g) => onChange({ guardians: g })} />
+        </SectionCard>
+
+        <SectionCard
+          icon={MapPin}
+          title="Addresses"
+          subtitle="Correspondence and permanent address details."
+          tint="#ec4899"
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <AddressFields kind="correspondence" value={correspondence} onChange={(a) => {
+                const rest = (value.addresses ?? []).filter((x) => x.kind !== 'correspondence')
+                setAddresses([...rest, a])
+              }} />
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <AddressFields kind="permanent" value={permanent} onChange={(a) => {
+                const rest = (value.addresses ?? []).filter((x) => x.kind !== 'permanent')
+                setAddresses([...rest, a])
+              }} />
+            </Grid>
+          </Grid>
+        </SectionCard>
+      </Stack>
     </Box>
   )
 }
