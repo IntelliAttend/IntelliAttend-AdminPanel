@@ -1,6 +1,7 @@
 import { Box, Button, Stack, Typography } from '@mui/material'
 import { History, MessageSquarePlus, StickyNote } from 'lucide-react'
 import { useState } from 'react'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentNote } from '../types'
 
@@ -14,6 +15,8 @@ interface Props {
 
 export default function NotesTab({ value, onChange, onSave, saving, readOnly = false }: Props) {
   const [draft, setDraft] = useState('')
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
 
   const addNote = () => {
     const text = draft.trim()
@@ -24,7 +27,7 @@ export default function NotesTab({ value, onChange, onSave, saving, readOnly = f
 
   return (
     <AdmissionTab title="Notes" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save notes">
-      {!readOnly && (
+      {editing('notes') && (
         <AdmissionSectionCard
           icon={MessageSquarePlus}
           title="Add note"
@@ -61,6 +64,7 @@ export default function NotesTab({ value, onChange, onSave, saving, readOnly = f
         title="Notes history"
         subtitle={`${value.length} note${value.length === 1 ? '' : 's'} recorded`}
         tint="#f59e0b"
+        editKey="notes" editArea="notes"
       >
         {value.length === 0 ? (
           <AdmissionEmptyState

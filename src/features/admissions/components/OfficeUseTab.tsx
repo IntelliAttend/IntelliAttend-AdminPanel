@@ -11,6 +11,7 @@ import {
   useTheme,
 } from '@mui/material'
 import { BadgeCheck, ClipboardList, FileText, MessageSquare, Plus, Trash2 } from 'lucide-react'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentOfficeFlag, StudentOfficeUse } from '../types'
 
@@ -40,6 +41,8 @@ const EMPTY: StudentOfficeUse = {
 
 export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly = false, facilitiesReadOnly = false }: Props) {
   const theme = useTheme()
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const isDark = theme.palette.mode === 'dark'
   const v: StudentOfficeUse = { ...EMPTY, ...(value ?? {}), remarks: value?.remarks?.length ? value.remarks : EMPTY.remarks, flags: value?.flags ?? [] }
   const set = (patch: Partial<StudentOfficeUse>) => onChange({ ...v, ...patch })
@@ -68,7 +71,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
       bgcolor: checked ? alpha('#0ea5e9', isDark ? 0.14 : 0.05) : 'background.paper',
     }}>
       <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>{label}</Typography>
-      {facilitiesReadOnly ? (
+      {(facilitiesReadOnly || !editing('office_facilities')) ? (
         <Typography variant="body2" sx={{ fontWeight: 700, flexShrink: 0 }}>{checked ? 'Yes' : 'No'}</Typography>
       ) : (
         <Switch
@@ -88,6 +91,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
         title="Admission & facilities"
         subtitle="Office status and current hostel / transport allotment."
         tint="#0ea5e9"
+        editKey="office_facilities" editArea={['office_use', 'hostel_transport']}
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -120,6 +124,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
         title="Office notes & care"
         subtitle="Special care, declarations and fee adjustments recorded by the office."
         tint="#8b5cf6"
+        editKey="office_notes" editArea="office_use"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6 }}>
@@ -145,6 +150,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
         title="Remarks"
         subtitle="Up to five office remarks."
         tint="#f59e0b"
+        editKey="office_remarks" editArea="office_use"
       >
         <Grid container spacing={2}>
           {remarks.slice(0, 5).map((r, i) => (
@@ -168,7 +174,8 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
         title="Approval / collection flags"
         subtitle="Track approvals, issued items and collections for this student."
         tint="#0d9488"
-        action={(readOnly ? undefined : ((
+        editKey="office_flags" editArea="office_use"
+        action={(!editing('office_flags') ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add flag
           </Button>
@@ -179,7 +186,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
             icon={BadgeCheck}
             title="No approval / collection flags"
             hint={readOnly ? 'No flags recorded.' : 'Add a flag to track an item.'}
-            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add flag</Button>))}
+            action={(!editing('office_flags') ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addFlag} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add flag</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -190,7 +197,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
                     Flag {i + 1}{f.particular ? ` · ${f.particular}` : ''}
                   </Typography>
                   <Stack direction="row" spacing={0.75} alignItems="center">
-                    {readOnly ? (
+                    {(readOnly || !editing('office_flags')) ? (
                       <>
                         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Approved: {f.approved ? 'Yes' : 'No'} · Collected: {f.collected ? 'Yes' : 'No'}</Typography>
                       </>
@@ -202,7 +209,7 @@ export default function OfficeUseTab({ value, onChange, onSave, saving, readOnly
                         <Switch size="small" checked={!!f.collected} onChange={(e) => updateFlag(i, { collected: e.target.checked })} slotProps={{ input: { 'aria-label': `Flag ${i + 1} collected` } }} />
                       </>
                     )}
-                    {!readOnly && (<IconButton size="small" aria-label={`Remove flag ${i + 1}`} onClick={() => setFlags(flags.filter((_, idx) => idx !== i))} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                    {editing('office_flags') && (<IconButton size="small" aria-label={`Remove flag ${i + 1}`} onClick={() => setFlags(flags.filter((_, idx) => idx !== i))} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                       <Trash2 size={14} />
                     </IconButton>)}
                   </Stack>

@@ -1,3 +1,4 @@
+import { useAdmissionEdit } from './AdmissionEditContext'
 import {
   Autocomplete,
   Box,
@@ -56,6 +57,8 @@ function feeServiceKey(
 
 export default function AdmissionInfoTab({ value, onChange, onSave, saving, applicationNo, locks, readOnly = false }: Props) {
   const lock = (area: keyof AdmissionLocks) => readOnly || Boolean(locks?.[area])
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const anyEditable = (['admission_number', 'roll_number', 'admission_dates', 'student_contact', 'course_placement', 'fee_record', 'hostel_transport', 'guardians', 'addresses'] as const)
     .some((area) => !lock(area))
   const theme = useTheme()
@@ -263,7 +266,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{title}</Typography>
         <Typography variant="caption" color="text.secondary">{caption}</Typography>
       </Box>
-      {lock('hostel_transport') ? (
+      {(lock('hostel_transport') || !editing('hostel_transport')) ? (
         <Typography variant="body2" sx={{ fontWeight: 700, flexShrink: 0 }}>{checked ? 'Yes' : 'No'}</Typography>
       ) : (
         <Switch
@@ -288,6 +291,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Admission number & dates"
           subtitle="Admission identifiers and dates."
           tint="#0d9488"
+          editKey="admission_identifiers" editArea={['admission_number', 'roll_number', 'admission_dates', 'course_placement']}
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -357,6 +361,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Student & contact"
           subtitle={`${value.full_name || value.student_name || 'Student'} · personal and contact details`}
           tint="#6366f1"
+          editKey="student_contact" editArea="student_contact"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -394,6 +399,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Course, class & admission details"
           subtitle="Fees follow the selected course, year, campus and student type automatically."
           tint="#8b5cf6"
+          editKey="course_placement" editArea={['course_placement', 'fee_record']}
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -406,7 +412,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               </AdmissionTextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              {lock('course_placement') ? (
+              {(lock('course_placement') || !editing('course_placement')) ? (
                 <AdmissionText label="Class" value={value.class_level} />
               ) : (
                 <Autocomplete
@@ -516,6 +522,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Hostel & transport"
           subtitle="Switch student type or facilities; transport-specific fees apply automatically."
           tint="#0ea5e9"
+          editKey="hostel_transport" editArea="hostel_transport"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 6 }}>
@@ -578,8 +585,9 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Guardians"
           subtitle="Parents / guardians linked to this admission."
           tint="#f59e0b"
+          editKey="guardians" editArea="guardians"
         >
-          <GuardianTable value={value.guardians ?? []} onChange={(g) => onChange({ guardians: g })} readOnly={lock('guardians')} />
+          <GuardianTable value={value.guardians ?? []} onChange={(g) => onChange({ guardians: g })} readOnly={lock('guardians') || !editing('guardians')} />
         </AdmissionSectionCard>
 
         <AdmissionSectionCard
@@ -587,19 +595,20 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
           title="Addresses"
           subtitle="Correspondence and permanent address details."
           tint="#ec4899"
+          editKey="addresses" editArea="addresses"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 6 }}>
               <AddressFields kind="correspondence" value={correspondence} onChange={(a) => {
                 const rest = (value.addresses ?? []).filter((x) => x.kind !== 'correspondence')
                 setAddresses([...rest, a])
-              }} readOnly={lock('addresses')} />
+              }} readOnly={lock('addresses') || !editing('addresses')} />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <AddressFields kind="permanent" value={permanent} onChange={(a) => {
                 const rest = (value.addresses ?? []).filter((x) => x.kind !== 'permanent')
                 setAddresses([...rest, a])
-              }} readOnly={lock('addresses')} />
+              }} readOnly={lock('addresses') || !editing('addresses')} />
             </Grid>
           </Grid>
         </AdmissionSectionCard>

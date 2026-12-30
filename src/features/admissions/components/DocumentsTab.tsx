@@ -2,6 +2,7 @@ import { Alert, Box, Button, Chip, Grid, IconButton, MenuItem, Stack, Switch, To
 import { useState, type ReactNode } from 'react'
 import { FileText, FileUp, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import apiClient from '@config/apiClient'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import { useAdmissionChecklist, useVerifyDocument } from '../hooks/useAdmissions'
 import type { StudentDocument } from '../types'
@@ -36,6 +37,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 export default function DocumentsTab({ admissionId, value, onChange, onSave, saving, readOnly = false }: Props) {
   const theme = useTheme()
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const isDark = theme.palette.mode === 'dark'
   const checklist = useAdmissionChecklist(admissionId)
   const verifyDocument = useVerifyDocument()
@@ -104,7 +107,8 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
           title="Mandatory document checklist"
           subtitle="Approval requires every mandatory document present and verified."
           tint="#0d9488"
-          action={(readOnly ? undefined : ((
+          editKey="documents" editArea="documents"
+          action={(
             <Chip
               size="small"
               label={checklist.data.complete ? 'Complete — approval unlocked' : 'Incomplete — approval blocked'}
@@ -114,7 +118,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                 color: checklist.data.complete ? '#0f766e' : '#b45309',
               }}
             />
-          )))}
+          )}
         >
           <Stack spacing={1}>
             {checklist.data.required.map((req) => (
@@ -142,7 +146,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                   }}
                 />
                 <Box sx={{ flex: 1 }} />
-                {req.present && req.document_id && !readOnly && (
+                {req.present && req.document_id && editing('documents') && (
                   <Button
                     size="small"
                     variant="outlined"
@@ -162,7 +166,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         </AdmissionSectionCard>
       )}
 
-      {editorOpen && !readOnly && (
+      {editorOpen && editing('documents') && (
         <AdmissionSectionCard
           icon={editingIndex !== null ? Pencil : FileUp}
           title={editingIndex !== null ? 'Edit document' : 'Add document'}
@@ -236,7 +240,8 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
         title="Document files"
         subtitle={`${value.length} document${value.length === 1 ? '' : 's'} recorded`}
         tint="#8b5cf6"
-        action={(readOnly ? undefined : ((
+        editKey="documents" editArea="documents"
+        action={(!editing('documents') ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add document
           </Button>
@@ -247,7 +252,7 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
             icon={FileUp}
             title="No documents yet"
             hint={readOnly ? 'No documents recorded.' : 'Add a document to track receipt, storage and return.'}
-            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add document</Button>))}
+            action={(!editing('documents') ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={startAdd} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add document</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -266,15 +271,15 @@ export default function DocumentsTab({ admissionId, value, onChange, onSave, sav
                     </Typography>
                   </Stack>
                   <Stack direction="row" spacing={0.25}>
-                    {!readOnly && (<Tooltip title="Edit document">
-                      {!readOnly && (<IconButton size="small" aria-label={`Edit document ${d.document_title || i + 1}`} onClick={() => startEdit(i)}>
+                    {editing('documents') && (<Tooltip title="Edit document">
+                      <IconButton size="small" aria-label={`Edit document ${d.document_title || i + 1}`} onClick={() => startEdit(i)}>
                         <Pencil size={14} />
-                    </IconButton>)}
+                      </IconButton>
                     </Tooltip>)}
-                    {!readOnly && (<Tooltip title="Remove document">
-                      {!readOnly && (<IconButton size="small" aria-label={`Remove document ${d.document_title || i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                    {editing('documents') && (<Tooltip title="Remove document">
+                      <IconButton size="small" aria-label={`Remove document ${d.document_title || i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                         <Trash2 size={14} />
-                    </IconButton>)}
+                      </IconButton>
                     </Tooltip>)}
                   </Stack>
                 </Stack>

@@ -36,6 +36,7 @@ export default function AdditionalInfoTab({ value, onChange, onSave, saving, rea
         title="Identity & nationality"
         subtitle="Personal background and place of origin."
         tint="#0d9488"
+        editKey="additional_identity" editArea="additional_info"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -86,6 +87,7 @@ export default function AdditionalInfoTab({ value, onChange, onSave, saving, rea
         title="PII identifiers"
         subtitle="Sensitive identifiers stay masked on read and are shown only as last 4 characters."
         tint="#ef4444"
+        editKey="additional_pii" editArea="additional_info"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -108,6 +110,7 @@ export default function AdditionalInfoTab({ value, onChange, onSave, saving, rea
         title="Bank details"
         subtitle="Bank and government identifiers for fee settlements and records."
         tint="#0ea5e9"
+        editKey="additional_bank" editArea="additional_info"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -133,6 +136,7 @@ export default function AdditionalInfoTab({ value, onChange, onSave, saving, rea
         title="Languages & education"
         subtitle="Languages studied and education identifiers."
         tint="#8b5cf6"
+        editKey="additional_languages" editArea="additional_info"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -162,6 +166,7 @@ export default function AdditionalInfoTab({ value, onChange, onSave, saving, rea
         title="Identification marks"
         subtitle="Visible identification marks for student verification."
         tint="#f59e0b"
+        editKey="additional_marks" editArea="additional_info"
       >
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6 }}>

@@ -1,5 +1,6 @@
 import { Box, Button, Grid, IconButton, Stack, Typography } from '@mui/material'
 import { HeartPulse, Plus, Stethoscope, Thermometer, Trash2 } from 'lucide-react'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionDateField, AdmissionTextField } from './AdmissionSectionCard'
 import type { AdmissionCreatePayload, StudentIllnessRecord, StudentMedicalObservation } from '../types'
 
@@ -12,6 +13,8 @@ interface Props {
 }
 
 export default function MedicalRecordTab({ value, onChange, onSave, saving, readOnly = false }: Props) {
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const noteText = value.medical_note?.notes ?? ''
   const observations = value.medical_observations ?? []
   const illnessRecords = value.illness_records ?? []
@@ -37,6 +40,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
         title="Medical notes"
         subtitle="Allergies, ongoing conditions or any medical context the school should know."
         tint="#ef4444"
+        editKey="medical_notes" editArea="medical"
       >
         <AdmissionTextField
           size="small"
@@ -54,7 +58,8 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
         title="Observations"
         subtitle="Measured observations such as height, weight or vision."
         tint="#8b5cf6"
-        action={(readOnly ? undefined : ((
+        editKey="medical_observations" editArea="medical"
+        action={(!editing('medical_observations') ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add observation
           </Button>
@@ -65,7 +70,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
             icon={HeartPulse}
             title="No observations recorded"
             hint={readOnly ? 'No observations recorded.' : 'Add a measured observation if available.'}
-            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add observation</Button>))}
+            action={(!editing('medical_observations') ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addObs} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add observation</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -73,7 +78,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
               <Box key={o.id ?? i} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Observation {i + 1}</Typography>
-                  {!readOnly && (<IconButton size="small" aria-label={`Remove observation ${i + 1}`} onClick={() => removeObs(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                  {editing('medical_observations') && (<IconButton size="small" aria-label={`Remove observation ${i + 1}`} onClick={() => removeObs(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                     <Trash2 size={14} />
                     </IconButton>)}
                 </Stack>
@@ -99,7 +104,8 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
         title="Illness records"
         subtitle="Incidents reported at school with treatment and follow-up details."
         tint="#f59e0b"
-        action={(readOnly ? undefined : ((
+        editKey="medical_illness" editArea="medical"
+        action={(!editing('medical_illness') ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add illness record
           </Button>
@@ -110,7 +116,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
             icon={Thermometer}
             title="No illness records"
             hint={readOnly ? 'No illness records recorded.' : 'Add a record when a student reports an illness at school.'}
-            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add illness record</Button>))}
+            action={(!editing('medical_illness') ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={addIllness} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add illness record</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -118,7 +124,7 @@ export default function MedicalRecordTab({ value, onChange, onSave, saving, read
               <Box key={r.id ?? i} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Illness record {i + 1}</Typography>
-                  {!readOnly && (<IconButton size="small" aria-label={`Remove illness record ${i + 1}`} onClick={() => removeIllness(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                  {editing('medical_illness') && (<IconButton size="small" aria-label={`Remove illness record ${i + 1}`} onClick={() => removeIllness(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                     <Trash2 size={14} />
                     </IconButton>)}
                 </Stack>

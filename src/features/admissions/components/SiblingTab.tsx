@@ -1,5 +1,6 @@
 import { Box, Button, Grid, IconButton, Stack, Typography } from '@mui/material'
 import { Plus, Trash2, UsersRound } from 'lucide-react'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab, AdmissionTextField } from './AdmissionSectionCard'
 import type { StudentSibling } from '../types'
 
@@ -12,6 +13,8 @@ interface Props {
 }
 
 export default function SiblingTab({ value, onChange, onSave, saving, readOnly = false }: Props) {
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const add = () => onChange([...value, { name: '', relation: '', course_studying: '', institution: '' }])
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i))
   const update = (i: number, patch: Partial<StudentSibling>) =>
@@ -24,7 +27,8 @@ export default function SiblingTab({ value, onChange, onSave, saving, readOnly =
         title="Siblings"
         subtitle="Brothers or sisters studying in this or another institution."
         tint="#ec4899"
-        action={(readOnly ? undefined : ((
+        editKey="siblings" editArea="siblings"
+        action={(!editing('siblings') ? undefined : ((
           <Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
             Add sibling
           </Button>
@@ -35,7 +39,7 @@ export default function SiblingTab({ value, onChange, onSave, saving, readOnly =
             icon={UsersRound}
             title="No siblings added"
             hint={readOnly ? 'No siblings recorded.' : 'Add a sibling if one is linked to this student.'}
-            action={(readOnly ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add sibling</Button>))}
+            action={(!editing('siblings') ? undefined : (<Button size="small" variant="outlined" startIcon={<Plus size={14} />} onClick={add} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>Add sibling</Button>))}
           />
         ) : (
           <Stack spacing={1.5}>
@@ -45,7 +49,7 @@ export default function SiblingTab({ value, onChange, onSave, saving, readOnly =
                   <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
                     Sibling {i + 1}{s.name ? ` · ${s.name}` : ''}
                   </Typography>
-                  {!readOnly && (<IconButton size="small" aria-label={`Remove sibling ${i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
+                  {editing('siblings') && (<IconButton size="small" aria-label={`Remove sibling ${i + 1}`} onClick={() => remove(i)} sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                     <Trash2 size={14} />
                     </IconButton>)}
                 </Stack>

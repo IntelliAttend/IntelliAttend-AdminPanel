@@ -1,16 +1,21 @@
 import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react'
-import { Box, Button, Stack, TextField, Typography, alpha, useTheme, type TextFieldProps } from '@mui/material'
-import { Save } from 'lucide-react'
+import { Box, Button, IconButton, Stack, TextField, Tooltip, Typography, alpha, useTheme, type TextFieldProps } from '@mui/material'
+import { Pencil, Save, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import DateField from '@shared/components/DateField'
+import { CardEditableContext, useAdmissionEdit, useCardEditable } from './AdmissionEditContext'
+import type { AdmissionLockArea } from '../locks'
 
-/** Shared card shell for every editable admission tab. */
+/** Shared card shell for every editable admission tab.
+ *  `editKey`/`editArea` add the pencil toggle: cards stay read-only until edited. */
 export function AdmissionSectionCard({
   icon: Icon,
   title,
   subtitle,
   tint,
   action,
+  editKey,
+  editArea,
   children,
 }: {
   icon: LucideIcon
@@ -18,12 +23,21 @@ export function AdmissionSectionCard({
   subtitle?: string
   tint: string
   action?: ReactNode
+  editKey?: string
+  editArea?: AdmissionLockArea | AdmissionLockArea[]
   children: ReactNode
 }) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  const edit = useAdmissionEdit()
+  const areas = editArea ? (Array.isArray(editArea) ? editArea : [editArea]) : editKey ? [editKey as AdmissionLockArea] : []
+  const key = editKey ?? (Array.isArray(editArea) ? editArea[0] : editArea)
+  const canEditCard = Boolean(edit && areas.some((area) => edit.canEdit(area)))
+  const editing = Boolean(edit && key && edit.isEditing(key))
+  const showPencil = key && canEditCard
+
   return (
-    <Box sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
+    <Box sx={{ borderRadius: 3, border: '1px solid', borderColor: editing ? alpha(tint, 0.45) : 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
       <Stack
         direction="row"
         spacing={1.25}
@@ -50,13 +64,33 @@ export function AdmissionSectionCard({
           {subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography>}
         </Box>
         {action}
+        {showPencil && (
+          <Tooltip title={editing ? 'Discard changes' : 'Edit'}>
+            <IconButton
+              size="small"
+              aria-label={editing ? `Cancel editing ${title}` : `Edit ${title}`}
+              onClick={() => edit?.toggle(key)}
+              sx={{
+                borderRadius: 1.75, border: '1px solid',
+                borderColor: editing ? alpha(tint, 0.4) : 'divider',
+                bgcolor: editing ? alpha(tint, isDark ? 0.16 : 0.07) : 'background.paper',
+                color: editing ? tint : 'text.secondary',
+                '&:hover': { color: tint, borderColor: alpha(tint, 0.5), bgcolor: alpha(tint, isDark ? 0.18 : 0.08) },
+              }}
+            >
+              {editing ? <X size={15} /> : <Pencil size={15} />}
+            </IconButton>
+          </Tooltip>
+        )}
       </Stack>
-      <Box sx={{ p: { xs: 2, md: 2.5 } }}>{children}</Box>
+      <CardEditableContext.Provider value={editing}>
+        <Box sx={{ p: { xs: 2, md: 2.5 } }}>{children}</Box>
+      </CardEditableContext.Provider>
     </Box>
   )
 }
 
-/** Shared tab shell: title row + top-right save button + stacked section cards. */
+/** Shared tab shell: title row + top-right save button (only while editing) + stacked section cards. */
 export function AdmissionTab({
   title,
   subtitle,
@@ -76,6 +110,8 @@ export function AdmissionTab({
   actions?: ReactNode
   children: ReactNode
 }) {
+  const edit = useAdmissionEdit()
+  const showSave = Boolean(onSave && edit?.hasEditing())
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack
@@ -91,7 +127,7 @@ export function AdmissionTab({
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           {actions}
-          {onSave && (
+          {showSave && (
             <Button
               variant="contained"
               size="small"
@@ -145,13 +181,15 @@ export function AdmissionText({
   )
 }
 
-/** Drop-in TextField that renders plain text when an area is locked. */
+/** Drop-in TextField that renders plain text until its card is edited. */
 export function AdmissionTextField({
   readOnly = false,
   mono = false,
   ...props
 }: TextFieldProps & { readOnly?: boolean; mono?: boolean }) {
-  if (!readOnly) return <TextField size="small" {...props} />
+  const cardEditing = useCardEditable()
+  const isReadOnly = readOnly || !cardEditing
+  if (!isReadOnly) return <TextField size="small" {...props} />
   const selected = Children.toArray(props.children).reduce<ReactNode>((found, child) => {
     if (found !== null) return found
     if (!isValidElement<{ value?: unknown; children?: ReactNode }>(child)) return null
@@ -167,13 +205,14 @@ export function AdmissionTextField({
   )
 }
 
-/** Drop-in DateField that renders plain text when an area is locked. */
+/** Drop-in DateField that renders plain text until its card is edited. */
 export function AdmissionDateField({
   readOnly = false,
   onChange,
   ...props
 }: ComponentProps<typeof DateField> & { readOnly?: boolean }) {
-  if (readOnly) return <AdmissionText label={props.label} value={props.value} />
+  const cardEditing = useCardEditable()
+  if (readOnly || !cardEditing) return <AdmissionText label={props.label} value={props.value} />
   return <DateField {...props} onChange={(next) => onChange(next)} />
 }
 

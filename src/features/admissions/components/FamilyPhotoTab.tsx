@@ -2,6 +2,7 @@ import { Alert, Box, Button, Stack, Typography, alpha, useTheme } from '@mui/mat
 import { Camera, Images, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import apiClient from '@config/apiClient'
+import { useAdmissionEdit } from './AdmissionEditContext'
 import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
 import type { StudentFamilyPhoto } from '../types'
 
@@ -16,6 +17,8 @@ interface Props {
 
 export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, saving, readOnly = false }: Props) {
   const theme = useTheme()
+  const editState = useAdmissionEdit()
+  const editing = (key: string) => Boolean(editState?.isEditing(key))
   const isDark = theme.palette.mode === 'dark'
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,7 +71,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
   )
 
   return (
-    <AdmissionTab title="Family photo" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save photos" actions={readOnly ? undefined : uploadButton()}>
+    <AdmissionTab title="Family photo" onSave={readOnly ? undefined : onSave} saving={saving} saveLabel="Save photos" actions={editing('family_photos') ? uploadButton() : undefined}>
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 2 }}>{error}</Alert>}
 
       <AdmissionSectionCard
@@ -76,13 +79,14 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
         title="Family photos"
         subtitle="Upload family photographs for the student record; preview appears after save/reload."
         tint="#ec4899"
+        editKey="family_photos" editArea="family_photos"
       >
         {value.length === 0 ? (
           <AdmissionEmptyState
             icon={Images}
             title="No photos uploaded yet"
             hint={readOnly ? 'No family photographs recorded.' : 'Upload a family photograph (under 5MB).'}
-            action={(readOnly ? undefined : (uploadButton()))}
+            action={editing('family_photos') ? uploadButton() : undefined}
           />
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
@@ -114,7 +118,7 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
                       </Typography>
                     )}
                   </Box>
-                  {!readOnly && <Button
+                  {editing('family_photos') && <Button
                     size="small"
                     color="error"
                     startIcon={<Trash2 size={13} />}

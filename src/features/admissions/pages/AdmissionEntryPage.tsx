@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert, alpha, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Snackbar, Stack, Tab, Tabs, Typography, useTheme,
@@ -29,6 +29,7 @@ import FamilyPhotoTab from '../components/FamilyPhotoTab'
 import NotesTab from '../components/NotesTab'
 import SubjectsTab from '../components/SubjectsTab'
 import DeletedRecordView from '../components/DeletedRecordView'
+import { AdmissionEditContext } from '../components/AdmissionEditContext'
 
 const TABS = [
   'Admission Info',
@@ -167,15 +168,33 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const locks: AdmissionLocks = canWrite
     ? parseAdmissionLocks(formOptions?.settings?.admission_edit_locks)
     : allAdmissionLocks()
+  const [confirmKind, setConfirmKind] = useState<'cancel' | 'resume' | 'delete' | null>(null)
+  const [editingKeys, setEditingKeys] = useState<string[]>([])
+  const [editSnapshot, setEditSnapshot] = useState<AdmissionCreatePayload | null>(null)
+  const isDeleted = Boolean(existing?.deleted_at)
   const isLocked = (area: keyof AdmissionLocks) => isDeleted || Boolean(locks[area])
+  const toggleEdit = (key: string) => {
+    if (editingKeys.includes(key)) {
+      if (editSnapshot) setForm(editSnapshot)
+      setEditSnapshot(null)
+      setEditingKeys(editingKeys.filter((k) => k !== key))
+    } else {
+      if (editingKeys.length === 0) setEditSnapshot(form)
+      setEditingKeys([...editingKeys, key])
+    }
+  }
+  const editContext = useMemo(() => ({
+    canEdit: (area: keyof AdmissionLocks) => !isLocked(area),
+    isEditing: (key: string) => editingKeys.includes(key),
+    toggle: toggleEdit,
+    hasEditing: () => editingKeys.length > 0,
+  }), [editingKeys, editSnapshot, form, locks, isDeleted])
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
   const sections = formOptions?.sections ?? []
-  const [confirmKind, setConfirmKind] = useState<'cancel' | 'resume' | 'delete' | null>(null)
 
-  const isDeleted = Boolean(existing?.deleted_at)
   const progressTabs = existing?.onboarding_tabs ?? {}
   const doneCount = TAB_PROGRESS.filter((t) => progressTabs[t.key]).length
   const canCancel = ['draft', 'registered', 'fee_agreed', 'fee_selected'].includes(existing?.state ?? '')
@@ -214,9 +233,13 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
       if (serverId && editMode) {
         const updated = await editAdmission.mutateAsync({ admissionId: serverId, payload: form })
         setForm(admissionToForm(updated))
+        setEditingKeys([])
+        setEditSnapshot(null)
         setSnack({ severity: 'success', message: 'Saved successfully.' })
       } else if (serverId) {
         await updateAdmission.mutateAsync({ admissionId: serverId, payload: form })
+        setEditingKeys([])
+        setEditSnapshot(null)
         setSnack({ severity: 'success', message: 'Saved successfully.' })
       } else {
         const created = await createAdmission.mutateAsync(form)
@@ -451,6 +474,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         </Tabs>
       </Card>
 
+      <AdmissionEditContext.Provider value={editContext}>
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Box component="fieldset" disabled={isDeleted} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
         {isDeleted ? (
@@ -550,6 +574,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         </>)}
         </Box>
       </Card>
+      </AdmissionEditContext.Provider>
 
       <Dialog
         open={Boolean(confirmKind)}
