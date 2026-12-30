@@ -3,7 +3,7 @@ import {
   Alert, alpha, Avatar, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Snackbar, Stack, Tab, Tabs, Typography, useTheme,
 } from '@mui/material'
-import { ArrowLeft, CheckCircle2, CircleSlash, Lock, Printer, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, CircleSlash, Lock, Printer, RotateCcw, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
@@ -13,7 +13,7 @@ import { useFeeCollectionBoard } from '../../fees/hooks/useFees'
 import { formatCurrency } from '@shared/utils/currency'
 import { useSections } from '@hooks/useApi'
 import {
-  printAdmissionForm, useAdmission, useAdmissionAction, useAdmissionReadiness,
+  printAdmissionForm, useAdmission, useAdmissionAction,
   useAttestAdmission, useCreateAdmission, useDeleteAdmission, useEditAdmission,
   useUpdateAdmission,
 } from '../hooks/useAdmissions'
@@ -145,7 +145,6 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const { admissionId } = useParams<{ admissionId: string }>()
 
   const { data: existing } = useAdmission(admissionId)
-  const { data: readiness } = useAdmissionReadiness(admissionId)
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
   const editAdmission = useEditAdmission()
@@ -264,7 +263,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         title={existing?.full_name || existing?.student_name || (editMode ? 'Edit admission' : 'Admission entry')}
         subtitle={editMode
           ? 'Edit every detail — admission number, course, class, year, hostel / transport and all record tabs.'
-          : 'Complete candidate record, onboarding progress and enrolment readiness.'}
+          : 'Complete candidate record, onboarding progress and all record tabs.'}
         breadcrumb={editMode
           ? `Academic / Admissions / Edit admission / ${existing?.admission_no || existing?.application_no || ''}`
           : `Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
@@ -393,41 +392,6 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         </Card>
       )}
 
-      {readiness && !isDeleted && (
-        <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
-          <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mb: 0.5 }}>
-            <ShieldCheck size={18} color={readiness.can_enrol ? '#10b981' : '#f59e0b'} />
-            <Typography variant="subtitle1" fontWeight={700}>Ready to enrol</Typography>
-            <Chip
-              size="small"
-              label={readiness.can_enrol ? 'All checks passed' : `${readiness.blocking.length} blocking`}
-              sx={{ height: 22, borderRadius: 2, fontWeight: 700, fontSize: '0.68rem', bgcolor: readiness.can_enrol ? alpha('#10b981', 0.12) : alpha('#f59e0b', 0.14), color: readiness.can_enrol ? '#10b981' : '#b45309' }}
-            />
-          </Stack>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
-            Enrol is available from the admissions list — these checks run again at enrolment.
-          </Typography>
-          <Divider sx={{ mb: 2 }} />
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 4, rowGap: 1 }}>
-            {readiness.checks.map((c) => (
-              <Stack key={c.key} direction="row" alignItems="center" justifyContent="space-between" spacing={2} title={c.detail} sx={{ py: 0.5, borderBottom: '1px solid', borderColor: alpha('#000', 0.04) }}>
-                <Typography variant="body2" noWrap sx={{ color: 'text.primary' }}>
-                  {c.label}{c.required ? '' : ' (optional)'}
-                </Typography>
-                <Typography variant="caption" sx={{ fontWeight: 800, flexShrink: 0, color: c.ok ? '#10b981' : c.required ? '#ef4444' : 'text.secondary' }}>
-                  {c.ok ? 'OK' : 'PENDING'}
-                </Typography>
-              </Stack>
-            ))}
-          </Box>
-          {readiness.blocking.length > 0 && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-              Complete first: {readiness.blocking.join(', ')}
-            </Typography>
-          )}
-        </Card>
-      )}
-
       <Card sx={{ p: 0.75, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: headerBg, overflow: 'hidden' }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto"
           sx={{ flexWrap: 'nowrap', whiteSpace: 'nowrap', minHeight: 42,
@@ -459,6 +423,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
               onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
               onSave={save}
               saving={saving}
+              applicationNo={existing?.application_no}
             />
           ) : (
             <Box component="fieldset" disabled sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
@@ -470,6 +435,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
                 onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                 onSave={save}
                 saving={saving}
+                applicationNo={existing?.application_no}
               />
             </Box>
           )

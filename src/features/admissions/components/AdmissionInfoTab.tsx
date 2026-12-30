@@ -11,6 +11,7 @@ interface Props {
   onChange: (patch: Partial<AdmissionCreatePayload>) => void
   onSave: () => void
   saving: boolean
+  applicationNo?: string | null
 }
 
 const SERVICES_FALLBACK = ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
@@ -22,7 +23,17 @@ function stringList(value: unknown, fallback: string[]): string[] {
   return list.length > 0 ? list : fallback
 }
 
-export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Props) {
+function feeServiceKey(
+  category: string | null | undefined,
+  hostelAllotted: boolean,
+  transportAllotted: boolean,
+): string | null {
+  if (transportAllotted) return 'Transport'
+  if (hostelAllotted) return 'Residential'
+  return (category || '').trim() || null
+}
+
+export default function AdmissionInfoTab({ value, onChange, onSave, saving, applicationNo }: Props) {
   const { data: sections = [] } = useSections()
   const { data: campuses = [] } = useCampuses()
   const { data: programs = [] } = usePrograms()
@@ -62,9 +73,50 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
     .filter((fee) => !value.academic_year || !fee.academic_year || fee.academic_year === value.academic_year || fee.id === value.fee_structure_id)
     .sort((a, b) => a.name.localeCompare(b.name))
 
+  const resolveFeeStructureId = (
+    programmeId: string | null | undefined,
+    campusId: string | null | undefined,
+    academicYear: string | null | undefined,
+    service: string | null,
+  ): string | null => {
+    let best: { id: string; score: number; version: number } | null = null
+    for (const fee of feeStructures) {
+      if (fee.programme_id && fee.programme_id !== programmeId) continue
+      if (fee.campus_id && fee.campus_id !== campusId) continue
+      if (fee.academic_year && fee.academic_year !== academicYear) continue
+      if (fee.service && fee.service !== service) continue
+      let score = fee.service && fee.service === service ? 8 : fee.service === null ? 1 : 0
+      if (!score) continue
+      score += programmeId && fee.programme_id === programmeId ? 4 : fee.programme_id === null ? 1 : 0
+      score += campusId && fee.campus_id === campusId ? 4 : fee.campus_id === null ? 1 : 0
+      score += academicYear && fee.academic_year === academicYear ? 2 : fee.academic_year === null ? 0.5 : 0
+      const candidate = { id: fee.id, score, version: fee.version ?? 1 }
+      if (!best || candidate.score > best.score || (candidate.score === best.score && candidate.version > best.version)) {
+        best = candidate
+      }
+    }
+    return best?.id ?? null
+  }
+
   const office = value.office_use ?? {}
   const setOffice = (patch: Partial<StudentOfficeUse>) => {
     onChange({ office_use: { ...office, ...patch } as StudentOfficeUse })
+  }
+
+  /** Apply a context change and auto-select the matching fee structure. */
+  const applyContextPatch = (patch: Partial<AdmissionCreatePayload>) => {
+    const programmeId = 'programme_id' in patch ? patch.programme_id : value.programme_id
+    const campusId = 'campus_id' in patch ? patch.campus_id : value.campus_id
+    const academicYear = 'academic_year' in patch ? patch.academic_year : value.academic_year
+    const category = 'category' in patch ? patch.category : value.category
+    const officeNext = 'office_use' in patch ? patch.office_use : value.office_use
+    const service = feeServiceKey(
+      category,
+      Boolean(officeNext?.hostel_allotted),
+      Boolean(officeNext?.transport_allotted),
+    )
+    const feeId = resolveFeeStructureId(programmeId, campusId, academicYear, service)
+    onChange({ ...patch, fee_structure_id: feeId })
   }
 
   const changeCategory = (next: string) => {
@@ -85,7 +137,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
       officePatch.hostel_allotted = false
       officePatch.transport_allotted = true
     }
-    onChange({
+    applyContextPatch({
       category: (next || null) as AdmissionCreatePayload['category'],
       ...(Object.keys(officePatch).length ? { office_use: { ...office, ...officePatch } as StudentOfficeUse } : {}),
     })
@@ -94,7 +146,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
   const changeYear = (year: string) => {
     const term = terms.find((item) => item.id === value.term_id)
     const section = sections.find((item) => item.id === value.section_id)
-    onChange({
+    applyContextPatch({
       academic_year: year || null,
       term_id: term && term.academic_year === year ? value.term_id ?? null : null,
       section_id: section && section.academic_year === year ? value.section_id ?? null : null,
@@ -104,10 +156,14 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
   const changeProgramme = (programmeId: string) => {
     const section = sections.find((item) => item.id === value.section_id)
     const fits = !section || !section.program_id || !programmeId || section.program_id === programmeId
-    onChange({
+    applyContextPatch({
       programme_id: programmeId || null,
       ...(fits ? {} : { section_id: null }),
     })
+  }
+
+  const changeCampus = (campusId: string) => {
+    applyContextPatch({ campus_id: campusId || null })
   }
 
   const changeClass = (classLevel: string) => {
@@ -121,7 +177,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
 
   const changeSection = (sectionId: string) => {
     if (!sectionId) {
-      onChange({ section_id: null })
+      applyContextPatch({ section_id: null })
       return
     }
     const section = sections.find((item) => item.id === sectionId)
@@ -136,7 +192,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
       : term && term.academic_year === section.academic_year
         ? value.term_id ?? null
         : null
-    onChange({
+    applyContextPatch({
       section_id: sectionId,
       ...(section.academic_year ? { academic_year: section.academic_year } : {}),
       ...(section.class_level ? { class_level: section.class_level } : {}),
@@ -160,6 +216,17 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <TextField size="small" label="Roll number" fullWidth value={value.roll_number ?? ''} onChange={(e) => onChange({ roll_number: e.target.value || null })} slotProps={{ input: { sx: { fontFamily: 'monospace', fontWeight: 700 } } }} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <TextField
+            size="small"
+            label="Application number"
+            fullWidth
+            disabled
+            value={applicationNo ?? ''}
+            helperText="System-allocated; cannot be changed."
+            slotProps={{ input: { sx: { fontFamily: 'monospace' } } }}
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <TextField size="small" label="Admission date" type="date" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={value.admission_date ?? ''} onChange={(e) => onChange({ admission_date: e.target.value || null })} />
@@ -256,7 +323,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
           </TextField>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Campus" fullWidth SelectProps={{ native: true }} value={value.campus_id ?? ''} onChange={(e) => onChange({ campus_id: e.target.value || null })}>
+          <TextField size="small" select label="Campus" fullWidth SelectProps={{ native: true }} value={value.campus_id ?? ''} onChange={(e) => changeCampus(e.target.value)}>
             <option value="">Select campus</option>
             {value.campus_id && !campuses.some((c) => c.id === value.campus_id) && (
               <option value={value.campus_id}>{value.campus_id}</option>
@@ -292,7 +359,21 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
           </TextField>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-          <TextField size="small" select label="Fee structure" fullWidth SelectProps={{ native: true }} value={value.fee_structure_id ?? ''} onChange={(e) => onChange({ fee_structure_id: e.target.value || null })}>
+          <TextField
+            size="small"
+            select
+            label="Fee structure"
+            fullWidth
+            SelectProps={{ native: true }}
+            value={value.fee_structure_id ?? ''}
+            onChange={(e) => onChange({ fee_structure_id: e.target.value || null })}
+            helperText={(() => {
+              const selectedFee = feeStructures.find((fee) => fee.id === value.fee_structure_id)
+              return selectedFee
+                ? `${selectedFee.service || 'All student types'} · total ₹${Number(selectedFee.total).toLocaleString('en-IN')}`
+                : 'Auto-updates with course, year, campus and student type.'
+            })()}
+          >
             <option value="">No fee structure</option>
             {value.fee_structure_id && !filteredFees.some((fee) => fee.id === value.fee_structure_id) && (
               <option value={value.fee_structure_id}>{value.fee_structure_id}</option>
@@ -306,7 +387,15 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 4 }}>
           <Stack direction="row" spacing={0.5} alignItems="center">
-            <Checkbox checked={Boolean(office.hostel_allotted)} onChange={(e) => setOffice({ hostel_allotted: e.target.checked })} slotProps={{ input: { 'aria-label': 'Hostel allotted' } }} />
+            <Checkbox
+              checked={Boolean(office.hostel_allotted)}
+              onChange={(e) => {
+                applyContextPatch({
+                  office_use: { ...office, hostel_allotted: e.target.checked } as StudentOfficeUse,
+                })
+              }}
+              slotProps={{ input: { 'aria-label': 'Hostel allotted' } }}
+            />
             <Typography variant="body2">Hostel allotted</Typography>
           </Stack>
         </Grid>
@@ -314,9 +403,12 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving }: Pr
           <Stack direction="row" spacing={0.5} alignItems="center">
             <Checkbox checked={Boolean(office.transport_allotted)} onChange={(e) => {
               const checked = e.target.checked
-              setOffice({
-                transport_allotted: checked,
-                ...(checked ? {} : { bus_route: '', stage: '' }),
+              applyContextPatch({
+                office_use: {
+                  ...office,
+                  transport_allotted: checked,
+                  ...(checked ? {} : { bus_route: '', stage: '' }),
+                } as StudentOfficeUse,
               })
             }} slotProps={{ input: { 'aria-label': 'Transport allotted' } }} />
             <Typography variant="body2">Transport / bus allotted</Typography>
