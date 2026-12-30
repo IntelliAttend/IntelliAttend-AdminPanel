@@ -330,7 +330,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
       )}
 
       {/* Candidate identity + guardian + fee context — real server data only */}
-      {existing && (
+      {existing && !editMode && (
         <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: headerBg }}>
           <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems={{ lg: 'center' }} justifyContent="space-between">
             <Stack direction="row" spacing={2} alignItems="center">
@@ -375,7 +375,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         </Card>
       )}
 
-      {existing && !isDeleted && (
+      {existing && !isDeleted && !editMode && (
         <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
           <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
             <ProgressDial size={56} value={doneCount} max={TAB_PROGRESS.length} label={`${doneCount} of ${TAB_PROGRESS.length}`} hint="sections completed" />
