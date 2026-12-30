@@ -358,7 +358,13 @@ function F({ children, sm = 6 }: { children: React.ReactNode; sm?: number }) {
   )
 }
 
-/** Date of birth: type DDMMYYYY directly or pick from the calendar icon. */
+/** Date of birth: type "DD MM YYYY" directly or pick from a month/year calendar. */
+function formatDobDigits(digits: string): string {
+  const d = digits.slice(0, 2)
+  const m = digits.slice(2, 4)
+  const y = digits.slice(4, 8)
+  return [d, m, y].filter(Boolean).join(' ')
+}
 function DobField({ value, onChange, disabled }: {
   value: string
   onChange: (iso: string) => void
@@ -370,7 +376,7 @@ function DobField({ value, onChange, disabled }: {
   }
   const [draft, setDraft] = useState<string | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const typed = draft !== null ? draft : isoToDigits(value)
+  const typed = draft !== null ? draft : formatDobDigits(isoToDigits(value))
 
   const handleChange = (raw: string) => {
     const digits = raw.replace(/\D/g, '').slice(0, 8)
@@ -390,22 +396,23 @@ function DobField({ value, onChange, disabled }: {
         return
       }
     }
-    setDraft(digits)
+    setDraft(formatDobDigits(digits))
   }
 
   const picked = value ? new Date(`${value}T00:00:00`) : undefined
+  const today = new Date()
   return (
     <>
       <TextField
         label="Date of birth"
         value={typed}
         onChange={(e) => handleChange(e.target.value)}
-        placeholder="DDMMYYYY"
+        placeholder="DD MM YYYY"
         fullWidth
         disabled={disabled}
         sx={studentFieldSx}
         InputLabelProps={{ shrink: true }}
-        inputProps={{ inputMode: 'numeric', maxLength: 8 }}
+        inputProps={{ inputMode: 'numeric', maxLength: 10 }}
         InputProps={{
           endAdornment: (
             <InputAdornment position="end">
@@ -425,6 +432,10 @@ function DobField({ value, onChange, disabled }: {
         <Box sx={{ p: 2 }}>
           <DayPicker
             mode="single"
+            captionLayout="dropdown"
+            startMonth={new Date(1950, 0)}
+            endMonth={new Date(today.getFullYear(), 11)}
+            defaultMonth={picked && !isNaN(picked.getTime()) ? picked : new Date(2000, 0)}
             selected={picked && !isNaN(picked.getTime()) ? picked : undefined}
             onSelect={(d) => {
               if (d) {
