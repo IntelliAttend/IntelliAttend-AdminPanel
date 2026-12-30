@@ -9,10 +9,24 @@ export const ROSTER_QUERY_KEY = ['admin', 'students', 'roster'] as const
 export interface StudentDragPayload {
   studentId: string
   sectionId: string | null
+  name?: string
+}
+
+// The live drag payload is kept outside React state so dragover/drop handlers
+// can accept a drop even before the dragstart re-render has committed.
+let activeStudentDrag: StudentDragPayload | null = null
+
+export function getActiveStudentDrag(): StudentDragPayload | null {
+  return activeStudentDrag
+}
+
+export function clearActiveStudentDrag(): void {
+  activeStudentDrag = null
 }
 
 /** Put both a structured payload and plain text on the drag so any drop zone can resolve the source. */
 export function writeStudentDrag(dataTransfer: DataTransfer, payload: StudentDragPayload): void {
+  activeStudentDrag = payload
   dataTransfer.effectAllowed = 'move'
   dataTransfer.setData(STUDENT_DRAG_MIME, JSON.stringify(payload))
   dataTransfer.setData('text/plain', payload.studentId)
@@ -29,6 +43,7 @@ export function parseStudentDrag(dataTransfer: DataTransfer | null | undefined):
         return {
           studentId: parsed.studentId,
           sectionId: typeof parsed.sectionId === 'string' ? parsed.sectionId : null,
+          name: typeof parsed.name === 'string' ? parsed.name : undefined,
         }
       }
     }

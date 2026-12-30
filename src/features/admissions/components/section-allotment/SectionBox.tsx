@@ -14,11 +14,19 @@ import {
 import { ArrowDownToLine, Pencil, Trash2, UserPlus } from 'lucide-react'
 import type { SectionRecord } from '@hooks/useApi'
 import {
+  clearActiveStudentDrag,
+  getActiveStudentDrag,
   parseStudentDrag,
   useSectionRoster,
   type RosterStudent,
 } from '../../hooks/useSectionAllotment'
 import StudentCard from './StudentCard'
+
+export interface SelectedStudent {
+  id: string
+  name: string
+  sectionId: string
+}
 
 export interface SectionBoxProps {
   section: SectionRecord
@@ -28,7 +36,9 @@ export interface SectionBoxProps {
   draggedStudentId: string | null
   draggedStudentSectionId: string | null
   draggedStudentName: string | null
-  onMoveStudent: (studentId: string, targetSectionId: string) => void
+  selectedStudent: SelectedStudent | null
+  onMoveStudent: (studentId: string, targetSectionId: string, studentName?: string) => void
+  onSelectStudent: (student: RosterStudent, sectionId: string) => void
   onEditSection: (section: SectionRecord) => void
   onDeleteSection: (section: SectionRecord) => void
   onDragStartStudent: (student: RosterStudent) => void
@@ -48,7 +58,9 @@ export default function SectionBox({
   draggedStudentId,
   draggedStudentSectionId,
   draggedStudentName,
+  selectedStudent,
   onMoveStudent,
+  onSelectStudent,
   onEditSection,
   onDeleteSection,
   onDragStartStudent,
@@ -62,15 +74,19 @@ export default function SectionBox({
   // leaves a stale "Drop here" overlay behind on the next drag.
   const [hover, setHover] = useState<BoxHover | null>(null)
   const dragDepth = useRef<{ dragId: string; depth: number }>({ dragId: '', depth: 0 })
-  const activeHover = hover && hover.dragId === draggedStudentId ? hover : null
+  const liveDrag = getActiveStudentDrag()
+  const activeDragId = liveDrag?.studentId ?? draggedStudentId
+  const activeDragSectionId = liveDrag?.sectionId ?? draggedStudentSectionId
+  const activeDragName = liveDrag?.name ?? draggedStudentName
+  const activeHover = hover && hover.dragId === activeDragId ? hover : null
 
   const isSourceBox = Boolean(
-    draggedStudentId &&
-      (draggedStudentSectionId
-        ? draggedStudentSectionId === section.id
-        : roster.some((student) => student.id === draggedStudentId)),
+    activeDragId &&
+      (activeDragSectionId
+        ? activeDragSectionId === section.id
+        : roster.some((student) => student.id === activeDragId)),
   )
-  const canAccept = Boolean(draggedStudentId) && !isSourceBox
+  const canAccept = Boolean(activeDragId) && !isSourceBox
   const overBox = Boolean(activeHover)
 
   const visibleStudents = useMemo(() => {
@@ -111,36 +127,61 @@ export default function SectionBox({
     setHover(null)
   }
 
+  const resolveActiveDrag = () => {
+    const live = getActiveStudentDrag()
+    const id = live?.studentId ?? draggedStudentId
+    if (!id) return null
+    const sourceSectionId = live?.sectionId ?? draggedStudentSectionId
+    const fromThisBox = sourceSectionId
+      ? sourceSectionId === section.id
+      : roster.some((student) => student.id === id)
+    return { id, sourceSectionId, fromThisBox }
+  }
+
   const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
-    if (!canAccept || !draggedStudentId) return
+    const drag = resolveActiveDrag()
+    if (!drag || drag.fromThisBox) return
     event.preventDefault()
-    adjustDepth(draggedStudentId, 1)
+    adjustDepth(drag.id, 1)
   }
 
   const handleDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
-    if (!canAccept || !draggedStudentId) return
+    const drag = resolveActiveDrag()
+    if (!drag || drag.fromThisBox) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    setHover((current) => (current?.dragId === draggedStudentId ? current : { dragId: draggedStudentId }))
+    setHover((current) => (current?.dragId === drag.id ? current : { dragId: drag.id }))
   }
 
   const handleDragLeave = () => {
-    if (!canAccept || !draggedStudentId) return
+    const drag = resolveActiveDrag()
+    if (!drag || drag.fromThisBox) return
     // Drop events on children bubble into the box; counting enter/leave keeps
     // the highlight stable while the pointer crosses nested cards and labels.
-    if (adjustDepth(draggedStudentId, -1) === 0) setHover(null)
+    if (adjustDepth(drag.id, -1) === 0) setHover(null)
   }
 
   const handleDrop = (event: ReactDragEvent<HTMLDivElement>) => {
     event.preventDefault()
+    const live = getActiveStudentDrag()
     const payload = parseStudentDrag(event.dataTransfer)
-    const sourceId = payload?.studentId ?? draggedStudentId
-    const sourceSectionId = payload?.sectionId ?? draggedStudentSectionId
-    const droppedInSource = sourceSectionId === section.id || isSourceBox
+    const sourceId = payload?.studentId ?? live?.studentId ?? draggedStudentId
+    const sourceSectionId = payload?.sectionId ?? live?.sectionId ?? draggedStudentSectionId
+    const droppedInSource = sourceSectionId
+      ? sourceSectionId === section.id
+      : Boolean(sourceId && roster.some((student) => student.id === sourceId))
+    const studentName = payload?.name ?? live?.name ?? draggedStudentName ?? undefined
     resetDrag()
+    clearActiveStudentDrag()
     if (!sourceId || droppedInSource) return
-    onMoveStudent(sourceId, section.id)
+    onMoveStudent(sourceId, section.id, studentName)
   }
+
+  const showSelectionTarget = Boolean(
+    selectedStudent &&
+      selectedStudent.sectionId !== section.id &&
+      !activeDragId,
+  )
 
   return (
     <Box
@@ -295,20 +336,54 @@ export default function SectionBox({
             sections={sections}
             currentSectionId={section.id}
             dragged={draggedStudentId === student.id}
+            selected={selectedStudent?.id === student.id}
             onDragStart={onDragStartStudent}
             onDragEnd={onDragEndStudent}
+            onSelect={(picked) => onSelectStudent(picked, section.id)}
             onMoveTo={onMoveStudent}
           />
         ))}
       </Box>
 
+      {/* Click-to-move target shown on every other box after picking a student */}
+      {showSelectionTarget && selectedStudent && (
+        <Box
+          component="button"
+          type="button"
+          aria-label={`Move ${selectedStudent.name} to ${section.name}`}
+          onClick={() => onMoveStudent(selectedStudent.id, section.id, selectedStudent.name)}
+          sx={{
+            position: 'absolute', inset: 0, zIndex: 9, cursor: 'pointer',
+            border: '2px dashed', borderColor: accent, borderRadius: 3.5,
+            // Opaque tint so underlying card text never bleeds through the label.
+            bgcolor: 'background.paper',
+            backgroundImage: `linear-gradient(${alpha(accent, isDark ? 0.24 : 0.12)}, ${alpha(accent, isDark ? 0.24 : 0.12)})`,
+            color: 'inherit', font: 'inherit',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            gap: 0.75, textAlign: 'center', px: 2,
+            transition: 'background-color 0.15s ease',
+            '&:hover': {
+              backgroundImage: `linear-gradient(${alpha(accent, isDark ? 0.34 : 0.18)}, ${alpha(accent, isDark ? 0.34 : 0.18)})`,
+            },
+          }}
+        >
+          <ArrowDownToLine size={28} color={accent} />
+          <Typography variant="h6" sx={{ fontWeight: 800, color: accent, lineHeight: 1.1 }}>
+            Move here
+          </Typography>
+          <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+            Click to move {selectedStudent.name} to {section.name}
+          </Typography>
+        </Box>
+      )}
+
       {/* Browser-style full-card "Drop here" overlay while dragging a student over this box */}
-      {canAccept && overBox && draggedStudentId && (
+      {canAccept && overBox && activeDragId && (
         <Box sx={{
           position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none',
           borderRadius: 3.5, border: '2.5px dashed', borderColor: accent,
-          bgcolor: alpha(accent, isDark ? 0.26 : 0.14),
-          backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
+          bgcolor: 'background.paper',
+          backgroundImage: `linear-gradient(${alpha(accent, isDark ? 0.26 : 0.13)}, ${alpha(accent, isDark ? 0.26 : 0.13)})`,
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           gap: 0.75, textAlign: 'center', px: 2,
         }}>
@@ -317,7 +392,7 @@ export default function SectionBox({
             Drop here
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-            Move {draggedStudentName ?? 'student'} to {section.name}
+            Move {activeDragName ?? 'student'} to {section.name}
           </Typography>
         </Box>
       )}

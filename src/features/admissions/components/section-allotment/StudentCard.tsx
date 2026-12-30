@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Avatar,
   Box,
@@ -13,7 +13,11 @@ import {
 } from '@mui/material'
 import { MoreVertical } from 'lucide-react'
 import type { SectionRecord } from '@hooks/useApi'
-import { writeStudentDrag, type RosterStudent } from '../../hooks/useSectionAllotment'
+import {
+  clearActiveStudentDrag,
+  writeStudentDrag,
+  type RosterStudent,
+} from '../../hooks/useSectionAllotment'
 
 const initials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('') || '?'
@@ -26,9 +30,11 @@ export interface StudentCardProps {
   sections: SectionRecord[]
   currentSectionId: string
   dragged: boolean
+  selected: boolean
   onDragStart: (student: RosterStudent) => void
   onDragEnd: () => void
-  onMoveTo: (studentId: string, sectionId: string) => void
+  onSelect: (student: RosterStudent) => void
+  onMoveTo: (studentId: string, sectionId: string, studentName?: string) => void
 }
 
 export default function StudentCard({
@@ -36,25 +42,44 @@ export default function StudentCard({
   sections,
   currentSectionId,
   dragged,
+  selected,
   onDragStart,
   onDragEnd,
+  onSelect,
   onMoveTo,
 }: StudentCardProps) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
+  const draggingRef = useRef(false)
+  const dragEndedAtRef = useRef(0)
   const otherSections = sections.filter((section) => section.id !== currentSectionId)
   const gender = capFirst(student.gender)
+  const fullName = student.full_name || student.name
 
   return (
     <Box
       draggable
       data-student-id={student.id}
+      onClick={() => {
+        if (draggingRef.current || Date.now() - dragEndedAtRef.current < 300) return
+        onSelect(student)
+      }}
       onDragStart={(event) => {
-        writeStudentDrag(event.dataTransfer, { studentId: student.id, sectionId: currentSectionId })
+        draggingRef.current = true
+        writeStudentDrag(event.dataTransfer, {
+          studentId: student.id,
+          sectionId: currentSectionId,
+          name: fullName,
+        })
         onDragStart(student)
       }}
-      onDragEnd={() => onDragEnd()}
+      onDragEnd={() => {
+        draggingRef.current = false
+        dragEndedAtRef.current = Date.now()
+        clearActiveStudentDrag()
+        onDragEnd()
+      }}
       sx={{
         position: 'relative',
         display: 'flex',
@@ -64,9 +89,13 @@ export default function StudentCard({
         py: 1,
         borderRadius: 2,
         border: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-        boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+        borderColor: selected ? 'primary.main' : 'divider',
+        bgcolor: selected
+          ? alpha(theme.palette.primary.main, isDark ? 0.12 : 0.04)
+          : 'background.paper',
+        boxShadow: selected
+          ? `0 0 0 2px ${alpha(theme.palette.primary.main, 0.22)}, 0 6px 16px rgba(15,23,42,0.08)`
+          : '0 1px 2px rgba(15,23,42,0.04)',
         opacity: dragged ? 0.35 : 1,
         cursor: 'grab',
         userSelect: 'none',
@@ -129,7 +158,7 @@ export default function StudentCard({
                 key={section.id}
                 onClick={() => {
                   setMenuAnchor(null)
-                  onMoveTo(student.id, section.id)
+                  onMoveTo(student.id, section.id, fullName)
                 }}
                 sx={{ fontSize: '0.82rem' }}
               >

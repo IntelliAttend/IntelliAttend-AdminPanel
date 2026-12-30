@@ -1,10 +1,10 @@
 /**
  * Section Allotment board — one vertical box per section for the selected
- * class + academic year. Drag a student card onto another box to move the
- * student there, or drop onto another student card to swap them. Sections
- * themselves are boxes that can be added (and named) from here.
+ * class + academic year. Move a student by dragging their card onto any box,
+ * or click the card then click the target box. Sections themselves are boxes
+ * that can be added, edited and removed from here.
  */
-import { type DragEvent as ReactDragEvent, useMemo, useRef, useState } from 'react'
+import { type DragEvent as ReactDragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Box,
@@ -33,8 +33,13 @@ import { PageHeader } from '@features/platform/ui'
 import { Reveal } from '@shared/components/Reveal'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useCreateSection, useDeleteSection, useSections, useUpdateSection, type SectionRecord } from '@hooks/useApi'
-import { useAllotSection, type RosterStudent } from '../hooks/useSectionAllotment'
-import SectionBox from '../components/section-allotment/SectionBox'
+import {
+  getActiveStudentDrag,
+  parseStudentDrag,
+  useAllotSection,
+  type RosterStudent,
+} from '../hooks/useSectionAllotment'
+import SectionBox, { type SelectedStudent } from '../components/section-allotment/SectionBox'
 
 const SECTION_ACCENTS = [
   '#0d9488', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6', '#0ea5e9', '#84cc16', '#ef4444',
@@ -54,6 +59,7 @@ export default function SectionAllotment() {
   const [selectedClass, setSelectedClass] = useState('')
   const [search, setSearch] = useState('')
   const [draggedStudent, setDraggedStudent] = useState<RosterStudent | null>(null)
+  const [selectedStudent, setSelectedStudent] = useState<SelectedStudent | null>(null)
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' } | null>(null)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -102,16 +108,80 @@ export default function SectionAllotment() {
   const scrollBoard = (direction: number) =>
     boardRef.current?.scrollBy({ left: direction * 380, behavior: 'smooth' })
 
+  useEffect(() => {
+    if (!selectedStudent) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedStudent(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedStudent])
+
+  const findNearestSectionAt = (
+    clientX: number,
+    clientY: number,
+    excludeSectionId?: string | null,
+  ): HTMLElement | null => {
+    const board = boardRef.current
+    if (!board) return null
+    let best: { el: HTMLElement; dist: number } | null = null
+    for (const el of Array.from(board.querySelectorAll<HTMLElement>('[data-section-id]'))) {
+      if (el.dataset.sectionId === excludeSectionId) continue
+      const rect = el.getBoundingClientRect()
+      const dx = clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0
+      const dy = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0
+      const dist = Math.hypot(dx, dy)
+      if (!best || dist < best.dist) best = { el, dist }
+    }
+    return best && best.dist <= 48 ? best.el : null
+  }
+
   // Auto-scroll the horizontal board while dragging near either edge so any
   // section box — including ones scrolled out of view — can be a drop target.
   const handleBoardDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
-    if (!draggedStudent) return
+    const live = getActiveStudentDrag()
+    if (!live && !draggedStudent) return
     const board = boardRef.current
     if (!board) return
     const rect = board.getBoundingClientRect()
     const edge = 80
     if (event.clientX < rect.left + edge) board.scrollLeft -= 16
     else if (event.clientX > rect.right - edge) board.scrollLeft += 16
+    // Forgiving drop zone: hovering in the gap/edge close to a box still accepts
+    // the drop, and handleBoardDrop resolves the nearest box.
+    const target = event.target as HTMLElement | null
+    if (!target?.closest?.('[data-section-id]')) {
+      const sourceSectionId = live?.sectionId ?? draggedStudent?.section_id ?? null
+      const nearest = findNearestSectionAt(event.clientX, event.clientY, sourceSectionId)
+      if (nearest) {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+      }
+    }
+  }
+
+  const handleBoardDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented) return
+    const target = event.target as HTMLElement | null
+    if (target?.closest?.('[data-section-id]')) return
+    const payload = parseStudentDrag(event.dataTransfer)
+    if (!payload) return
+    const nearest = findNearestSectionAt(event.clientX, event.clientY, payload.sectionId)
+    const targetSectionId = nearest?.dataset.sectionId
+    if (!targetSectionId) return
+    event.preventDefault()
+    void moveStudent(payload.studentId, targetSectionId, payload.name)
+  }
+
+  const toggleSelectStudent = (student: RosterStudent, sectionId: string) => {
+    setSelectedStudent((current) => {
+      if (current?.id === student.id) return null
+      return {
+        id: student.id,
+        name: student.full_name || student.name,
+        sectionId: student.section_id ?? sectionId,
+      }
+    })
   }
 
   const openAddSection = () => {
@@ -184,14 +254,20 @@ export default function SectionAllotment() {
     }
   }
 
-  const moveStudent = async (studentId: string, targetSectionId: string) => {
-    if (draggedStudent && draggedStudent.id === studentId && draggedStudent.section_id === targetSectionId) {
+  const moveStudent = async (studentId: string, targetSectionId: string, explicitName?: string) => {
+    if (draggedStudent?.id === studentId && draggedStudent.section_id === targetSectionId) {
       setDraggedStudent(null)
+      return
+    }
+    if (selectedStudent?.id === studentId && selectedStudent.sectionId === targetSectionId) {
+      setSelectedStudent(null)
       return
     }
     const target = filteredSections.find((section) => section.id === targetSectionId)
     if (!target) return
-    const studentName = draggedStudent?.id === studentId ? draggedStudent.name : 'Student'
+    const studentName = explicitName
+      ?? (draggedStudent?.id === studentId ? (draggedStudent.full_name || draggedStudent.name) : 'Student')
+    setSelectedStudent((current) => (current?.id === studentId ? null : current))
     try {
       await allotSection.mutateAsync({ studentId, sectionId: targetSectionId })
       setSnack({ message: `${studentName} moved to ${target.name}.`, severity: 'success' })
@@ -207,7 +283,7 @@ export default function SectionAllotment() {
       <Reveal>
         <PageHeader
           title="Section allotment"
-          subtitle="Drag a student card and drop it anywhere on a section box to move them there."
+          subtitle="Drag a student card onto any section box — or click a student, then click the section box."
           breadcrumb="Academic / Admissions / Section allotment"
           actions={
             <Stack direction="row" spacing={1}>
@@ -304,6 +380,19 @@ export default function SectionAllotment() {
       </Reveal>
 
       <Reveal delay={0.08} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        {selectedStudent && (
+          <Alert
+            severity="info"
+            sx={{ mb: 1.5, borderRadius: 2, alignItems: 'center' }}
+            action={(
+              <Button size="small" color="inherit" onClick={() => setSelectedStudent(null)}>
+                Cancel
+              </Button>
+            )}
+          >
+            Moving <strong>{selectedStudent.name}</strong> — click any other section box to place them, or drag the card.
+          </Alert>
+        )}
         {filteredSections.length === 0 ? (
           <Card sx={{ p: 5, borderRadius: 3, boxShadow: 'none', border: '1px solid', borderColor: border, textAlign: 'center' }}>
             <Typography variant="body2" color="text.secondary">
@@ -316,6 +405,7 @@ export default function SectionAllotment() {
           <Box
             ref={boardRef}
             onDragOver={handleBoardDragOver}
+            onDrop={handleBoardDrop}
             sx={{
               display: 'flex',
               gap: 2,
@@ -342,7 +432,9 @@ export default function SectionAllotment() {
                 draggedStudentId={draggedStudent?.id ?? null}
                 draggedStudentSectionId={draggedStudent?.section_id ?? null}
                 draggedStudentName={draggedStudent?.name ?? null}
-                onMoveStudent={(studentId, targetSectionId) => void moveStudent(studentId, targetSectionId)}
+                selectedStudent={selectedStudent}
+                onMoveStudent={(studentId, targetSectionId, studentName) => void moveStudent(studentId, targetSectionId, studentName)}
+                onSelectStudent={toggleSelectStudent}
                 onEditSection={openEditSection}
                 onDeleteSection={setDeleteTarget}
                 onDragStartStudent={setDraggedStudent}
