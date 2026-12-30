@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
+  Avatar,
   Box,
   Button,
   Card,
@@ -32,6 +33,7 @@ import {
   Stepper,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import {
@@ -401,6 +403,8 @@ function DobField({ value, onChange, disabled }: {
         placeholder="DDMMYYYY"
         fullWidth
         disabled={disabled}
+        sx={studentFieldSx}
+        InputLabelProps={{ shrink: true }}
         inputProps={{ inputMode: 'numeric', maxLength: 8 }}
         InputProps={{
           endAdornment: (
@@ -445,8 +449,15 @@ const sectionCardSx = {
   boxShadow: 'none',
 } as const
 
+/** One control height across text fields and selects in the Student card. */
+const studentFieldSx = { '& .MuiOutlinedInput-root': { height: 48 } } as const
+
 export default function AdmissionWizard() {
   const navigate = useNavigate()
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
   const { admissionId } = useParams<{ admissionId: string }>()
   const isEdit = Boolean(admissionId)
 
@@ -962,45 +973,81 @@ export default function AdmissionWizard() {
           </Box>
 
           {STEPS[activeStep].key === 'student' && (
-            <FieldRow>
-              {identityLocked && (
-                <F sm={12}>
-                  <Chip icon={<Lock size={13} />} label="Identity verified — student & guardian details locked for onboarding and fees" color="success" variant="outlined" />
+            <Box>
+              {/* Live identity preview — initials follow the typed name */}
+              <Stack
+                direction="row" spacing={1.5} alignItems="center"
+                sx={{ p: 1.5, mb: 3, borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border }}
+              >
+                <Avatar sx={{ width: 42, height: 42, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', fontWeight: 700, fontSize: '0.86rem', border: `1px solid ${alpha('#0d9488', 0.25)}` }}>
+                  {((form.first_name?.trim()[0] ?? '') + (form.last_name?.trim()[0] ?? '') || '?').toUpperCase()}
+                </Avatar>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
+                    {[form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ').trim() || 'Student name preview'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {identityLocked ? 'Identity verified — locked for onboarding and fees' : 'Enter the name exactly as on the birth certificate'}
+                  </Typography>
+                </Box>
+                {identityLocked && <Lock size={15} color="#10b981" />}
+              </Stack>
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Student name
+              </Typography>
+              <FieldRow>
+                <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} sx={studentFieldSx} /></F>
+              </FieldRow>
+
+              <Divider sx={{ my: 2.5 }} />
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Personal details
+              </Typography>
+              <FieldRow>
+                <F sm={4}><DobField value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
+                <F sm={4}>
+                  <FormControl fullWidth disabled={identityLocked} sx={studentFieldSx}>
+                    <InputLabel>Gender</InputLabel>
+                    <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
+                      <MenuItem value="">Not specified</MenuItem>
+                      <MenuItem value="male">Male</MenuItem>
+                      <MenuItem value="female">Female</MenuItem>
+                      <MenuItem value="other">Other</MenuItem>
+                    </Select>
+                  </FormControl>
                 </F>
-              )}
-              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
-              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
-              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
-              <F sm={4}><DobField value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
-              <F sm={4}>
-                <FormControl fullWidth disabled={identityLocked}>
-                  <InputLabel>Gender</InputLabel>
-                  <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
-                    <MenuItem value="">Not specified</MenuItem>
-                    <MenuItem value="male">Male</MenuItem>
-                    <MenuItem value="female">Female</MenuItem>
-                    <MenuItem value="other">Other</MenuItem>
-                  </Select>
-                </FormControl>
-              </F>
-              <F sm={4}>
-                <FormControl fullWidth disabled={identityLocked}>
-                  <InputLabel>Blood group</InputLabel>
-                  <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
-                    <MenuItem value="">Not specified</MenuItem>
-                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </F>
-              <F sm={4}>
-                <TextField
-                  label="Admission number"
-                  value={form.admission_no}
-                  onChange={(e) => setField('admission_no', e.target.value)}
-                  fullWidth
-                />
-              </F>
-            </FieldRow>
+                <F sm={4}>
+                  <FormControl fullWidth disabled={identityLocked} sx={studentFieldSx}>
+                    <InputLabel>Blood group</InputLabel>
+                    <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
+                      <MenuItem value="">Not specified</MenuItem>
+                      {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                </F>
+              </FieldRow>
+
+              <Divider sx={{ my: 2.5 }} />
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Admission number
+              </Typography>
+              <FieldRow>
+                <F sm={4}>
+                  <TextField
+                    label="Admission number"
+                    value={form.admission_no}
+                    onChange={(e) => setField('admission_no', e.target.value)}
+                    fullWidth
+                    sx={studentFieldSx}
+                  />
+                </F>
+              </FieldRow>
+            </Box>
           )}
 
           {STEPS[activeStep].key === 'guardian' && (
