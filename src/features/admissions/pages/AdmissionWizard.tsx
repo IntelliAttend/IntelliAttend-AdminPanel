@@ -23,14 +23,12 @@ import {
   Select,
   Snackbar,
   Stack,
-  Step,
-  StepButton,
-  StepLabel,
-  Stepper,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
+import { PageHeader } from '@features/platform/ui'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -354,7 +352,7 @@ function F({ children, sm = 6 }: { children: React.ReactNode; sm?: number }) {
 
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
-  borderRadius: 3,
+  borderRadius: 2.5,
   border: '1px solid',
   borderColor: 'divider',
   boxShadow: 'none',
@@ -362,6 +360,10 @@ const sectionCardSx = {
 
 export default function AdmissionWizard() {
   const navigate = useNavigate()
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+  const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
+  const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
   const { admissionId } = useParams<{ admissionId: string }>()
   const isEdit = Boolean(admissionId)
 
@@ -763,37 +765,34 @@ export default function AdmissionWizard() {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1240, mx: 'auto' }}>
+    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1240, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Reveal>
-        <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" gap={2} sx={{ mb: 2 }}>
-          <Box>
-            <Button
-              startIcon={<ArrowLeft size={16} />}
-              onClick={() => navigate('/dashboard/academic/admissions')}
-              sx={{ mb: 1, px: 0 }}
-            >
-              Back to admissions
-            </Button>
-            <Typography variant="h5" fontWeight={700}>
-              {isEdit ? 'Edit admission draft' : 'New admission'}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Capture details in steps. You can move back and forth, skip optional sections, and save draft anytime.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            <Chip
-              size="small"
-              variant="outlined"
-              label={savedAt ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}` : 'Not saved yet'}
-            />
-          </Stack>
-        </Stack>
+        <PageHeader
+          title={isEdit ? 'Edit admission draft' : 'New admission'}
+          subtitle="Capture student details in five clear steps. Save a draft anytime."
+          breadcrumb="Academic / Admissions / New"
+          actions={
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap justifyContent="flex-end">
+              <Chip
+                size="small"
+                label={savedAt ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}` : 'Not saved yet'}
+                sx={{ borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border, fontWeight: 600 }}
+              />
+              <Button
+                size="small" variant="outlined" startIcon={<ArrowLeft size={15} />}
+                onClick={() => navigate('/dashboard/academic/admissions')}
+                sx={{ borderRadius: 2, textTransform: 'none' }}
+              >
+                Back to admissions
+              </Button>
+            </Stack>
+          }
+        />
       </Reveal>
 
       {!isEdit && (!setupSettled || setupIncomplete) && (
         <Reveal delay={0.02}>
-          <Card sx={{ ...sectionCardSx, mb: 2, borderColor: setupIncomplete ? 'warning.main' : 'divider' }}>
+          <Card sx={{ ...sectionCardSx, borderColor: setupIncomplete ? '#f59e0b' : border, bgcolor: headerBg }}>
             <Stack spacing={1.5}>
               <Box>
                 <Typography variant="subtitle1" fontWeight={700}>Institution Settings before admissions</Typography>
@@ -830,86 +829,128 @@ export default function AdmissionWizard() {
       )}
 
       <Reveal delay={0.04}>
-        <Card sx={{ ...sectionCardSx, mb: 2 }}>
-          <Stepper nonLinear activeStep={activeStep} alternativeLabel>
-            {STEPS.map((step, index) => (
-              <Step key={step.key} completed={!stepHasIssue(step.key) && index < activeStep}>
-                <StepButton color="inherit" disabled={index > reachableStep} onClick={() => setActiveStep(index)}>
-                  <StepLabel
-                    error={stepHasIssue(step.key)}
-                    optional={step.optional ? <Typography variant="caption">Optional</Typography> : undefined}
+        <Card sx={{ ...sectionCardSx, py: 2.5, px: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', width: '100%' }}>
+            {STEPS.map((step, index) => {
+              const isActive = index === activeStep
+              const hasIssue = stepHasIssue(step.key)
+              const done = index < activeStep && !hasIssue
+              const enabled = index <= reachableStep
+              return (
+                <Box key={step.key} sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <Box sx={{ width: '100%', display: 'flex', alignItems: 'center' }}>
+                    <Box sx={{ flex: index === 0 ? 0 : 1, height: 2, bgcolor: index > 0 ? (index <= activeStep ? '#0d9488' : border) : 'transparent' }} />
+                    <Box
+                      component="button"
+                      type="button"
+                      disabled={!enabled}
+                      onClick={() => enabled && setActiveStep(index)}
+                      sx={{
+                        width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        border: 'none', cursor: enabled ? 'pointer' : 'default',
+                        bgcolor: done || isActive ? '#0d9488' : hasIssue ? '#ef4444' : alpha('#94a3b8', 0.35),
+                        color: done || isActive || hasIssue ? '#fff' : 'text.secondary',
+                        fontWeight: 800, fontSize: '0.82rem',
+                        boxShadow: isActive ? '0 0 0 4px rgba(13,148,136,0.16)' : 'none',
+                        transition: 'box-shadow 0.2s ease',
+                      }}
+                    >
+                      {done ? <CheckCircle2 size={17} /> : hasIssue && !isActive ? '!' : index + 1}
+                    </Box>
+                    <Box sx={{ flex: index === STEPS.length - 1 ? 0 : 1, height: 2, bgcolor: index < STEPS.length - 1 ? (index < activeStep ? '#0d9488' : border) : 'transparent' }} />
+                  </Box>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      mt: 1, textAlign: 'center', fontWeight: isActive ? 700 : 600,
+                      color: isActive ? '#0d9488' : hasIssue ? '#ef4444' : 'text.secondary',
+                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
+                    }}
                   >
                     {step.label}
-                  </StepLabel>
-                </StepButton>
-              </Step>
-            ))}
-          </Stepper>
+                  </Typography>
+                  {step.optional && (
+                    <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem' }}>Optional</Typography>
+                  )}
+                </Box>
+              )
+            })}
+          </Box>
         </Card>
       </Reveal>
 
       <Reveal delay={0.08}>
         <Card sx={sectionCardSx}>
           <Box sx={{ mb: 3 }}>
-            <Typography variant="h6" fontWeight={700}>{STEPS[activeStep].label}</Typography>
-            <Typography variant="body2" color="text.secondary">{STEPS[activeStep].description}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-              {activeStep === 0 && 'Enter the student\'s name and basic details.'}
-              {activeStep === 1 && 'Enter guardian and address details. All fields are optional; use "Next" or "Skip step".'}
-              {activeStep === 2 && 'Set admission placement and previous education. Use "Next" to continue.'}
-              {activeStep === 3 && 'Pick the fee structure for this admission. Medical and other details are completed after creation.'}
-              {activeStep === 4 && 'Review the summary and click "Create Admission" to register the student directly.'}
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6, fontSize: '0.72rem' }}>
+              Step {activeStep + 1} of {STEPS.length}
             </Typography>
+            <Typography variant="h6" fontWeight={700} sx={{ mt: 0.25 }}>{STEPS[activeStep].label}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{STEPS[activeStep].description}</Typography>
           </Box>
 
           {STEPS[activeStep].key === 'student' && (
-            <FieldRow>
+            <Stack spacing={3}>
               {identityLocked && (
-                <F sm={12}>
-                  <Chip icon={<Lock size={13} />} label="Identity verified — student & guardian details locked for onboarding and fees" color="success" variant="outlined" />
-                </F>
+                <Chip icon={<Lock size={13} />} label="Identity verified — student & guardian details locked for onboarding and fees" color="success" variant="outlined" sx={{ alignSelf: 'flex-start', borderRadius: 2 }} />
               )}
-              <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
-              <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
-              <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
-              <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
-              <F sm={3}>
-                <FormControl fullWidth disabled={identityLocked}>
-                  <InputLabel>Gender</InputLabel>
-                  <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
-                    <MenuItem value="">Not specified</MenuItem>
-                    <MenuItem value="male">Male</MenuItem>
-                    <MenuItem value="female">Female</MenuItem>
-                    <MenuItem value="other">Other</MenuItem>
-                  </Select>
-                </FormControl>
-              </F>
-              <F sm={3}>
-                <FormControl fullWidth disabled={identityLocked}>
-                  <InputLabel>Blood group</InputLabel>
-                  <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
-                    <MenuItem value="">Not specified</MenuItem>
-                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </F>
-              <F sm={3}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} helperText="Date admission is taken" /></F>
-              <F sm={12}>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Chip icon={<Hash size={13} />} label={existing?.application_no ? `Application ${existing.application_no}` : 'Application number generated on save'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
-                  <Chip icon={<Hash size={13} />} label={existing?.admission_no ? `Admission ${existing.admission_no}` : 'Admission number on enrolment'} variant="outlined" sx={{ fontFamily: 'monospace' }} />
-<TextField
-  size="small"
-  label="Admission number (optional — enter by hand)"
-  value={form.admission_no}
-  onChange={(e) => setField('admission_no', e.target.value)}
-  helperText="Leave blank to auto-generate from the institution series. Must be unique in this institution."
-  sx={{ mt: 1, minWidth: 280 }}
-/>
-
-                </Stack>
-              </F>
-            </FieldRow>
+              <Box>
+                <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700, display: 'block', mb: 1.5 }}>
+                  Student name
+                </Typography>
+                <FieldRow>
+                  <F sm={4}><TextField label="First name" value={form.first_name} onChange={(e) => setField('first_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.first_name)} helperText={errors.first_name} /></F>
+                  <F sm={4}><TextField label="Middle name" value={form.middle_name} onChange={(e) => setField('middle_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
+                  <F sm={4}><TextField label="Last name" value={form.last_name} onChange={(e) => setField('last_name', e.target.value)} fullWidth required disabled={identityLocked} error={Boolean(errors.last_name)} helperText={errors.last_name} /></F>
+                </FieldRow>
+              </Box>
+              <Box>
+                <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700, display: 'block', mb: 1.5 }}>
+                  Basic details
+                </Typography>
+                <FieldRow>
+                  <F sm={3}><DateField label="Date of birth" value={form.dob} onChange={(v) => setField('dob', v)} disabled={identityLocked} /></F>
+                  <F sm={3}>
+                    <FormControl fullWidth disabled={identityLocked}>
+                      <InputLabel>Gender</InputLabel>
+                      <Select label="Gender" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
+                        <MenuItem value="">Not specified</MenuItem>
+                        <MenuItem value="male">Male</MenuItem>
+                        <MenuItem value="female">Female</MenuItem>
+                        <MenuItem value="other">Other</MenuItem>
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}>
+                    <FormControl fullWidth disabled={identityLocked}>
+                      <InputLabel>Blood group</InputLabel>
+                      <Select label="Blood group" value={form.blood_group} onChange={(e) => setField('blood_group', e.target.value)}>
+                        <MenuItem value="">Not specified</MenuItem>
+                        {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </F>
+                  <F sm={3}><DateField label="Admission date" value={form.admission_date} onChange={(v) => setField('admission_date', v)} helperText="Date admission is taken" /></F>
+                </FieldRow>
+              </Box>
+              <Divider />
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                <Chip icon={<Hash size={12} />} label={existing?.application_no ? `Application ${existing.application_no}` : 'Application number generated on save'} variant="outlined" sx={{ height: 26, borderRadius: 2, fontSize: '0.72rem', fontFamily: 'monospace' }} />
+                <Chip icon={<Hash size={12} />} label={existing?.admission_no ? `Admission ${existing.admission_no}` : 'Admission number on enrolment'} variant="outlined" sx={{ height: 26, borderRadius: 2, fontSize: '0.72rem', fontFamily: 'monospace' }} />
+              </Stack>
+              <FieldRow>
+                <F sm={6}>
+                  <TextField
+                    label="Admission number (optional)"
+                    value={form.admission_no}
+                    onChange={(e) => setField('admission_no', e.target.value)}
+                    helperText="Leave blank to auto-generate from the institution series. Must be unique in this institution."
+                    fullWidth
+                  />
+                </F>
+              </FieldRow>
+            </Stack>
           )}
 
           {STEPS[activeStep].key === 'guardian' && (
@@ -1336,45 +1377,42 @@ export default function AdmissionWizard() {
             spacing={1.5}
             justifyContent="space-between"
             alignItems={{ sm: 'center' }}
-            sx={{
-              position: 'sticky',
-              bottom: 0,
-              bgcolor: 'background.paper',
-              pt: 2,
-              pb: 1,
-              zIndex: 1,
-            }}
+            sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', pt: 1, pb: 0.5, zIndex: 1 }}
           >
-            <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
-              <Button variant="outlined" startIcon={<Save size={16} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending || setupIncomplete}>
-                Save draft
-              </Button>
+            <Stack spacing={0.5} alignItems={{ xs: 'flex-start', sm: 'flex-start' }}>
+              <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
+                <Button variant="outlined" size="small" startIcon={<Save size={15} />} onClick={handleSaveDraft} disabled={createAdmission.isPending || updateAdmission.isPending || setupIncomplete} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                  Save draft
+                </Button>
+                {STEPS[activeStep].optional && activeStep < STEPS.length - 1 && (
+                  <Button variant="text" size="small" startIcon={<SkipForward size={15} />} onClick={handleNext} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                    Skip step
+                  </Button>
+                )}
+              </Stack>
               {setupIncomplete && (
-                <Typography variant="caption" color="warning.main">
+                <Typography variant="caption" sx={{ color: '#b45309', fontWeight: 600 }}>
                   Finish institution setup above to enable saving.
                 </Typography>
               )}
-              {STEPS[activeStep].optional && activeStep < STEPS.length - 1 && (
-                <Button variant="text" startIcon={<SkipForward size={16} />} onClick={handleNext}>
-                  Skip step
-                </Button>
-              )}
             </Stack>
             <Stack direction="row" spacing={1}>
-              <Button variant="text" disabled={activeStep === 0} onClick={handleBack} startIcon={<ArrowLeft size={16} />}>
+              <Button variant="text" size="small" disabled={activeStep === 0} onClick={handleBack} startIcon={<ArrowLeft size={15} />} sx={{ borderRadius: 2, textTransform: 'none' }}>
                 Back
               </Button>
               {activeStep < STEPS.length - 1 ? (
-                <Button variant="contained" onClick={handleNext} disabled={!stepValid(STEPS[activeStep].key)} endIcon={<ArrowRight size={16} />}>
+                <Button variant="contained" size="small" onClick={handleNext} disabled={!stepValid(STEPS[activeStep].key)} endIcon={<ArrowRight size={15} />} sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}>
                   Next
                 </Button>
               ) : (
                 <Button
                   variant="contained"
+                  size="small"
                   color="primary"
                   onClick={handleCreate}
                   disabled={!canCreate || commitAdmission.isPending || createAdmission.isPending || updateAdmission.isPending || setupIncomplete}
-                  startIcon={serverId ? <CheckCircle2 size={16} /> : <FilePlus2 size={16} />}
+                  startIcon={serverId ? <CheckCircle2 size={15} /> : <FilePlus2 size={15} />}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
                 >
                   {serverId ? 'Create Admission' : 'Create Admission'}
                 </Button>
