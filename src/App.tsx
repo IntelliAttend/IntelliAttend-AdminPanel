@@ -735,7 +735,7 @@ function App() {
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/section-allotment" element={<SectionAllotment />} />
                 <Route path="admissions/edit" element={<AdmissionEditor />} />
-                <Route path="admissions/edit/:admissionId" element={<AdmissionEditor />} />
+                <Route path="admissions/edit/:admissionId" element={<AdmissionEntryPage editMode />} />
                 <Route path="employees"             element={<EmployeesPage />} />
 <Route path="employees/new"         element={<EnrollEmployeePage />} />
 <Route path="employees/manage"      element={<ManageEmployeesPage />} />

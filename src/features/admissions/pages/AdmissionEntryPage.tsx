@@ -14,9 +14,10 @@ import { formatCurrency } from '@shared/utils/currency'
 import { useSections } from '@hooks/useApi'
 import {
   printAdmissionForm, useAdmission, useAdmissionAction, useAdmissionReadiness,
-  useAttestAdmission, useCreateAdmission, useDeleteAdmission, useUpdateAdmission,
+  useAttestAdmission, useCreateAdmission, useDeleteAdmission, useEditAdmission,
+  useUpdateAdmission,
 } from '../hooks/useAdmissions'
-import type { AdmissionCreatePayload } from '../types'
+import type { AdmissionCreatePayload, AdmissionDetail } from '../types'
 import AdmissionInfoTab from '../components/AdmissionInfoTab'
 import AdditionalInfoTab from '../components/AdditionalInfoTab'
 import FeeRecordTab from '../components/FeeRecordTab'
@@ -64,7 +65,82 @@ const TAB_KEYS = [
   'office_use', 'documents', 'family_photos', 'notes', 'subjects',
 ]
 
-export default function AdmissionEntryPage() {
+function admissionToForm(existing: AdmissionDetail): AdmissionCreatePayload {
+  const raw = existing as unknown as Record<string, unknown>
+  return {
+    student_name: existing.student_name ?? '',
+    admission_no: existing.admission_no ?? null,
+    roll_number: existing.roll_number ?? null,
+    first_name: existing.first_name ?? null,
+    middle_name: existing.middle_name ?? null,
+    last_name: existing.last_name ?? null,
+    surname: existing.surname ?? null,
+    full_name: existing.full_name ?? null,
+    house_name: existing.house_name ?? null,
+    admission_date: existing.admission_date ?? null,
+    branch: existing.branch ?? null,
+    category: (existing.category ?? null) as AdmissionCreatePayload['category'],
+    study_session: existing.study_session ?? null,
+    date_of_joining: existing.date_of_joining ?? null,
+    student_mobile: existing.student_mobile ?? null,
+    student_email: existing.student_email ?? null,
+    performance_contact: existing.performance_contact ?? null,
+    emergency_contact: existing.emergency_contact ?? null,
+    contact_emails: existing.contact_emails ?? null,
+    dob: existing.dob ?? null,
+    gender: existing.gender ?? null,
+    blood_group: existing.blood_group ?? null,
+    address: existing.address ?? null,
+    city: existing.city ?? null,
+    state_name: existing.state_name ?? null,
+    pincode: existing.pincode ?? null,
+    guardian_name: existing.guardian_name ?? null,
+    guardian_relation: existing.guardian_relation ?? null,
+    guardian_phone: existing.guardian_phone ?? null,
+    guardian_email: existing.guardian_email ?? null,
+    guardian_occupation: existing.guardian_occupation ?? null,
+    previous_school: existing.previous_school ?? null,
+    previous_class: existing.previous_class ?? null,
+    previous_board: existing.previous_board ?? null,
+    previous_percentage: existing.previous_percentage ?? null,
+    previous_year: existing.previous_year ?? null,
+    allergies: existing.allergies ?? null,
+    chronic_conditions: existing.chronic_conditions ?? null,
+    medication: existing.medication ?? null,
+    medical_notes: existing.medical_notes ?? null,
+    source: existing.source ?? null,
+    campaign: existing.campaign ?? null,
+    counsellor: existing.counsellor ?? null,
+    enquiry_fee: typeof raw.enquiry_fee === 'number' ? raw.enquiry_fee : null,
+    remarks: existing.remarks ?? null,
+    programme_id: existing.programme_id ?? null,
+    campus_id: existing.campus_id ?? null,
+    section_id: existing.section_id ?? null,
+    class_level: existing.class_level ?? null,
+    batch_year: typeof raw.batch_year === 'number' ? raw.batch_year : null,
+    academic_year: existing.academic_year ?? null,
+    batch_id: typeof raw.batch_id === 'number' ? raw.batch_id : null,
+    admission_type: existing.admission_type ?? null,
+    quota: existing.quota ?? null,
+    term_id: existing.term_id ?? null,
+    fee_structure_id: existing.fee_structure_id ?? null,
+    guardians: existing.guardians ?? [],
+    addresses: existing.addresses ?? [],
+    contacts: existing.contacts ?? [],
+    medical_note: existing.medical_note ?? { notes: '' },
+    medical_observations: existing.medical_observations ?? [],
+    illness_records: existing.illness_records ?? [],
+    office_use: existing.office_use ?? null,
+    documents: existing.documents ?? [],
+    family_photos: existing.family_photos ?? [],
+    siblings: existing.siblings ?? [],
+    notes: existing.notes ?? [],
+    additional_info: existing.additional_info ?? null,
+    ...(existing.student_id ? { student_id: existing.student_id } : {}),
+  } as AdmissionCreatePayload
+}
+
+export default function AdmissionEntryPage({ editMode = false }: { editMode?: boolean } = {}) {
   const navigate = useNavigate()
   const { admissionId } = useParams<{ admissionId: string }>()
 
@@ -72,6 +148,7 @@ export default function AdmissionEntryPage() {
   const { data: readiness } = useAdmissionReadiness(admissionId)
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
+  const editAdmission = useEditAdmission()
 
   const [tab, setTab] = useState(0)
   const [form, setForm] = useState<AdmissionCreatePayload>(EMPTY)
@@ -108,38 +185,7 @@ export default function AdmissionEntryPage() {
     if (existing && existing.id !== hydratedId) {
       setHydratedId(existing.id)
       setServerId(existing.id)
-      // Map the server detail into the wizard payload (nested lists included).
-      setForm({
-        student_name: existing.student_name ?? '',
-        first_name: existing.first_name ?? null,
-        middle_name: existing.middle_name ?? null,
-        last_name: existing.last_name ?? null,
-        surname: existing.surname ?? null,
-        full_name: existing.full_name ?? null,
-        admission_date: existing.admission_date ?? null,
-        branch: existing.branch ?? null,
-        category: existing.category as AdmissionCreatePayload['category'] ?? null,
-        study_session: existing.study_session ?? null,
-        date_of_joining: existing.date_of_joining ?? null,
-        student_mobile: existing.student_mobile ?? null,
-        student_email: existing.student_email ?? null,
-        performance_contact: existing.performance_contact ?? null,
-        emergency_contact: existing.emergency_contact ?? null,
-        contact_emails: existing.contact_emails ?? null,
-        guardians: existing.guardians ?? [],
-        addresses: existing.addresses ?? [],
-        contacts: existing.contacts ?? [],
-        medical_note: existing.medical_note ?? { notes: '' },
-        medical_observations: existing.medical_observations ?? [],
-        illness_records: existing.illness_records ?? [],
-        office_use: existing.office_use ?? null,
-        documents: existing.documents ?? [],
-        family_photos: existing.family_photos ?? [],
-        siblings: existing.siblings ?? [],
-        notes: existing.notes ?? [],
-        additional_info: existing.additional_info ?? null,
-        ...(existing as any).student_id ? { student_id: (existing as any).student_id } : {},
-      } as any)
+      setForm(admissionToForm(existing))
     }
   }, [existing, hydratedId])
 
@@ -157,7 +203,11 @@ export default function AdmissionEntryPage() {
     setSaving(true)
     setSnack(null)
     try {
-      if (serverId) {
+      if (serverId && editMode) {
+        const updated = await editAdmission.mutateAsync({ admissionId: serverId, payload: form })
+        setForm(admissionToForm(updated))
+        setSnack({ severity: 'success', message: 'Saved successfully.' })
+      } else if (serverId) {
         await updateAdmission.mutateAsync({ admissionId: serverId, payload: form })
         setSnack({ severity: 'success', message: 'Saved successfully.' })
       } else {
@@ -211,9 +261,13 @@ export default function AdmissionEntryPage() {
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1280, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHeader
-        title={existing?.full_name || existing?.student_name || 'Admission entry'}
-        subtitle="Complete candidate record, onboarding progress and enrolment readiness."
-        breadcrumb={`Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
+        title={existing?.full_name || existing?.student_name || (editMode ? 'Edit admission' : 'Admission entry')}
+        subtitle={editMode
+          ? 'Edit every detail — admission number, course, class, year, hostel / transport and all record tabs.'
+          : 'Complete candidate record, onboarding progress and enrolment readiness.'}
+        breadcrumb={editMode
+          ? `Academic / Admissions / Edit admission / ${existing?.admission_no || existing?.application_no || ''}`
+          : `Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
         actions={
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
             <Button size="small" variant="outlined" startIcon={<ArrowLeft size={15} />}
@@ -399,17 +453,26 @@ export default function AdmissionEntryPage() {
           tab === 9 ? <SubjectsTab admissionId={serverId} /> : <DeletedRecordView tab={tab} detail={existing!} />
         ) : (<>
         {tab === 0 && (
-          <Box component="fieldset" disabled sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
-            <Alert severity="info" variant="outlined" icon={<Lock size={16} />} sx={{ m: 2, mb: 0 }}>
-              Captured during admission — locked. Corrections are recorded in Office Use notes.
-            </Alert>
-          <AdmissionInfoTab
-            value={form}
-            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
-            onSave={save}
-            saving={saving}
-          />
-          </Box>
+          editMode ? (
+            <AdmissionInfoTab
+              value={form}
+              onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+              onSave={save}
+              saving={saving}
+            />
+          ) : (
+            <Box component="fieldset" disabled sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
+              <Alert severity="info" variant="outlined" icon={<Lock size={16} />} sx={{ m: 2, mb: 0 }}>
+                Captured during admission — locked. Corrections are recorded in Office Use notes.
+              </Alert>
+              <AdmissionInfoTab
+                value={form}
+                onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                onSave={save}
+                saving={saving}
+              />
+            </Box>
+          )
         )}
         {tab === 1 && (
           <AdditionalInfoTab

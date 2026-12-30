@@ -207,6 +207,26 @@ export interface AdmissionCustomizePayload {
   office_use?: AdmissionOfficeUsePatch
 }
 
+/** Full editor: saves every admission field and record tab for any workflow state. */
+export const useEditAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionCreatePayload }) => {
+      const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}/edit`, payload)
+      return data as AdmissionDetail
+    },
+    onSuccess: (data, variables) => {
+      qc.setQueryData(['admin', 'admission', variables.admissionId], data)
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-subjects', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'students'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'sections'] })
+    },
+  })
+}
+
 /** Change admission number, placement and service context (works for enrolled students too). */
 export const useCustomizeAdmission = () => {
   const qc = useQueryClient()
@@ -215,7 +235,8 @@ export const useCustomizeAdmission = () => {
       const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}/customize`, payload)
       return data as AdmissionDetail
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      qc.setQueryData(['admin', 'admission', variables.admissionId], data)
       qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
       qc.invalidateQueries({ queryKey: ['admin', 'admission-subjects', variables.admissionId] })

@@ -294,6 +294,7 @@ export interface StudentAdditionalInfo {
 export interface AdmissionCreatePayload {
   student_name: string
   admission_no?: string | null
+  roll_number?: string | null
   first_name?: string | null
   middle_name?: string | null
   last_name?: string | null
