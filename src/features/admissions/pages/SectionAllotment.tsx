@@ -33,7 +33,7 @@ import { PageHeader } from '@features/platform/ui'
 import { Reveal } from '@shared/components/Reveal'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useCreateSection, useDeleteSection, useSections, useUpdateSection, type SectionRecord } from '@hooks/useApi'
-import { useAllotSection, useSwapSections, type RosterStudent } from '../hooks/useSectionAllotment'
+import { useAllotSection, type RosterStudent } from '../hooks/useSectionAllotment'
 import SectionBox from '../components/section-allotment/SectionBox'
 
 const SECTION_ACCENTS = [
@@ -64,13 +64,12 @@ export default function SectionAllotment() {
   const [deleteTarget, setDeleteTarget] = useState<SectionRecord | null>(null)
 
   const allotSection = useAllotSection()
-  const swapSections = useSwapSections()
   const createSection = useCreateSection()
   const updateSection = useUpdateSection()
   const deleteSection = useDeleteSection()
   const saving = createSection.isPending || updateSection.isPending
   const deleting = deleteSection.isPending
-  const busy = allotSection.isPending || swapSections.isPending
+  const busy = allotSection.isPending
 
   const years = useMemo(
     () => Array.from(new Set(sections.map((section) => section.academic_year).filter(Boolean))).sort().reverse(),
@@ -203,24 +202,12 @@ export default function SectionAllotment() {
     }
   }
 
-  const swapStudents = async (sourceId: string, targetId: string) => {
-    const studentName = draggedStudent?.id === sourceId ? draggedStudent.name : 'Student'
-    try {
-      await swapSections.mutateAsync({ studentId: sourceId, otherStudentId: targetId })
-      setSnack({ message: `${studentName} swapped sections.`, severity: 'success' })
-    } catch (error) {
-      setSnack({ message: apiErrorDetail(error, 'Could not swap the students.'), severity: 'error' })
-    } finally {
-      setDraggedStudent(null)
-    }
-  }
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <Reveal>
         <PageHeader
           title="Section allotment"
-          subtitle="Drag a student card between section boxes to move them — or drop onto another student to swap them."
+          subtitle="Drag a student card and drop it anywhere on a section box to move them there."
           breadcrumb="Academic / Admissions / Section allotment"
           actions={
             <Stack direction="row" spacing={1}>
@@ -356,7 +343,6 @@ export default function SectionAllotment() {
                 draggedStudentSectionId={draggedStudent?.section_id ?? null}
                 draggedStudentName={draggedStudent?.name ?? null}
                 onMoveStudent={(studentId, targetSectionId) => void moveStudent(studentId, targetSectionId)}
-                onSwapStudents={(sourceId, targetId) => void swapStudents(sourceId, targetId)}
                 onEditSection={openEditSection}
                 onDeleteSection={setDeleteTarget}
                 onDragStartStudent={setDraggedStudent}

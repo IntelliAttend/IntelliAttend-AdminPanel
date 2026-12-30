@@ -11,7 +11,7 @@ import {
   alpha,
   useTheme,
 } from '@mui/material'
-import { ArrowLeftRight, MoreVertical } from 'lucide-react'
+import { MoreVertical } from 'lucide-react'
 import type { SectionRecord } from '@hooks/useApi'
 import { writeStudentDrag, type RosterStudent } from '../../hooks/useSectionAllotment'
 
@@ -26,7 +26,6 @@ export interface StudentCardProps {
   sections: SectionRecord[]
   currentSectionId: string
   dragged: boolean
-  swapOver: boolean
   onDragStart: (student: RosterStudent) => void
   onDragEnd: () => void
   onMoveTo: (studentId: string, sectionId: string) => void
@@ -37,7 +36,6 @@ export default function StudentCard({
   sections,
   currentSectionId,
   dragged,
-  swapOver,
   onDragStart,
   onDragEnd,
   onMoveTo,
@@ -66,11 +64,9 @@ export default function StudentCard({
         py: 1,
         borderRadius: 2,
         border: '1px solid',
-        borderColor: swapOver ? 'primary.main' : 'divider',
+        borderColor: 'divider',
         bgcolor: 'background.paper',
-        boxShadow: swapOver
-          ? `0 0 0 2px ${alpha(theme.palette.primary.main, 0.22)}, 0 8px 20px rgba(15,23,42,0.1)`
-          : '0 1px 2px rgba(15,23,42,0.04)',
+        boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
         opacity: dragged ? 0.35 : 1,
         cursor: 'grab',
         userSelect: 'none',
@@ -79,18 +75,6 @@ export default function StudentCard({
         '&:active': { cursor: 'grabbing' },
       }}
     >
-      {swapOver && (
-        <Box sx={{
-          position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none',
-          borderRadius: 2, border: '1.5px dashed', borderColor: 'primary.main',
-          bgcolor: alpha(theme.palette.primary.main, isDark ? 0.22 : 0.12),
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5,
-          color: 'primary.main',
-        }}>
-          <ArrowLeftRight size={14} />
-          <Typography variant="caption" sx={{ fontWeight: 800 }}>Drop to swap</Typography>
-        </Box>
-      )}
       <Avatar
         sx={{
           width: 32,

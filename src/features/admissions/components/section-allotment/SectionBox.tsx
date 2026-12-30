@@ -29,7 +29,6 @@ export interface SectionBoxProps {
   draggedStudentSectionId: string | null
   draggedStudentName: string | null
   onMoveStudent: (studentId: string, targetSectionId: string) => void
-  onSwapStudents: (sourceId: string, targetId: string) => void
   onEditSection: (section: SectionRecord) => void
   onDeleteSection: (section: SectionRecord) => void
   onDragStartStudent: (student: RosterStudent) => void
@@ -38,8 +37,6 @@ export interface SectionBoxProps {
 
 interface BoxHover {
   dragId: string
-  box: boolean
-  cardId: string | null
 }
 
 /** One vertical section box: header details, strength bar and draggable student cards. */
@@ -52,7 +49,6 @@ export default function SectionBox({
   draggedStudentSectionId,
   draggedStudentName,
   onMoveStudent,
-  onSwapStudents,
   onEditSection,
   onDeleteSection,
   onDragStartStudent,
@@ -75,8 +71,7 @@ export default function SectionBox({
         : roster.some((student) => student.id === draggedStudentId)),
   )
   const canAccept = Boolean(draggedStudentId) && !isSourceBox
-  const overBox = Boolean(activeHover?.box)
-  const overCardId = activeHover?.cardId ?? null
+  const overBox = Boolean(activeHover)
 
   const visibleStudents = useMemo(() => {
     const term = searchTerm.trim().toLowerCase()
@@ -116,12 +111,6 @@ export default function SectionBox({
     setHover(null)
   }
 
-  const cardUnderPointer = (target: EventTarget | null): HTMLElement | null => {
-    const element = target as HTMLElement | null
-    const card = element?.closest?.('[data-student-id]') as HTMLElement | null
-    return card && card.dataset.studentId ? card : null
-  }
-
   const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
     if (!canAccept || !draggedStudentId) return
     event.preventDefault()
@@ -132,20 +121,7 @@ export default function SectionBox({
     if (!canAccept || !draggedStudentId) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    const card = cardUnderPointer(event.target)
-    const cardId = card && event.currentTarget.contains(card) ? card.dataset.studentId ?? null : null
-    const swapTarget = cardId && cardId !== draggedStudentId ? cardId : null
-    setHover((current) => {
-      if (
-        current &&
-        current.dragId === draggedStudentId &&
-        current.box === !swapTarget &&
-        current.cardId === swapTarget
-      ) {
-        return current
-      }
-      return { dragId: draggedStudentId, box: !swapTarget, cardId: swapTarget }
-    })
+    setHover((current) => (current?.dragId === draggedStudentId ? current : { dragId: draggedStudentId }))
   }
 
   const handleDragLeave = () => {
@@ -163,10 +139,7 @@ export default function SectionBox({
     const droppedInSource = sourceSectionId === section.id || isSourceBox
     resetDrag()
     if (!sourceId || droppedInSource) return
-    const card = cardUnderPointer(event.target)
-    const targetId = card && event.currentTarget.contains(card) ? card.dataset.studentId ?? null : null
-    if (targetId && targetId !== sourceId) onSwapStudents(sourceId, targetId)
-    else onMoveStudent(sourceId, section.id)
+    onMoveStudent(sourceId, section.id)
   }
 
   return (
@@ -322,7 +295,6 @@ export default function SectionBox({
             sections={sections}
             currentSectionId={section.id}
             dragged={draggedStudentId === student.id}
-            swapOver={overCardId === student.id}
             onDragStart={onDragStartStudent}
             onDragEnd={onDragEndStudent}
             onMoveTo={onMoveStudent}
