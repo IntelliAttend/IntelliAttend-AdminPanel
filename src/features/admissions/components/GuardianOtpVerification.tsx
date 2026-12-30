@@ -189,26 +189,44 @@ export default function GuardianOtpVerification({
   }
 
   const statusChip = verified ? (
-    <Chip icon={<CheckCircle2 size={14} />} label="OTP Verified" color="success" size="small" />
+    <Chip icon={<CheckCircle2 size={13} />} label="OTP verified" color="success" size="small" sx={{ height: 22, fontSize: '0.68rem', fontWeight: 700, borderRadius: 1.5 }} />
   ) : sending ? (
-    <Chip label="Sending OTP…" color="info" size="small" variant="outlined" />
+    <Chip label="Sending OTP…" color="info" size="small" variant="outlined" sx={{ height: 22, fontSize: '0.68rem', borderRadius: 1.5 }} />
   ) : sent ? (
-    <Chip label="OTP Sent — awaiting verification" color="info" size="small" variant="outlined" />
+    <Chip label="OTP sent — awaiting verification" color="info" size="small" variant="outlined" sx={{ height: 22, fontSize: '0.68rem', borderRadius: 1.5 }} />
   ) : (
-    <Chip label="OTP Not Sent" size="small" variant="outlined" />
+    <Chip label="OTP not sent" size="small" variant="outlined" sx={{ height: 22, fontSize: '0.68rem', borderRadius: 1.5 }} />
   )
 
   return (
     <Box aria-live="polite">
       <Stack spacing={1}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Typography variant="subtitle2" fontWeight={700}>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Typography variant="subtitle2" fontWeight={700} sx={{ fontSize: '0.82rem' }}>
             WhatsApp OTP verification
           </Typography>
           {statusChip}
+          <Box sx={{ flex: 1 }} />
+          {!verified && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Send size={14} />}
+              sx={{ whiteSpace: 'nowrap', borderRadius: 2, textTransform: 'none', height: 30, fontSize: '0.76rem' }}
+              disabled={!canSend}
+              onClick={() => void handleSend()}
+            >
+              {sending ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : sent ? 'Resend OTP' : 'Send OTP via WhatsApp'}
+            </Button>
+          )}
+          {verified && onReset && (
+            <Button size="small" variant="text" onClick={handleReset} sx={{ borderRadius: 2, textTransform: 'none', fontSize: '0.76rem' }}>
+              Change number
+            </Button>
+          )}
         </Stack>
         {serviceStatus && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
             {serviceStatus}
           </Typography>
         )}
@@ -220,56 +238,28 @@ export default function GuardianOtpVerification({
         )}
 
         {verified ? (
-          <Stack spacing={1}>
-            <Alert severity="success">
-              Guardian phone verified{verifiedAt ? ` on ${new Date(verifiedAt).toLocaleString()}` : ''}.
-              {admissionId ? ' This admission can now be approved.' : ' This number is locked on this admission.'}
-            </Alert>
-            {onReset && (
-              <Box>
-                <Button size="small" variant="text" onClick={handleReset}>
-                  Change number
-                </Button>
-              </Box>
-            )}
-          </Stack>
+          <Typography variant="caption" sx={{ color: '#0f766e', fontWeight: 600 }}>
+            Guardian phone verified{verifiedAt ? ` on ${new Date(verifiedAt).toLocaleString()}` : ''}.
+            {admissionId ? ' This admission can now be approved.' : ' This number is locked on this admission.'}
+          </Typography>
         ) : (
           <>
-            <Typography variant="body2" color="text.secondary">
-              {admissionId
-                ? `A 6-digit code will be sent to the guardian phone on this admission (${targetPhone || 'no phone recorded'}) on WhatsApp.`
-                : `A 6-digit code will be sent to ${targetPhone || 'the guardian phone'} on WhatsApp.`}
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', display: 'block' }}>
+              {sending
+                ? (slowSend
+                  ? 'Still contacting the WhatsApp gateway… this can take a few seconds. If it keeps failing, check the OpenWA session is connected.'
+                  : 'Contacting the WhatsApp gateway…')
+                : sent
+                  ? `${deliveryStatus === 'accepted' ? 'Accepted by the WhatsApp gateway — delivery to the handset is not confirmed yet.' : 'Code requested.'}${maskedPhone ? ` Destination ${maskedPhone}.` : ''}`
+                  : admissionId
+                    ? `A 6-digit code will be sent to the guardian phone on this admission (${targetPhone || 'no phone recorded'}) on WhatsApp.`
+                    : `A 6-digit code will be sent to ${targetPhone || 'the guardian phone'} on WhatsApp.`}
             </Typography>
-            <Stack direction="row" spacing={1} alignItems="flex-start" flexWrap="wrap">
-              <Button
-                variant="outlined"
-                startIcon={<Send size={16} />}
-                sx={{ whiteSpace: 'nowrap' }}
-                disabled={!canSend}
-                onClick={() => void handleSend()}
-              >
-                {sending ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : sent ? 'Resend OTP' : 'Send OTP via WhatsApp'}
-              </Button>
-              {sending && (
-                <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
-                  {slowSend
-                    ? 'Still contacting the WhatsApp gateway… this can take a few seconds. If it keeps failing, check the OpenWA session is connected.'
-                    : 'Contacting the WhatsApp gateway…'}
-                </Typography>
-              )}
-              {sent && (
-                <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
-                  {deliveryStatus === 'accepted'
-                    ? 'Accepted by the WhatsApp gateway — delivery to the handset is not confirmed yet.'
-                    : 'Code requested.'}
-                  {maskedPhone ? ` Destination ${maskedPhone}.` : ''}
-                </Typography>
-              )}
-            </Stack>
 
             {sent && (
               <Stack direction="row" spacing={1} alignItems="flex-start" flexWrap="wrap">
                 <TextField
+                  size="small"
                   label="WhatsApp OTP code"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -277,12 +267,13 @@ export default function GuardianOtpVerification({
                   helperText={expired ? 'This code has expired — resend a new one.' : 'Ask the guardian/parent for the code'}
                   error={expired}
                   disabled={disabled}
-                  sx={{ minWidth: 220, flex: 1 }}
+                  sx={{ minWidth: 200, flex: 1, '& .MuiOutlinedInput-root': { height: 42 } }}
                   inputProps={{ inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6 }}
                 />
                 <Button
                   variant="contained"
-                  sx={{ whiteSpace: 'nowrap', mt: 0.25 }}
+                  size="small"
+                  sx={{ whiteSpace: 'nowrap', mt: 0.25, borderRadius: 2, textTransform: 'none', height: 40 }}
                   disabled={disabled || expired || code.trim().length < 6 || verifying}
                   onClick={() => void handleVerify()}
                 >
@@ -292,12 +283,12 @@ export default function GuardianOtpVerification({
             )}
 
             {sent && !expired && expiresIn > 0 && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
                 Code expires in {formatCountdown(expiresIn)} (valid 10 minutes). Do not share it beyond the authorized admission representative.
               </Typography>
             )}
             {expired && (
-              <Alert severity="warning">
+              <Alert severity="warning" sx={{ py: 0.25 }}>
                 The code has expired. Use “Resend OTP” to send a fresh code to the guardian.
               </Alert>
             )}
@@ -307,5 +298,3 @@ export default function GuardianOtpVerification({
     </Box>
   )
 }
-
-

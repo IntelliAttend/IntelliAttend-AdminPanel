@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
+  Autocomplete,
   Avatar,
   Box,
   Button,
@@ -66,6 +67,7 @@ import {
   type AdmissionCreatePayload,
 } from '../hooks/useAdmissions'
 import GuardianOtpVerification from '../components/GuardianOtpVerification'
+import { COUNTRIES, INDIA_STATES } from '../data/indiaGeography'
 
 type StepKey = 'student' | 'guardian' | 'academic' | 'fee' | 'review'
 
@@ -611,6 +613,9 @@ export default function AdmissionWizard() {
   const [hydrated, setHydrated] = useState(false)
   const [snack, setSnack] = useState<{ message: string; severity: 'success' | 'error' | 'info' } | null>(null)
   const [verifiedPhone, setVerifiedPhone] = useState<string | null>(null)
+  const [guardianCountry, setGuardianCountry] = useState<string>('India')
+  const [relationOther, setRelationOther] = useState(false)
+  const [occupationOther, setOccupationOther] = useState(false)
 
   // Edit mode: a previously verified guardian phone starts locked.
   useEffect(() => {
@@ -764,16 +769,12 @@ export default function AdmissionWizard() {
     await persistServerDraft()
   }
 
-  const relationSelectValue = !form.guardian_relation
-    ? ''
-    : GUARDIAN_RELATIONS.includes(form.guardian_relation)
-      ? form.guardian_relation
-      : 'Other'
-  const occupationSelectValue = !form.guardian_occupation
-    ? ''
-    : GUARDIAN_OCCUPATIONS.includes(form.guardian_occupation)
-      ? form.guardian_occupation
-      : 'Other'
+  const relationIsOther = relationOther || (Boolean(form.guardian_relation) && !GUARDIAN_RELATIONS.includes(form.guardian_relation))
+  const occupationIsOther = occupationOther || (Boolean(form.guardian_occupation) && !GUARDIAN_OCCUPATIONS.includes(form.guardian_occupation))
+  const relationSelectValue = relationIsOther ? 'Other' : (form.guardian_relation || '')
+  const occupationSelectValue = occupationIsOther ? 'Other' : (form.guardian_occupation || '')
+  const stateOptions = guardianCountry === 'India' ? Object.keys(INDIA_STATES) : []
+  const cityOptions = guardianCountry === 'India' && form.state_name ? (INDIA_STATES[form.state_name] ?? []) : []
   const phoneLocked = Boolean(verifiedPhone) && verifiedPhone === form.guardian_phone.trim()
   // Once the guardian phone is OTP-verified, the whole identity block
   // (student + guardian + relation + occupation) locks: that verified
@@ -1130,69 +1131,93 @@ export default function AdmissionWizard() {
           )}
 
           {STEPS[activeStep].key === 'guardian' && (
-            <FieldRow>
+            <Box>
               {identityLocked && (
-                <F sm={12}>
-                  <Chip icon={<Lock size={13} />} label="Identity verified — guardian details locked for onboarding and fees" color="success" variant="outlined" />
+                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 1.5, mb: 2.5, borderRadius: 2, bgcolor: headerBg, border: '1px solid', borderColor: border }}>
+                  <Avatar sx={{ width: 40, height: 40, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', fontWeight: 700, fontSize: '0.84rem', border: `1px solid ${alpha('#0d9488', 0.25)}` }}>
+                    {((form.guardian_name?.trim()[0] ?? '') || '?').toUpperCase()}
+                  </Avatar>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
+                      {form.guardian_name?.trim() || 'Guardian name preview'}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Identity verified — guardian details locked for onboarding and fees
+                    </Typography>
+                  </Box>
+                  <Lock size={15} color="#10b981" />
+                </Stack>
+              )}
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Guardian
+              </Typography>
+              <FieldRow>
+                <F sm={4}><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth disabled={identityLocked} sx={studentFieldSx} /></F>
+                <F sm={4}>
+                  <FormControl fullWidth sx={studentFieldSx}>
+                    <InputLabel shrink>Relation</InputLabel>
+                    <Select
+                      label="Relation"
+                      disabled={identityLocked}
+                      value={relationSelectValue}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        if (v === 'Other') { setRelationOther(true); setField('guardian_relation', '') }
+                        else { setRelationOther(false); setField('guardian_relation', v) }
+                      }}
+                    >
+                      <MenuItem value="">Select relation</MenuItem>
+                      {GUARDIAN_RELATIONS.filter((r) => r !== 'Other').map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+                      <MenuItem value="Other">Other</MenuItem>
+                    </Select>
+                  </FormControl>
                 </F>
-              )}
-              <F><TextField label="Guardian name" value={form.guardian_name} onChange={(e) => setField('guardian_name', e.target.value)} fullWidth disabled={identityLocked} /></F>
-              <F sm={3}>
-                <FormControl fullWidth>
-                  <InputLabel>Relation</InputLabel>
-                  <Select
-                    label="Relation"
-                    disabled={identityLocked}
-                    value={relationSelectValue}
-                    onChange={(e) => setField('guardian_relation', e.target.value === 'Other' ? '' : e.target.value)}
-                  >
-                    <MenuItem value="">Select relation</MenuItem>
-                    {GUARDIAN_RELATIONS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </F>
-              <F sm={3}>
-                <FormControl fullWidth>
-                  <InputLabel>Occupation</InputLabel>
-                  <Select
-                    label="Occupation"
-                    disabled={identityLocked}
-                    value={occupationSelectValue}
-                    onChange={(e) => setField('guardian_occupation', e.target.value === 'Other' ? '' : e.target.value)}
-                  >
-                    <MenuItem value="">Select occupation</MenuItem>
-                    {GUARDIAN_OCCUPATIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </F>
-              {relationSelectValue === 'Other' && (
-                <F sm={3}><TextField label="Other relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Grandmother" /></F>
-              )}
-              {occupationSelectValue === 'Other' && (
-                <F sm={3}><TextField label="Other occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Driver" /></F>
-              )}
-              <F sm={6}>
-                <Stack direction="row" spacing={1} alignItems="flex-start">
+                <F sm={4}>
+                  <FormControl fullWidth sx={studentFieldSx}>
+                    <InputLabel shrink>Occupation</InputLabel>
+                    <Select
+                      label="Occupation"
+                      disabled={identityLocked}
+                      value={occupationSelectValue}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        if (v === 'Other') { setOccupationOther(true); setField('guardian_occupation', '') }
+                        else { setOccupationOther(false); setField('guardian_occupation', v) }
+                      }}
+                    >
+                      <MenuItem value="">Select occupation</MenuItem>
+                      {GUARDIAN_OCCUPATIONS.filter((o) => o !== 'Other').map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+                      <MenuItem value="Other">Other</MenuItem>
+                    </Select>
+                  </FormControl>
+                </F>
+                {relationIsOther && (
+                  <F sm={4}><TextField label="Specify relation" value={form.guardian_relation} onChange={(e) => setField('guardian_relation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Grandmother" sx={studentFieldSx} /></F>
+                )}
+                {occupationIsOther && (
+                  <F sm={4}><TextField label="Specify occupation" value={form.guardian_occupation} onChange={(e) => setField('guardian_occupation', e.target.value)} fullWidth disabled={identityLocked} placeholder="e.g. Driver" sx={studentFieldSx} /></F>
+                )}
+                <F sm={6}>
                   <TextField
                     label="Guardian phone (WhatsApp)"
                     value={form.guardian_phone}
                     onChange={(e) => {
                       setField('guardian_phone', e.target.value)
-                      if (verifiedPhone && e.target.value.trim() !== verifiedPhone) {
-                        setVerifiedPhone(null)
-                      }
+                      if (verifiedPhone && e.target.value.trim() !== verifiedPhone) setVerifiedPhone(null)
                     }}
                     fullWidth
                     disabled={phoneLocked}
                     error={Boolean(errors.guardian_phone)}
-                    helperText={phoneLocked ? 'Verified — locked' : errors.guardian_phone || 'WhatsApp number for OTP verification (optional here; enforced at approval when your institution requires it)'}
+                    helperText={phoneLocked ? 'Verified — locked' : errors.guardian_phone || 'WhatsApp number for OTP verification (optional)'}
+                    sx={studentFieldSx}
+                    InputProps={phoneLocked ? { endAdornment: <InputAdornment position="end"><CheckCircle2 size={16} color="#10b981" /></InputAdornment> } : undefined}
                   />
-                  {phoneLocked && (
-                    <Chip icon={<CheckCircle2 size={14} />} label="Verified" color="success" sx={{ mt: 0.75, whiteSpace: 'nowrap' }} />
-                  )}
-                </Stack>
-              </F>
-              <F sm={12}>
+                </F>
+                <F sm={6}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth disabled={identityLocked} error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} sx={studentFieldSx} /></F>
+              </FieldRow>
+
+              <Box sx={{ mt: 2, px: 1.5, py: 1.25, borderRadius: 2, border: '1px solid', borderColor: border, bgcolor: headerBg }}>
                 <GuardianOtpVerification
                   phone={form.guardian_phone}
                   parentName={form.guardian_name}
@@ -1202,18 +1227,63 @@ export default function AdmissionWizard() {
                   onVerified={() => setVerifiedPhone(form.guardian_phone.trim())}
                   onReset={() => setVerifiedPhone(null)}
                 />
-              </F>
-              <F sm={3}><TextField label="Email" value={form.guardian_email} onChange={(e) => setField('guardian_email', e.target.value)} fullWidth disabled={identityLocked} error={Boolean(errors.guardian_email)} helperText={errors.guardian_email} /></F>
-              <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={2} /></F>
-              <F sm={4}><TextField label="City" value={form.city} onChange={(e) => setField('city', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="State" value={form.state_name} onChange={(e) => setField('state_name', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Pincode" value={form.pincode} onChange={(e) => setField('pincode', e.target.value)} fullWidth error={Boolean(errors.pincode)} helperText={errors.pincode} /></F>
-              <F sm={4}><TextField label="Emergency contact name" value={form.emergency_name} onChange={(e) => setField('emergency_name', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Emergency phone" value={form.emergency_phone} onChange={(e) => setField('emergency_phone', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Emergency email" value={form.emergency_email} onChange={(e) => setField('emergency_email', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Performance contact name" value={form.performance_name} onChange={(e) => setField('performance_name', e.target.value)} fullWidth /></F>
-              <F sm={4}><TextField label="Performance phone" value={form.performance_phone} onChange={(e) => setField('performance_phone', e.target.value)} fullWidth /></F>
-            </FieldRow>
+              </Box>
+
+              <Divider sx={{ my: 2 }} />
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Residence address
+              </Typography>
+              <FieldRow>
+                <F sm={3}>
+                  <Autocomplete
+                    options={[...COUNTRIES]}
+                    value={guardianCountry}
+                    onChange={(_, v) => { setGuardianCountry(v || 'India'); if ((v || 'India') !== 'India') { setField('state_name', ''); setField('city', '') } }}
+                    disableClearable
+                    sx={studentFieldSx}
+                    renderInput={(params) => <TextField {...params} label="Country of residence" sx={studentFieldSx} />}
+                  />
+                </F>
+                <F sm={3}>
+                  <Autocomplete
+                    freeSolo
+                    options={stateOptions}
+                    value={form.state_name || ''}
+                    onChange={(_, v) => { const next = typeof v === 'string' ? v : ''; setField('state_name', next); setField('city', '') }}
+                    onInputChange={(_, v, reason) => { if (reason === 'input' || reason === 'clear') setField('state_name', v) }}
+                    sx={studentFieldSx}
+                    renderInput={(params) => <TextField {...params} label="State" sx={studentFieldSx} />}
+                  />
+                </F>
+                <F sm={3}>
+                  <Autocomplete
+                    freeSolo
+                    options={cityOptions}
+                    value={form.city || ''}
+                    onChange={(_, v) => setField('city', typeof v === 'string' ? v : '')}
+                    onInputChange={(_, v, reason) => { if (reason === 'input' || reason === 'clear') setField('city', v) }}
+                    sx={studentFieldSx}
+                    renderInput={(params) => <TextField {...params} label="City" sx={studentFieldSx} />}
+                  />
+                </F>
+                <F sm={3}><TextField label="Pincode" value={form.pincode} onChange={(e) => setField('pincode', e.target.value)} fullWidth error={Boolean(errors.pincode)} helperText={errors.pincode} sx={studentFieldSx} /></F>
+                <F sm={12}><TextField label="Address" value={form.address} onChange={(e) => setField('address', e.target.value)} fullWidth multiline minRows={1} sx={studentFieldSx} /></F>
+              </FieldRow>
+
+              <Divider sx={{ my: 2 }} />
+
+              <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: 'text.secondary', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                Emergency & performance contacts
+              </Typography>
+              <FieldRow>
+                <F sm={4}><TextField label="Emergency contact name" value={form.emergency_name} onChange={(e) => setField('emergency_name', e.target.value)} fullWidth sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Emergency phone" value={form.emergency_phone} onChange={(e) => setField('emergency_phone', e.target.value)} fullWidth sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Emergency email" value={form.emergency_email} onChange={(e) => setField('emergency_email', e.target.value)} fullWidth sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Performance contact name" value={form.performance_name} onChange={(e) => setField('performance_name', e.target.value)} fullWidth sx={studentFieldSx} /></F>
+                <F sm={4}><TextField label="Performance phone" value={form.performance_phone} onChange={(e) => setField('performance_phone', e.target.value)} fullWidth sx={studentFieldSx} /></F>
+              </FieldRow>
+            </Box>
           )}
 
           {STEPS[activeStep].key === 'academic' && (
