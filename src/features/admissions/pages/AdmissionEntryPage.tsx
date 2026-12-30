@@ -257,46 +257,72 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
     }
   }
 
+  const pageTitle = existing?.full_name || existing?.student_name || (editMode ? 'Edit admission' : 'Admission entry')
+  const backButton = (
+    <Button size="small" variant="outlined" startIcon={<ArrowLeft size={15} />}
+      onClick={() => navigate('/dashboard/academic/admissions')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+      Back
+    </Button>
+  )
+  const workflowActions = (
+    <>
+      <Button size="small" variant="outlined" startIcon={<Printer size={15} />} disabled={!serverId}
+        onClick={() => serverId && printAdmissionForm(serverId).catch((e: any) =>
+          setSnack({ severity: 'error', message: String(e?.response?.data?.detail ?? e?.message ?? 'Print failed') }))}
+        sx={{ borderRadius: 2, textTransform: 'none' }}>
+        Print form
+      </Button>
+      {canResume && (
+        <Button size="small" variant="outlined" color="success" startIcon={<RotateCcw size={15} />} onClick={() => setConfirmKind('resume')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+          Resume
+        </Button>
+      )}
+      {canCancel && (
+        <Button size="small" variant="outlined" color="error" startIcon={<CircleSlash size={15} />} onClick={() => setConfirmKind('cancel')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+          Cancel
+        </Button>
+      )}
+      {canDelete && (
+        <Button size="small" variant="outlined" color="error" startIcon={<Trash2 size={15} />} onClick={() => setConfirmKind('delete')} sx={{ borderRadius: 2, textTransform: 'none' }}>
+          Delete
+        </Button>
+      )}
+    </>
+  )
+
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1280, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <PageHeader
-        title={existing?.full_name || existing?.student_name || (editMode ? 'Edit admission' : 'Admission entry')}
-        subtitle={editMode
-          ? 'Edit every detail — admission number, course, class, year, hostel / transport and all record tabs.'
-          : 'Complete candidate record, onboarding progress and all record tabs.'}
-        breadcrumb={editMode
-          ? `Academic / Admissions / Edit admission / ${existing?.admission_no || existing?.application_no || ''}`
-          : `Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
-        actions={
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
-            <Button size="small" variant="outlined" startIcon={<ArrowLeft size={15} />}
-              onClick={() => navigate('/dashboard/academic/admissions')} sx={{ borderRadius: 2, textTransform: 'none' }}>
-              Back
-            </Button>
-            <Button size="small" variant="outlined" startIcon={<Printer size={15} />} disabled={!serverId}
-              onClick={() => serverId && printAdmissionForm(serverId).catch((e: any) =>
-                setSnack({ severity: 'error', message: String(e?.response?.data?.detail ?? e?.message ?? 'Print failed') }))}
-              sx={{ borderRadius: 2, textTransform: 'none' }}>
-              Print form
-            </Button>
-            {canResume && (
-              <Button size="small" variant="outlined" color="success" startIcon={<RotateCcw size={15} />} onClick={() => setConfirmKind('resume')} sx={{ borderRadius: 2, textTransform: 'none' }}>
-                Resume
-              </Button>
-            )}
-            {canCancel && (
-              <Button size="small" variant="outlined" color="error" startIcon={<CircleSlash size={15} />} onClick={() => setConfirmKind('cancel')} sx={{ borderRadius: 2, textTransform: 'none' }}>
-                Cancel
-              </Button>
-            )}
-            {canDelete && (
-              <Button size="small" variant="outlined" color="error" startIcon={<Trash2 size={15} />} onClick={() => setConfirmKind('delete')} sx={{ borderRadius: 2, textTransform: 'none' }}>
-                Delete
-              </Button>
-            )}
+      {editMode ? (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent="space-between"
+          alignItems={{ sm: 'center' }}
+          spacing={2}
+          sx={{ mb: 3 }}
+        >
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+            {backButton}
+            <Typography variant="h5" fontWeight={700} noWrap title={pageTitle} sx={{ letterSpacing: '-0.02em', lineHeight: 1.25 }}>
+              {pageTitle}
+            </Typography>
           </Stack>
-        }
-      />
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap justifyContent="flex-end" sx={{ flexShrink: 0 }}>
+            {workflowActions}
+          </Stack>
+        </Stack>
+      ) : (
+        <PageHeader
+          title={pageTitle}
+          subtitle="Complete candidate record, onboarding progress and all record tabs."
+          breadcrumb={`Academic / Admissions / ${existing?.admission_no || existing?.application_no || 'New'}`}
+          actions={
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+              {backButton}
+              {workflowActions}
+            </Stack>
+          }
+        />
+      )}
 
       {isDeleted && (
         <Alert severity="error" variant="outlined" icon={<Lock size={18} />} sx={{ borderRadius: 2.5 }}>
