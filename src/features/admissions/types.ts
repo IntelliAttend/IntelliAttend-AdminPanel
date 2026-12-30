@@ -206,6 +206,12 @@ export interface AdmissionRow {
   section_id: string | null
   academic_year?: string | null
   admission_type?: string | null
+  gender?: string | null
+  class_level?: string | null
+  dob?: string | null
+  roll_number?: string | null
+  previous_school?: string | null
+  counsellor?: string | null
   quota?: string | null
   term_id?: string | null
   fee_structure_id?: string | null

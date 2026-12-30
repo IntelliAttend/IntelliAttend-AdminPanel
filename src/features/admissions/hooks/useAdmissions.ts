@@ -76,16 +76,28 @@ export const useParentLink = () => {
   })
 }
 
-export const useAdmissions = (params?: {
+export interface AdmissionListParams {
   state?: string
   campus_id?: string
   section_id?: string
   academic_year?: string
+  admission_type?: string
+  gender?: string
+  class_level?: string
   search?: string
+  sort?: string
   limit?: number
   offset?: number
-}) =>
-  useQuery<AdmissionRow[]>({
+}
+
+export interface AdmissionListResult {
+  items: AdmissionRow[]
+  total: number
+  state_counts: Record<string, number>
+}
+
+export const useAdmissions = (params?: AdmissionListParams) =>
+  useQuery<AdmissionListResult>({
     queryKey: ['admin', 'admissions', params ?? {}],
     // The global client sets refetchOnMount:false, which makes an
     // invalidated list serve its pre-mutation cache when the user lands
@@ -94,9 +106,36 @@ export const useAdmissions = (params?: {
     refetchOnMount: 'always',
     queryFn: async () => {
       const { data } = await apiClient.get(ENDPOINT, { params })
-      const items = (data as { items?: AdmissionRow[] })?.items
-      return assertArray<AdmissionRow>(items, ENDPOINT)
+      const payload = data as {
+        items?: AdmissionRow[]
+        total?: number
+        state_counts?: Record<string, number>
+      }
+      return {
+        items: assertArray<AdmissionRow>(payload?.items, ENDPOINT),
+        total: Number(payload?.total ?? 0),
+        state_counts: payload?.state_counts ?? {},
+      }
     },
+  })
+
+export interface AdmissionFilterOptions {
+  academic_years: string[]
+  admission_types: string[]
+  genders: string[]
+  class_levels: string[]
+  sections: Array<{ id: string; name: string; class_level: string | null }>
+}
+
+/** Distinct filter values from the server (tenant + campus scoped). */
+export const useAdmissionFilterOptions = () =>
+  useQuery<AdmissionFilterOptions>({
+    queryKey: ['admin', 'admissions', 'filter-options'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/filter-options`)
+      return data as AdmissionFilterOptions
+    },
+    staleTime: 60_000,
   })
 
 export const useAdmission = (admissionId: string | undefined) =>

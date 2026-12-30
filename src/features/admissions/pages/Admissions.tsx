@@ -12,7 +12,7 @@
  * the fold; niche bulk operations stay one click away.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   alpha,
@@ -48,10 +48,12 @@ import {
 } from '@mui/material'
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleSlash,
   FilePlus2,
-  Filter,
   GraduationCap,
+  GripVertical,
   Info,
   RefreshCw,
   Search,
@@ -59,12 +61,14 @@ import {
   X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { flushSync } from 'react-dom'
 import { Reveal } from '@shared/components/Reveal'
 import { TableSkeleton } from '@shared/components/CardSkeleton'
 import { PageHeader } from '@features/platform/ui'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import {
   useAdmissionAction,
+  useAdmissionFilterOptions,
   useAdmissionReadiness,
   useAdmissions,
   useEnrolAdmission,
@@ -77,7 +81,7 @@ import { useFeeCollectionBoard, useFeeStructures } from '../../fees/hooks/useFee
 import ProgressDial from '@shared/components/ProgressDial'
 import { formatCurrency } from '@shared/utils/currency'
 import { useSections } from '@hooks/useApi'
-import { useRollSuggestion, useTerms } from '../../structure/api/useStructure'
+import { useCampuses, usePrograms, useRollSuggestion, useTerms } from '../../structure/api/useStructure'
 
 import { STATE_LABELS, STATE_COLORS } from '../constants'
 
@@ -124,6 +128,126 @@ const HEAD_CELL_SX = {
   textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75,
 } as const
 
+/** Compact labelled select for the admissions filter bar. */
+function FilterSelect({ label, value, onChange, options, minWidth = 150 }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: Array<{ value: string; label: string }>
+  minWidth?: number
+}) {
+  return (
+    <TextField
+      select
+      size="small"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      sx={{ minWidth: { xs: '100%', sm: minWidth } }}
+      slotProps={{
+        input: { sx: { borderRadius: 2, fontSize: '0.85rem' } },
+        select: { displayEmpty: true, inputProps: { 'aria-label': label } },
+      }}
+    >
+      {options.map((option) => (
+        <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Order: Newest first' },
+  { value: 'oldest', label: 'Order: Oldest first' },
+  { value: 'name_asc', label: 'Order: Name A–Z' },
+  { value: 'name_desc', label: 'Order: Name Z–A' },
+  { value: 'admission_no', label: 'Order: Admission no' },
+  { value: 'academic_year', label: 'Order: Academic year' },
+]
+
+const PAGE_SIZES = [25, 50, 100]
+
+/** Pinned edge columns; the middle data columns are reorderable by drag. */
+const PROFILE_COL_WIDTH = 60
+const NEXT_STEP_COL_WIDTH = 180
+const COLUMN_ORDER_KEY = 'ia_admissions_column_order'
+const DEFAULT_DATA_COLUMN_IDS = [
+  'admission_no', 'application_no', 'name', 'gender', 'dob', 'class_level',
+  'section', 'academic_year', 'admission_type', 'category_quota', 'roll_number',
+  'campus', 'programme', 'fee_structure', 'guardian', 'guardian_phone',
+  'guardian_email', 'student_mobile', 'student_email', 'city_state',
+  'previous_school', 'date_of_joining', 'admission_date', 'source', 'counsellor',
+  'onboarding', 'amount_paid', 'state',
+] as const
+
+/** Persisted column order; unknown/stale ids are dropped, new columns appended. */
+function loadColumnOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(COLUMN_ORDER_KEY)
+    if (!raw) return [...DEFAULT_DATA_COLUMN_IDS]
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return [...DEFAULT_DATA_COLUMN_IDS]
+    const valid = (parsed as unknown[]).filter(
+      (id): id is string => typeof id === 'string' && (DEFAULT_DATA_COLUMN_IDS as readonly string[]).includes(id),
+    )
+    const unique = Array.from(new Set(valid))
+    const missing = DEFAULT_DATA_COLUMN_IDS.filter((id) => !unique.includes(id))
+    return [...unique, ...missing]
+  } catch {
+    return [...DEFAULT_DATA_COLUMN_IDS]
+  }
+}
+
+interface AdmissionColumn {
+  id: string
+  label: string
+  width: number
+  render: (row: AdmissionRow) => ReactNode
+}
+
+function setColumnDragBodyState(active: boolean): void {
+  document.body.style.cursor = active ? 'grabbing' : ''
+  document.body.style.userSelect = active ? 'none' : ''
+}
+
+interface ColumnDragSession {
+  id: string
+  startOrder: string[]
+  currentOrder: string[]
+  startX: number
+  startY: number
+  started: boolean
+  scrollEl: HTMLDivElement | null
+}
+
+const fmtDate = (value?: string | null): string => {
+  if (!value) return '—'
+  const d = new Date(value.length <= 10 ? `${value}T00:00:00` : value)
+  return Number.isNaN(d.getTime())
+    ? value
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+const capFirst = (value?: string | null): string =>
+  value ? value.charAt(0).toUpperCase() + value.slice(1).toLowerCase() : '—'
+
+function DataText({ value, mono = false }: { value?: string | number | null; mono?: boolean }) {
+  const text = value === null || value === undefined || value === '' ? '—' : String(value)
+  return (
+    <Typography
+      variant="body2"
+      noWrap
+      title={text}
+      sx={{
+        fontSize: '0.8rem',
+        fontFamily: mono ? 'monospace' : undefined,
+        color: text === '—' ? 'text.disabled' : 'text.primary',
+      }}
+    >
+      {text}
+    </Typography>
+  )
+}
+
 export default function Admissions() {
   const navigate = useNavigate()
 
@@ -148,19 +272,64 @@ export default function Admissions() {
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
 
   const [yearFilter, setYearFilter] = useState('')
-  // Search runs server-side (debounced) over every collected detail, so it
-  // finds admissions beyond the first loaded page. The counts query stays
-  // unsearched so the stat pills always show institution totals.
-  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions({
+  const [admissionTypeFilter, setAdmissionTypeFilter] = useState('')
+  const [genderFilter, setGenderFilter] = useState('')
+  const [sectionFilter, setSectionFilter] = useState('')
+  const [classFilter, setClassFilter] = useState('')
+  const [sortOrder, setSortOrder] = useState('newest')
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(25)
+  // Every filter, the search and the sort run server-side over the full table
+  // (paginated), so the same queries serve 10 or 100,000 admissions.
+  const listParams = useMemo(() => ({
     ...(yearFilter ? { academic_year: yearFilter } : {}),
+    ...(admissionTypeFilter ? { admission_type: admissionTypeFilter } : {}),
+    ...(genderFilter ? { gender: genderFilter } : {}),
+    ...(sectionFilter ? { section_id: sectionFilter } : {}),
+    ...(classFilter ? { class_level: classFilter } : {}),
+    ...(stateFilter ? { state: stateFilter } : {}),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
-  })
-  const { data: countsAdmissions = admissions } = useAdmissions(
-    yearFilter ? { academic_year: yearFilter } : undefined,
-  )
+    sort: sortOrder,
+    limit: pageSize,
+    offset: page * pageSize,
+  }), [
+    yearFilter, admissionTypeFilter, genderFilter, sectionFilter, classFilter,
+    stateFilter, debouncedSearch, sortOrder, pageSize, page,
+  ])
+  const { data: listResult, isLoading, refetch, isFetching } = useAdmissions(listParams)
+  const admissions = useMemo(() => listResult?.items ?? [], [listResult])
+  const total = listResult?.total ?? 0
+  const stateCounts = listResult?.state_counts ?? {}
+  const { data: filterOptions } = useAdmissionFilterOptions()
   const { data: feeStructures = [] } = useFeeStructures()
   const { data: sections = [] } = useSections()
   const { data: terms = [] } = useTerms()
+  const { data: campuses = [] } = useCampuses()
+  const { data: programmes = [] } = usePrograms()
+  const programmeList = programmes as unknown as Array<{ id: string; name?: string; code?: string }>
+  const tableScrollRef = useRef<HTMLDivElement>(null)
+  const scrollColumns = (direction: number) =>
+    tableScrollRef.current?.scrollBy({ left: direction * 680, behavior: 'smooth' })
+  const [columnOrder, setColumnOrder] = useState<string[]>(loadColumnOrder)
+  const [previewOrder, setPreviewOrder] = useState<string[] | null>(null)
+  const [draggedColumn, setDraggedColumn] = useState<string | null>(null)
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null)
+  const dragSessionRef = useRef<ColumnDragSession | null>(null)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  const columnAnimationsRef = useRef<Map<HTMLElement, Animation>>(new Map())
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(columnOrder))
+    } catch {
+      /* storage unavailable — order stays for this session */
+    }
+  }, [columnOrder])
+  useEffect(() => () => {
+    dragCleanupRef.current?.()
+    columnAnimationsRef.current.forEach((animation) => animation.cancel())
+    columnAnimationsRef.current.clear()
+    setColumnDragBodyState(false)
+  }, [])
   const actAdmission = useAdmissionAction()
   const enrolAdmission = useEnrolAdmission()
   // Human in the loop: the section series proposes a number, a person accepts
@@ -187,27 +356,61 @@ export default function Admissions() {
     () => Array.from(new Set(terms.map((t) => t.academic_year).filter(Boolean))).sort().reverse(),
     [terms],
   )
-
-  const filtered = useMemo(
-    () => admissions.filter((a) => !stateFilter || a.state === stateFilter),
-    [admissions, stateFilter],
+  const academicYearOptions = useMemo(
+    () => Array.from(new Set([...(filterOptions?.academic_years ?? []), ...termYears])).sort().reverse(),
+    [filterOptions, termYears],
   )
+  const admissionTypeOptions = filterOptions?.admission_types ?? []
+  const genderOptions = filterOptions?.genders ?? ['Male', 'Female', 'Other']
+  const classOptions = filterOptions?.class_levels ?? []
+  const sectionOptions = useMemo(
+    () => (filterOptions?.sections?.length
+      ? filterOptions.sections
+      : sections.map((s) => ({ id: s.id, name: s.name, class_level: null as string | null }))),
+    [filterOptions, sections],
+  )
+  const stateOptions = useMemo(() => {
+    const statesTotal = Object.values(stateCounts).reduce((sum, n) => sum + n, 0)
+    return [
+      { value: '', label: `All States (${statesTotal})` },
+      ...Object.entries(STATE_LABELS).map(([value, label]) => ({
+        value, label: `${label} (${stateCounts[value] ?? 0})`,
+      })),
+    ]
+  }, [stateCounts])
 
-  const counts = useMemo(() => {
-    const out: Record<string, number> = {}
-    for (const a of countsAdmissions) out[a.state] = (out[a.state] ?? 0) + 1
-    return out
-  }, [countsAdmissions])
-
-  const hasFilters = Boolean(search.trim() || stateFilter || yearFilter)
+  const hasFilters = Boolean(
+    search.trim() || stateFilter || yearFilter || admissionTypeFilter ||
+    genderFilter || sectionFilter || classFilter,
+  )
   const clearFilters = () => {
     setSearch('')
+    setDebouncedSearch('')
     setStateFilter('')
     setYearFilter('')
+    setAdmissionTypeFilter('')
+    setGenderFilter('')
+    setSectionFilter('')
+    setClassFilter('')
+    setSortOrder('newest')
+    setPage(0)
   }
 
   const sectionName = (sectionId: string | null | undefined) =>
-    sections.find((s) => s.id === sectionId)?.name ?? sectionId ?? '—'
+    sectionOptions.find((s) => s.id === sectionId)?.name
+    ?? sections.find((s) => s.id === sectionId)?.name
+    ?? sectionId ?? '—'
+  const campusName = (campusId: string | null | undefined) =>
+    campusId ? campuses.find((c) => c.id === campusId)?.name ?? campusId : '—'
+  const programmeName = (programmeId: string | null | undefined) => {
+    if (!programmeId) return '—'
+    const found = programmeList.find((p) => p.id === programmeId)
+    return found?.name ?? found?.code ?? programmeId
+  }
+  const feeStructureName = (structureId: string | null | undefined) => {
+    if (!structureId) return '—'
+    return feeStructures.find((s) => s.id === structureId)?.name ?? structureId
+  }
 
   // Fee amounts already collected from each candidate — shared cached board
   // query with the Fees screen, so no extra request when navigating here.
@@ -283,6 +486,282 @@ export default function Admissions() {
     [academicYear, termYears],
   )
 
+  const sectionChipSx = {
+    height: 24, fontSize: '0.72rem', fontWeight: 600, borderRadius: 1.5,
+    bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+    color: 'text.secondary', border: `1px solid ${border}`, maxWidth: 150,
+    '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
+  } as const
+
+  const dataColumns: AdmissionColumn[] = [
+    {
+      id: 'admission_no', label: 'Admission', width: 110,
+      render: (row) => row.admission_no ? (
+        <Box sx={{
+          display: 'inline-flex', alignItems: 'center', fontFamily: 'monospace',
+          fontWeight: 600, fontSize: '0.78rem', color: 'text.primary',
+          bgcolor: isDark ? alpha('#fff', 0.04) : '#f1f5f9',
+          px: 1.1, py: 0.45, borderRadius: 1.5, border: '1px solid', borderColor: border,
+        }}>
+          {row.admission_no}
+        </Box>
+      ) : <DataText value={null} />,
+    },
+    { id: 'application_no', label: 'Application', width: 115, render: (row) => <DataText value={row.application_no} mono /> },
+    {
+      id: 'name', label: 'Name', width: 200,
+      render: (row) => (
+        <>
+          <Typography variant="body2" noWrap title={row.full_name || row.student_name} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
+            {row.full_name || row.student_name}
+          </Typography>
+          {row.house_name && (
+            <Typography variant="caption" noWrap title={row.house_name} sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block' }}>
+              {row.house_name}
+            </Typography>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'gender', label: 'Gender', width: 85,
+      render: (row) => (
+        <Typography variant="body2" noWrap sx={{ fontSize: '0.8rem', fontWeight: 600 }}>
+          {capFirst(row.gender)}
+        </Typography>
+      ),
+    },
+    { id: 'dob', label: 'DOB', width: 105, render: (row) => <DataText value={fmtDate(row.dob)} /> },
+    { id: 'class_level', label: 'Class', width: 110, render: (row) => <DataText value={row.class_level} /> },
+    {
+      id: 'section', label: 'Section', width: 130,
+      render: (row) => <Chip label={sectionName(row.section_id)} size="small" sx={sectionChipSx} />,
+    },
+    { id: 'academic_year', label: 'Academic year', width: 125, render: (row) => <DataText value={row.academic_year} /> },
+    { id: 'admission_type', label: 'Admission type', width: 155, render: (row) => <DataText value={row.admission_type} /> },
+    { id: 'category_quota', label: 'Category / quota', width: 140, render: (row) => <DataText value={[row.category, row.quota].filter(Boolean).join(' / ')} /> },
+    { id: 'roll_number', label: 'Roll no', width: 95, render: (row) => <DataText value={row.roll_number} mono /> },
+    { id: 'campus', label: 'Campus', width: 120, render: (row) => <DataText value={campusName(row.campus_id)} /> },
+    { id: 'programme', label: 'Programme', width: 150, render: (row) => <DataText value={programmeName(row.programme_id)} /> },
+    { id: 'fee_structure', label: 'Fee structure', width: 150, render: (row) => <DataText value={feeStructureName(row.fee_structure_id)} /> },
+    {
+      id: 'guardian', label: 'Guardian', width: 190,
+      render: (row) => (
+        <>
+          <DataText value={row.guardian_name} />
+          {row.guardian_relation && (
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.68rem' }}>
+              {row.guardian_relation}
+            </Typography>
+          )}
+        </>
+      ),
+    },
+    { id: 'guardian_phone', label: 'Guardian phone', width: 135, render: (row) => <DataText value={row.guardian_phone} /> },
+    { id: 'guardian_email', label: 'Guardian email', width: 190, render: (row) => <DataText value={row.guardian_email} /> },
+    { id: 'student_mobile', label: 'Student mobile', width: 135, render: (row) => <DataText value={row.student_mobile} /> },
+    { id: 'student_email', label: 'Student email', width: 190, render: (row) => <DataText value={row.student_email} /> },
+    { id: 'city_state', label: 'City / state', width: 150, render: (row) => <DataText value={[row.city, row.state_name].filter(Boolean).join(', ')} /> },
+    { id: 'previous_school', label: 'Previous school', width: 180, render: (row) => <DataText value={row.previous_school} /> },
+    { id: 'date_of_joining', label: 'Date of joining', width: 115, render: (row) => <DataText value={fmtDate(row.date_of_joining)} /> },
+    { id: 'admission_date', label: 'Admission date', width: 115, render: (row) => <DataText value={fmtDate(row.admission_date)} /> },
+    { id: 'source', label: 'Source', width: 120, render: (row) => <DataText value={row.source} /> },
+    { id: 'counsellor', label: 'Counsellor', width: 130, render: (row) => <DataText value={row.counsellor} /> },
+    { id: 'onboarding', label: 'Onboarding', width: 100, render: (row) => <DataText value={row.onboarding_progress != null ? `${row.onboarding_progress}%` : null} /> },
+    {
+      id: 'amount_paid', label: 'Amount paid', width: 170,
+      render: (row) => {
+        const fee = feeFor(row)
+        return (
+          <ProgressDial
+            value={Number(fee?.paid ?? 0)} max={Number(fee?.agreed ?? 0)} label={formatCurrency(Number(fee?.paid ?? 0))}
+            hint={Number(fee?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(fee?.due ?? 0))}` : 'Fully paid'}
+          />
+        )
+      },
+    },
+    {
+      id: 'state', label: 'State', width: 110,
+      render: (row) => (
+        <Chip size="small" label={STATE_LABELS[row.state] ?? row.state} color={STATE_COLORS[row.state] ?? 'default'} />
+      ),
+    },
+  ]
+
+  const columnMap = new Map(dataColumns.map((column) => [column.id, column]))
+  const effectiveOrder = previewOrder ?? columnOrder
+  const orderedColumns = effectiveOrder
+    .map((id) => columnMap.get(id))
+    .filter((column): column is AdmissionColumn => Boolean(column))
+  const draggedLabel = draggedColumn ? columnMap.get(draggedColumn)?.label ?? draggedColumn : null
+  const draggedPosition = draggedColumn ? effectiveOrder.indexOf(draggedColumn) + 1 : 0
+  const tableWidth =
+    PROFILE_COL_WIDTH + orderedColumns.reduce((sum, column) => sum + column.width, 0) + NEXT_STEP_COL_WIDTH
+  const columnCount = orderedColumns.length + 2
+  const orderChanged =
+    columnOrder.length !== DEFAULT_DATA_COLUMN_IDS.length ||
+    columnOrder.some((id, index) => id !== DEFAULT_DATA_COLUMN_IDS[index])
+
+  // FLIP animation: columns that change position glide from their previous
+  // visual x to the new layout x (header + every cell together) so live swaps
+  // and end moves feel smooth instead of snapping.
+  const animateColumnReorder = (previousOrder: string[], nextOrder: string[]) => {
+    const movedIds = nextOrder.filter((id, index) => previousOrder[index] !== id)
+    if (!movedIds.length) return
+    const movedSet = new Set(movedIds)
+    const elements: HTMLElement[] = []
+    document
+      .querySelectorAll<HTMLElement>('thead th[data-col-id], tbody td[data-col-id]')
+      .forEach((element) => {
+        const id = element.dataset.colId
+        if (id && movedSet.has(id)) elements.push(element)
+      })
+    // FLIP with batched reads/writes: First pass reads every current visual
+    // left (including any in-flight animation), then all old animations are
+    // cancelled, the new order is committed, every new layout left is read in
+    // one pass, and only then are new animations written. This avoids layout
+    // thrashing and prevents animated transforms feeding back into measurement.
+    const before = new Map<HTMLElement, number>()
+    for (const element of elements) {
+      before.set(element, element.getBoundingClientRect().left)
+    }
+    for (const element of elements) {
+      const previousAnimation = columnAnimationsRef.current.get(element)
+      if (previousAnimation) {
+        previousAnimation.cancel()
+        columnAnimationsRef.current.delete(element)
+      }
+    }
+    flushSync(() => setPreviewOrder(nextOrder))
+    const deltas = new Map<HTMLElement, number>()
+    for (const element of elements) {
+      const oldLeft = before.get(element)
+      if (oldLeft === undefined) continue
+      const delta = oldLeft - element.getBoundingClientRect().left
+      if (Math.abs(delta) >= 0.5) deltas.set(element, delta)
+    }
+    for (const [element, delta] of deltas) {
+      const animation = element.animate(
+        [{ transform: `translateX(${delta}px)` }, { transform: 'translateX(0)' }],
+        { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      )
+      columnAnimationsRef.current.set(element, animation)
+      animation.onfinish = () => {
+        columnAnimationsRef.current.delete(element)
+      }
+    }
+  }
+
+  // Pointer-driven column drag (not native HTML5 DnD — reordering a dragged
+  // DOM node mid-drag cancels a native drag in Chromium). Hovering another
+  // column swaps the two complete columns immediately (immediate mode).
+  const finishColumnDrag = (commit: boolean) => {
+    const session = dragSessionRef.current
+    if (!session) return
+    setColumnDragBodyState(false)
+    dragCleanupRef.current?.()
+    dragCleanupRef.current = null
+    dragSessionRef.current = null
+    if (commit && session.started && session.currentOrder.join('|') !== session.startOrder.join('|')) {
+      setColumnOrder(session.currentOrder)
+    }
+    setPreviewOrder(null)
+    setDraggedColumn(null)
+    setDragOverColumn(null)
+  }
+
+  const startColumnDrag = (event: ReactPointerEvent<HTMLTableCellElement>, column: AdmissionColumn) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const startOrder = [...effectiveOrder]
+    const session: ColumnDragSession = {
+      id: column.id,
+      startOrder,
+      currentOrder: [...startOrder],
+      startX: event.clientX,
+      startY: event.clientY,
+      started: false,
+      scrollEl: tableScrollRef.current,
+    }
+    dragSessionRef.current = session
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const current = dragSessionRef.current
+      if (!current) return
+      if (!current.started) {
+        if (Math.hypot(moveEvent.clientX - current.startX, moveEvent.clientY - current.startY) < 5) return
+        current.started = true
+        setColumnDragBodyState(true)
+        setPreviewOrder(current.startOrder)
+        setDraggedColumn(current.id)
+      }
+      const scroller = current.scrollEl
+      if (scroller) {
+        const scrollerRect = scroller.getBoundingClientRect()
+        if (moveEvent.clientX < scrollerRect.left + 56) scroller.scrollLeft -= 16
+        else if (moveEvent.clientX > scrollerRect.right - 56) scroller.scrollLeft += 16
+      }
+      // Hit-test against LAYOUT geometry (table left + known column widths),
+      // never against animated cell rects — getBoundingClientRect() includes
+      // in-flight transforms, which would feed moving columns back into the
+      // swap detection and cause oscillation/flicker.
+      const tableElement = scroller?.querySelector('table')
+      if (!scroller || !tableElement) return
+      const scrollerRect = scroller.getBoundingClientRect()
+      const tableRect = tableElement.getBoundingClientRect()
+      let targetId: string | null = null
+      if (moveEvent.clientX > scrollerRect.right - NEXT_STEP_COL_WIDTH) {
+        targetId = '__end__'
+      } else if (moveEvent.clientX >= scrollerRect.left + PROFILE_COL_WIDTH) {
+        let columnLeft = tableRect.left + PROFILE_COL_WIDTH
+        for (const id of current.currentOrder) {
+          const width = columnMap.get(id)?.width ?? 0
+          if (moveEvent.clientX >= columnLeft && moveEvent.clientX < columnLeft + width) {
+            targetId = id
+            break
+          }
+          columnLeft += width
+        }
+      }
+      if (!targetId || targetId === current.id) return
+      if (targetId === '__end__') {
+        if (current.currentOrder[current.currentOrder.length - 1] === current.id) return
+        const previous = current.currentOrder
+        const next = [...previous.filter((id) => id !== current.id), current.id]
+        current.currentOrder = next
+        animateColumnReorder(previous, next)
+        setDragOverColumn('__end__')
+        return
+      }
+      if (!current.currentOrder.includes(targetId)) return
+      const sourceIndex = current.currentOrder.indexOf(current.id)
+      const targetIndex = current.currentOrder.indexOf(targetId)
+      if (sourceIndex === targetIndex) return
+      const previous = current.currentOrder
+      const next = [...previous]
+      next[sourceIndex] = targetId
+      next[targetIndex] = current.id
+      current.currentOrder = next
+      animateColumnReorder(previous, next)
+      setDragOverColumn(targetId)
+    }
+    const onUp = () => finishColumnDrag(true)
+    const onCancel = () => finishColumnDrag(false)
+    const onKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') finishColumnDrag(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKeyDown)
+    dragCleanupRef.current = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <Reveal>
@@ -319,16 +798,16 @@ export default function Admissions() {
         />
       </Reveal>
 
-      {/* Filters: search + state dropdown (faculty Student Directory pattern) */}
+      {/* Filters — every control runs in SQL; option lists come from live data */}
       <Reveal delay={0.04}>
         <Card sx={{ p: 1.75, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, mb: 2 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, alignItems: 'center' }}>
             <TextField
               size="small"
               placeholder="Search by student, guardian, phone, email, city, application or admission number..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 280 } }}
+              onChange={(e) => { setSearch(e.target.value); setPage(0) }}
+              sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 260 } }}
               slotProps={{
                 input: {
                   startAdornment: (
@@ -340,7 +819,7 @@ export default function Admissions() {
                     <InputAdornment position="end">
                       <IconButton
                         size="small"
-                        onClick={() => setSearch('')}
+                        onClick={() => { setSearch(''); setPage(0) }}
                         aria-label="Clear search"
                         sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
                       >
@@ -352,49 +831,63 @@ export default function Admissions() {
                 },
               }}
             />
-            <TextField
-              select
-              size="small"
+            <FilterSelect
+              label="Academic batch"
               value={yearFilter}
-              onChange={(e) => setYearFilter(e.target.value)}
-              sx={{ minWidth: { xs: '100%', sm: 170 } }}
-              slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.85rem' } }, select: { displayEmpty: true } }}
-            >
-              <MenuItem value="">All Years</MenuItem>
-              {termYears.map((y) => (
-                <MenuItem key={y} value={y}>{y}</MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              size="small"
+              onChange={(value) => { setYearFilter(value); setPage(0) }}
+              options={[{ value: '', label: 'All Batches' }, ...academicYearOptions.map((y) => ({ value: y, label: y }))]}
+              minWidth={140}
+            />
+            <FilterSelect
+              label="Admission type"
+              value={admissionTypeFilter}
+              onChange={(value) => { setAdmissionTypeFilter(value); setPage(0) }}
+              options={[{ value: '', label: 'All Admission Types' }, ...admissionTypeOptions.map((t) => ({ value: t, label: t }))]}
+              minWidth={185}
+            />
+            <FilterSelect
+              label="Gender"
+              value={genderFilter}
+              onChange={(value) => { setGenderFilter(value); setPage(0) }}
+              options={[{ value: '', label: 'All Genders' }, ...genderOptions.map((g) => ({ value: g, label: g }))]}
+              minWidth={125}
+            />
+            <FilterSelect
+              label="Class"
+              value={classFilter}
+              onChange={(value) => { setClassFilter(value); setPage(0) }}
+              options={[{ value: '', label: 'All Classes' }, ...classOptions.map((c) => ({ value: c, label: c }))]}
+              minWidth={135}
+            />
+            <FilterSelect
+              label="Section"
+              value={sectionFilter}
+              onChange={(value) => { setSectionFilter(value); setPage(0) }}
+              options={[{ value: '', label: 'All Sections' }, ...sectionOptions.map((s) => ({ value: s.id, label: s.name }))]}
+              minWidth={150}
+            />
+            <FilterSelect
+              label="Admission state"
               value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              sx={{ minWidth: { xs: '100%', sm: 180 } }}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Filter size={15} color={theme.palette.text.disabled} />
-                    </InputAdornment>
-                  ),
-                  sx: { borderRadius: 2, fontSize: '0.85rem' },
-                },
-                select: { displayEmpty: true },
-              }}
-            >
-              <MenuItem value="">All States ({countsAdmissions.length})</MenuItem>
-              {Object.entries(STATE_LABELS).map(([value, label]) => (
-                <MenuItem key={value} value={value}>
-                  {label} ({counts[value] ?? 0})
-                </MenuItem>
-              ))}
-            </TextField>
-            {debouncedSearch && (
-              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                {filtered.length} result{filtered.length === 1 ? '' : 's'} for “{debouncedSearch}”
-              </Typography>
+              onChange={(value) => { setStateFilter(value); setPage(0) }}
+              options={stateOptions}
+              minWidth={160}
+            />
+            <FilterSelect
+              label="Sort order"
+              value={sortOrder}
+              onChange={(value) => { setSortOrder(value || 'newest'); setPage(0) }}
+              options={SORT_OPTIONS}
+              minWidth={190}
+            />
+            {hasFilters && (
+              <Button size="small" variant="text" startIcon={<X size={14} />} onClick={clearFilters}>
+                Clear
+              </Button>
             )}
+            <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', whiteSpace: 'nowrap', fontWeight: 600 }}>
+              {isFetching ? 'Updating…' : `${total} result${total === 1 ? '' : 's'}`}
+            </Typography>
           </Box>
         </Card>
       </Reveal>
@@ -402,65 +895,198 @@ export default function Admissions() {
       {/* The list — the primary work on this screen */}
       <Reveal delay={0.08} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <Box sx={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
+            px: 2, py: 1, borderBottom: '1px solid', borderColor: border, bgcolor: headerBg, flexWrap: 'wrap',
+          }}>
+            <Typography variant="caption" color="text.secondary">
+              Drag column headers to reorder · Swipe or scroll left / right for every detail
+            </Typography>
+            <Stack direction="row" spacing={0.5} alignItems="center">
+              {orderChanged && (
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={() => setColumnOrder([...DEFAULT_DATA_COLUMN_IDS])}
+                  sx={{ textTransform: 'none', fontSize: '0.75rem' }}
+                >
+                  Reset order
+                </Button>
+              )}
+              <IconButton size="small" aria-label="Scroll columns left" onClick={() => scrollColumns(-1)}>
+                <ChevronLeft size={16} />
+              </IconButton>
+              <IconButton size="small" aria-label="Scroll columns right" onClick={() => scrollColumns(1)}>
+                <ChevronRight size={16} />
+              </IconButton>
+            </Stack>
+          </Box>
+          {draggedColumn && (
+            <Box sx={{
+              position: 'fixed', top: 76, left: '50%', transform: 'translateX(-50%)', zIndex: 1500,
+              px: 1.75, py: 0.85, borderRadius: 2.5,
+              bgcolor: isDark ? 'rgba(18,18,18,0.78)' : 'rgba(255,255,255,0.82)',
+              backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+              border: '1px solid', borderColor: alpha(theme.palette.primary.main, 0.4),
+              boxShadow: `0 10px 28px ${alpha(theme.palette.primary.main, 0.18)}`,
+              display: 'flex', alignItems: 'center', gap: 0.75, pointerEvents: 'none',
+            }}>
+              <GripVertical size={14} />
+              <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.2 }}>
+                Moving “{draggedLabel}” → column {draggedPosition} of {effectiveOrder.length} — release to place
+              </Typography>
+            </Box>
+          )}
           <TableContainer
+            ref={tableScrollRef}
             sx={{
-              flex: 1, overflowX: 'auto',
+              flex: 1, overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollBehavior: 'smooth',
               '& .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 1, backgroundColor: headerBg },
             }}
           >
-            <Table size="small" sx={{ minWidth: 940, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1 } }}>
+            <Table size="small" sx={{
+              minWidth: tableWidth,
+              tableLayout: 'fixed',
+              '& .MuiTableCell-root': { px: 1 },
+              // Column dividers live on the headings only.
+              '& .MuiTableCell-head': { borderRight: '1px solid', borderColor: border },
+              '& .MuiTableCell-head:last-child': { borderRight: 'none' },
+            }}>
               <colgroup>
-                <col style={{ width: 70 }} />
-                <col style={{ width: 105 }} />
-                <col style={{ width: 170 }} />
-                <col style={{ width: 105 }} />
-                <col style={{ width: 220 }} />
-                <col style={{ width: 110 }} />
-                <col style={{ width: 160 }} />
+                <col style={{ width: PROFILE_COL_WIDTH }} />
+                {orderedColumns.map((column) => (
+                  <col key={column.id} style={{ width: column.width }} />
+                ))}
+                <col style={{ width: NEXT_STEP_COL_WIDTH }} />
               </colgroup>
               <TableHead sx={{ bgcolor: headerBg }}>
                 <TableRow>
-                  <TableCell sx={HEAD_CELL_SX}>Profile</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Admission</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Name</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Section</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>Amount paid</TableCell>
-                  <TableCell sx={HEAD_CELL_SX}>State</TableCell>
-                  <TableCell align="right" sx={{ ...HEAD_CELL_SX, position: 'sticky', right: 0, bgcolor: headerBg, zIndex: 2 }}>Next step</TableCell>
+                  <TableCell sx={{ ...HEAD_CELL_SX, left: 0, zIndex: 3 }}>Profile</TableCell>
+                  {orderedColumns.map((column) => (
+                    <TableCell
+                      key={column.id}
+                      data-col-id={column.id}
+                      title={`${column.label} — drag to move`}
+                      onPointerDown={(event) => startColumnDrag(event, column)}
+                      sx={{
+                        ...HEAD_CELL_SX,
+                        cursor: draggedColumn === column.id ? 'grabbing' : 'grab',
+                        userSelect: 'none',
+                        whiteSpace: 'nowrap',
+                        touchAction: 'none',
+                        transition: 'box-shadow 0.15s ease, background-color 0.15s ease',
+                        bgcolor: draggedColumn && column.id === draggedColumn
+                          ? alpha(theme.palette.primary.main, isDark ? 0.2 : 0.08)
+                          : undefined,
+                        boxShadow: draggedColumn && column.id === draggedColumn
+                          ? `inset 3px 0 0 ${theme.palette.primary.main}, 0 10px 24px ${alpha(theme.palette.primary.main, 0.14)}`
+                          : undefined,
+                        '&::before': draggedColumn ? (
+                          column.id === draggedColumn
+                            ? {
+                                content: '""',
+                                position: 'absolute',
+                                left: -1,
+                                top: 4,
+                                bottom: 4,
+                                width: 5,
+                                borderRadius: 4,
+                                background: theme.palette.primary.main,
+                                boxShadow: `0 0 12px ${theme.palette.primary.main}`,
+                              }
+                            : {
+                                content: '""',
+                                position: 'absolute',
+                                left: -1,
+                                top: 9,
+                                bottom: 9,
+                                width: 2,
+                                borderRadius: 2,
+                                borderLeft: `2px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
+                              }
+                        ) : undefined,
+                      }}
+                    >
+                      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
+                        <GripVertical size={11} style={{ opacity: 0.55, flexShrink: 0 }} />
+                        {column.label}
+                      </Box>
+                    </TableCell>
+                  ))}
+                  <TableCell
+                    align="right"
+                    data-col-id="__end__"
+                    sx={{
+                      ...HEAD_CELL_SX,
+                      position: 'sticky',
+                      right: 0,
+                      bgcolor: draggedColumn && dragOverColumn === '__end__'
+                        ? alpha(theme.palette.primary.main, isDark ? 0.2 : 0.08)
+                        : headerBg,
+                      zIndex: 2,
+                      transition: 'background-color 0.16s ease, box-shadow 0.16s ease',
+                      boxShadow: draggedColumn && dragOverColumn === '__end__'
+                        ? `inset 3px 0 0 ${theme.palette.primary.main}, 0 10px 24px ${alpha(theme.palette.primary.main, 0.14)}`
+                        : undefined,
+                      '&::before': draggedColumn ? (
+                        dragOverColumn === '__end__'
+                          ? {
+                              content: '""',
+                              position: 'absolute',
+                              left: -1,
+                              top: 4,
+                              bottom: 4,
+                              width: 5,
+                              borderRadius: 4,
+                              background: theme.palette.primary.main,
+                              boxShadow: `0 0 12px ${theme.palette.primary.main}`,
+                            }
+                          : {
+                              content: '""',
+                              position: 'absolute',
+                              left: -1,
+                              top: 9,
+                              bottom: 9,
+                              width: 2,
+                              borderRadius: 2,
+                              borderLeft: `2px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
+                            }
+                      ) : undefined,
+                    }}
+                  >
+                    Next step
+                  </TableCell>
                 </TableRow>
               </TableHead>
-              <TableBody>
+              <TableBody sx={{ transition: 'opacity 0.18s ease', opacity: draggedColumn ? 0.92 : 1 }}>
                 {isLoading && (
                   <TableRow>
-                    <TableCell colSpan={7} sx={{ p: 0 }}>
-                      <TableSkeleton rows={5} columns={7} />
+                    <TableCell colSpan={columnCount} sx={{ p: 0 }}>
+                      <TableSkeleton rows={5} columns={columnCount} />
                     </TableCell>
                   </TableRow>
                 )}
-                {!isLoading && filtered.length === 0 && (
+                {!isLoading && admissions.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7}>
+                    <TableCell colSpan={columnCount}>
                       <Stack alignItems="center" spacing={1.5} sx={{ py: 4 }}>
                         <Typography variant="body2" color="text.secondary">
                           {hasFilters
                             ? 'No admissions match your search or filters.'
-                            : admissions.length === 0
-                              ? 'No admissions yet.'
-                              : 'No admissions match your search or filters.'}
+                            : 'No admissions yet.'}
                         </Typography>
                         {hasFilters ? (
                           <Button size="small" variant="outlined" onClick={clearFilters}>Clear filters</Button>
-                        ) : admissions.length === 0 ? (
+                        ) : (
                           <Button size="small" variant="outlined" startIcon={<FilePlus2 size={15} />} onClick={() => navigate('/dashboard/academic/admissions/new')}>
                             New admission
                           </Button>
-                        ) : null}
+                        )}
                       </Stack>
                     </TableCell>
                   </TableRow>
                 )}
-                {filtered.map((row) => {
-                  const fee = feeFor(row)
+                {admissions.map((row) => {
                   return (
                   <TableRow
                     key={row.id}
@@ -468,8 +1094,8 @@ export default function Admissions() {
                     onClick={() => navigate(`/dashboard/academic/admissions/${row.id}/entry`)}
                     sx={{ cursor: 'pointer', '&:last-child td': { borderBottom: 'none' }, transition: 'background-color 0.15s ease' }}
                   >
-                    {/* 1. Student profile */}
-                    <TableCell sx={{ py: 1.5 }}>
+                    {/* 1. Student profile — pinned left while scrolling */}
+                    <TableCell sx={{ py: 1.5, position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1 }}>
                       <Avatar
                         sx={{
                           width: 36, height: 36,
@@ -483,67 +1109,11 @@ export default function Admissions() {
                         {getInitials(row.student_name)}
                       </Avatar>
                     </TableCell>
-
-                    {/* 2. Admission number — faculty roll-number pill */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      {row.admission_no ? (
-                        <Box
-                          sx={{
-                            display: 'inline-flex', alignItems: 'center', fontFamily: 'monospace',
-                            fontWeight: 600, fontSize: '0.78rem', color: 'text.primary',
-                            bgcolor: isDark ? alpha('#fff', 0.04) : '#f1f5f9',
-                            px: 1.1, py: 0.45, borderRadius: 1.5, border: '1px solid', borderColor: border,
-                          }}
-                        >
-                          {row.admission_no}
-                        </Box>
-                      ) : (
-                        <Typography variant="caption" sx={{ color: 'text.disabled' }}>—</Typography>
-                      )}
-                    </TableCell>
-
-                    {/* 3. Full name + guardian relation */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      <Typography variant="body2" noWrap title={row.full_name || row.student_name} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
-                        {row.full_name || row.student_name}
-                      </Typography>
-                      {row.guardian_name && (
-                        <Typography variant="caption" noWrap title={row.guardian_name} sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block' }}>
-                          {row.guardian_relation ? `${row.guardian_relation}: ` : ''}{row.guardian_name}
-                        </Typography>
-                      )}
-                    </TableCell>
-
-                    {/* 4. Section */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      <Chip
-                        label={sectionName(row.section_id)}
-                        size="small"
-                        sx={{
-                          height: 24, fontSize: '0.72rem', fontWeight: 600, borderRadius: 1.5,
-                          bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
-                          color: 'text.secondary', border: `1px solid ${border}`, maxWidth: 150,
-                          '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
-                        }}
-                      />
-                    </TableCell>
-
-                    {/* 5. Amount paid with % ring */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      <ProgressDial
-                        value={Number(fee?.paid ?? 0)} max={Number(fee?.agreed ?? 0)} label={formatCurrency(Number(fee?.paid ?? 0))}
-                        hint={Number(fee?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(fee?.due ?? 0))}` : 'Fully paid'}
-                      />
-                    </TableCell>
-
-                    {/* 6. State */}
-                    <TableCell sx={{ py: 1.5 }}>
-                      <Chip
-                        size="small"
-                        label={STATE_LABELS[row.state] ?? row.state}
-                        color={STATE_COLORS[row.state] ?? 'default'}
-                      />
-                    </TableCell>
+                    {orderedColumns.map((column) => (
+                      <TableCell key={column.id} data-col-id={column.id} sx={{ py: 1.5 }}>
+                        {column.render(row)}
+                      </TableCell>
+                    ))}
                     <TableCell align="right" sx={{ py: 1.5, whiteSpace: 'nowrap', position: 'sticky', right: 0, bgcolor: 'background.paper', zIndex: 1, boxShadow: '-8px 0 12px -8px rgba(0,0,0,0.18)' }}>
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
                         <Tooltip title="View details">
@@ -589,6 +1159,53 @@ export default function Admissions() {
               </TableBody>
             </Table>
           </TableContainer>
+          <Box sx={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            gap: 1.5, px: 2, py: 1.25, borderTop: '1px solid', borderColor: border, flexWrap: 'wrap',
+            transition: 'opacity 0.18s ease',
+            opacity: draggedColumn ? 0.92 : 1,
+          }}>
+            <Typography variant="caption" color="text.secondary">
+              {total === 0
+                ? 'No results'
+                : `Showing ${page * pageSize + 1}–${Math.min(total, (page + 1) * pageSize)} of ${total}`}
+            </Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                select
+                size="small"
+                value={String(pageSize)}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0) }}
+                sx={{ minWidth: 105 }}
+                slotProps={{ input: { sx: { borderRadius: 2, fontSize: '0.8rem' } }, select: { displayEmpty: true } }}
+              >
+                {PAGE_SIZES.map((size) => (
+                  <MenuItem key={size} value={String(size)}>{size} / page</MenuItem>
+                ))}
+              </TextField>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={page === 0 || isFetching}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                sx={{ textTransform: 'none', borderRadius: 2 }}
+              >
+                Previous
+              </Button>
+              <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                Page {page + 1} of {Math.max(1, Math.ceil(total / pageSize))}
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={(page + 1) * pageSize >= total || isFetching}
+                onClick={() => setPage((p) => p + 1)}
+                sx={{ textTransform: 'none', borderRadius: 2 }}
+              >
+                Next
+              </Button>
+            </Stack>
+          </Box>
         </Card>
       </Reveal>
 

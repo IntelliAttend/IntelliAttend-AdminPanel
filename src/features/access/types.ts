@@ -29,6 +29,7 @@ export interface RoleAssignment {
   hostel_name: string | null
   stock_location_id: string | null
   stock_location_name: string | null
+  campus_ids: string[]
   is_active: boolean
   granted_by: string | null
   created_at: string
@@ -63,10 +64,12 @@ export interface CreateRoleAssignmentPayload {
   persona: Persona
   hostel_id?: string | null
   stock_location_id?: string | null
+  campus_ids?: string[]
 }
 
 export interface UpdateRoleAssignmentPayload {
   persona?: Persona
   hostel_id?: string | null
   stock_location_id?: string | null
+  campus_ids?: string[]
 }

@@ -788,6 +788,16 @@ const Dashboard: React.FC = () => {
       </Box>
 
       {/* ── Fee collection pulse — shares the cached Fees board query ── */}
+      {(() => {
+        const CAMPUS_COLORS = ['#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#8b5cf6', '#0ea5e9', '#ec4899', '#84cc16']
+        const campusTotals = ((feeBoard as any)?.campus_totals ?? []) as Array<{
+          campus_id: string; campus_name: string; students: number; agreed: number; paid: number; due: number
+        }>
+        const multiBranch = campusTotals.length > 1
+        const segments = multiBranch
+          ? campusTotals.map((c, i) => ({ value: Number(c.paid ?? 0), color: CAMPUS_COLORS[i % CAMPUS_COLORS.length] }))
+          : undefined
+        return (
       <Card
         sx={{
           borderRadius: '14px', boxShadow: 'none', border: '1px solid', borderColor: border,
@@ -802,17 +812,35 @@ const Dashboard: React.FC = () => {
               max={Number(feeBoard?.totals?.agreed ?? 0)}
               label={formatCurrency(Number(feeBoard?.totals?.paid ?? 0))}
               hint={Number(feeBoard?.totals?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(feeBoard?.totals?.due ?? 0))}` : 'All fees settled'}
+              segments={segments}
             />
             <Box>
               <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.7, fontWeight: 700 }}>
                 Fee collection
               </Typography>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                School-wide collection snapshot
+                {multiBranch ? `Overall collection · ${campusTotals.length} branches` : 'School-wide collection snapshot'}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
                 {feeBoard?.students?.length ?? 0} students · Agreed {formatCurrency(Number(feeBoard?.totals?.agreed ?? 0))}
               </Typography>
+              {multiBranch && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, mt: 0.75 }}>
+                  {campusTotals.map((c, i) => {
+                    const color = CAMPUS_COLORS[i % CAMPUS_COLORS.length]
+                    const pct = Number(c.agreed) > 0 ? Math.round((Number(c.paid) / Number(c.agreed)) * 100) : 0
+                    return (
+                      <Box key={c.campus_id} sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
+                        <Typography variant="caption" sx={{ fontWeight: 700 }}>{c.campus_name}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {formatCurrency(Number(c.paid))} · {pct}%
+                        </Typography>
+                      </Box>
+                    )
+                  })}
+                </Box>
+              )}
             </Box>
           </Stack>
           <Button
@@ -826,6 +854,8 @@ const Dashboard: React.FC = () => {
           </Button>
         </Stack>
       </Card>
+        )
+      })()}
 
       {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
       <Box
