@@ -1,5 +1,7 @@
-import { Box, Button, Card, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Stack, TextField, Typography } from '@mui/material'
+import { History, MessageSquarePlus, StickyNote } from 'lucide-react'
 import { useState } from 'react'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
 import type { StudentNote } from '../types'
 
 interface Props {
@@ -20,56 +22,64 @@ export default function NotesTab({ value, onChange, onSave, saving }: Props) {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>Notes</Typography>
-
-      <Card sx={{ p: 2, mb: 3 }}>
+    <AdmissionTab title="Notes" onSave={onSave} saving={saving} saveLabel="Save notes">
+      <AdmissionSectionCard
+        icon={MessageSquarePlus}
+        title="Add note"
+        subtitle="Notes are kept as a running log for this admission."
+        tint="#6366f1"
+      >
         <TextField
           size="small"
-          label="Add note"
+          label="New note"
           fullWidth
           multiline
           minRows={3}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          sx={{ mb: 1.5 }}
         />
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-          <Button size="small" variant="outlined" onClick={addNote} disabled={!draft.trim()}>Add note</Button>
-          <Button size="small" variant="contained" onClick={onSave} disabled={saving}>
-            {saving ? 'Saving...' : 'Save notes'}
+        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<MessageSquarePlus size={14} />}
+            onClick={addNote}
+            disabled={!draft.trim()}
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+          >
+            Add note
           </Button>
         </Box>
-      </Card>
+      </AdmissionSectionCard>
 
-      <Card>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Date</TableCell>
-              <TableCell>Note</TableCell>
-              <TableCell>Recorded by</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {value.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={3} align="center">
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 3 }}>No notes yet.</Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              value.map((n, i) => (
-                <TableRow key={n.id ?? i}>
-                  <TableCell>{n.created_at ? n.created_at.slice(0, 10) : '—'}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'pre-wrap' }}>{n.note_text}</TableCell>
-                  <TableCell>{n.recorded_by ?? '—'}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-    </Box>
+      <AdmissionSectionCard
+        icon={History}
+        title="Notes history"
+        subtitle={`${value.length} note${value.length === 1 ? '' : 's'} recorded`}
+        tint="#f59e0b"
+      >
+        {value.length === 0 ? (
+          <AdmissionEmptyState
+            icon={StickyNote}
+            title="No notes yet"
+            hint="Add the first note using the section above."
+          />
+        ) : (
+          <Stack spacing={1.25}>
+            {value.map((n, i) => (
+              <Box key={n.id ?? i} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', fontWeight: 500, lineHeight: 1.55 }}>
+                  {n.note_text}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                  {n.created_at ? n.created_at.slice(0, 10) : '—'}
+                  {n.recorded_by ? ` · ${n.recorded_by}` : ''}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+        )}
+      </AdmissionSectionCard>
+    </AdmissionTab>
   )
 }

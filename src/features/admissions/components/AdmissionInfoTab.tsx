@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react'
 import {
   Autocomplete,
   Box,
-  Button,
   Grid,
   InputAdornment,
   MenuItem,
-  Stack,
   Switch,
   TextField,
   Typography,
@@ -20,13 +17,13 @@ import {
   IdCard,
   Lock,
   MapPin,
-  Save,
   UserRound,
   Users,
 } from 'lucide-react'
 import DateField from '@shared/components/DateField'
 import { useAdmissionFormOptions } from '../hooks/useAdmissions'
 import type { AdmissionCreatePayload, StudentAddress, StudentOfficeUse } from '../types'
+import { AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
 import GuardianTable from './GuardianTable'
 import AddressFields from './AddressFields'
 
@@ -55,52 +52,6 @@ function feeServiceKey(
   if (transportAllotted) return 'Transport'
   if (hostelAllotted) return 'Residential'
   return (category || '').trim() || null
-}
-
-function SectionCard({
-  icon: Icon,
-  title,
-  subtitle,
-  tint,
-  children,
-}: {
-  icon: typeof UserRound
-  title: string
-  subtitle?: string
-  tint: string
-  children: ReactNode
-}) {
-  const theme = useTheme()
-  const isDark = theme.palette.mode === 'dark'
-  return (
-    <Box sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Stack
-        direction="row"
-        spacing={1.25}
-        alignItems="center"
-        sx={{
-          px: { xs: 2, md: 2.5 },
-          py: 1.5,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-          bgcolor: isDark ? alpha('#fff', 0.02) : '#fafbfc',
-        }}
-      >
-        <Box sx={{
-          width: 34, height: 34, borderRadius: 1.75, flexShrink: 0,
-          display: 'grid', placeItems: 'center',
-          bgcolor: alpha(tint, isDark ? 0.2 : 0.1), color: tint,
-        }}>
-          <Icon size={17} />
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 750, lineHeight: 1.25 }}>{title}</Typography>
-          {subtitle && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography>}
-        </Box>
-      </Stack>
-      <Box sx={{ p: { xs: 2, md: 2.5 } }}>{children}</Box>
-    </Box>
-  )
 }
 
 export default function AdmissionInfoTab({ value, onChange, onSave, saving, applicationNo }: Props) {
@@ -318,29 +269,14 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
   )
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'flex-start', sm: 'center' }}
-        spacing={1.5}
-        sx={{ mb: 2.5 }}
-      >
-        <Typography variant="h6" fontWeight={750}>Admission info</Typography>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<Save size={15} />}
-          onClick={onSave}
-          disabled={saving || !value.student_name.trim()}
-          sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 2.25 }}
-        >
-          {saving ? 'Saving…' : 'Save admission info'}
-        </Button>
-      </Stack>
-
-      <Stack spacing={2}>
-        <SectionCard
+    <AdmissionTab
+      title="Admission info"
+      onSave={onSave}
+      saving={saving}
+      saveLabel="Save admission info"
+      saveDisabled={!value.student_name.trim()}
+    >
+        <AdmissionSectionCard
           icon={IdCard}
           title="Admission number & dates"
           subtitle="Admission number and roll number are editable; the application number is read-only."
@@ -424,9 +360,9 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               />
             </Grid>
           </Grid>
-        </SectionCard>
+        </AdmissionSectionCard>
 
-        <SectionCard
+        <AdmissionSectionCard
           icon={UserRound}
           title="Student & contact"
           subtitle={`${value.full_name || value.student_name || 'Student'} · personal and contact details`}
@@ -461,9 +397,9 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               <TextField size="small" label="Contact emails" fullWidth value={value.contact_emails ?? ''} onChange={(e) => onChange({ contact_emails: e.target.value || null })} />
             </Grid>
           </Grid>
-        </SectionCard>
+        </AdmissionSectionCard>
 
-        <SectionCard
+        <AdmissionSectionCard
           icon={GraduationCap}
           title="Course, class & admission details"
           subtitle="Fees follow the selected course, year, campus and student type automatically."
@@ -579,9 +515,9 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               </TextField>
             </Grid>
           </Grid>
-        </SectionCard>
+        </AdmissionSectionCard>
 
-        <SectionCard
+        <AdmissionSectionCard
           icon={Bus}
           title="Hostel & transport"
           subtitle="Switch student type or facilities; transport-specific fees apply automatically."
@@ -641,18 +577,18 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               </>
             )}
           </Grid>
-        </SectionCard>
+        </AdmissionSectionCard>
 
-        <SectionCard
+        <AdmissionSectionCard
           icon={Users}
           title="Guardians"
           subtitle="Parents / guardians linked to this admission."
           tint="#f59e0b"
         >
           <GuardianTable value={value.guardians ?? []} onChange={(g) => onChange({ guardians: g })} />
-        </SectionCard>
+        </AdmissionSectionCard>
 
-        <SectionCard
+        <AdmissionSectionCard
           icon={MapPin}
           title="Addresses"
           subtitle="Correspondence and permanent address details."
@@ -672,8 +608,7 @@ export default function AdmissionInfoTab({ value, onChange, onSave, saving, appl
               }} />
             </Grid>
           </Grid>
-        </SectionCard>
-      </Stack>
-    </Box>
+        </AdmissionSectionCard>
+    </AdmissionTab>
   )
 }

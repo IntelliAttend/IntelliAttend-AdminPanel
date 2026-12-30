@@ -1,6 +1,8 @@
-import { Alert, Box, Button, Card, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Stack, Typography, alpha, useTheme } from '@mui/material'
+import { Camera, Images, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import apiClient from '@config/apiClient'
+import { AdmissionEmptyState, AdmissionSectionCard, AdmissionTab } from './AdmissionSectionCard'
 import type { StudentFamilyPhoto } from '../types'
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
 }
 
 export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, saving }: Props) {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,38 +52,82 @@ export default function FamilyPhotoTab({ admissionId, value, onChange, onSave, s
 
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i))
 
+  const uploadButton = (label = 'Upload photo') => (
+    <Button
+      variant="outlined"
+      size="small"
+      component="label"
+      startIcon={<Upload size={14} />}
+      disabled={uploading || !admissionId}
+      sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650 }}
+    >
+      {uploading ? 'Uploading...' : label}
+      <input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = '' }} />
+    </Button>
+  )
+
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>Family photo</Typography>
-      <Card sx={{ p: 3 }}>
-        {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-          {value.length === 0 && <Typography color="text.secondary">No photos uploaded yet.</Typography>}
-          {value.map((p, i) => (
-            <Box key={p.id ?? i} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1, width: 220 }}>
-              {p.url ? (
-                <img src={p.url} alt={p.attachment_name ?? 'Family photo'} style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 4 }} />
-              ) : (
-                <Box sx={{ width: '100%', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'action.hover', borderRadius: 1 }}>
-                  <Typography variant="caption" color="text.secondary">{p.attachment_name ?? 'Uploaded (save to refresh preview)'}</Typography>
-                </Box>
-              )}
-              <Typography variant="caption" display="block" sx={{ mt: 0.5 }} noWrap>{p.attachment_name}</Typography>
-              <Button size="small" color="error" onClick={() => remove(i)}>Remove</Button>
-            </Box>
-          ))}
-        </Stack>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" component="label" disabled={uploading || !admissionId}>
-            {uploading ? 'Uploading...' : 'Upload photo'}
-            <input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = '' }} />
-          </Button>
-          <Button variant="contained" onClick={onSave} disabled={saving}>{saving ? 'Saving...' : 'Save photos'}</Button>
-        </Stack>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-          Photos are stored in Cloudflare R2 (tenant-scoped). Preview uses presigned URL after save/reload.
-        </Typography>
-      </Card>
-    </Box>
+    <AdmissionTab title="Family photo" onSave={onSave} saving={saving} saveLabel="Save photos" actions={uploadButton()}>
+      {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 2 }}>{error}</Alert>}
+
+      <AdmissionSectionCard
+        icon={Camera}
+        title="Family photos"
+        subtitle="Upload family photographs for the student record; preview appears after save/reload."
+        tint="#ec4899"
+      >
+        {value.length === 0 ? (
+          <AdmissionEmptyState
+            icon={Images}
+            title="No photos uploaded yet"
+            hint="Upload a family photograph (under 5MB)."
+            action={uploadButton()}
+          />
+        ) : (
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
+            {value.map((p, i) => (
+              <Box key={p.id ?? i} sx={{
+                borderRadius: 2.25, border: '1px solid', borderColor: 'divider', overflow: 'hidden',
+                bgcolor: 'background.paper',
+              }}>
+                {p.url ? (
+                  <img src={p.url} alt={p.attachment_name ?? 'Family photo'} style={{ width: '100%', height: 170, objectFit: 'cover', display: 'block' }} />
+                ) : (
+                  <Box sx={{
+                    width: '100%', height: 170, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    bgcolor: isDark ? alpha('#fff', 0.04) : '#f8fafc',
+                  }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ px: 2, textAlign: 'center' }}>
+                      {p.attachment_name ?? 'Uploaded — save to refresh preview'}
+                    </Typography>
+                  </Box>
+                )}
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.25, py: 1 }}>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="caption" noWrap title={p.attachment_name ?? ''} sx={{ display: 'block', fontWeight: 650 }}>
+                      {p.attachment_name || 'Family photo'}
+                    </Typography>
+                    {p.caption && (
+                      <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.66rem' }}>
+                        {p.caption}
+                      </Typography>
+                    )}
+                  </Box>
+                  <Button
+                    size="small"
+                    color="error"
+                    startIcon={<Trash2 size={13} />}
+                    onClick={() => remove(i)}
+                    sx={{ textTransform: 'none', fontWeight: 650, flexShrink: 0 }}
+                  >
+                    Remove
+                  </Button>
+                </Stack>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </AdmissionSectionCard>
+    </AdmissionTab>
   )
 }
