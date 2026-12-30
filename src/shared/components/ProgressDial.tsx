@@ -35,7 +35,8 @@ export default function ProgressDial({ value, max, label, hint, size = 42, segme
   const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 100))) : 0
   const color = dialColor(pct)
   const large = size >= 56
-  const strokeWidth = large ? 5 : 4
+  const xl = size >= 64
+  const strokeWidth = xl ? 6 : large ? 5 : 4
   const trackColor = isDark ? 'rgba(255, 255, 255, 0.2)' : '#e2e8f0'
   const multi = (segments?.length ?? 0) > 1 && max > 0
   const radius = (size - strokeWidth) / 2
@@ -51,7 +52,7 @@ export default function ProgressDial({ value, max, label, hint, size = 42, segme
       }))
     : []
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: large ? 2 : 1.25 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: xl ? 2.25 : large ? 2 : 1.25 }}>
       <Box sx={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
         {multi ? (
           <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
@@ -78,15 +79,15 @@ export default function ProgressDial({ value, max, label, hint, size = 42, segme
           />
         )}
         <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Typography sx={{ fontSize: large ? '0.8rem' : '0.62rem', fontWeight: 800, color, lineHeight: 1 }}>{pct}%</Typography>
+          <Typography sx={{ fontSize: xl ? '0.92rem' : large ? '0.8rem' : '0.62rem', fontWeight: 800, color, lineHeight: 1 }}>{pct}%</Typography>
         </Box>
       </Box>
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant={large ? 'h6' : 'body2'} sx={{ fontWeight: 800, color, fontSize: large ? '1.15rem' : '0.86rem', lineHeight: 1.1 }}>
+        <Typography variant={large ? 'h6' : 'body2'} sx={{ fontWeight: 700, color, fontSize: xl ? '1.35rem' : large ? '1.15rem' : '0.86rem', lineHeight: 1.1 }}>
           {label}
         </Typography>
         {hint && (
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: large ? '0.78rem' : '0.7rem', display: 'block' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: xl ? '0.84rem' : large ? '0.78rem' : '0.7rem', display: 'block' }}>
             {hint}
           </Typography>
         )}

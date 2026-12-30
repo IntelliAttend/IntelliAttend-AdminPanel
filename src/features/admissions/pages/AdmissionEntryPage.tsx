@@ -332,45 +332,50 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
       {/* Candidate identity + guardian + fee context — real server data only */}
       {existing && (
         <Card sx={{ p: 2, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: headerBg }}>
-          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems={{ lg: 'center' }} justifyContent="space-between">
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Avatar sx={{ width: 48, height: 48, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', border: `1px solid ${alpha('#0d9488', 0.25)}`, fontWeight: 700, fontSize: '0.95rem' }}>
-                {initials}
-              </Avatar>
-              <Box>
-                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                  <Typography fontWeight={700}>{existing.full_name || existing.student_name}</Typography>
-                  <Chip size="small" label={existing.state ?? '—'} sx={{ height: 20, fontSize: '0.66rem', fontWeight: 600, borderRadius: 1.5, bgcolor: '#0d9488', color: '#fff' }} />
-                </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-                  {existing.guardian_relation ? `${existing.guardian_relation}: ` : ''}{existing.guardian_name || 'Guardian not recorded'}
-                  {existing.guardian_phone ? ` · ${existing.guardian_phone}` : ''}
-                  {existing.guardian_phone_verified_at ? ' · OTP verified' : ''}
-                </Typography>
-              </Box>
-            </Stack>
-            <Stack direction="row" spacing={2.5} alignItems="center" flexWrap="wrap" useFlexGap>
-              {([
-                ['ADMISSION NO', existing.admission_no || '—'],
-                ['APPLICATION NO', existing.application_no || '—'],
-                ['SECTION', sectionName],
-                ['ACADEMIC YEAR', existing.academic_year || '—'],
-              ] as const).map(([label, value]) => (
-                <Box key={label}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>
-                    {label}
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, flex: 1 }}>
+              <Stack direction="row" spacing={2} alignItems="center">
+                <Avatar sx={{ width: 48, height: 48, bgcolor: alpha('#0d9488', 0.12), color: '#0d9488', border: `1px solid ${alpha('#0d9488', 0.25)}`, fontWeight: 700, fontSize: '0.95rem' }}>
+                  {initials}
+                </Avatar>
+                <Box>
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                    <Typography fontWeight={700}>{existing.full_name || existing.student_name}</Typography>
+                    <Chip size="small" label={existing.state ?? '—'} sx={{ height: 20, fontSize: '0.66rem', fontWeight: 600, borderRadius: 1.5, bgcolor: '#0d9488', color: '#fff' }} />
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                    {existing.guardian_relation ? `${existing.guardian_relation}: ` : ''}{existing.guardian_name || 'Guardian not recorded'}
+                    {existing.guardian_phone ? ` · ${existing.guardian_phone}` : ''}
+                    {existing.guardian_phone_verified_at ? ' · OTP verified' : ''}
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{value}</Typography>
                 </Box>
-              ))}
-              {fee && (
+              </Stack>
+              <Stack direction="row" spacing={2.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                {([
+                  ['ADMISSION NO', existing.admission_no || '—'],
+                  ['APPLICATION NO', existing.application_no || '—'],
+                  ['SECTION', sectionName],
+                  ['ACADEMIC YEAR', existing.academic_year || '—'],
+                ] as const).map(([label, value]) => (
+                  <Box key={label}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>
+                      {label}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{value}</Typography>
+                  </Box>
+                ))}
+              </Stack>
+            </Box>
+            {fee && (
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', ml: { sm: 'auto' }, flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'center' } }}>
                 <ProgressDial
+                  size={72}
                   value={Number(fee.paid)} max={Number(fee.agreed)}
                   label={formatCurrency(Number(fee.paid))}
                   hint={Number(fee.due) > 0 ? `Due ${formatCurrency(Number(fee.due))}` : 'Fully paid'}
                 />
-              )}
-            </Stack>
+              </Box>
+            )}
           </Stack>
         </Card>
       )}
