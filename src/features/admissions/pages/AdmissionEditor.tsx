@@ -32,7 +32,6 @@ import {
   Bus,
   CalendarDays,
   Check,
-  ChevronRight,
   Coffee,
   GraduationCap,
   Home,
@@ -50,6 +49,8 @@ import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { useSections, useSettings } from '@hooks/useApi'
 import { useCampuses, usePrograms, useTerms } from '../../structure/api/useStructure'
 import { useFeeStructures } from '../../fees/hooks/useFees'
+import ReorderableTable, { type ReorderableTableColumn } from '@shared/components/ReorderableTable'
+import { STATE_COLORS } from '../constants'
 import {
   useAdmission,
   useAdmissionSubjects,
@@ -58,6 +59,7 @@ import {
   type AdmissionCustomizePayload,
   type AdmissionDetail,
   type AdmissionOfficeUsePatch,
+  type AdmissionRow,
 } from '../hooks/useAdmissions'
 
 const SERVICES_FALLBACK = ['DayScholar', 'Residential', 'Semi-Residential', 'Transport']
@@ -198,6 +200,35 @@ function stringList(value: unknown, fallback: string[]): string[] {
   return list.length > 0 ? list : fallback
 }
 
+const fmtDate = (value?: string | null): string => {
+  if (!value) return '—'
+  const d = new Date(value.length <= 10 ? `${value}T00:00:00` : value)
+  return Number.isNaN(d.getTime())
+    ? value
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+const capFirstValue = (value?: string | null): string =>
+  value ? value.charAt(0).toUpperCase() + value.slice(1).toLowerCase() : '—'
+
+function FieldText({ value, mono = false }: { value?: string | number | null; mono?: boolean }) {
+  const text = value === null || value === undefined || value === '' ? '—' : String(value)
+  return (
+    <Typography
+      variant="body2"
+      noWrap
+      title={text}
+      sx={{
+        fontSize: '0.8rem',
+        fontFamily: mono ? 'monospace' : undefined,
+        color: text === '—' ? 'text.disabled' : 'text.primary',
+      }}
+    >
+      {text}
+    </Typography>
+  )
+}
+
 /* ─────────────────────────── picker screen ─────────────────────────── */
 
 function AdmissionPicker() {
@@ -212,8 +243,94 @@ function AdmissionPicker() {
     sort: 'newest',
   })
   const { data: sections = [] } = useSections()
-  const sectionName = (id: string | null | undefined) => sections.find((s) => s.id === id)?.name ?? null
+  const { data: campuses = [] } = useCampuses()
+  const { data: programs = [] } = usePrograms()
   const rows = data?.items ?? []
+
+  const sectionName = (id: string | null | undefined) =>
+    sections.find((s) => s.id === id)?.name ?? (id || '—')
+  const campusName = (id: string | null | undefined) =>
+    id ? campuses.find((c) => c.id === id)?.name ?? id : '—'
+  const programmeName = (id: string | null | undefined) => {
+    if (!id) return '—'
+    const found = programs.find((p) => p.id === id)
+    return found?.name ?? found?.code ?? id
+  }
+  const sectionChipSx = {
+    height: 24, fontSize: '0.72rem', fontWeight: 600, borderRadius: 1.5,
+    bgcolor: isDark ? alpha('#fff', 0.05) : '#f1f5f9',
+    color: 'text.secondary', border: `1px solid ${border}`, maxWidth: 150,
+    '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
+  } as const
+
+  const columns: ReorderableTableColumn<AdmissionRow>[] = [
+    {
+      id: 'admission_no', label: 'Admission', width: 120,
+      render: (row) => row.admission_no ? (
+        <Box sx={{
+          display: 'inline-flex', alignItems: 'center', fontFamily: 'monospace',
+          fontWeight: 600, fontSize: '0.78rem', color: 'text.primary',
+          bgcolor: isDark ? alpha('#fff', 0.04) : '#f1f5f9',
+          px: 1.1, py: 0.45, borderRadius: 1.5, border: '1px solid', borderColor: border,
+        }}>
+          {row.admission_no}
+        </Box>
+      ) : <FieldText value={null} />,
+    },
+    { id: 'application_no', label: 'Application', width: 125, render: (row) => <FieldText value={row.application_no} mono /> },
+    {
+      id: 'name', label: 'Name', width: 200,
+      render: (row) => (
+        <>
+          <Typography variant="body2" noWrap title={row.full_name || row.student_name} sx={{ fontWeight: 600, fontSize: '0.86rem', color: 'text.primary' }}>
+            {row.full_name || row.student_name}
+          </Typography>
+          {row.house_name && (
+            <Typography variant="caption" noWrap title={row.house_name} sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block' }}>
+              {row.house_name}
+            </Typography>
+          )}
+        </>
+      ),
+    },
+    { id: 'gender', label: 'Gender', width: 85, render: (row) => <FieldText value={capFirstValue(row.gender)} /> },
+    { id: 'dob', label: 'DOB', width: 110, render: (row) => <FieldText value={fmtDate(row.dob)} /> },
+    { id: 'class_level', label: 'Class', width: 110, render: (row) => <FieldText value={row.class_level} /> },
+    {
+      id: 'section', label: 'Section', width: 140,
+      render: (row) => <Chip label={sectionName(row.section_id)} size="small" sx={sectionChipSx} />,
+    },
+    { id: 'academic_year', label: 'Academic year', width: 125, render: (row) => <FieldText value={row.academic_year} /> },
+    { id: 'admission_type', label: 'Admission type', width: 155, render: (row) => <FieldText value={row.admission_type} /> },
+    { id: 'category_quota', label: 'Category / quota', width: 145, render: (row) => <FieldText value={[row.category, row.quota].filter(Boolean).join(' / ')} /> },
+    { id: 'roll_number', label: 'Roll no', width: 100, render: (row) => <FieldText value={row.roll_number} mono /> },
+    { id: 'programme', label: 'Course / programme', width: 160, render: (row) => <FieldText value={programmeName(row.programme_id)} /> },
+    { id: 'campus', label: 'Campus', width: 120, render: (row) => <FieldText value={campusName(row.campus_id)} /> },
+    {
+      id: 'guardian', label: 'Guardian', width: 190,
+      render: (row) => (
+        <>
+          <FieldText value={row.guardian_name} />
+          {row.guardian_relation && (
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.68rem' }}>
+              {row.guardian_relation}
+            </Typography>
+          )}
+        </>
+      ),
+    },
+    { id: 'guardian_phone', label: 'Guardian phone', width: 140, render: (row) => <FieldText value={row.guardian_phone} /> },
+    {
+      id: 'state', label: 'State', width: 120,
+      render: (row) => (
+        <Chip
+          size="small"
+          label={STATE_LABELS[row.state] ?? row.state}
+          color={STATE_COLORS[row.state] ?? 'default'}
+        />
+      ),
+    },
+  ]
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
@@ -260,69 +377,57 @@ function AdmissionPicker() {
       </Reveal>
 
       <Reveal delay={0.08} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, overflow: 'hidden' }}>
-          {isLoading && (
-            <Stack spacing={1} sx={{ p: 2 }}>
-              {[0, 1, 2, 3].map((item) => (
-                <Skeleton key={item} variant="rounded" height={64} sx={{ borderRadius: 2 }} />
-              ))}
-            </Stack>
-          )}
-          {!isLoading && rows.length === 0 && (
-            <Box sx={{ p: 5, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                {search.trim() ? 'No students match that search.' : 'No students found yet.'}
-              </Typography>
-            </Box>
-          )}
-          {!isLoading && rows.map((row, index) => (
-            <Box
-              key={row.id}
-              component="button"
-              type="button"
-              onClick={() => navigate(`/dashboard/academic/admissions/edit/${row.id}`)}
-              sx={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 1.5,
-                px: 2, py: 1.4, border: 0, borderTop: index === 0 ? 0 : '1px solid',
-                borderColor: border, bgcolor: 'background.paper', color: 'inherit',
-                font: 'inherit', textAlign: 'left', cursor: 'pointer',
-                transition: 'background-color 0.15s ease',
-                '&:hover': { bgcolor: isDark ? alpha('#fff', 0.035) : '#f8fafc' },
-              }}
-            >
+        <ReorderableTable<AdmissionRow>
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          storageKey="ia_admission_edit_table_column_order"
+          hint="Drag column headings to reorder · Swipe or scroll left / right for every detail"
+          loading={isLoading}
+          loadingRows={5}
+          onRowClick={(row) => navigate(`/dashboard/academic/admissions/edit/${row.id}`)}
+          leading={{
+            width: 60,
+            header: 'Profile',
+            render: (row) => (
               <Avatar sx={{
-                width: 38, height: 38, fontSize: '0.75rem', fontWeight: 700,
+                width: 36, height: 36, fontSize: '0.78rem', fontWeight: 700,
                 bgcolor: alpha('#0d9488', isDark ? 0.2 : 0.1), color: '#0d9488',
+                border: `1px solid ${alpha('#0d9488', isDark ? 0.35 : 0.22)}`,
               }}>
                 {initials(row.full_name || row.student_name)}
               </Avatar>
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography variant="body2" fontWeight={700} noWrap>
-                  {row.full_name || row.student_name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                  {row.admission_no || 'No admission no'} · {row.application_no}
-                  {row.class_level ? ` · ${row.class_level}` : ''}
-                  {sectionName(row.section_id) ? ` · ${sectionName(row.section_id)}` : ''}
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexShrink: 0 }}>
-                {row.category && (
-                  <Chip size="small" label={row.category} sx={{ height: 22, fontSize: '0.66rem', fontWeight: 600 }} />
-                )}
-                <Chip
-                  size="small"
-                  label={STATE_LABELS[row.state] ?? row.state}
-                  sx={{
-                    height: 22, fontSize: '0.66rem', fontWeight: 700,
-                    bgcolor: alpha('#0d9488', 0.12), color: '#0d9488',
-                  }}
-                />
-                <ChevronRight size={17} color={theme.palette.text.disabled} />
-              </Stack>
-            </Box>
-          ))}
-        </Card>
+            ),
+          }}
+          trailing={{
+            width: 165,
+            header: 'Edit',
+            render: (row) => (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<SlidersHorizontal size={13} />}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  navigate(`/dashboard/academic/admissions/edit/${row.id}`)
+                }}
+                sx={{
+                  borderRadius: 2, textTransform: 'none', fontWeight: 650,
+                  fontSize: '0.74rem', whiteSpace: 'nowrap', px: 1,
+                }}
+              >
+                Edit admission
+              </Button>
+            ),
+          }}
+          empty={(
+            <Stack alignItems="center" spacing={1.5} sx={{ py: 4 }}>
+              <Typography variant="body2" color="text.secondary">
+                {search.trim() ? 'No students match that search.' : 'No students found yet.'}
+              </Typography>
+            </Stack>
+          )}
+        />
       </Reveal>
     </Box>
   )
