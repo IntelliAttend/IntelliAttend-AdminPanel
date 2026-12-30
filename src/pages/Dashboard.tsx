@@ -19,6 +19,9 @@ import SetupGuide from '../features/structure/components/SetupGuide'
 import { useAuthStore } from '../store/authStore'
 import { StatsCard } from '../components/StatsCard'
 import { CardSkeleton } from '@shared/components/CardSkeleton'
+import ProgressDial from '@shared/components/ProgressDial'
+import { useFeeCollectionBoard } from '../features/fees/hooks/useFees'
+import { formatCurrency } from '@shared/utils/currency'
 import { toISTDate, sessionISTDate, formatDateShortIN } from '../shared/utils/date'
 
 const SECTION_COLORS = [
@@ -145,6 +148,7 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate()
 
   const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats, isFetching: statsFetching } = useDashboardStats()
+  const { data: feeBoard } = useFeeCollectionBoard()
   const { data: sections } = useSections()
   const { data: attendanceTrends } = useAttendanceTrends(7)
   const { data: allFaculty } = useFaculty(200)
@@ -782,6 +786,46 @@ const Dashboard: React.FC = () => {
           loading={statsLoading}
         />
       </Box>
+
+      {/* ── Fee collection pulse — shares the cached Fees board query ── */}
+      <Card
+        sx={{
+          borderRadius: '14px', boxShadow: 'none', border: '1px solid', borderColor: border,
+          bgcolor: isDark ? '#121212' : '#ffffff', p: 2.5,
+        }}
+      >
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} alignItems={{ md: 'center' }} justifyContent="space-between">
+          <Stack direction="row" spacing={2.5} alignItems="center">
+            <ProgressDial
+              size={64}
+              value={Number(feeBoard?.totals?.paid ?? 0)}
+              max={Number(feeBoard?.totals?.agreed ?? 0)}
+              label={formatCurrency(Number(feeBoard?.totals?.paid ?? 0))}
+              hint={Number(feeBoard?.totals?.due ?? 0) > 0 ? `Due ${formatCurrency(Number(feeBoard?.totals?.due ?? 0))}` : 'All fees settled'}
+            />
+            <Box>
+              <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.7, fontWeight: 700 }}>
+                Fee collection
+              </Typography>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                School-wide collection snapshot
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                {feeBoard?.students?.length ?? 0} students · Agreed {formatCurrency(Number(feeBoard?.totals?.agreed ?? 0))}
+              </Typography>
+            </Box>
+          </Stack>
+          <Button
+            size="small"
+            variant="outlined"
+            endIcon={<ArrowRight size={15} />}
+            onClick={() => navigate('fees')}
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 650, alignSelf: { xs: 'flex-start', md: 'center' } }}
+          >
+            Open fees
+          </Button>
+        </Stack>
+      </Card>
 
       {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
       <Box
