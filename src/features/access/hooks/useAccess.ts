@@ -94,3 +94,14 @@ export const useDeactivateRoleAssignment = () => {
     onSuccess: invalidate,
   })
 }
+
+export const useProvisionStaffCredentials = () => {
+  const invalidate = useInvalidateAssignments()
+  return useMutation({
+    mutationFn: async (payload: { email: string; name: string; role_key?: string }) => {
+      const { data } = await apiClient.post('/api/v1/access/staff-credentials', payload)
+      return data as { user_id: string; email: string; role_key: string; temp_password: string }
+    },
+    onSuccess: invalidate,
+  })
+}

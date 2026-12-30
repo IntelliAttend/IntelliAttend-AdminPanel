@@ -49,17 +49,13 @@ import {
 import {
   CheckCircle2,
   CircleSlash,
-  Clock,
   FilePlus2,
   Filter,
   GraduationCap,
   Info,
   RefreshCw,
-  Wallet,
-  AlertCircle,
   Search,
   UserCheck,
-  Users,
   X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -127,51 +123,6 @@ const HEAD_CELL_SX = {
   fontWeight: 700, fontSize: '0.72rem', color: 'text.disabled',
   textTransform: 'uppercase', letterSpacing: 0.7, py: 1.75,
 } as const
-
-interface StatPillProps {
-  icon: React.ReactNode
-  label: string
-  value: number | string
-  color: string
-  border: string
-  headerBg: string
-  isDark: boolean
-  plainValue?: boolean
-}
-
-/** Faculty Student Directory stat pill, verbatim design. */
-function StatPill({ icon, label, value, color, border, headerBg, isDark, plainValue }: StatPillProps) {
-  return (
-    <Card
-      sx={{
-        px: 2, py: 1.25, borderRadius: 2.5, border: '1px solid', borderColor: border,
-        bgcolor: headerBg, display: 'flex', alignItems: 'center', gap: 1.5,
-        flex: { xs: 1, sm: 'none' }, boxShadow: 'none',
-        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-        '&:hover': {
-          transform: 'translateY(-2px)',
-          borderColor: alpha(color, 0.35),
-          boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : `0 4px 14px ${alpha(color, 0.08)}`,
-        },
-      }}
-    >
-      <Box sx={{
-        width: 36, height: 36, borderRadius: 2, bgcolor: alpha(color, 0.12), color,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        {icon}
-      </Box>
-      <Box>
-        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
-          {label}
-        </Typography>
-        <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', color: plainValue ? 'inherit' : color, lineHeight: 1.1 }}>
-          {value}
-        </Typography>
-      </Box>
-    </Card>
-  )
-}
 
 export default function Admissions() {
   const navigate = useNavigate()
@@ -247,9 +198,6 @@ export default function Admissions() {
     for (const a of countsAdmissions) out[a.state] = (out[a.state] ?? 0) + 1
     return out
   }, [countsAdmissions])
-
-  const inProgressCount =
-    (counts.draft ?? 0) + (counts.registered ?? 0) + (counts.fee_agreed ?? 0) + (counts.fee_selected ?? 0)
 
   const hasFilters = Boolean(search.trim() || stateFilter || yearFilter)
   const clearFilters = () => {
@@ -369,16 +317,6 @@ export default function Admissions() {
             </Stack>
           }
         />
-      </Reveal>
-
-      <Reveal delay={0.02}>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-          <StatPill icon={<Users size={18} />} label="Total Applications" value={countsAdmissions.length} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} plainValue />
-          <StatPill icon={<Clock size={18} />} label="In Progress" value={inProgressCount} color="#f59e0b" border={border} headerBg={headerBg} isDark={isDark} />
-          <StatPill icon={<CheckCircle2 size={18} />} label="Enrolled" value={counts.student ?? 0} color="#10b981" border={border} headerBg={headerBg} isDark={isDark} />
-          <StatPill icon={<Wallet size={18} />} label="Fees collected" value={formatCurrency(Number(feeBoard?.totals?.paid ?? 0))} color="#0d9488" border={border} headerBg={headerBg} isDark={isDark} />
-          <StatPill icon={<AlertCircle size={18} />} label="Outstanding" value={formatCurrency(Number(feeBoard?.totals?.due ?? 0))} color="#ef4444" border={border} headerBg={headerBg} isDark={isDark} />
-        </Box>
       </Reveal>
 
       {/* Filters: search + state dropdown (faculty Student Directory pattern) */}

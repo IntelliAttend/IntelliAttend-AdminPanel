@@ -737,7 +737,7 @@ function App() {
 <Route path="employees/setup"       element={<EmployeeSetupPage />} />
 <Route path="employees/manage/:employeeId" element={<EmployeeProfilePage />} />
                 <Route path="employees/:employeeId"      element={<EmployeeProfilePage />} />
-                <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
+                <Route path="admissions/:admissionId/entry" element={<ProtectedRoute requiredPermissions={['admission:view', 'admission:submit']}><AdmissionEntryPage /></ProtectedRoute>} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
                 <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />

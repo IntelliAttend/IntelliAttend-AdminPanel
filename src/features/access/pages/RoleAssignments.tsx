@@ -23,7 +23,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Plus, RefreshCw, Shield, Trash2 } from 'lucide-react'
+import { Plus, RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react'
 import {
   useAssignableUsers,
   useCreateRoleAssignment,
@@ -32,6 +32,7 @@ import {
   useRoleAssignments,
   useStockLocationOptions,
   useUpdateRoleAssignment,
+  useProvisionStaffCredentials,
 } from '../hooks/useAccess'
 import { PERSONAS } from '../types'
 import type { Persona, RoleAssignment } from '../types'
@@ -67,6 +68,11 @@ const PERSONA_HELP: Record<Persona, string> = {
 }
 
 const RoleAssignments: React.FC = () => {
+  const [clerkOpen, setClerkOpen] = useState(false)
+  const [clerkName, setClerkName] = useState('')
+  const [clerkEmail, setClerkEmail] = useState('')
+  const [issuedCreds, setIssuedCreds] = useState<{ email: string; temp_password: string } | null>(null)
+  const provisionClerk = useProvisionStaffCredentials()
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   useEffect(() => {
@@ -173,6 +179,9 @@ const RoleAssignments: React.FC = () => {
             onClick={() => assignments.refetch()}
           >
             Refresh
+          </Button>
+          <Button variant="outlined" size="small" startIcon={<UserPlus size={16} />} onClick={() => { setIssuedCreds(null); setClerkOpen(true) }}>
+            New admission clerk
           </Button>
           <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={openCreate}>
             Assign role
@@ -344,6 +353,47 @@ const RoleAssignments: React.FC = () => {
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={save} disabled={busy}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={clerkOpen} onClose={() => setClerkOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>New admission clerk</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+          {issuedCreds ? (
+            <>
+              <Alert severity="success">
+                Account created. Copy these credentials now — the password is shown only once.
+              </Alert>
+              <Typography variant="body2">Email / login ID: <strong>{issuedCreds.email}</strong></Typography>
+              <Typography variant="body2">Temporary password: <strong>{issuedCreds.temp_password}</strong></Typography>
+              <Typography variant="caption" color="text.secondary">
+                Access: admission:view + admission:submit only (no approval, enrolment, fees or other modules).
+              </Typography>
+            </>
+          ) : (
+            <>
+              <Typography variant="body2" color="text.secondary">
+                Creates a Firebase login with admission-entry-only permissions for this institution.
+              </Typography>
+              <TextField size="small" label="Full name" value={clerkName} onChange={(e) => setClerkName(e.target.value)} fullWidth />
+              <TextField size="small" label="Email / login ID" type="email" value={clerkEmail} onChange={(e) => setClerkEmail(e.target.value)} fullWidth />
+              {provisionClerk.isError && <Alert severity="error">{errorMessage(provisionClerk.error)}</Alert>}
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setClerkOpen(false)}>Close</Button>
+          {!issuedCreds && (
+            <Button
+              variant="contained"
+              disabled={provisionClerk.isPending || !clerkName.trim() || !clerkEmail.trim()}
+              onClick={() => provisionClerk.mutateAsync({ name: clerkName.trim(), email: clerkEmail.trim() })
+                .then((res) => { setIssuedCreds({ email: res.email, temp_password: res.temp_password }); setClerkName(''); setClerkEmail('') })
+                .catch(() => {})}
+            >
+              {provisionClerk.isPending ? 'Creating…' : 'Create login'}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
