@@ -119,6 +119,52 @@ export const useAdmissions = (params?: AdmissionListParams) =>
     },
   })
 
+export interface AdmissionFormOptions {
+  sections: Array<{
+    id: string
+    name: string
+    class_level: string | null
+    program_id: string | null
+    academic_year: string
+    term_id?: string | null
+  }>
+  campuses: Array<{ id: string; name: string; code: string; is_active?: boolean }>
+  programmes: Array<{ id: string; name: string; code?: string | null; department_id?: string | null }>
+  terms: Array<{ id: string; name: string; academic_year: string; semester?: string; status?: string | null }>
+  fee_structures: Array<{
+    id: string
+    name: string
+    code: string
+    programme_id?: string | null
+    campus_id?: string | null
+    service?: string | null
+    academic_year?: string | null
+    total: number
+    version?: number | null
+  }>
+  settings: {
+    admission_services?: string[]
+    admission_types?: string[]
+    admission_quotas?: string[]
+    class_levels?: string[]
+  }
+}
+
+/** One consolidated request for every dropdown on the admission edit screen. */
+export const useAdmissionFormOptions = () =>
+  useQuery<AdmissionFormOptions>({
+    queryKey: ['admin', 'admission-form-options'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/form-options`)
+      return assertShape<AdmissionFormOptions>(
+        data,
+        ['sections', 'campuses', 'programmes', 'terms', 'fee_structures', 'settings'],
+        `${ENDPOINT}/form-options`,
+      )
+    },
+    staleTime: 60_000,
+  })
+
 export interface AdmissionFilterOptions {
   academic_years: string[]
   admission_types: string[]

@@ -2,21 +2,31 @@ import { Box, Card, CircularProgress, Table, TableBody, TableCell, TableHead, Ta
 import { useEffect, useState } from 'react'
 import apiClient from '@config/apiClient'
 
-interface Subject { code: string; name: string; type?: string; credits?: number }
+interface Subject { code: string; name: string; type?: string | null; credits?: number | null }
 
-export default function SubjectsTab({ admissionId }: { admissionId?: string }) {
-  const [items, setItems] = useState<Subject[]>([])
-  const [loading, setLoading] = useState(Boolean(admissionId))
+export default function SubjectsTab({
+  admissionId,
+  items,
+}: {
+  admissionId?: string
+  /** Subjects embedded in the admission detail response. */
+  items?: Subject[] | null
+}) {
+  const hasItems = Array.isArray(items)
+  const [fetched, setFetched] = useState<Subject[]>([])
+  const [loading, setLoading] = useState(!hasItems && Boolean(admissionId))
 
   useEffect(() => {
-    if (!admissionId) return
+    if (hasItems || !admissionId) return
     let cancelled = false
     apiClient.get(`/api/v1/admissions/${admissionId}/subjects`)
-      .then(({ data }) => { if (!cancelled) setItems((data?.items ?? []) as Subject[]) })
-      .catch(() => { if (!cancelled) setItems([]) })
+      .then(({ data }) => { if (!cancelled) setFetched((data?.items ?? []) as Subject[]) })
+      .catch(() => { if (!cancelled) setFetched([]) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [admissionId])
+  }, [admissionId, hasItems])
+
+  const subjectList = hasItems ? items! : fetched
 
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
@@ -38,9 +48,9 @@ export default function SubjectsTab({ admissionId }: { admissionId?: string }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {items.length === 0 ? (
+              {subjectList.length === 0 ? (
                 <TableRow><TableCell colSpan={4} align="center"><Typography variant="body2" color="text.secondary" sx={{ py: 3 }}>No subjects resolved yet for this admission's programme/section.</Typography></TableCell></TableRow>
-              ) : items.map((s) => (
+              ) : subjectList.map((s) => (
                 <TableRow key={s.code}>
                   <TableCell>{s.code}</TableCell>
                   <TableCell>{s.name}</TableCell>

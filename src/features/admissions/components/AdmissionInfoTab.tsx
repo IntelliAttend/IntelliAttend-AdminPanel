@@ -1,8 +1,6 @@
 import { Autocomplete, Box, Button, Checkbox, Grid, Stack, TextField, Typography } from '@mui/material'
-import { useSections, useSettings } from '@hooks/useApi'
-import { useCampuses, usePrograms, useTerms } from '../../structure/api/useStructure'
-import { useFeeStructures } from '../../fees/hooks/useFees'
 import DateField from '@shared/components/DateField'
+import { useAdmissionFormOptions } from '../hooks/useAdmissions'
 import type { AdmissionCreatePayload, StudentAddress, StudentOfficeUse } from '../types'
 import GuardianTable from './GuardianTable'
 import AddressFields from './AddressFields'
@@ -35,12 +33,13 @@ function feeServiceKey(
 }
 
 export default function AdmissionInfoTab({ value, onChange, onSave, saving, applicationNo }: Props) {
-  const { data: sections = [] } = useSections()
-  const { data: campuses = [] } = useCampuses()
-  const { data: programs = [] } = usePrograms()
-  const { data: terms = [] } = useTerms()
-  const { data: feeStructures = [] } = useFeeStructures()
-  const { data: settings } = useSettings()
+  const { data: options } = useAdmissionFormOptions()
+  const sections = options?.sections ?? []
+  const campuses = options?.campuses ?? []
+  const programs = options?.programmes ?? []
+  const terms = options?.terms ?? []
+  const feeStructures = options?.fee_structures ?? []
+  const settings = options?.settings
 
   const categories = stringList(settings?.admission_services, SERVICES_FALLBACK)
   const admissionTypes = stringList(settings?.admission_types, TYPES_FALLBACK)

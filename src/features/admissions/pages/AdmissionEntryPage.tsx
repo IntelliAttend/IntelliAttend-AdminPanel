@@ -9,11 +9,9 @@ import { useAuthStore } from '@features/auth/store/authStore'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { PageHeader } from '@features/platform/ui'
 import ProgressDial from '@shared/components/ProgressDial'
-import { useFeeCollectionBoard } from '../../fees/hooks/useFees'
 import { formatCurrency } from '@shared/utils/currency'
-import { useSections } from '@hooks/useApi'
 import {
-  printAdmissionForm, useAdmission, useAdmissionAction,
+  printAdmissionForm, useAdmission, useAdmissionAction, useAdmissionFormOptions,
   useAttestAdmission, useCreateAdmission, useDeleteAdmission, useEditAdmission,
   useUpdateAdmission,
 } from '../hooks/useAdmissions'
@@ -148,6 +146,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const createAdmission = useCreateAdmission()
   const updateAdmission = useUpdateAdmission()
   const editAdmission = useEditAdmission()
+  const { data: formOptions } = useAdmissionFormOptions()
 
   const [tab, setTab] = useState(0)
   const [form, setForm] = useState<AdmissionCreatePayload>(EMPTY)
@@ -163,8 +162,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const isDark = theme.palette.mode === 'dark'
   const border = isDark ? alpha('#fff', 0.07) : '#e2e8f0'
   const headerBg = isDark ? alpha('#fff', 0.025) : '#f8fafc'
-  const { data: sections = [] } = useSections()
-  const { data: feeBoard } = useFeeCollectionBoard()
+  const sections = formOptions?.sections ?? []
   const [confirmKind, setConfirmKind] = useState<'cancel' | 'resume' | 'delete' | null>(null)
 
   const isDeleted = Boolean(existing?.deleted_at)
@@ -173,8 +171,9 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const canCancel = ['draft', 'registered', 'fee_agreed', 'fee_selected'].includes(existing?.state ?? '')
   const canResume = existing?.state === 'cancelled'
   const canDelete = !isDeleted && existing?.state !== 'student' && ['admin', 'principal', 'super_admin'].includes(role ?? '')
-  const fee = existing?.admission_no
-    ? (feeBoard?.students ?? []).find((s) => (feeBoard?.student_context?.[s.student_id]?.admission_no || s.student_id) === existing.admission_no)
+  const feeTotals = existing?.fee_ledger?.totals ?? existing?.fee_summary ?? null
+  const fee = feeTotals
+    ? { paid: Number(feeTotals.paid ?? 0), agreed: Number(feeTotals.agreed ?? 0), due: Number(feeTotals.due ?? 0) }
     : undefined
   const sectionName = sections.find((s) => s.id === existing?.section_id)?.name ?? existing?.section_id ?? '—'
   const initials = (existing?.full_name || existing?.student_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
@@ -440,7 +439,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
       <Card sx={{ borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border }}>
         <Box component="fieldset" disabled={isDeleted} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
         {isDeleted ? (
-          tab === 9 ? <SubjectsTab admissionId={serverId} /> : <DeletedRecordView tab={tab} detail={existing!} />
+          tab === 9 ? <SubjectsTab admissionId={serverId} items={existing?.subjects ?? []} /> : <DeletedRecordView tab={tab} detail={existing!} />
         ) : (<>
         {tab === 0 && (
           editMode ? (
@@ -477,6 +476,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
         {tab === 2 && (
           <FeeRecordTab
             studentId={(existing as any)?.student_id ?? (form as any)?.student_id ?? null}
+            ledger={existing ? (existing.fee_ledger ?? null) : undefined}
           />
         )}
         {tab === 3 && (
@@ -529,7 +529,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
             saving={saving}
           />
         )}
-        {tab === 9 && <SubjectsTab admissionId={serverId} />}
+        {tab === 9 && <SubjectsTab admissionId={serverId} items={existing?.subjects ?? []} />}
         {tab > 9 && (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography color="text.secondary">

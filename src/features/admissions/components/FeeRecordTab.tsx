@@ -1,15 +1,23 @@
 import { Box, Card, CircularProgress, Grid, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
-import { useFeeLedger } from '@features/fees/hooks/useFees'
+import { useFeeLedger, type FeeLedger } from '@features/fees/hooks/useFees'
 
 interface Props {
   studentId: string | null
+  /** Ledger embedded in the admission detail response. */
+  ledger?: FeeLedger | null
 }
 
 const money = (n: number | null | undefined) =>
   (n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export default function FeeRecordTab({ studentId }: Props) {
-  const { data: ledger, isLoading, isError } = useFeeLedger(studentId ?? undefined)
+export default function FeeRecordTab({ studentId, ledger: embeddedLedger }: Props) {
+  const embedded = embeddedLedger !== undefined
+  const { data: fetchedLedger, isLoading: fetching, isError: fetchError } = useFeeLedger(
+    !embedded ? studentId ?? undefined : undefined,
+  )
+  const ledger = embedded ? embeddedLedger : fetchedLedger
+  const isLoading = !embedded && fetching
+  const isError = !embedded && fetchError
 
   if (!studentId) {
     return (

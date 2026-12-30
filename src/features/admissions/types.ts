@@ -1,3 +1,5 @@
+import type { FeeLedger } from '../fees/hooks/useFees'
+
 /**
  * Admission domain types.
  *
@@ -257,6 +259,9 @@ export interface AdmissionDetail extends AdmissionRow {
   siblings: StudentSibling[]
   notes: StudentNote[]
   additional_info?: StudentAdditionalInfo | null
+  subjects?: Array<{ code: string; name: string; type?: string | null; credits?: number | null }> | null
+  fee_ledger?: FeeLedger | null
+  fee_summary?: FeeLedger['totals'] | null
 }
 
 export interface StudentAdditionalInfo {
