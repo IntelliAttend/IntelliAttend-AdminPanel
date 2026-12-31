@@ -114,7 +114,7 @@ const BRAND_TEAL = '#0d9488'
 
 export default function StudentExpensesPortalLayout() {
   const theme = useTheme()
-  const { user, role, authReady, allowed } = usePortalAccess()
+  const { user, authReady, allowed } = usePortalAccess()
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -131,7 +131,9 @@ export default function StudentExpensesPortalLayout() {
     || (me.data as { institution?: { name?: string } } | undefined)?.institution?.name
     || 'Student Expenses Portal'
 
-  const showUsers = role === 'super_admin' || role === 'admin' || role === 'principal'
+  const showUsers = (me.data?.permissions ?? []).some((p: string) =>
+    p === 'student-expenses:manage' || p === 'user:manage' || p === 'access:assign'
+  )
   const groups = useMemo(() => {
     const base = [...NAV_GROUPS]
     if (showUsers) {

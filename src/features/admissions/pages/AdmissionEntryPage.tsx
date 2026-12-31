@@ -5,7 +5,6 @@ import {
 } from '@mui/material'
 import { ArrowLeft, CheckCircle2, CircleSlash, Lock, Printer, RotateCcw, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useAuthStore } from '@features/auth/store/authStore'
 import { useMeContext } from '@hooks/useMeContext'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import { PageHeader } from '@features/platform/ui'
@@ -160,7 +159,6 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const actAdmission = useAdmissionAction()
   const deleteAdmission = useDeleteAdmission()
   const attestAdmission = useAttestAdmission()
-  const role = useAuthStore((s) => s.role)
   const { data: me } = useMeContext()
   const canWrite = !me || (
     !me.capability_denied.includes('admissions.verify') && me.permissions.includes('admission:submit')
@@ -199,7 +197,7 @@ export default function AdmissionEntryPage({ editMode = false }: { editMode?: bo
   const doneCount = TAB_PROGRESS.filter((t) => progressTabs[t.key]).length
   const canCancel = ['draft', 'registered', 'fee_agreed', 'fee_selected'].includes(existing?.state ?? '')
   const canResume = existing?.state === 'cancelled'
-  const canDelete = !isDeleted && existing?.state !== 'student' && ['admin', 'principal', 'super_admin'].includes(role ?? '')
+  const canDelete = !isDeleted && existing?.state !== 'student' && (me?.permissions?.includes('admission:delete') ?? false)
   const feeTotals = existing?.fee_ledger?.totals ?? existing?.fee_summary ?? null
   const fee = feeTotals
     ? { paid: Number(feeTotals.paid ?? 0), agreed: Number(feeTotals.agreed ?? 0), due: Number(feeTotals.due ?? 0) }
