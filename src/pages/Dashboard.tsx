@@ -17,6 +17,8 @@ import type { SessionRecord, SectionDayOverview } from '../hooks/useApi'
 import { useSlotDefinitions } from '../features/classes/hooks/useSlotDefinitions'
 import SetupGuide from '../features/structure/components/SetupGuide'
 import { useAuthStore } from '../store/authStore'
+import { useMeContext } from '@hooks/useMeContext'
+import { dashboardVisibility } from './dashboardVisibility'
 import { StatsCard } from '../components/StatsCard'
 import { CardSkeleton } from '@shared/components/CardSkeleton'
 import ProgressDial from '@shared/components/ProgressDial'
@@ -154,6 +156,13 @@ const Dashboard: React.FC = () => {
   const { data: allFaculty } = useFaculty(200)
   const { slots: slotDefinitions } = useSlotDefinitions()
   const user = useAuthStore((s) => s.user)
+  const { data: meCtx } = useMeContext()
+  const perms = new Set<string>(meCtx?.permissions ?? [])
+  const modules = new Set<string>(meCtx?.modules ?? [])
+  const can = (p: string) => perms.has(p)
+  const hasModule = (m: string) => modules.has(m)
+  const vis = dashboardVisibility(meCtx?.permissions ?? [], meCtx?.modules ?? [])
+  const setupKeys = vis.setupKeys
 
   const facultyMap = useMemo(() => {
     if (!allFaculty) return new Map<string, string>()
@@ -660,10 +669,10 @@ const Dashboard: React.FC = () => {
       transition={{ duration: 0.35 }}
       sx={{ pb: 6, display: 'flex', flexDirection: 'column', gap: 3 }}
     >
-      <SetupGuide
-        required={['campus', 'course', 'section', 'fee']}
+      {setupKeys.length > 0 && <SetupGuide
+        required={setupKeys}
         contextLine="Your institution setup is incomplete. Finish these steps in order — admissions, fees and classes all build on them. This box disappears as each step is done."
-      />
+      />}
       {/* ── Page Header ──────────────────────────────────────────────── */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
         <Box>
@@ -753,7 +762,7 @@ const Dashboard: React.FC = () => {
           gap: 2
         }}
       >
-        <StatsCard
+        {can('student:view') && <StatsCard
           title="Total Students"
           value={stats?.total_students ?? 0}
           icon={<Users size={20} />}
@@ -761,34 +770,34 @@ const Dashboard: React.FC = () => {
           loading={statsLoading}
           onClick={() => navigate('students')}
           chart={attendanceTrends ? <AttendanceTrendChart color="#0d9488" data={attendanceTrends} /> : undefined}
-        />
-        <StatsCard
+        />}
+        {(can('faculty:view') || can('employee:view')) && <StatsCard
           title="Total Faculty"
           value={stats?.total_faculty ?? 0}
           icon={<Users size={20} />}
           color="#6366f1"
           loading={statsLoading}
           onClick={() => navigate('faculty')}
-        />
-        <StatsCard
+        />}
+        {hasModule('attendance_core') && (can('attendance:view') || can('report:view')) && <StatsCard
           title="Avg Attendance"
           value={stats ? `${stats.avg_attendance.toFixed(1)}%` : '0%'}
           icon={<TrendingUp size={20} />}
           color="#10b981"
           loading={statsLoading}
           chart={attendanceTrends ? <AttendanceTrendChart color="#10b981" data={attendanceTrends} /> : undefined}
-        />
-        <StatsCard
+        />}
+        {hasModule('attendance_core') && (can('attendance:view') || can('report:view')) && <StatsCard
           title="Defaulters (<75%)"
           value={stats?.defaulters_count ?? 0}
           icon={<AlertCircle size={20} />}
           color="#ef4444"
           loading={statsLoading}
-        />
+        />}
       </Box>
 
       {/* ── Fee collection pulse — shares the cached Fees board query ── */}
-      <Card
+      {hasModule('fees') && (can('fee:view') || can('fee:collect')) && <Card
         sx={{
           borderRadius: '14px', boxShadow: 'none', border: '1px solid', borderColor: border,
           bgcolor: isDark ? '#121212' : '#ffffff', p: 2.5,
@@ -825,9 +834,10 @@ const Dashboard: React.FC = () => {
             Open fees
           </Button>
         </Stack>
-      </Card>
+      </Card>}
 
       {/* ── Lower Section: Sections Grid + Sessions ──────────────── */}
+      {(hasModule('attendance_core') || hasModule('admin_console')) && (can('academic:view') || can('session:view') || can('student:view')) && (
       <Box
         sx={{
           display: 'grid',
@@ -1192,6 +1202,8 @@ const Dashboard: React.FC = () => {
           </Box>
         </Card>
       </Box>
+      )}
+
 
       {/* ── Select calendar date dialog ─────────────────────────── */}
       <Dialog
