@@ -20,7 +20,11 @@ export default function EffectiveAccessTab({ institutionId }: { institutionId: s
           <Typography variant="subtitle2">Roles: {(eff.roles ?? []).join(', ')}</Typography>
           <Typography variant="subtitle2">Permissions: {(eff.permissions ?? []).length}</Typography>
           <Stack direction="row" flexWrap="wrap" gap={0.5} sx={{ mt: 1 }}>
-            {(eff.permissions ?? []).map((p: string) => <Chip key={p} size="small" label={p} variant="outlined" />)}
+            {(eff.permissions ?? []).map((p: string) => {
+              const scopes = eff.permission_scopes?.[p] ?? []
+              const label = scopes.length ? `${p} (${scopes.map((s) => s.scope_type + (s.scope_id ? ':' + s.scope_id : '')).join(', ')})` : p
+              return <Chip key={p} size="small" label={label} variant="outlined" />
+            })}
           </Stack>
           <Typography variant="subtitle2" sx={{ mt: 1 }}>Capabilities:</Typography>
           <Stack direction="row" flexWrap="wrap" gap={0.5}>

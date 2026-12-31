@@ -186,6 +186,7 @@ export interface EffectiveAccessResponse {
   roles: string[]
   from_static_map: boolean
   evidence: Record<string, unknown>
+  permission_scopes?: Record<string, Array<{ scope_type: string; scope_id: string | null }>>
 }
 
 export interface AuditLogResponseItem {
