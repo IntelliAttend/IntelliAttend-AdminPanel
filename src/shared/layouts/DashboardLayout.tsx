@@ -511,6 +511,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         ? null
         : 'module'
     }
+    if (location.pathname === '/dashboard' && navigation.some((n) => rootDashboardPaths.includes(n.route))) return null
     if (location.pathname === '/dashboard/academic/access') return null
     if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
@@ -861,7 +862,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
-            <CampusSwitcher enabled={!isPlatformAxis && !['faculty', 'student', 'platform'].includes(currentAxis)} />
+            <CampusSwitcher enabled={!isPlatformAxis && !['faculty', 'student', 'platform'].includes(currentAxis) && (storedPermissions.includes('report:view') || storedPermissions.includes('room:view'))} />
             {accessibleInstitutions.length > 1 && (
               <Tooltip title="Active institution — switch between your organization's units">
                 <Select

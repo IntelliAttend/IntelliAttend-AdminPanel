@@ -732,6 +732,7 @@ function App() {
                 inside it, so the sidebar and appbar never blank out.
               */}
               <Route path="/dashboard" element={<DashboardShell />}>
+              <Route index element={<Dashboard />} />
               <Route path="access" element={<AccessConsole />} />
               <Route path="academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
