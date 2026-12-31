@@ -4,6 +4,8 @@ import PermissionMatrix from './PermissionMatrix'
 import RolePresetsBar from './RolePresetsBar'
 import PreviewDiffModal from './PreviewDiffModal'
 import type { PermissionCatalogResponse, InstitutionRole, RoleTemplate } from '../types'
+import { accessApi } from '../api/accessApi'
+import { formatAccessError } from '../api/accessApi'
 
 export default function RoleDesignerDrawer({ open, onClose, role, template, catalog, onSave, saving }: {
   open: boolean; onClose: () => void; role: InstitutionRole | null; template?: RoleTemplate | null; catalog: PermissionCatalogResponse | null; onSave: (body: Record<string, unknown>, selected: Set<string>) => void; saving?: boolean
@@ -18,6 +20,8 @@ export default function RoleDesignerDrawer({ open, onClose, role, template, cata
   const [initialSelected, setInitialSelected] = useState<Set<string>>(new Set())
   const [initialMeta, setInitialMeta] = useState({ name: '', description: '', axis: 'academic', scope_class: 'institution', rank: 50 })
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [capOverrides, setCapOverrides] = useState<Record<string, boolean>>({})
+  const [capMsg, setCapMsg] = useState('')
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -85,6 +89,16 @@ export default function RoleDesignerDrawer({ open, onClose, role, template, cata
             <Stack spacing={1}>
               <Typography variant="caption">Auto-derived capabilities:</Typography>
               <Stack direction="row" flexWrap="wrap" gap={0.5}>{derivedCaps.map((c) => <Chip key={c} label={c} size="small" />)}</Stack>
+              {role && derivedCaps.map((c) => (
+                <Stack key={c} direction="row" alignItems="center" justifyContent="space-between">
+                  <Typography variant="body2">{c}</Typography>
+                  <input type="checkbox" checked={capOverrides[c] ?? true} onChange={(e) => setCapOverrides((prev) => ({ ...prev, [c]: e.target.checked }))} />
+                </Stack>
+              ))}
+              {role && <Button size="small" variant="outlined" onClick={async () => {
+                try { await accessApi.saveCapabilities(role.role_key, capOverrides); setCapMsg('Saved') } catch (e) { setCapMsg(formatAccessError(e)) }
+              }}>Save Capability Overrides</Button>}
+              {capMsg && <Typography variant="caption">{capMsg}</Typography>}
             </Stack>
           </AccordionDetails>
         </Accordion>

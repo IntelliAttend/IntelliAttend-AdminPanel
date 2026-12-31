@@ -9,7 +9,7 @@ describe('formatAccessError', () => {
 })
 
 describe('access types', () => {
-  it('placeholder', () => {
-    expect(true).toBe(true)
+  it('formatAccessError maps new codes', () => {
+    expect(formatAccessError({ response: { data: { detail: { error_code: 'CONFIRMATION_REQUIRED' } } } })).toContain('confirmation')
   })
 })
