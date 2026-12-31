@@ -1,25 +1,20 @@
-/**
- * Phase 1 composable dashboard — 4-zone, permission-driven, BFF-backed.
- * Uses shared primitives styled from Edit Admission (AdmissionSectionCard tokens).
- */
+/** Analytics-grade composable dashboard — light-first tokens, dark parity. */
 import { useMemo, useState } from 'react'
-import { Box, Skeleton, Stack, Typography } from '@mui/material'
-import {
-  AlertCircle, ClipboardCheck, FilePlus2, FileText, LayoutDashboard,
-  Plus, RefreshCw, Users,
-} from 'lucide-react'
+import { Box, Button, Chip, Skeleton, Stack, Typography } from '@mui/material'
+import { AlertCircle, ClipboardCheck, FileText, RefreshCw, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { useMeContext } from '@hooks/useMeContext'
 import type { DashboardManifest } from '../registry/types'
 import { visibleWidgetIds } from '../registry/widgetRegistry'
-import { DashboardCard } from './primitives/DashboardCard'
-import { KpiMetricCard } from './primitives/KpiMetricCard'
-import { ProgressBreakdownCard, type ProgressStage } from './primitives/ProgressBreakdownCard'
-import { QuickActionTileCard } from './primitives/QuickActionTileCard'
-import { QueueWorklistCard, type QueueItem } from './primitives/QueueWorklistCard'
-import { SectionHeaderStrip } from './primitives/SectionHeaderStrip'
+import { useAnalyticsTokens, type Timeframe } from './analytics/tokens'
+import { SparklineKpiCard } from './analytics/SparklineKpiCard'
+import { SegmentedArcBreakdownCard } from './analytics/SegmentedArcBreakdownCard'
+import { SmoothAreaTrendCard } from './analytics/SmoothAreaTrendCard'
+import { ActivityWorklistCard } from './analytics/ActivityWorklistCard'
+import { QuickActionPillBar } from './analytics/QuickActionPillBar'
+import { TimeframePills } from './analytics/TimeframePills'
 
 function useManifest(retry = 0) {
   return useQuery<DashboardManifest>({
@@ -29,108 +24,85 @@ function useManifest(retry = 0) {
   })
 }
 
-const ACTION_META: Record<string, { description: string; icon: typeof Plus }> = {
-  'admissions.new': { description: 'Register a new applicant', icon: FilePlus2 },
-  'admissions.allot': { description: 'Assign sections to enrolled students', icon: ClipboardCheck },
-  'fees.collect': { description: 'Record a fee receipt', icon: LayoutDashboard },
-  'attendance.mark': { description: 'Start today’s session', icon: Users },
-  'access.manage': { description: 'Roles, permissions & assignments', icon: LayoutDashboard },
-}
-
 export default function IntelligentDashboard() {
   const navigate = useNavigate()
+  const t = useAnalyticsTokens()
   const { data: me } = useMeContext()
-  const { data: manifest, isLoading, isError, refetch } = useManifest()
+  const [retry, setRetry] = useState(0)
+  const { data: manifest, isLoading, isError, refetch } = useManifest(retry)
+  const [timeframe, setTimeframe] = useState<Timeframe>('Month')
   const [domain, setDomain] = useState('All')
   const perms = me?.permissions ?? []
   const modules = me?.modules ?? []
   const allowedIds = useMemo(() => visibleWidgetIds(perms, modules), [perms, modules])
   const domains = manifest?.domains ?? []
-  const widgetFor = (id: string) => (manifest?.widgets ?? []).find((w) => w.id === id && allowedIds.includes(w.id))
-  const adm = widgetFor('admissions.summary_kpis')
-  const admData = (adm?.status === 'ok' ? (adm.data ?? {}) : {}) as Record<string, number>
-  const total = Number(admData.total ?? 0)
-  const inProgress = Number(admData.in_progress ?? 0)
-  const enrolled = Number(admData.enrolled ?? 0)
-  const allotted = Number(admData.allotted ?? enrolled)
+  const adm = (manifest?.widgets ?? []).find((w) => w.id === 'admissions.summary_kpis' && allowedIds.includes(w.id))
+  const data = adm?.status === 'ok' ? (adm.data ?? {}) : {}
+  const total = Number(data.total ?? 0)
+  const inProgress = Number(data.in_progress ?? 0)
+  const enrolled = Number(data.enrolled ?? 0)
+  const allotted = Number(data.allotted ?? enrolled)
   const actions = (manifest?.quick_actions ?? []).filter((q) => domain === 'All' || q.id.startsWith(`${domain}.`))
-  const stageRows: ProgressStage[] = [
-    { id: 'drafts', label: 'Drafts & Registered', count: inProgress, total: total || 1 },
-    { id: 'verified', label: 'Approved / Verified', count: enrolled, total: total || 1 },
-    { id: 'allotted', label: 'Section Allotted', count: allotted, total: enrolled || 1 },
-    { id: 'documents', label: 'Documents & Medical Records', count: enrolled, total: total || 1 },
+  const routeFor: Record<string, string> = {
+    'admissions.new': '/dashboard/academic/admissions/new',
+    'admissions.allot': '/dashboard/academic/admissions/section-allotment',
+    'fees.collect': '/dashboard/academic/fees/operations',
+    'access.manage': '/dashboard/access',
+  }
+  const arcSegments = [
+    { id: 'pending', label: 'In Review / Pending', value: inProgress, color: t.amber },
+    { id: 'enrolled', label: 'Enrolled', value: enrolled, color: t.emerald },
+    { id: 'allotted', label: 'Section Allotted', value: allotted, color: t.teal },
+    { id: 'total', label: 'Total Applications', value: total, color: t.blue },
   ]
-  const recentQueue: QueueItem[] = domain === 'All' || domain === 'admissions'
-    ? []
-    : []
   const launchpad = (me?.navigation ?? []).filter((n) => n.route && n.route !== '/dashboard' && n.label)
 
-  if (isLoading) {
-    return <Stack direction="row" spacing={2} flexWrap="wrap"><Skeleton variant="rounded" width={220} height={110} /><Skeleton variant="rounded" width={220} height={110} /></Stack>
-  }
-  if (isError) {
-    return <DashboardCard icon={AlertCircle} title="Workspace unavailable" subtitle="Retry to reload your authorized widgets" tint="#ef4444">
-      <Stack direction="row" spacing={1}><RefreshCw size={16} /><Typography variant="body2">Could not load your dashboard manifest.</Typography></Stack>
-    </DashboardCard>
-  }
+  if (isLoading) return <Stack spacing={2}><Skeleton variant="rounded" height={140} /><Skeleton variant="rounded" height={240} /></Stack>
+  if (isError) return (
+    <Box sx={{ p: 2.5, borderRadius: 3, border: `1px solid ${t.border}`, bgcolor: t.surface }}>
+      <Stack direction="row" spacing={1} alignItems="center"><AlertCircle size={18} color={t.coral} /><Typography sx={{ fontSize: 13, color: t.text }}>Could not load your workspace.</Typography></Stack>
+      <Button size="small" onClick={() => { setRetry((n) => n + 1); void refetch() }} startIcon={<RefreshCw size={14} />}>Retry</Button>
+    </Box>
+  )
 
   return (
-    <Stack spacing={2.5}>
-      <SectionHeaderStrip
-        greeting="Your workspace"
-        date=""
-        clock=""
-        domains={domains}
-        domain={domain}
-        onDomainChange={setDomain}
-      />
+    <Stack spacing={2.5} sx={{ bgcolor: t.canvas, minHeight: '100%' }}>
+      {/* Overview bar */}
+      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} flexWrap="wrap" sx={{ gap: 1.5 }}>
+        <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: t.text }}>Overview</Typography>
+          {domains.length >= 2 && ['All', ...domains].map((d) => (
+            <Chip key={d} label={d} size="small" onClick={() => setDomain(d)}
+              sx={{ fontSize: 11.5, height: 26, bgcolor: domain === d ? t.pillActive : 'transparent', color: domain === d ? t.pillActiveText : t.muted, border: `1px solid ${t.border}` }} />
+          ))}
+        </Stack>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <QuickActionPillBar actions={actions.map((a) => ({ id: a.id, label: a.label }))} onAction={(id) => navigate(routeFor[id] ?? '/dashboard')} />
+          <TimeframePills value={timeframe} onChange={setTimeframe} />
+        </Stack>
+      </Stack>
 
-      {/* Zone 2 — Quick Actions Strip (tactile cards) */}
-      {actions.length > 0 && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 2 }}>
-          {actions.map((q, i) => {
-            const meta = ACTION_META[q.id] ?? { description: 'Open', icon: LayoutDashboard }
-            return <QuickActionTileCard key={q.id} icon={meta.icon} title={q.label} description={meta.description} primary={i === 0} onClick={() => navigate(q.route)} />
-          })}
-        </Box>
-      )}
-
-      {/* Zone 3 — Live KPI Number Cards (12-col auto-flow) */}
+      {/* Zone 3 — 4-Column Sparkline KPI Row */}
       {(domain === 'All' || domain === 'admissions') && adm && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' }, gap: 2 }}>
-          <KpiMetricCard icon={FileText} title="Total Applications" value={total} total={total || 0} scope="Institution" loading={adm.status !== 'ok'} error={adm.status === 'error'} onRetry={() => void refetch()} />
-          <KpiMetricCard icon={AlertCircle} title="In Review / Pending" value={inProgress} total={total || 0} tint="#f59e0b" badge="Action Needed" />
-          <KpiMetricCard icon={Users} title="Enrolled Students" value={enrolled} total={total || 0} />
-          <KpiMetricCard icon={ClipboardCheck} title="Section Allotted" value={allotted} total={enrolled || 0} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 2 }}>
+          <SparklineKpiCard icon={FileText} title="Total Applications" value={total} color={t.blue} loading={adm.status !== 'ok'} />
+          <SparklineKpiCard icon={AlertCircle} title="Under Review" value={inProgress} color={t.amber} />
+          <SparklineKpiCard icon={Users} title="Enrolled" value={enrolled} color={t.emerald} />
+          <SparklineKpiCard icon={ClipboardCheck} title="Section Allotted" value={allotted} color={t.teal} />
         </Box>
       )}
 
-      {/* Zone 4 — Operational Worklists & Progress Breakdowns */}
-      {(domain === 'All' || domain === 'admissions') && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '7fr 5fr' }, gap: 2.5 }}>
-          <QueueWorklistCard
-            title="Recent Applications & Next Steps"
-            subtitle="Admissions pipeline"
-            items={recentQueue}
-            emptyMessage="No applications in your queue yet. Start a new admission to see applicants and next steps here."
-            emptyCta={actions.some((a) => a.id === 'admissions.new')
-              ? { label: 'Start New Admission', onClick: () => navigate('/dashboard/academic/admissions/new') }
-              : undefined}
-            onViewAll={() => navigate('/dashboard/academic/admissions')}
-          />
-          <ProgressBreakdownCard title="Admissions Pipeline & Readiness" subtitle="Stage completion" stages={stageRows} />
-        </Box>
-      )}
+      {/* Zone 4 — 2-Column Analytics Row */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '5fr 7fr' }, gap: 2.5 }}>
+        <SegmentedArcBreakdownCard title="Admissions by Stage" segments={arcSegments} />
+        <SmoothAreaTrendCard title="Admissions Trend" value={total} timeframe={timeframe} onTimeframeChange={setTimeframe} />
+      </Box>
 
-      {launchpad.length > 0 && actions.length === 0 && !adm && (
-        <DashboardCard icon={LayoutDashboard} title="Your Workspace" subtitle="Quick launch from your permitted navigation" tint="#0d9488">
-          <Stack direction="row" spacing={1} flexWrap="wrap">
-            {launchpad.map((n) => (
-              <QuickActionTileCard key={n.route} icon={LayoutDashboard} title={n.label} description="Open" onClick={() => navigate(n.route)} />
-            ))}
-          </Stack>
-        </DashboardCard>
-      )}
+      {/* Zone 5 — Activity Worklist */}
+      <ActivityWorklistCard title="Recent Activity & Next Steps" items={[]}
+        emptyMessage={launchpad.length ? 'No recent applications yet — use your quick actions to get started.' : 'Nothing needs your attention right now.'}
+        emptyCta={actions.some((a) => a.id === 'admissions.new') ? { label: 'New Admission', onClick: () => navigate('/dashboard/academic/admissions/new') } : undefined}
+        onViewAll={() => navigate('/dashboard/academic/admissions')} />
     </Stack>
   )
 }

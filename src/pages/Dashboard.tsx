@@ -4,6 +4,7 @@ import { Box, Stack, Typography } from '@mui/material'
 import { motion } from 'framer-motion'
 import { useAuthStore } from '../store/authStore'
 import IntelligentDashboard from '@features/dashboard/components/IntelligentDashboard'
+import { useAnalyticsTokens } from '@features/dashboard/components/analytics/tokens'
 
 const getGreeting = () => {
   const h = new Date().getHours()
@@ -12,6 +13,7 @@ const getGreeting = () => {
 
 const Dashboard: React.FC = () => {
   const user = useAuthStore((s) => s.user)
+  const tokens = useAnalyticsTokens()
   const [clock, setClock] = useState(() => new Date())
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 30_000)
@@ -20,7 +22,7 @@ const Dashboard: React.FC = () => {
 
   return (
     <Box component={motion.div} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }} sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      transition={{ duration: 0.35 }} sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 3, bgcolor: tokens.canvas, minHeight: '100%' }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" spacing={1}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
