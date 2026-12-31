@@ -499,6 +499,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         '/dashboard/academic/access',
         '/dashboard/academic/academics',
         '/dashboard/academic/role-assignments',
+        '/dashboard/access',
         '/profile',
       ]
       return corePaths.some((r) => location.pathname === r || location.pathname.startsWith(`${r}/`))

@@ -727,9 +727,10 @@ function App() {
                 inside it, so the sidebar and appbar never blank out.
               */}
               <Route path="/dashboard" element={<DashboardShell />}>
+              <Route path="access" element={<AccessConsole />} />
               <Route path="academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
-                <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
+                <Route path="access"                element={<Navigate to="/dashboard/access" replace />} />
                 <Route path="structure"             element={<Structure />} />
                 <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
                 <Route path="admissions"            element={<Admissions />} />
@@ -777,8 +778,8 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="exam-series"           element={<ExamSeries />} />
-              <Route path="role-assignments"     element={<Navigate to="/dashboard/academic/access" replace />} />
-              <Route path="access"              element={<AccessConsole />} />
+              <Route path="role-assignments"     element={<Navigate to="/dashboard/access" replace />} />
+              <Route path="access"              element={<Navigate to="/dashboard/access" replace />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
