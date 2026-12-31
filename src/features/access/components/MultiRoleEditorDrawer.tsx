@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Drawer, Box, Typography, Button, Stack, Select, MenuItem, FormControl, InputLabel, TextField } from '@mui/material'
+import { Drawer, Box, Typography, Button, Stack, Select, MenuItem, FormControl, InputLabel } from '@mui/material'
 import { useAssignments, useAccessMutations } from '../hooks/useAccessConsole'
 import { accessApi } from '../api/accessApi'
 import { useQuery } from '@tanstack/react-query'
+import { useCampuses } from '@features/structure/api/useStructure'
 
 export default function MultiRoleEditorDrawer({ open, user, onClose, institutionId }: { open: boolean; user: any; onClose: () => void; institutionId: string }) {
   const { data: assignments = [] } = useAssignments(institutionId, { user_id: user?.id })
@@ -49,9 +50,17 @@ export default function MultiRoleEditorDrawer({ open, user, onClose, institution
           {(roles ?? []).filter((r: any) => r.role_key !== 'super_admin' && r.scope_class !== 'platform').map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
         </Select>
       </FormControl>
-      {scopeClass === 'campus' && (
-        <TextField size="small" label="Campus ID" value={scopeId ?? ''} onChange={(e) => { setScopeId(e.target.value); setScopeType('campus'); setCampusIds(e.target.value ? [e.target.value] : []) }} sx={{ mb: 1 }} fullWidth />
-      )}
+      {scopeClass === 'campus' && (() => {
+        const campuses = useCampuses().data ?? []
+        return (
+          <FormControl fullWidth size="small" sx={{ mb: 1 }}>
+            <InputLabel>Campus</InputLabel>
+            <Select value={scopeId ?? ''} label="Campus" onChange={(e) => { setScopeId(e.target.value); setScopeType('campus'); setCampusIds(e.target.value ? [e.target.value] : []) }}>
+              {campuses.map((c: any) => <MenuItem key={c.id} value={c.id}>{c.name ?? c.id}</MenuItem>)}
+            </Select>
+          </FormControl>
+        )
+      })()}
       {scopeClass === 'hostel' && (
         <FormControl fullWidth size="small" sx={{ mb: 1 }}>
           <InputLabel>Hostel</InputLabel>
