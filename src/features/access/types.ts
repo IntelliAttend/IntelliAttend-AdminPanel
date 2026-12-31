@@ -73,3 +73,73 @@ export interface UpdateRoleAssignmentPayload {
   stock_location_id?: string | null
   campus_ids?: string[]
 }
+
+export interface PermissionCatalogItem {
+  permission: string
+  module: string
+  action: string
+  label: string
+  capabilities: string[]
+  grantable_by_actor: boolean
+}
+
+export interface PermissionCatalogModule {
+  module_key: string
+  label: string
+  matrix: Record<string, PermissionCatalogItem[]>
+  domain_actions: PermissionCatalogItem[]
+}
+
+export interface PermissionCatalogResponse {
+  standard_actions: string[]
+  modules: PermissionCatalogModule[]
+}
+
+export interface RoleTemplate {
+  template_key: string
+  name: string
+  description: string
+  category: string
+  axis: string
+  scope_class: string
+  rank: number
+  permissions: string[]
+  grantable_permissions: string[]
+  non_grantable_count: number
+  capabilities: string[]
+  already_exists: boolean
+  can_create_directly: boolean
+}
+
+export interface RoleTemplateListResponse {
+  templates: RoleTemplate[]
+}
+
+export interface InstitutionRole {
+  role_key: string
+  name: string
+  description?: string
+  axis?: string
+  scope_class: string
+  rank: number
+  is_system: boolean
+  use_static_floor: boolean
+  holders?: number
+}
+
+export interface EffectiveAccess {
+  user_id: string
+  roles: string[]
+  permissions: string[]
+  capabilities: string[]
+  scopes: string[]
+}
+
+export interface AuditLogEntry {
+  id: string
+  timestamp: string
+  actor: string
+  action: string
+  target: string
+  metadata?: Record<string, unknown>
+}

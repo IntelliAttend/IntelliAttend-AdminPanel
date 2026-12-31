@@ -26,7 +26,7 @@ function lazyPage(
   })
 }
 
-const RoleAssignments = lazyPage(() => import('@features/access/pages/RoleAssignments'))
+const AccessConsole = lazyPage(() => import('@features/access/pages/AccessConsole'))
 const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
 const HostelAttendance = lazyPage(() => import('@features/hostel/pages/HostelAttendance'))
 const HostelGuestBeds = lazyPage(() => import('@features/hostel/pages/HostelGuestBeds'))
@@ -777,7 +777,8 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="exam-series"           element={<ExamSeries />} />
-              <Route path="role-assignments"     element={<RoleAssignments />} />
+              <Route path="role-assignments"     element={<Navigate to="/dashboard/academic/access" replace />} />
+              <Route path="access"              element={<AccessConsole />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
