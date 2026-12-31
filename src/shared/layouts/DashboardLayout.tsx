@@ -198,7 +198,8 @@ const ContentLoader = () => {
  */
 function CampusSwitcher({ enabled }: { enabled: boolean }) {
   const queryClient = useQueryClient()
-  const { data } = useCampuses(enabled)
+  const token = useAuthStore((s) => s.token)
+  const { data } = useCampuses(enabled && !!token)
   const campuses = useMemo(() => data ?? [], [data])
   const [active, setActiveState] = useState<string>(getActiveCampus() ?? '')
 

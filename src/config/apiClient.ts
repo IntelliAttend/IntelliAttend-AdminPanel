@@ -95,7 +95,10 @@ apiClient.interceptors.response.use(
     // Don't act on auth-check endpoints (they intentionally return 401 for
     // invalid tokens) and don't act if we've already signalled expiry.
     const isAuthCheck = url.includes('/auth/status') || url.includes('/auth/verify');
-    if (status === 401 && !isAuthCheck) {
+    // A campus-list 401 during token/session hydration is a transient list
+    // failure, not a session expiry; do not pop the global modal for it.
+    const isCampusList = url.startsWith('/api/v1/campuses');
+    if (status === 401 && !isAuthCheck && !isCampusList) {
       const store = useAuthStore.getState();
       if (!store.sessionExpired) {
         // Signal expiry via store flag — SessionExpiredGuard shows a modal and
