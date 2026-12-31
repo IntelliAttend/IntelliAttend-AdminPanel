@@ -198,7 +198,8 @@ const ContentLoader = () => {
  */
 function CampusSwitcher({ enabled }: { enabled: boolean }) {
   const queryClient = useQueryClient()
-  const { data } = useCampuses(enabled)
+  const token = useAuthStore((s) => s.token)
+  const { data } = useCampuses(enabled && !!token)
   const campuses = useMemo(() => data ?? [], [data])
   const [active, setActiveState] = useState<string>(getActiveCampus() ?? '')
 
@@ -394,10 +395,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       return axes.length === 0 || axes.includes(currentAxis)
     })
     routes = routes.filter((r) => r.path !== '/dashboard/academic/access' && r.path !== '/dashboard/academic/role-assignments')
+    // Server nav (/api/v1/me/context) is the single source of truth for the
+    // Access entry; do not inject a duplicate top-level item here.
     const canAccessConsole = (meContext?.permissions ?? []).some((p: string) => ['role:manage','access:assign','user:manage','user:view'].includes(p))
-    if (canAccessConsole && !routes.some((r) => r.path === '/dashboard/access')) {
-      routes = [{ text: 'Roles & Access', icon: <Settings size={20} />, path: '/dashboard/access', group: 'Administration' }, ...routes]
-    }
+    void canAccessConsole
     if (isExamRole(permissions)) {
       return routes.filter((r) => r.path.startsWith('/dashboard/examinations'))
     }

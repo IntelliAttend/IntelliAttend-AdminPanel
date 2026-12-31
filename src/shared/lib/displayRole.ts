@@ -12,6 +12,7 @@ import { hasAdminConsoleRead, isExamBranch } from './rbac'
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Admin (Infrastructure)',
   admin: 'Academic Administrator',
+  staff: 'Staff',
   faculty: 'Faculty Member',
   student: 'Student',
   hod: 'Head of Department',
