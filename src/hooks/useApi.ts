@@ -340,8 +340,9 @@ export const useSectionSessions = (sectionId: string | undefined, dateFrom?: str
     staleTime: 30_000,
   });
 
-export const useDashboardStats = () =>
+export const useDashboardStats = (enabled = true) =>
   useQuery<DashboardStats>({
+    enabled,
     queryKey: ['admin', 'dashboard', 'stats'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v2/admin/dashboard/stats');

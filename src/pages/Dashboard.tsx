@@ -149,12 +149,6 @@ const Dashboard: React.FC = () => {
   const isDark = theme.palette.mode === 'dark'
   const navigate = useNavigate()
 
-  const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats, isFetching: statsFetching } = useDashboardStats()
-  const { data: feeBoard } = useFeeCollectionBoard()
-  const { data: sections } = useSections()
-  const { data: attendanceTrends } = useAttendanceTrends(7)
-  const { data: allFaculty } = useFaculty(200)
-  const { slots: slotDefinitions } = useSlotDefinitions()
   const user = useAuthStore((s) => s.user)
   const { data: meCtx } = useMeContext()
   const perms = new Set<string>(meCtx?.permissions ?? [])
@@ -163,6 +157,12 @@ const Dashboard: React.FC = () => {
   const hasModule = (m: string) => modules.has(m)
   const vis = dashboardVisibility(meCtx?.permissions ?? [], meCtx?.modules ?? [])
   const setupKeys = vis.setupKeys
+  const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats, isFetching: statsFetching } = useDashboardStats(vis.totalStudents || vis.totalFaculty || vis.attendance)
+  const { data: feeBoard } = useFeeCollectionBoard(undefined, 200, 0, vis.feeCollection)
+  const { data: sections } = useSections()
+  const { data: attendanceTrends } = useAttendanceTrends(7)
+  const { data: allFaculty } = useFaculty(200)
+  const { slots: slotDefinitions } = useSlotDefinitions()
 
   const facultyMap = useMemo(() => {
     if (!allFaculty) return new Map<string, string>()

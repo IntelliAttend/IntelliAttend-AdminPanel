@@ -190,7 +190,7 @@ export const useDues = (limit = 200, academicYear?: string, offset = 0) =>
     },
   })
 
-export const useFeeCollectionBoard = (academicYear?: string, limit = 200, offset = 0) =>
+export const useFeeCollectionBoard = (academicYear?: string, limit = 200, offset = 0, enabled = true) =>
   useQuery<{
     students: DueStudent[]
     total: number
@@ -201,6 +201,7 @@ export const useFeeCollectionBoard = (academicYear?: string, limit = 200, offset
     student_context: Record<string, FeeStudentInfo>
     year_options: string[]
   }>({
+    enabled,
     queryKey: ['admin', 'fees', 'collection-board', academicYear ?? 'current', limit, offset],
     queryFn: async () => {
       const { data } = await apiClient.get(`${FEES}/collection-board`, {

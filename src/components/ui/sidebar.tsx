@@ -100,6 +100,8 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
   const groups = useMemo(() => {
     const map = new Map<string, SidebarRoute[]>();
     for (const route of routes) {
+      // "Overview" holds the landing Dashboard; show it directly, never nested.
+      if (route.group === "Overview") continue;
       const label = route.group || "General";
       const list = map.get(label) || [];
       list.push(route);
@@ -107,6 +109,12 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
     }
     return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
   }, [routes]);
+
+  // Intelligent disclosure: when the permitted menu is small enough to fit
+  // comfortably, show every link directly (no dropdowns). Collapse into
+  // sections only when there would be too many items to scan at a glance.
+  const directItems = routes.filter((r) => r.group === "Overview");
+  const flatMode = routes.length <= 12;
 
   const recentsKey = navUserId || 'anonymous';
   const [openSections, setOpenSections] = useState(() => readOpenSections(recentsKey));
@@ -236,7 +244,48 @@ export function SessionNavBar({ routes, userEmail, userName, onLogout, settingsP
                         })}
                       </div>
                     )}
-                    {groups.map((group) => {
+                    {directItems.map((route) => {
+                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                      return (
+                        <Link
+                          key={route.path}
+                          to={route.path}
+                          aria-label={route.text}
+                          title={route.text}
+                          className={cn(
+                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                            isActive
+                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                              : (isDark ? "text-gray-400" : "text-gray-700")
+                          )}
+                        >
+                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">{route.icon}</div>
+                          {!isCollapsed && <p className="ml-3 text-sm font-medium">{route.text}</p>}
+                        </Link>
+                      );
+                    })}
+                    {flatMode ? groups.flatMap((g) => g.items).map((route) => {
+                      const isActive = pathname === route.path || (route.path !== '/' && pathname.startsWith(route.path));
+                      return (
+                        <Link
+                          key={route.path}
+                          to={route.path}
+                          aria-label={route.text}
+                          title={route.text}
+                          className={cn(
+                            "flex h-10 w-full flex-row items-center rounded-lg px-2 py-2",
+                            isDark ? "hover:bg-white/5" : "hover:bg-gray-100",
+                            isActive
+                              ? (isDark ? "bg-[#132F2C] text-[#5EEAD4]" : "bg-teal-50 text-teal-600")
+                              : (isDark ? "text-gray-400" : "text-gray-700")
+                          )}
+                        >
+                          <div className="flex h-4 w-4 shrink-0 items-center justify-center">{route.icon}</div>
+                          {!isCollapsed && <p className="ml-3 text-sm font-medium">{route.text}</p>}
+                        </Link>
+                      );
+                    }) : groups.map((group) => {
                       const open = isSectionOpen(group.label);
                       const sectionActive = group.items.some((r) => pathname === r.path || (r.path !== '/' && pathname.startsWith(r.path + '/')));
                       return (
