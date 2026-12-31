@@ -80,7 +80,10 @@ export default function RoleDesignerDrawer({ open, onClose, role, template, cata
         <TextField select label="Scope class" value={scopeClass} onChange={(e) => setScopeClass(e.target.value)} fullWidth>
           {['self','class','department','program','campus','institution'].map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
         </TextField>
-        <TextField label="Rank" type="number" value={rank} onChange={(e) => setRank(Number(e.target.value))} fullWidth />
+        <TextField select label="Governance Tier" value={rank} onChange={(e) => setRank(Number(e.target.value))} fullWidth helperText="Permissions and scopes govern exact access; tier prevents lower tiers from editing higher-tier roles.">
+          {[90,80,70,50,40,20,10].map((t) => <MenuItem key={t} value={t}>{t} — {t===90?'Institution Admin':t===80?'Executive / Principal':t===70?'Leadership / HOD / Campus Lead':t===50?'Staff / Operator':t===40?'Operational / Device Support':t===20?'Read-Only / Basic':'Student / Self'}</MenuItem>)}
+          {![90,80,70,50,40,20,10].includes(rank) && <MenuItem value={rank}>{rank} — Custom (legacy)</MenuItem>}
+        </TextField>
         <RolePresetsBar catalog={catalog} selected={selected} onChange={setSelected} isAdminEdit={isAdminEdit} />
         <PermissionMatrix catalog={catalog} selected={selected} onChange={setSelected} isAdminEdit={isAdminEdit} />
         <Accordion>

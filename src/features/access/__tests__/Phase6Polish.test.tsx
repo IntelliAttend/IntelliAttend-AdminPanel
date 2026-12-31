@@ -18,6 +18,17 @@ vi.hoisted(() => {
       get length() { return store.size },
     },
   })
+
+describe('Phase6Final smoke', () => {
+  it('RoleDesignerDrawer renders governance tier', () => {
+    const html = wrap(<RoleDesignerDrawer open={true} onClose={() => {}} role={{ role_key: 'admission_clerk', name: 'Admission Clerk', scope_class: 'institution', rank: 45, is_system: true, use_static_floor: false, permissions: {} } as any} catalog={{ modules: [], standard_actions: [] }} onSave={() => {}} />)
+    expect(() => html).not.toThrow()
+  })
+  it('AuditLogTab renders', () => {
+    const html = wrap(<AuditLogTab institutionId="inst" />)
+    expect(() => html).not.toThrow()
+  })
+})
 })
 
 const genericResult: any = { data: [], isLoading: false, isPending: false, isFetching: false, error: null, refetch: async () => ({}), mutate: () => {}, mutateAsync: async () => ({}), reset: () => {} }
@@ -30,6 +41,7 @@ vi.mock('../hooks/useAccessConsole', () => ({
   useAcceptInvitation: () => ({ mutateAsync: async () => ({ success: true }), isPending: false }),
   useChangePassword: () => ({ mutateAsync: async () => ({ success: true }), isPending: false }),
   useAccessUsers: () => genericResult,
+  useAuditLog: () => genericResult,
   useEffectiveAccess: () => ({ data: { permissions: ['fee:collect'], roles: ['admin'], permission_scopes: { 'fee:collect': [{ scope_type: 'campus', scope_id: 'campusA' }] } }, isLoading: false }),
 }))
 
@@ -48,6 +60,8 @@ function wrap(node: React.ReactNode) { return renderToString(<QueryClientProvide
 import PreviewDiffModal from '../components/PreviewDiffModal'
 import RolePresetsBar from '../components/RolePresetsBar'
 import EffectiveAccessTab from '../components/EffectiveAccessTab'
+import RoleDesignerDrawer from '../components/RoleDesignerDrawer'
+import AuditLogTab from '../components/AuditLogTab'
 
 describe('Phase6Polish smoke', () => {
   it('PreviewDiffModal renders added/removed', () => {

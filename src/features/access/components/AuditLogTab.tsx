@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Table, TableBody, TableCell, TableHead, TableRow, Button, Chip } from '@mui/material'
+import { Box, Table, TableBody, TableCell, TableHead, TableRow, Button, Chip, Stack } from '@mui/material'
 import { useAuditLog } from '../hooks/useAccessConsole'
 
 export default function AuditLogTab({ institutionId }: { institutionId: string }) {
@@ -20,7 +20,15 @@ export default function AuditLogTab({ institutionId }: { institutionId: string }
               <TableCell>{e.created_at}</TableCell>
               <TableCell>{e.actor_email}</TableCell>
               <TableCell><Chip size="small" label={e.action} /></TableCell>
-              <TableCell>{JSON.stringify(e.detail ?? {})}</TableCell>
+              <TableCell>
+                {e.detail && typeof e.detail === 'object' ? (
+                  <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                    {Object.entries(e.detail).map(([k, v]) => (
+                      <Chip key={k} size="small" label={`${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`} variant="outlined" />
+                    ))}
+                  </Stack>
+                ) : String(e.detail ?? '')}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
