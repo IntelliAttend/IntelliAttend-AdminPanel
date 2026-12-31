@@ -11,6 +11,9 @@ import type {
   CreateAccessAssignmentRequest,
   ProvisionStaffResponse,
   ResetPasswordResponse,
+  StaffInvitation,
+  CreateInvitationRequest,
+  AcceptInvitationRequest,
 } from '../types'
 
 export const formatAccessError = (err: unknown): string => {
@@ -26,6 +29,17 @@ export const formatAccessError = (err: unknown): string => {
     ROLE_HAS_HOLDERS: 'Unassign all users before deleting this role.',
     EMAIL_EXISTS: 'A user with this email already exists.',
     SHARED_ACCOUNT: 'This Firebase account is shared across institutions.',
+    CONFIRMATION_REQUIRED: 'This role requires high-privilege confirmation.',
+    HIGH_PRIVILEGE_CONFIRMATION_REQUIRED: 'This role requires high-privilege confirmation.',
+    EMAIL_MISMATCH: 'This invitation belongs to a different email address.',
+    INVITATION_EXPIRED: 'This invitation has expired.',
+    INVITATION_ALREADY_USED: 'This invitation has already been used.',
+    INVITATION_REVOKED: 'This invitation has been revoked.',
+    PASSWORD_CHANGE_REQUIRED: 'You must change your password before continuing.',
+    ROLE_NOT_FOUND: 'Selected role was not found.',
+    ROLE_INACTIVE: 'Selected role is inactive.',
+    SUPER_ADMIN_NOT_ALLOWED: 'super_admin cannot be provisioned this way.',
+    CAMPUS_REQUIRED: 'This role requires at least one campus.',
   }
   if (code && map[code]) return map[code]
   if (typeof detail === 'string') return detail
@@ -100,6 +114,25 @@ export const accessApi = {
   getAuditLog: async (params?: Record<string, unknown>): Promise<AuditLogResponseItem[]> => {
     const res = await apiClient.get('/api/v1/access/audit-log', { params })
     return (res.data ?? []) as AuditLogResponseItem[]
+  },
+  listInvitations: async (params?: { limit?: number; offset?: number }): Promise<StaffInvitation[]> => {
+    const res = await apiClient.get('/api/v1/access/invitations', { params })
+    return (res.data ?? []) as StaffInvitation[]
+  },
+  createInvitation: async (body: CreateInvitationRequest): Promise<StaffInvitation & { invite_token: string }> => {
+    const res = await apiClient.post('/api/v1/access/invitations', body)
+    return res.data as StaffInvitation & { invite_token: string }
+  },
+  revokeInvitation: async (invitationId: string): Promise<void> => {
+    await apiClient.delete(`/api/v1/access/invitations/${invitationId}`)
+  },
+  acceptInvitation: async (body: AcceptInvitationRequest): Promise<{ success: boolean; user_id: string; role_key: string }> => {
+    const res = await apiClient.post('/api/v1/access/invitations/accept', body)
+    return res.data as { success: boolean; user_id: string; role_key: string }
+  },
+  changePassword: async (body: { new_password: string }): Promise<{ success: boolean }> => {
+    const res = await apiClient.post('/api/v1/auth/change-password', body)
+    return res.data as { success: boolean }
   },
   listHostels: async (): Promise<{ id: string; name: string }[]> => {
     const res = await apiClient.get('/api/v1/access/hostels')

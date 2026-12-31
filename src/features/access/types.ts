@@ -123,7 +123,9 @@ export interface InstitutionRole {
   scope_class: string
   rank: number
   is_system: boolean
+  is_active?: boolean
   use_static_floor: boolean
+  permissions?: Record<string, boolean>
   holders?: number
 }
 
@@ -222,3 +224,33 @@ export interface AccessAssignment {
   created_at: string
 }
 
+
+export interface StaffInvitation {
+  id: string
+  institution_id: string
+  email: string
+  name: string | null
+  role_key: string
+  scope_type: string | null
+  scope_id: string | null
+  campus_ids: string[]
+  expires_at: string
+  accepted_at: string | null
+  revoked_at: string | null
+  created_at: string
+}
+
+export interface CreateInvitationRequest {
+  email: string
+  name?: string | null
+  role_key: string
+  scope_type?: string | null
+  scope_id?: string | null
+  campus_ids?: string[]
+  confirm_high_privilege?: boolean
+  expires_in_hours?: number
+}
+
+export interface AcceptInvitationRequest {
+  token: string
+}

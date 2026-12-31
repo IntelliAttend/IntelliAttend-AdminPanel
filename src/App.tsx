@@ -2,7 +2,7 @@ import { useAuthStore } from '@features/auth/store/authStore'
 import { API_BASE_URL } from '@config/apiClient'
 import { useEffectiveAxis, useMeContext } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
-import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
+import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard, PasswordChangeGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac'
 import { resolveAxis } from '@shared/lib/axis'
@@ -27,6 +27,8 @@ function lazyPage(
 }
 
 const AccessConsole = lazyPage(() => import('@features/access/pages/AccessConsole'))
+const ForcePasswordChangePage = lazyPage(() => import('@features/auth/pages/ForcePasswordChangePage'))
+const AcceptInvitationPage = lazyPage(() => import('@features/access/pages/AcceptInvitationPage'))
 const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
 const HostelAttendance = lazyPage(() => import('@features/hostel/pages/HostelAttendance'))
 const HostelGuestBeds = lazyPage(() => import('@features/hostel/pages/HostelGuestBeds'))
@@ -665,8 +667,11 @@ function App() {
             {/* UI-033: protect login, public, 403/404 and dashboard routes too */}
             <ErrorBoundary>
             <Suspense fallback={<GlobalLoader />}>
+            <PasswordChangeGuard>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/change-password" element={<ForcePasswordChangePage />} />
+              <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
               <Route path="/student-expenses/login" element={<StudentExpensesLogin />} />
               <Route path="/student-expenses" element={<StudentExpensesPortalLayout />}>
               <Route index element={<PortalDashboard />} />
@@ -1131,6 +1136,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
+            </PasswordChangeGuard>
             </Suspense>
             </ErrorBoundary>
             </WebSocketInitializer>

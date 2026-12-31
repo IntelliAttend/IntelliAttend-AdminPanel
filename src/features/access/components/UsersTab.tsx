@@ -5,6 +5,8 @@ import ProvisionStaffModal from './ProvisionStaffModal'
 import MultiRoleEditorDrawer from './MultiRoleEditorDrawer'
 import ResetPasswordModal from './ResetPasswordModal'
 import DeactivateUserDialog from './DeactivateUserDialog'
+import InvitationsPanel from './InvitationsPanel'
+import InviteStaffModal from './InviteStaffModal'
 
 export default function UsersTab({ institutionId }: { institutionId: string }) {
   const [search, setSearch] = useState('')
@@ -18,6 +20,7 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
   const [editingUser, setEditingUser] = useState<any>(null)
   const [resetUser, setResetUser] = useState<any>(null)
   const [deactivateUser, setDeactivateUser] = useState<any>(null)
+  const [inviteOpen, setInviteOpen] = useState(false)
 
   useEffect(() => { const t = setTimeout(() => setDebounced(search), 300); return () => clearTimeout(t) }, [search])
 
@@ -26,6 +29,7 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
       <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
         <TextField size="small" placeholder="Search users" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Button variant="contained" onClick={() => setProvisionOpen(true)}>Provision Staff</Button>
+        <Button variant="outlined" onClick={() => setInviteOpen(true)}>Invite Staff</Button>
       </Box>
       <Table size="small">
         <TableHead>
@@ -53,6 +57,8 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
         <Button size="small" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>Prev</Button>
         <Button size="small" onClick={() => setOffset(offset + limit)}>Next</Button>
       </Box>
+      <InvitationsPanel institutionId={institutionId} />
+      <InviteStaffModal open={inviteOpen} onClose={() => setInviteOpen(false)} institutionId={institutionId} />
       <ProvisionStaffModal open={provisionOpen} onClose={() => setProvisionOpen(false)} institutionId={institutionId} />
       <MultiRoleEditorDrawer open={!!editingUser} user={editingUser} onClose={() => setEditingUser(null)} institutionId={institutionId} />
       <ResetPasswordModal open={!!resetUser} user={resetUser} onClose={() => setResetUser(null)} institutionId={institutionId} />

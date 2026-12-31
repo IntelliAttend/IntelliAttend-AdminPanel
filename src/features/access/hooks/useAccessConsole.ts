@@ -76,3 +76,36 @@ export function useAccessMutations(institutionId: string) {
     resetPassword: useMutation({ mutationFn: (id: string) => accessApi.resetPassword(id), onSuccess: invalidate }),
   }
 }
+
+export function useInvitations(institutionId: string, params?: { limit?: number; offset?: number }) {
+  return useQuery({
+    queryKey: ['access', institutionId, 'invitations', params],
+    queryFn: () => accessApi.listInvitations(params),
+    enabled: !!institutionId,
+  })
+}
+
+export function useInvitationMutations(institutionId: string) {
+  const qc = useQueryClient()
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['access', institutionId, 'invitations'] })
+  return {
+    create: useMutation({ mutationFn: (b: import('../types').CreateInvitationRequest) => accessApi.createInvitation(b), onSuccess: invalidate }),
+    revoke: useMutation({ mutationFn: (id: string) => accessApi.revokeInvitation(id), onSuccess: invalidate }),
+  }
+}
+
+export function useAcceptInvitation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { token: string }) => accessApi.acceptInvitation(b),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me', 'context'] }),
+  })
+}
+
+export function useChangePassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { new_password: string }) => accessApi.changePassword(b),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me', 'context'] }),
+  })
+}

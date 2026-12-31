@@ -108,6 +108,14 @@ apiClient.interceptors.response.use(
       }
     }
 
+    // Forced password change gate.
+    const errorCode = (error?.response?.data?.detail && typeof error.response.data.detail === 'object')
+      ? (error.response.data.detail as { error_code?: string }).error_code
+      : undefined
+    if (status === 403 && errorCode === 'PASSWORD_CHANGE_REQUIRED' && !window.location.pathname.startsWith('/change-password')) {
+      window.location.href = '/change-password'
+    }
+
     // 403 — permission denied for THIS specific API call.
     // We intentionally do NOT redirect to /403 globally here. Hard redirects
     // blow away React state and create infinite loops. Instead, 403 errors
