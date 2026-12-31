@@ -305,7 +305,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       return next
     })
   }
-  const { data: meContext, isLoading: meLoading, isError: meError, refetch: refetchMe } = useMeContext()
+  const { data: meContext, isLoading: meLoading, isPending: mePending, isError: meError, refetch: refetchMe } = useMeContext()
   // Resolved permissions are the single authorization source. The store holds
   // the same resolved set (from /auth/permissions) and only bridges first paint.
   const permissions = meContext?.permissions ?? storedPermissions
@@ -491,8 +491,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   // UI-034: distinguish the five gates instead of one generic message, and
   // never treat a failed/unresolved context fetch as "allowed".
   const gateReason = (() => {
-    if (meLoading) return 'loading'
-    if (meError || !meContext) return 'context-unavailable'
+    if (meLoading || mePending || !meContext) return 'loading'
+    if (meError) return 'context-unavailable'
     // Once context has resolved, an empty navigation list fails closed —
     // only core setup/overview/profile routes remain reachable.
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
