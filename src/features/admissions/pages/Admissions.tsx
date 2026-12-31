@@ -200,11 +200,11 @@ export default function Admissions() {
   // Search runs server-side (debounced) over every collected detail, so it
   // finds admissions beyond the first loaded page. The counts query stays
   // unsearched so the stat pills always show institution totals.
-  const { data: admissions = [], isLoading, refetch, isFetching } = useAdmissions({
+  const { data: _admissionsRaw = { items: [], total: 0, state_counts: {} }, isLoading, refetch, isFetching } = useAdmissions({
     ...(yearFilter ? { academic_year: yearFilter } : {}),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   })
-  const { data: countsAdmissions = admissions } = useAdmissions(
+  const { data: _countsAdmissionsRaw = { items: [], total: 0, state_counts: {} } } = useAdmissions(
     yearFilter ? { academic_year: yearFilter } : undefined,
   )
   const { data: feeStructures = [] } = useFeeStructures()
@@ -237,6 +237,8 @@ export default function Admissions() {
     [terms],
   )
 
+  const admissions = _admissionsRaw.items
+  const countsAdmissions = _countsAdmissionsRaw.items
   const filtered = useMemo(
     () => admissions.filter((a) => !stateFilter || a.state === stateFilter),
     [admissions, stateFilter],
