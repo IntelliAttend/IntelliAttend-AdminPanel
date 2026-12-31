@@ -98,9 +98,12 @@ const Profile: React.FC = () => {
 
   const profileId = rawId ? String(rawId).trim() : 'Not available'
 
+  const isAdmin = (permissions ?? []).some((p: string) =>
+    p === 'config:update' || p === 'user:manage' || p === 'role:manage'
+  )
   const idLabel = examRole
     ? 'Exam ID'
-    : role === 'admin' || role === 'super_admin' || role === 'institution_admin'
+    : isAdmin
       ? 'Admin ID'
       : role === 'student'
       ? 'Student ID'
