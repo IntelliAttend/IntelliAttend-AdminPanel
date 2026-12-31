@@ -61,7 +61,7 @@ export default function ProvisionStaffModal({ open, onClose, institutionId }: { 
           <FormControl fullWidth sx={{ mt: 1 }}>
             <InputLabel>Role</InputLabel>
             <Select value={roleKey} label="Role" onChange={(e) => setRoleKey(e.target.value)}>
-              {(roles ?? []).filter((r: any) => r.is_active !== false).map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
+              {(roles ?? []).filter((r: any) => r.is_active !== false && r.role_key !== 'super_admin' && r.scope_class !== 'platform').map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
             </Select>
           </FormControl>
           {needsCampus && (

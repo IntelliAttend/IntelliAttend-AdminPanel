@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, TextField, Table, TableBody, TableCell, TableHead, TableRow, Chip, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
+import { Box, Button, TextField, Table, TableBody, TableCell, TableHead, TableRow, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Stack } from '@mui/material'
 import { useRoles, useRoleTemplates, usePermissionCatalog, useAccessMutations } from '../hooks/useAccessConsole'
 import TemplatePickerModal from './TemplatePickerModal'
 import RoleDesignerDrawer from './RoleDesignerDrawer'
@@ -20,7 +20,8 @@ export default function RolesTab({ institutionId }: { institutionId: string }) {
   const [cloneName, setCloneName] = useState('')
 
   const filtered = (roles ?? []).filter((r: InstitutionRole) =>
-    (r.name ?? '').toLowerCase().includes(search.toLowerCase()) || r.role_key.toLowerCase().includes(search.toLowerCase())
+    r.role_key !== 'super_admin' && r.scope_class !== 'platform' &&
+    ((r.name ?? '').toLowerCase().includes(search.toLowerCase()) || r.role_key.toLowerCase().includes(search.toLowerCase()))
   )
 
   const templates = templatesData?.templates ?? []
@@ -73,10 +74,12 @@ export default function RolesTab({ institutionId }: { institutionId: string }) {
               <TableCell>{r.rank}</TableCell>
               <TableCell>{r.holders ?? 0}</TableCell>
               <TableCell>
-                <Button size="small" onClick={() => { setEditing(r); setDrawerOpen(true) }}>Edit</Button>
-                <Button size="small" onClick={() => { setCloneOpen(r); setCloneKey(r.role_key + '_copy'); setCloneName(r.name + ' (copy)') }}>Clone</Button>
-                {r.is_system && <Button size="small" onClick={() => mutations.resetRole.mutate(r.role_key)}>Reset</Button>}
-                <Button size="small" color="error" disabled={r.is_system || (r.holders ?? 0) > 0} onClick={() => mutations.deleteRole.mutate(r.role_key)}>Delete</Button>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ whiteSpace: 'nowrap' }}>
+                  <Button size="small" onClick={() => { setEditing(r); setDrawerOpen(true) }}>Edit</Button>
+                  <Button size="small" onClick={() => { setCloneOpen(r); setCloneKey(r.role_key + '_copy'); setCloneName(r.name + ' (copy)') }}>Clone</Button>
+                  {r.is_system && <Button size="small" onClick={() => mutations.resetRole.mutate(r.role_key)}>Reset</Button>}
+                  <Button size="small" color="error" disabled={r.is_system || (r.holders ?? 0) > 0} onClick={() => mutations.deleteRole.mutate(r.role_key)}>Delete</Button>
+                </Stack>
               </TableCell>
             </TableRow>
           ))}

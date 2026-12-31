@@ -46,7 +46,7 @@ export default function MultiRoleEditorDrawer({ open, user, onClose, institution
       <FormControl fullWidth size="small" sx={{ mb: 1 }}>
         <InputLabel>Role</InputLabel>
         <Select value={roleKey} label="Role" onChange={(e) => onRoleChange(e.target.value)}>
-          {(roles ?? []).map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
+          {(roles ?? []).filter((r: any) => r.role_key !== 'super_admin' && r.scope_class !== 'platform').map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
         </Select>
       </FormControl>
       {scopeClass === 'campus' && (
