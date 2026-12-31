@@ -15,6 +15,7 @@ export default function MultiRoleEditorDrawer({ open, user, onClose, institution
   const { data: roles = [] } = useQuery({ queryKey: ['access', institutionId, 'roles'], queryFn: () => accessApi.listRoles(), enabled: !!institutionId })
   const { data: hostels = [] } = useQuery({ queryKey: ['access', institutionId, 'hostels'], queryFn: () => accessApi.listHostels(), enabled: !!institutionId })
   const { data: stockLocations = [] } = useQuery({ queryKey: ['access', institutionId, 'stock-locations'], queryFn: () => accessApi.listStockLocations(), enabled: !!institutionId })
+  const campusesQuery = useCampuses()
 
   const selectedRole = (roles ?? []).find((r: any) => r.role_key === roleKey)
   const scopeClass = selectedRole?.scope_class
@@ -50,17 +51,14 @@ export default function MultiRoleEditorDrawer({ open, user, onClose, institution
           {(roles ?? []).filter((r: any) => r.role_key !== 'super_admin' && r.scope_class !== 'platform').map((r: any) => <MenuItem key={r.role_key} value={r.role_key}>{r.name}</MenuItem>)}
         </Select>
       </FormControl>
-      {scopeClass === 'campus' && (() => {
-        const campuses = useCampuses().data ?? []
-        return (
-          <FormControl fullWidth size="small" sx={{ mb: 1 }}>
-            <InputLabel>Campus</InputLabel>
-            <Select value={scopeId ?? ''} label="Campus" onChange={(e) => { setScopeId(e.target.value); setScopeType('campus'); setCampusIds(e.target.value ? [e.target.value] : []) }}>
-              {campuses.map((c: any) => <MenuItem key={c.id} value={c.id}>{c.name ?? c.id}</MenuItem>)}
-            </Select>
-          </FormControl>
-        )
-      })()}
+      {scopeClass === 'campus' && (
+        <FormControl fullWidth size="small" sx={{ mb: 1 }}>
+          <InputLabel>Campus</InputLabel>
+          <Select value={scopeId ?? ''} label="Campus" onChange={(e) => { setScopeId(e.target.value); setScopeType('campus'); setCampusIds(e.target.value ? [e.target.value] : []) }}>
+            {(campusesQuery.data ?? []).map((c: any) => <MenuItem key={c.id} value={c.id}>{c.name ?? c.id}</MenuItem>)}
+          </Select>
+        </FormControl>
+      )}
       {scopeClass === 'hostel' && (
         <FormControl fullWidth size="small" sx={{ mb: 1 }}>
           <InputLabel>Hostel</InputLabel>

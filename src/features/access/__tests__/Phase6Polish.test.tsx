@@ -74,6 +74,6 @@ describe('Phase6Polish smoke', () => {
   })
   it('EffectiveAccessTab renders scope badge', () => {
     const html = wrap(<EffectiveAccessTab institutionId="inst" />)
-    expect(html).toContain('campus:campusA') || expect(html).toContain('campusA')
+    expect(html.includes('campus:campusA') || html.includes('campusA')).toBe(true)
   })
 })
