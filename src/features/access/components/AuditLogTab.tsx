@@ -11,16 +11,16 @@ export default function AuditLogTab({ institutionId }: { institutionId: string }
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Timestamp</TableCell><TableCell>Actor</TableCell><TableCell>Action</TableCell><TableCell>Target</TableCell>
+            <TableCell>Created At</TableCell><TableCell>Actor Email</TableCell><TableCell>Action</TableCell><TableCell>Detail</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {(entries ?? []).map((e: any) => (
             <TableRow key={e.id}>
-              <TableCell>{e.timestamp}</TableCell>
-              <TableCell>{e.actor}</TableCell>
+              <TableCell>{e.created_at}</TableCell>
+              <TableCell>{e.actor_email}</TableCell>
               <TableCell><Chip size="small" label={e.action} /></TableCell>
-              <TableCell>{e.target}</TableCell>
+              <TableCell>{JSON.stringify(e.detail ?? {})}</TableCell>
             </TableRow>
           ))}
         </TableBody>

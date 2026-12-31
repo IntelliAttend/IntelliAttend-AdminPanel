@@ -11,7 +11,7 @@ export default function ResetPasswordModal({ open, user, onClose, institutionId 
     setErr('')
     try {
       const res: any = await mutations.resetPassword.mutateAsync(user.id)
-      setTempPw(res?.temp_password ?? 'reset sent')
+      setTempPw(res?.temporary_password ?? 'reset sent')
     } catch (e: any) {
       setErr(e?.response?.data?.detail ?? e?.message ?? 'Failed')
     }

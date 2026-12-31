@@ -393,6 +393,10 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       const axes: string[] = item?.axes ?? []
       return axes.length === 0 || axes.includes(currentAxis)
     })
+    const canAccessConsole = (meContext?.permissions ?? []).some((p: string) => ['role:manage','access:assign','user:manage','user:view'].includes(p))
+    if (canAccessConsole && !routes.some((r) => r.path === '/dashboard/access')) {
+      routes = [{ text: 'Roles & Access', icon: <Settings size={20} />, path: '/dashboard/access', group: 'Administration' }, ...routes]
+    }
     if (isExamRole(permissions)) {
       return routes.filter((r) => r.path.startsWith('/dashboard/examinations'))
     }

@@ -143,3 +143,82 @@ export interface AuditLogEntry {
   target: string
   metadata?: Record<string, unknown>
 }
+
+
+export interface SaveRoleRequest {
+  role_key: string
+  name: string
+  description?: string | null
+  axis?: string | null
+  scope_class: string
+  rank: number
+  use_static_floor: boolean
+  permissions: Record<string, boolean>
+}
+
+export interface CreateAccessAssignmentRequest {
+  user_id: string
+  role_key: string
+  scope_type: string | null
+  scope_id: string | null
+  campus_ids: string[]
+}
+
+export interface ProvisionStaffResponse {
+  user_id: string
+  email: string
+  role_key: string
+  temp_password: string
+  campus_ids: string[]
+}
+
+export interface ResetPasswordResponse {
+  user_id: string
+  email: string
+  temporary_password: string
+}
+
+export interface EffectiveAccessResponse {
+  user_id: string
+  permissions: string[]
+  roles: string[]
+  from_static_map: boolean
+  evidence: Record<string, unknown>
+}
+
+export interface AuditLogResponseItem {
+  id: number | string
+  actor_email: string
+  action: string
+  detail: Record<string, unknown> | null
+  created_at: string | null
+}
+
+export interface AccessUser {
+  id: string
+  email: string
+  name: string
+  role: string
+  is_active?: boolean
+}
+
+export interface AccessAssignment {
+  id: string
+  institution_id: string
+  user_id: string
+  user_email: string
+  user_name: string
+  persona: string
+  role_key?: string
+  scope_type?: string | null
+  scope_id?: string | null
+  hostel_id: string | null
+  hostel_name: string | null
+  stock_location_id: string | null
+  stock_location_name: string | null
+  campus_ids: string[]
+  is_active: boolean
+  granted_by: string | null
+  created_at: string
+}
+

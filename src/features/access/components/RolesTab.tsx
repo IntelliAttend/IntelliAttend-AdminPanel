@@ -26,7 +26,7 @@ export default function RolesTab({ institutionId }: { institutionId: string }) {
   const templates = templatesData?.templates ?? []
 
   const handleSave = (body: Record<string, unknown>, selected: Set<string>) => {
-    const payload = { ...body, permissions: [...selected] }
+    const payload = { ...body, permissions: Object.fromEntries([...selected].map((pp) => [pp, true])) } as any
     if (editing) {
       mutations.updateRole.mutate({ key: editing.role_key, body: payload })
     } else {

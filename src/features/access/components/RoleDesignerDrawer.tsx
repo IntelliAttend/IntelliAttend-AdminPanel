@@ -63,7 +63,7 @@ export default function RoleDesignerDrawer({ open, onClose, role, template, cata
         <PermissionMatrix catalog={catalog} selected={selected} onChange={setSelected} isAdminEdit={role?.role_key === 'admin'} />
         <Stack direction="row" spacing={1} justifyContent="flex-end">
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="contained" onClick={() => onSave({ name, role_key: roleKey, description, axis, scope_class: scopeClass, rank, permissions: [...selected] }, selected)}>Save</Button>
+          <Button variant="contained" onClick={() => onSave({ name, role_key: roleKey, description, axis, scope_class: scopeClass, rank, use_static_floor: false, permissions: Object.fromEntries([...selected].map((p) => [p, true])) }, selected)}>Save</Button>
         </Stack>
       </Stack>
     </Drawer>

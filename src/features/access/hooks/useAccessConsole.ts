@@ -63,15 +63,15 @@ export function useAccessMutations(institutionId: string) {
     qc.invalidateQueries({ queryKey: ['access', institutionId] })
   }
   return {
-    createRole: useMutation({ mutationFn: (b: Record<string, unknown>) => accessApi.createRole(b), onSuccess: invalidate }),
-    updateRole: useMutation({ mutationFn: ({ key, body }: { key: string; body: Record<string, unknown> }) => accessApi.updateRole(key, body), onSuccess: invalidate }),
+    createRole: useMutation({ mutationFn: (b: import('../types').SaveRoleRequest) => accessApi.createRole(b), onSuccess: invalidate }),
+    updateRole: useMutation({ mutationFn: ({ key, body }: { key: string; body: import('../types').SaveRoleRequest }) => accessApi.updateRole(key, body), onSuccess: invalidate }),
     deleteRole: useMutation({ mutationFn: (key: string) => accessApi.deleteRole(key), onSuccess: invalidate }),
-    cloneRole: useMutation({ mutationFn: ({ key, body }: { key: string; body: Record<string, unknown> }) => accessApi.cloneRole(key, body), onSuccess: invalidate }),
+    cloneRole: useMutation({ mutationFn: ({ key, body }: { key: string; body: { new_role_key: string; new_name?: string } }) => accessApi.cloneRole(key, body), onSuccess: invalidate }),
     resetRole: useMutation({ mutationFn: (key: string) => accessApi.resetRole(key), onSuccess: invalidate }),
-    saveCapabilities: useMutation({ mutationFn: ({ key, caps }: { key: string; caps: string[] }) => accessApi.saveCapabilities(key, caps), onSuccess: invalidate }),
-    createAssignment: useMutation({ mutationFn: (b: Record<string, unknown>) => accessApi.createAssignment(b), onSuccess: invalidate }),
+    saveCapabilities: useMutation({ mutationFn: ({ key, caps }: { key: string; caps: Record<string, boolean> }) => accessApi.saveCapabilities(key, caps), onSuccess: invalidate }),
+    createAssignment: useMutation({ mutationFn: (b: import('../types').CreateAccessAssignmentRequest) => accessApi.createAssignment(b), onSuccess: invalidate }),
     deleteAssignment: useMutation({ mutationFn: (id: string) => accessApi.deleteAssignment(id), onSuccess: invalidate }),
-    provision: useMutation({ mutationFn: (b: Record<string, unknown>) => accessApi.provision(b), onSuccess: invalidate }),
+    provision: useMutation({ mutationFn: (b: { email: string; name: string; role_key: string; campus_ids: string[]; confirm_high_privilege: boolean }) => accessApi.provision(b), onSuccess: invalidate }),
     deactivateUser: useMutation({ mutationFn: (id: string) => accessApi.deactivateUser(id), onSuccess: invalidate }),
     resetPassword: useMutation({ mutationFn: (id: string) => accessApi.resetPassword(id), onSuccess: invalidate }),
   }

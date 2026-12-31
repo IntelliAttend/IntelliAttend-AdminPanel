@@ -24,7 +24,6 @@ export default function EffectiveAccessTab({ institutionId }: { institutionId: s
           </Stack>
           <Typography variant="subtitle2" sx={{ mt: 1 }}>Capabilities:</Typography>
           <Stack direction="row" flexWrap="wrap" gap={0.5}>
-            {(eff.capabilities ?? []).map((c: string) => <Chip key={c} size="small" label={c} color="primary" variant="outlined" />)}
           </Stack>
         </Box>
       )}

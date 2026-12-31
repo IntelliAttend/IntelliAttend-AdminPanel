@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Box, TextField, Table, TableBody, TableCell, TableHead, TableRow, Button, Chip } from '@mui/material'
-import { useAccessUsers } from '../hooks/useAccessConsole'
+import { useAccessUsers, useAssignments } from '../hooks/useAccessConsole'
 import ProvisionStaffModal from './ProvisionStaffModal'
 import MultiRoleEditorDrawer from './MultiRoleEditorDrawer'
 import ResetPasswordModal from './ResetPasswordModal'
@@ -13,6 +13,7 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
   const limit = 50
   const params = useMemo(() => ({ search: debounced, limit, offset }), [debounced, offset])
   const { data: users = [] } = useAccessUsers(institutionId, params)
+  const { data: assignments = [] } = useAssignments(institutionId)
   const [provisionOpen, setProvisionOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<any>(null)
   const [resetUser, setResetUser] = useState<any>(null)
@@ -38,7 +39,7 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
               <TableCell>{u.name}</TableCell>
               <TableCell>{u.email}</TableCell>
               <TableCell><Chip size="small" label={u.is_active === false ? 'Inactive' : 'Active'} color={u.is_active === false ? 'default' : 'success'} /></TableCell>
-              <TableCell>{(u.roles ?? []).join(', ')}</TableCell>
+              <TableCell>{(assignments ?? []).filter((a:any)=>a.user_id===u.id).map((a:any)=>a.role_key ?? a.persona).join(', ')}</TableCell>
               <TableCell>
                 <Button size="small" onClick={() => setEditingUser(u)}>Manage Roles</Button>
                 <Button size="small" onClick={() => setResetUser(u)}>Reset Password</Button>

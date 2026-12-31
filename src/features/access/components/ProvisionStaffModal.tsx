@@ -12,12 +12,12 @@ export default function ProvisionStaffModal({ open, onClose, institutionId }: { 
   const [tempPw, setTempPw] = useState('')
   const [err, setErr] = useState('')
 
-  const isHigh = roleKey === 'admin' || roleKey === 'principal'
+  const isHigh = true
 
   const submit = async () => {
     setErr('')
     try {
-      const res: any = await mutations.provision.mutateAsync({ email, name, role_key: roleKey, confirm_high_privilege: confirmHigh })
+      const res: any = await mutations.provision.mutateAsync({ email, name, role_key: roleKey, campus_ids: [], confirm_high_privilege: confirmHigh })
       setTempPw(res?.temp_password ?? '')
     } catch (e: any) {
       setErr(e?.response?.data?.detail ?? e?.message ?? 'Failed')
