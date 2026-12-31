@@ -76,16 +76,28 @@ export const useParentLink = () => {
   })
 }
 
-export const useAdmissions = (params?: {
+export interface AdmissionListParams {
   state?: string
   campus_id?: string
   section_id?: string
   academic_year?: string
+  admission_type?: string
+  gender?: string
+  class_level?: string
   search?: string
+  sort?: string
   limit?: number
   offset?: number
-}) =>
-  useQuery<AdmissionRow[]>({
+}
+
+export interface AdmissionListResult {
+  items: AdmissionRow[]
+  total: number
+  state_counts: Record<string, number>
+}
+
+export const useAdmissions = (params?: AdmissionListParams) =>
+  useQuery<AdmissionListResult>({
     queryKey: ['admin', 'admissions', params ?? {}],
     // The global client sets refetchOnMount:false, which makes an
     // invalidated list serve its pre-mutation cache when the user lands
@@ -94,9 +106,83 @@ export const useAdmissions = (params?: {
     refetchOnMount: 'always',
     queryFn: async () => {
       const { data } = await apiClient.get(ENDPOINT, { params })
-      const items = (data as { items?: AdmissionRow[] })?.items
-      return assertArray<AdmissionRow>(items, ENDPOINT)
+      const payload = data as {
+        items?: AdmissionRow[]
+        total?: number
+        state_counts?: Record<string, number>
+      }
+      return {
+        items: assertArray<AdmissionRow>(payload?.items, ENDPOINT),
+        total: Number(payload?.total ?? 0),
+        state_counts: payload?.state_counts ?? {},
+      }
     },
+  })
+
+export interface AdmissionFormOptions {
+  sections: Array<{
+    id: string
+    name: string
+    class_level: string | null
+    program_id: string | null
+    academic_year: string
+    term_id?: string | null
+  }>
+  campuses: Array<{ id: string; name: string; code: string; is_active?: boolean }>
+  programmes: Array<{ id: string; name: string; code?: string | null; department_id?: string | null }>
+  terms: Array<{ id: string; name: string; academic_year: string; semester?: string; status?: string | null }>
+  fee_structures: Array<{
+    id: string
+    name: string
+    code: string
+    programme_id?: string | null
+    campus_id?: string | null
+    service?: string | null
+    academic_year?: string | null
+    total: number
+    version?: number | null
+  }>
+  settings: {
+    admission_services?: string[]
+    admission_types?: string[]
+    admission_quotas?: string[]
+    class_levels?: string[]
+    admission_edit_locks?: import('../locks').AdmissionLocks
+  }
+}
+
+/** One consolidated request for every dropdown on the admission edit screen. */
+export const useAdmissionFormOptions = () =>
+  useQuery<AdmissionFormOptions>({
+    queryKey: ['admin', 'admission-form-options'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/form-options`)
+      return assertShape<AdmissionFormOptions>(
+        data,
+        ['sections', 'campuses', 'programmes', 'terms', 'fee_structures', 'settings'],
+        `${ENDPOINT}/form-options`,
+      )
+    },
+    staleTime: 60_000,
+  })
+
+export interface AdmissionFilterOptions {
+  academic_years: string[]
+  admission_types: string[]
+  genders: string[]
+  class_levels: string[]
+  sections: Array<{ id: string; name: string; class_level: string | null }>
+}
+
+/** Distinct filter values from the server (tenant + campus scoped). */
+export const useAdmissionFilterOptions = () =>
+  useQuery<AdmissionFilterOptions>({
+    queryKey: ['admin', 'admissions', 'filter-options'],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/filter-options`)
+      return data as AdmissionFilterOptions
+    },
+    staleTime: 60_000,
   })
 
 export const useAdmission = (admissionId: string | undefined) =>
@@ -139,6 +225,91 @@ export const useUpdateAdmission = () => {
     },
   })
 }
+
+export interface AdmissionOfficeUsePatch {
+  hostel_allotted?: boolean
+  transport_allotted?: boolean
+  bus_route?: string | null
+  stage?: string | null
+}
+
+export interface AdmissionCustomizePayload {
+  admission_no?: string | null
+  roll_number?: string | null
+  admission_date?: string | null
+  date_of_joining?: string | null
+  academic_year?: string | null
+  class_level?: string | null
+  programme_id?: string | null
+  section_id?: string | null
+  term_id?: string | null
+  campus_id?: string | null
+  batch_year?: number | null
+  admission_type?: string | null
+  category?: string | null
+  quota?: string | null
+  branch?: string | null
+  study_session?: string | null
+  fee_structure_id?: string | null
+  office_use?: AdmissionOfficeUsePatch
+}
+
+/** Full editor: saves every admission field and record tab for any workflow state. */
+export const useEditAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionCreatePayload }) => {
+      const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}/edit`, payload)
+      return data as AdmissionDetail
+    },
+    onSuccess: (data, variables) => {
+      qc.setQueryData(['admin', 'admission', variables.admissionId], data)
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-subjects', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'students'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'sections'] })
+    },
+  })
+}
+
+/** Change admission number, placement and service context (works for enrolled students too). */
+export const useCustomizeAdmission = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ admissionId, payload }: { admissionId: string; payload: AdmissionCustomizePayload }) => {
+      const { data } = await apiClient.put(`${ENDPOINT}/${admissionId}/customize`, payload)
+      return data as AdmissionDetail
+    },
+    onSuccess: (data, variables) => {
+      qc.setQueryData(['admin', 'admission', variables.admissionId], data)
+      qc.invalidateQueries({ queryKey: ['admin', 'admissions'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-subjects', variables.admissionId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'admission-readiness'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'students'] })
+      qc.invalidateQueries({ queryKey: ['admin', 'sections'] })
+    },
+  })
+}
+
+export interface AdmissionSubject {
+  code: string
+  name: string
+  type?: string | null
+  credits?: number | null
+}
+
+export const useAdmissionSubjects = (admissionId: string | undefined) =>
+  useQuery<AdmissionSubject[]>({
+    queryKey: ['admin', 'admission-subjects', admissionId],
+    enabled: Boolean(admissionId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`${ENDPOINT}/${admissionId}/subjects`)
+      return assertArray<AdmissionSubject>((data as { items?: AdmissionSubject[] })?.items, `${ENDPOINT}/${admissionId}/subjects`)
+    },
+  })
 
 /** Every state change is the same call with a different action. */
 export const useAdmissionAction = () => {

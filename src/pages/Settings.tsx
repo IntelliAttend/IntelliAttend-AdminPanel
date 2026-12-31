@@ -18,6 +18,7 @@ import { useInstitutionSettings, useUpdateInstitutionSettings } from '@hooks/use
 import { useStudentProfile } from '@features/student-self/hooks/useStudent'
 import { useFacultyProfile } from '@features/faculty-self/hooks/useFaculty'
 import { normaliseApiError } from '@shared/lib/apiError'
+import { ADMISSION_LOCK_AREAS, parseAdmissionLocks } from '@features/admissions/locks'
 
 const Settings: React.FC = () => {
   const theme = useTheme()
@@ -44,6 +45,7 @@ const Settings: React.FC = () => {
     'admission_number_prefix', 'receipt_number_prefix', 'fiscal_year_start_month',
     'archetype', 'student_email_domain', 'working_days',
     'label_department', 'label_program', 'label_section', 'label_term',
+    'admission_edit_locks',
   ] as const
   const LABEL_KEYS = new Set(['label_department', 'label_program', 'label_section', 'label_term'])
   const isDirty = useRef(false)
@@ -169,6 +171,27 @@ const Settings: React.FC = () => {
             <TextField size="small" label="Section label" value={settings.label_section ?? ''} onChange={e => handleChange('label_section', e.target.value)} />
             <TextField size="small" label="Term label" value={settings.label_term ?? ''} onChange={e => handleChange('label_term', e.target.value)} />
           </Stack>
+        </Card>
+        <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>Admission edit locks</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+            Turn on read-only for any admission card or tab. Locked areas show plain text instead of inputs, and the server refuses edits to them.
+          </Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
+            {ADMISSION_LOCK_AREAS.map((area) => (
+              <Stack key={area.key} direction="row" alignItems="center" spacing={1}>
+                <Switch
+                  size="small"
+                  checked={Boolean(parseAdmissionLocks(settings.admission_edit_locks)[area.key])}
+                  onChange={(e) => handleChange('admission_edit_locks', {
+                    ...parseAdmissionLocks(settings.admission_edit_locks),
+                    [area.key]: e.target.checked,
+                  })}
+                />
+                <Typography variant="body2">{area.label}</Typography>
+              </Stack>
+            ))}
+          </Box>
         </Card>
         <Card sx={{ p: 3, borderRadius: 2.5, boxShadow: 'none', border: '1px solid', borderColor: border, bgcolor: isDark ? '#121212' : '#ffffff' }}>
           <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2.5, mb: 3 }}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { ErrorBoundary } from '@shared/components/ErrorBoundary'
@@ -11,8 +11,6 @@ import {
   Button,
   Stack,
   Typography,
-  TextField,
-  InputAdornment,
   Divider,
   IconButton,
   ListItem,
@@ -33,7 +31,9 @@ import { isRouteAllowedByNavigation, moduleForPath, resolveNavPath } from '@shar
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
+import { clearActiveCampus, getActiveCampus, setActiveCampus } from '@config/campus'
 import { getActiveInstitution, setActiveInstitution } from '@config/institution'
+import { useCampuses } from '@features/structure/api/useStructure'
 import { useActiveSupportSessions } from '@features/platform/api/usePlatform'
 import { auth } from '@shared/lib/firebase'
 import { useThemeMode } from '@shared/theme/ThemeContext'
@@ -88,7 +88,6 @@ import {
   Bus,
   FileSpreadsheet,
   Sparkles,
-  Search,
   Camera,
   ArrowLeftRight, BedDouble, Coffee, Fuel, IndianRupee, Package, ScanLine,
   ShoppingCart, TrendingUp, UserPlus, UtensilsCrossed,
@@ -192,101 +191,79 @@ const ContentLoader = () => {
 }
 
 /**
- * Universal screen search — type to jump to any screen in the current
- * workspace (powered by the same permission/module-filtered route list as
- * the sidebar). Ctrl/Cmd+K focuses it from anywhere.
+ * Branch/campus switcher — takes the header slot the screen-search box used
+ * to occupy. The selection is persisted and sent as X-Campus-ID; switching
+ * invalidates every query so campus-aware screens refetch for that branch.
+ * Hidden when the tenant has no campuses (institution-wide behaviour).
  */
-function UniversalSearch({ routes, onNavigate }: { routes: SidebarItem[]; onNavigate: (path: string) => void }) {
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
-  const [activeIdx, setActiveIdx] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const pool = q
-      ? routes.filter((r) => r.text.toLowerCase().includes(q) || (r.group ?? '').toLowerCase().includes(q))
-      : routes
-    return pool.slice(0, 8)
-  }, [query, routes])
+function CampusSwitcher({ enabled }: { enabled: boolean }) {
+  const queryClient = useQueryClient()
+  const { data } = useCampuses(enabled)
+  const campuses = useMemo(() => data ?? [], [data])
+  const [active, setActiveState] = useState<string>(getActiveCampus() ?? '')
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        inputRef.current?.focus()
-        setOpen(true)
-      }
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    const sync = () => setActiveState(getActiveCampus() ?? '')
+    window.addEventListener('ia_campus_changed', sync)
+    return () => window.removeEventListener('ia_campus_changed', sync)
   }, [])
 
-  const go = (path: string) => {
-    onNavigate(path)
-    setOpen(false)
-    setQuery('')
+  // Cancel in-flight responses from the previous branch, then reset every
+  // data query (cached values dropped → loading → fresh fetch for the new
+  // X-Campus-ID). The campus list and /me keep their cache so the shell and
+  // dropdown do not flicker.
+  const refreshForBranch = useCallback(async () => {
+    await queryClient.cancelQueries()
+    await queryClient.resetQueries({
+      predicate: (query) => {
+        const key = query.queryKey
+        if (key[0] === 'me') return false
+        if (key[0] === 'admin' && key[1] === 'structure' && key[2] === 'campuses') return false
+        return true
+      },
+    })
+  }, [queryClient])
+
+  // A campus remembered from another institution would be rejected by the
+  // backend; drop it instead of sending a stale X-Campus-ID, then refetch.
+  useEffect(() => {
+    if (enabled && campuses.length > 0 && active && !campuses.some((c) => c.id === active)) {
+      clearActiveCampus()
+      void refreshForBranch()
+    }
+  }, [enabled, campuses, active, refreshForBranch])
+
+  // A branch-scoped login with exactly one assigned campus is always in that
+  // branch — reflect the backend's auto-selection in the dropdown.
+  useEffect(() => {
+    if (enabled && campuses.length === 1 && !active) {
+      setActiveCampus(campuses[0].id)
+    }
+  }, [enabled, campuses, active])
+
+  if (!enabled || campuses.length === 0) return null
+
+  const handleChange = (nextId: string) => {
+    setActiveCampus(nextId || null)
+    setActiveState(nextId)
+    void refreshForBranch()
   }
 
   return (
-    <Box sx={{ position: 'relative', display: { xs: 'none', md: 'block' }, mr: 0.5 }}>
-      <TextField
-        size="small"
-        inputRef={inputRef}
-        value={query}
-        placeholder="Search screens…  Ctrl+K"
-        onChange={(e) => { setQuery(e.target.value); setOpen(true); setActiveIdx(0) }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx((i) => Math.min(i + 1, results.length - 1)) }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx((i) => Math.max(i - 1, 0)) }
-          else if (e.key === 'Enter' && results[activeIdx]) { go(results[activeIdx].path) }
-          else if (e.key === 'Escape') { setOpen(false) }
-        }}
-        sx={{ width: 230, '& .MuiOutlinedInput-root': { borderRadius: 2, fontSize: '0.85rem', height: 36, bgcolor: 'action.hover' } }}
-        slotProps={{
-          input: {
-            startAdornment: (
-              <InputAdornment position="start">
-                <Search size={15} />
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
-      {open && (
-        <Box
-          sx={{
-            position: 'absolute', top: 'calc(100% + 6px)', right: 0, width: 300, zIndex: 1300,
-            bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 2,
-            boxShadow: 3, maxHeight: 340, overflowY: 'auto', p: 0.75,
-          }}
-        >
-          {results.length === 0 ? (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>
-              No screens match “{query}”
-            </Typography>
-          ) : results.map((r, i) => (
-            <Box
-              key={r.path}
-              onMouseDown={(e) => { e.preventDefault(); go(r.path) }}
-              onMouseEnter={() => setActiveIdx(i)}
-              sx={{
-                display: 'flex', alignItems: 'center', gap: 1.25, px: 1.25, py: 0.9, borderRadius: 1.5,
-                cursor: 'pointer', bgcolor: i === activeIdx ? 'action.hover' : 'transparent',
-              }}
-            >
-              <Box sx={{ color: 'text.secondary', display: 'flex', flexShrink: 0 }}>{r.icon}</Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" noWrap sx={{ fontWeight: i === activeIdx ? 700 : 500, color: 'text.primary' }}>{r.text}</Typography>
-                {r.group && <Typography variant="caption" color="text.secondary">{r.group}</Typography>}
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      )}
-    </Box>
+    <Select
+      size="small"
+      value={active}
+      displayEmpty
+      inputProps={{ 'aria-label': 'Active branch' }}
+      onChange={(e) => handleChange(String(e.target.value || ''))}
+      renderValue={(selected) => campuses.find((c) => c.id === selected)?.name ?? 'All branches'}
+      sx={{ height: 32, minWidth: 170, fontSize: 12, mr: 0.5 }}
+    >
+      {campuses.length > 1 && <MenuItem value="">All branches</MenuItem>}
+      {campuses.map((c) => (
+        <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+      ))}
+    </Select>
   )
 }
 
@@ -350,6 +327,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const queryClient = useQueryClient()
   const [activeScope, setActiveScopeState] = useState<string>(getActiveScope() ?? '')
   const [activeInstitution, setActiveInstitutionState] = useState<string>(getActiveInstitution() ?? '')
+  const [activeCampus, setActiveCampusState] = useState<string>(getActiveCampus() ?? '')
   useEffect(() => {
     const sync = () => setActiveScopeState(getActiveScope() ?? '')
     window.addEventListener('ia_scope_changed', sync)
@@ -360,12 +338,18 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     window.addEventListener('ia_institution_changed', sync)
     return () => window.removeEventListener('ia_institution_changed', sync)
   }, [])
+  useEffect(() => {
+    const sync = () => setActiveCampusState(getActiveCampus() ?? '')
+    window.addEventListener('ia_campus_changed', sync)
+    return () => window.removeEventListener('ia_campus_changed', sync)
+  }, [])
   const accessibleInstitutions = meContext?.accessible_institutions ?? []
   const handleInstitutionSwitch = (nextId: string) => {
     setActiveInstitution(nextId || null)
     setActiveInstitutionState(nextId)
-    // A scope node from the previous unit would 403 under the new tenant.
+    // A scope node or campus from the previous unit would 403 under the new tenant.
     clearActiveScope()
+    clearActiveCampus()
     queryClient.clear()
     void refetchMe()
   }
@@ -409,6 +393,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       const axes: string[] = item?.axes ?? []
       return axes.length === 0 || axes.includes(currentAxis)
     })
+    routes = routes.filter((r) => r.path !== '/dashboard/academic/access' && r.path !== '/dashboard/academic/role-assignments')
+    const canAccessConsole = (meContext?.permissions ?? []).some((p: string) => ['role:manage','access:assign','user:manage','user:view'].includes(p))
+    if (canAccessConsole && !routes.some((r) => r.path === '/dashboard/access')) {
+      routes = [{ text: 'Roles & Access', icon: <Settings size={20} />, path: '/dashboard/access', group: 'Administration' }, ...routes]
+    }
     if (isExamRole(permissions)) {
       return routes.filter((r) => r.path.startsWith('/dashboard/examinations'))
     }
@@ -511,8 +500,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!navigation || navigation.length === 0) {
       const corePaths = [
         '/dashboard/academic',
-        '/dashboard/academic/structure',
         '/dashboard/academic/access',
+        '/dashboard/academic/structure',
         '/dashboard/academic/academics',
         '/dashboard/academic/role-assignments',
         '/profile',
@@ -521,6 +510,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         ? null
         : 'module'
     }
+    if (location.pathname === '/dashboard/academic/access') return null
     if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
@@ -870,7 +860,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 }, mr: 0.5 }}>
-            <UniversalSearch routes={accessibleRoutes} onNavigate={(path) => navigate(path)} />
+            <CampusSwitcher enabled={!isPlatformAxis && !['faculty', 'student', 'platform'].includes(currentAxis)} />
             {accessibleInstitutions.length > 1 && (
               <Tooltip title="Active institution — switch between your organization's units">
                 <Select
@@ -998,8 +988,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       >
         <Toolbar />
         <Suspense fallback={<ContentLoader />}>
-          <Box sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
-            <ErrorBoundary resetKeys={[location.pathname]}>
+          <Box key={activeCampus || 'all-campuses'} sx={{ maxWidth: { xs: '100%', xl: 1800 }, mx: 'auto', width: '100%', position: 'relative', zIndex: 1, pb: 4 }}>
+            <ErrorBoundary resetKeys={[location.pathname, activeCampus]}>
               {children ?? (isPersonalProfileRoute || isPlatformOperator || gateReason === null ? <Outlet /> : gateReason === 'loading' ? (
                 <Box p={4}><ContentLoader /></Box>
               ) : (

@@ -2,7 +2,7 @@ import { useAuthStore } from '@features/auth/store/authStore'
 import { API_BASE_URL } from '@config/apiClient'
 import { useEffectiveAxis, useMeContext } from '@hooks/useMeContext'
 import { CssBaseline, Box, CircularProgress, Typography, useTheme } from '@mui/material'
-import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard } from '@shared/components'
+import { ProtectedRoute, ErrorBoundary, Forbidden403, NotFound404, SessionExpiredGuard, PasswordChangeGuard } from '@shared/components'
 import { DashboardLayout } from '@shared/layouts'
 import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac'
 import { resolveAxis } from '@shared/lib/axis'
@@ -26,7 +26,9 @@ function lazyPage(
   })
 }
 
-const RoleAssignments = lazyPage(() => import('@features/access/pages/RoleAssignments'))
+const AccessConsole = lazyPage(() => import('@features/access/pages/AccessConsole'))
+const ForcePasswordChangePage = lazyPage(() => import('@features/auth/pages/ForcePasswordChangePage'))
+const AcceptInvitationPage = lazyPage(() => import('@features/access/pages/AcceptInvitationPage'))
 const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
 const HostelAttendance = lazyPage(() => import('@features/hostel/pages/HostelAttendance'))
 const HostelGuestBeds = lazyPage(() => import('@features/hostel/pages/HostelGuestBeds'))
@@ -118,6 +120,8 @@ const PlatformConsole = lazyPage(() => import('@features/platform/pages/Platform
 const SetupWizard = lazyPage(() => import('@features/platform/pages/SetupWizard'))
 const R2StorageScreen = lazyPage(() => import('@features/platform/pages/R2StorageScreen'))
 const Admissions = lazyPage(() => import('@features/admissions/pages/Admissions'))
+const SectionAllotment = lazyPage(() => import('@features/admissions/pages/SectionAllotment'))
+const AdmissionEditor = lazyPage(() => import('@features/admissions/pages/AdmissionEditor'))
 const AdmissionWizard = lazyPage(() => import('@features/admissions/pages/AdmissionWizard'))
 const AdmissionEntryPage = lazyPage(() => import('@features/admissions/pages/AdmissionEntryPage'))
 const PublicApplyPage = lazyPage(() => import('@features/admissions/pages/PublicApplyPage'))
@@ -663,8 +667,11 @@ function App() {
             {/* UI-033: protect login, public, 403/404 and dashboard routes too */}
             <ErrorBoundary>
             <Suspense fallback={<GlobalLoader />}>
+            <PasswordChangeGuard>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/change-password" element={<ForcePasswordChangePage />} />
+              <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
               <Route path="/student-expenses/login" element={<StudentExpensesLogin />} />
               <Route path="/student-expenses" element={<StudentExpensesPortalLayout />}>
               <Route index element={<PortalDashboard />} />
@@ -725,19 +732,23 @@ function App() {
                 inside it, so the sidebar and appbar never blank out.
               */}
               <Route path="/dashboard" element={<DashboardShell />}>
+              <Route path="access" element={<AccessConsole />} />
               <Route path="academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
-                <Route path="access"                element={<Navigate to="/dashboard/academic" replace />} />
+                <Route path="access"                element={<Navigate to="/dashboard/access" replace />} />
                 <Route path="structure"             element={<Structure />} />
                 <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
                 <Route path="admissions"            element={<Admissions />} />
+                <Route path="admissions/section-allotment" element={<SectionAllotment />} />
+                <Route path="admissions/edit" element={<AdmissionEditor />} />
+                <Route path="admissions/edit/:admissionId" element={<AdmissionEntryPage editMode />} />
                 <Route path="employees"             element={<EmployeesPage />} />
 <Route path="employees/new"         element={<EnrollEmployeePage />} />
 <Route path="employees/manage"      element={<ManageEmployeesPage />} />
 <Route path="employees/setup"       element={<EmployeeSetupPage />} />
 <Route path="employees/manage/:employeeId" element={<EmployeeProfilePage />} />
                 <Route path="employees/:employeeId"      element={<EmployeeProfilePage />} />
-                <Route path="admissions/:admissionId/entry" element={<AdmissionEntryPage />} />
+                <Route path="admissions/:admissionId/entry" element={<ProtectedRoute requiredPermissions={['admission:view', 'admission:submit']}><AdmissionEntryPage /></ProtectedRoute>} />
                 <Route path="admissions/:admissionId" element={<AdmissionDetail />} />
                 <Route path="admissions/new"        element={<AdmissionWizard />} />
                 <Route path="admissions/:admissionId/edit" element={<AdmissionWizard />} />
@@ -772,7 +783,8 @@ function App() {
                 <Route path="calendar"              element={<AcademicCalendar />} />
                 <Route path="exam-sessions"         element={<ExamSessions />} />
                 <Route path="exam-series"           element={<ExamSeries />} />
-              <Route path="role-assignments"     element={<RoleAssignments />} />
+              <Route path="role-assignments"     element={<Navigate to="/dashboard/access" replace />} />
+              <Route path="access"              element={<Navigate to="/dashboard/access" replace />} />
                 <Route path="authority-documents"   element={<AuthorityDocuments />} />
                 <Route path="scheduled-actions"     element={<ScheduledActions />} />
                 <Route path="slot-definitions"      element={<SlotDefinitions />} />
@@ -1124,6 +1136,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/404" replace />} />
             </Routes>
+            </PasswordChangeGuard>
             </Suspense>
             </ErrorBoundary>
             </WebSocketInitializer>

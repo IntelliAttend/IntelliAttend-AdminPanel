@@ -1,3 +1,5 @@
+import type { FeeLedger } from '../fees/hooks/useFees'
+
 /**
  * Admission domain types.
  *
@@ -206,6 +208,12 @@ export interface AdmissionRow {
   section_id: string | null
   academic_year?: string | null
   admission_type?: string | null
+  gender?: string | null
+  class_level?: string | null
+  dob?: string | null
+  roll_number?: string | null
+  previous_school?: string | null
+  counsellor?: string | null
   quota?: string | null
   term_id?: string | null
   fee_structure_id?: string | null
@@ -251,6 +259,9 @@ export interface AdmissionDetail extends AdmissionRow {
   siblings: StudentSibling[]
   notes: StudentNote[]
   additional_info?: StudentAdditionalInfo | null
+  subjects?: Array<{ code: string; name: string; type?: string | null; credits?: number | null }> | null
+  fee_ledger?: FeeLedger | null
+  fee_summary?: FeeLedger['totals'] | null
 }
 
 export interface StudentAdditionalInfo {
@@ -288,6 +299,7 @@ export interface StudentAdditionalInfo {
 export interface AdmissionCreatePayload {
   student_name: string
   admission_no?: string | null
+  roll_number?: string | null
   first_name?: string | null
   middle_name?: string | null
   last_name?: string | null

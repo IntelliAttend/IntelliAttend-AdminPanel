@@ -15,6 +15,7 @@
 import axios from 'axios';
 import { detailToString } from '@shared/lib/apiError';
 import { useAuthStore } from '../store/authStore';
+import { getActiveCampus } from './campus';
 import { getActiveInstitution } from './institution';
 import { getActiveScope } from './scope';
 
@@ -54,6 +55,19 @@ apiClient.interceptors.request.use((config) => {
   if (scope) {
     config.headers['X-Org-Unit'] = scope;
   }
+  // Active branch/campus. None = institution-wide; the backend validates the
+  // id against the tenant's campuses and filters campus-aware tables. Auth,
+  // context and the campus list itself stay unscoped so a stale stored id
+  // cannot lock the app out of loading the list that clears it.
+  const reqUrl = config.url || '';
+  const campusExempt =
+    reqUrl.startsWith('/api/v1/auth/') ||
+    reqUrl.startsWith('/api/v1/me/context') ||
+    reqUrl.startsWith('/api/v1/campuses');
+  const campusId = campusExempt ? null : getActiveCampus();
+  if (campusId) {
+    config.headers['X-Campus-ID'] = campusId;
+  }
   // CSRF handshake for cookie-authenticated mutations (server requires it
   // whenever auth comes from the cookie rather than the Bearer header).
   config.headers['X-IA-Session'] = '1';
@@ -92,6 +106,14 @@ apiClient.interceptors.response.use(
         // user presses "Sign In Again" in the modal.
         store.setSessionExpired(true);
       }
+    }
+
+    // Forced password change gate.
+    const errorCode = (error?.response?.data?.detail && typeof error.response.data.detail === 'object')
+      ? (error.response.data.detail as { error_code?: string }).error_code
+      : undefined
+    if (status === 403 && errorCode === 'PASSWORD_CHANGE_REQUIRED' && !window.location.pathname.startsWith('/change-password')) {
+      window.location.href = '/change-password'
     }
 
     // 403 — permission denied for THIS specific API call.

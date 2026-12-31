@@ -119,6 +119,8 @@ export interface MeContext {
   } | null
   /** UI partition chosen by the super admin. Preferred over the hardcoded map. */
   role_axis: string | null
+  first_login_completed?: boolean
+  must_change_password?: boolean
 }
 
 /** The effective UI axis: server-defined role → Firebase claim → legacy map. */

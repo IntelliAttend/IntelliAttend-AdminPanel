@@ -26,7 +26,6 @@ import {
   Typography,
 } from '@mui/material'
 import { Ban, Check, KeyRound, Plus, RefreshCw } from 'lucide-react'
-import { useAuthStore } from '@features/auth/store/authStore'
 import { useMeContext } from '@hooks/useMeContext'
 import { portalUsersApi, type PortalUser } from '../portalApi'
 import { EmptyState, ErrorAlert, LoadingState } from '@features/student-expenses/components/SeUi'
@@ -34,10 +33,9 @@ import { EmptyState, ErrorAlert, LoadingState } from '@features/student-expenses
 import { errorMessage, TABLE_HEAD_SX } from '@features/student-expenses/utils/format'
 
 export default function PortalUsersPage() {
-  const role = useAuthStore((s) => s.role)
   const me = useMeContext()
   const qc = useQueryClient()
-  const isSuperAdmin = role === 'super_admin'
+  const isSuperAdmin = (me.data?.permissions ?? []).includes('tenant:view')
   const [institutionId, setInstitutionId] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [inviteLink, setInviteLink] = useState<{ email: string; link: string } | null>(null)

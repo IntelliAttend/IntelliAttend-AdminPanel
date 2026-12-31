@@ -23,7 +23,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { Plus, RefreshCw, Shield, Trash2 } from 'lucide-react'
+import { Plus, RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react'
 import {
   useAssignableUsers,
   useCreateRoleAssignment,
@@ -32,9 +32,11 @@ import {
   useRoleAssignments,
   useStockLocationOptions,
   useUpdateRoleAssignment,
+  useProvisionStaffCredentials,
 } from '../hooks/useAccess'
 import { PERSONAS } from '../types'
 import type { Persona, RoleAssignment } from '../types'
+import { useCampuses } from '../../structure/api/useStructure'
 
 const errorMessage = (error: unknown): string => {
   const err = error as { response?: { status?: number; data?: { detail?: unknown } } }
@@ -67,6 +69,11 @@ const PERSONA_HELP: Record<Persona, string> = {
 }
 
 const RoleAssignments: React.FC = () => {
+  const [clerkOpen, setClerkOpen] = useState(false)
+  const [clerkName, setClerkName] = useState('')
+  const [clerkEmail, setClerkEmail] = useState('')
+  const [issuedCreds, setIssuedCreds] = useState<{ email: string; temp_password: string } | null>(null)
+  const provisionClerk = useProvisionStaffCredentials()
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   useEffect(() => {
@@ -78,6 +85,10 @@ const RoleAssignments: React.FC = () => {
   const users = useAssignableUsers(search)
   const hostels = useHostelOptions()
   const locations = useStockLocationOptions()
+  const campusesQuery = useCampuses()
+  const campuses = campusesQuery.data ?? []
+  const [campusIds, setCampusIds] = useState<string[]>([])
+  const campusName = (id: string) => campuses.find((c) => c.id === id)?.name ?? id
   const createAssignment = useCreateRoleAssignment()
   const updateAssignment = useUpdateRoleAssignment()
   const deactivateAssignment = useDeactivateRoleAssignment()
@@ -96,6 +107,7 @@ const RoleAssignments: React.FC = () => {
     setPersona('warden')
     setHostelId('')
     setLocationId('')
+    setCampusIds([])
     setDialogOpen(true)
   }
 
@@ -105,6 +117,7 @@ const RoleAssignments: React.FC = () => {
     setPersona((PERSONAS.includes(row.persona as Persona) ? row.persona : 'faculty') as Persona)
     setHostelId(row.hostel_id || '')
     setLocationId(row.stock_location_id || '')
+    setCampusIds(row.campus_ids ?? [])
     setDialogOpen(true)
   }
 
@@ -129,10 +142,10 @@ const RoleAssignments: React.FC = () => {
 
     try {
       if (editing) {
-        await updateAssignment.mutateAsync({ id: editing.id, persona, ...scope })
+        await updateAssignment.mutateAsync({ id: editing.id, persona, ...scope, campus_ids: campusIds })
         setSnack({ message: 'Role assignment updated', severity: 'success' })
       } else {
-        await createAssignment.mutateAsync({ user_id: userId, persona, ...scope })
+        await createAssignment.mutateAsync({ user_id: userId, persona, ...scope, campus_ids: campusIds })
         setSnack({ message: 'Role assignment created', severity: 'success' })
       }
       setDialogOpen(false)
@@ -174,6 +187,9 @@ const RoleAssignments: React.FC = () => {
           >
             Refresh
           </Button>
+          <Button variant="outlined" size="small" startIcon={<UserPlus size={16} />} onClick={() => { setIssuedCreds(null); setCampusIds([]); setClerkOpen(true) }}>
+            New admission clerk
+          </Button>
           <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={openCreate}>
             Assign role
           </Button>
@@ -191,6 +207,7 @@ const RoleAssignments: React.FC = () => {
                 <TableCell>User</TableCell>
                 <TableCell>Persona</TableCell>
                 <TableCell>Scope</TableCell>
+                <TableCell>Campuses</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
@@ -198,19 +215,19 @@ const RoleAssignments: React.FC = () => {
             <TableBody>
               {assignments.isLoading && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center">Loading assignments…</TableCell>
+                  <TableCell colSpan={6} align="center">Loading assignments…</TableCell>
                 </TableRow>
               )}
               {assignments.isError && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center">
+                  <TableCell colSpan={6} align="center">
                     <Typography color="error" variant="body2">{errorMessage(assignments.error)}</Typography>
                   </TableCell>
                 </TableRow>
               )}
               {!assignments.isLoading && !assignments.isError && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center">No role assignments yet.</TableCell>
+                  <TableCell colSpan={6} align="center">No role assignments yet.</TableCell>
                 </TableRow>
               )}
               {rows.map((row) => (
@@ -221,6 +238,7 @@ const RoleAssignments: React.FC = () => {
                   </TableCell>
                   <TableCell><Chip size="small" label={row.persona} /></TableCell>
                   <TableCell>{row.hostel_name || row.stock_location_name || '—'}</TableCell>
+                  <TableCell>{(row.campus_ids ?? []).map(campusName).join(', ') || '—'}</TableCell>
                   <TableCell>
                     <Chip
                       size="small"
@@ -298,6 +316,28 @@ const RoleAssignments: React.FC = () => {
           </FormControl>
           <Typography variant="caption" color="text.secondary">{PERSONA_HELP[persona]}</Typography>
 
+          <FormControl fullWidth>
+            <InputLabel id="assignment-campus-label">Campuses (branch access)</InputLabel>
+            <Select
+              labelId="assignment-campus-label"
+              label="Campuses (branch access)"
+              multiple
+              value={campusIds}
+              onChange={(event) => {
+                const value = event.target.value
+                setCampusIds(typeof value === 'string' ? value.split(',') : value)
+              }}
+              renderValue={(selected) => (selected.length === 0 ? 'All campuses (institution role)' : selected.map(campusName).join(', '))}
+            >
+              {campuses.map((campus) => (
+                <MenuItem key={campus.id} value={campus.id}>{campus.name}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Typography variant="caption" color="text.secondary">
+            Non-admin logins only see and query the selected branches. Leave empty for institution-wide admins.
+          </Typography>
+
           {HOSTEL_SCOPED.includes(persona) && (
             <FormControl fullWidth>
               <InputLabel id="assignment-hostel-label">Hostel</InputLabel>
@@ -344,6 +384,68 @@ const RoleAssignments: React.FC = () => {
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={save} disabled={busy}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={clerkOpen} onClose={() => setClerkOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>New admission clerk</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+          {issuedCreds ? (
+            <>
+              <Alert severity="success">
+                Account created. Copy these credentials now — the password is shown only once.
+              </Alert>
+              <Typography variant="body2">Email / login ID: <strong>{issuedCreds.email}</strong></Typography>
+              <Typography variant="body2">Temporary password: <strong>{issuedCreds.temp_password}</strong></Typography>
+              <Typography variant="caption" color="text.secondary">
+                Access: admission:view + admission:submit only (no approval, enrolment, fees or other modules).
+              </Typography>
+            </>
+          ) : (
+            <>
+              <Typography variant="body2" color="text.secondary">
+                Creates a Firebase login with admission-entry-only permissions for this institution.
+              </Typography>
+              <TextField size="small" label="Full name" value={clerkName} onChange={(e) => setClerkName(e.target.value)} fullWidth />
+              <TextField size="small" label="Email / login ID" type="email" value={clerkEmail} onChange={(e) => setClerkEmail(e.target.value)} fullWidth />
+              <FormControl fullWidth>
+                <InputLabel id="clerk-campus-label">Campuses (branch access)</InputLabel>
+                <Select
+                  labelId="clerk-campus-label"
+                  label="Campuses (branch access)"
+                  multiple
+                  value={campusIds}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setCampusIds(typeof value === 'string' ? value.split(',') : value)
+                  }}
+                  renderValue={(selected) => selected.map(campusName).join(', ')}
+                >
+                  {campuses.map((campus) => (
+                    <MenuItem key={campus.id} value={campus.id}>{campus.name}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <Typography variant="caption" color="text.secondary">
+                This clerk only sees the selected branches and their data. At least one branch is required.
+              </Typography>
+              {provisionClerk.isError && <Alert severity="error">{errorMessage(provisionClerk.error)}</Alert>}
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setClerkOpen(false)}>Close</Button>
+          {!issuedCreds && (
+            <Button
+              variant="contained"
+              disabled={provisionClerk.isPending || !clerkName.trim() || !clerkEmail.trim() || campusIds.length === 0}
+              onClick={() => provisionClerk.mutateAsync({ name: clerkName.trim(), email: clerkEmail.trim(), campus_ids: campusIds })
+                .then((res) => { setIssuedCreds({ email: res.email, temp_password: res.temp_password }); setClerkName(''); setClerkEmail(''); setCampusIds([]) })
+                .catch(() => {})}
+            >
+              {provisionClerk.isPending ? 'Creating…' : 'Create login'}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 

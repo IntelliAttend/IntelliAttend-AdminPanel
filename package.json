@@ -8,7 +8,8 @@
     "test": "vitest run",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:roles": "node scripts/check-no-hardcoded-roles.mjs src"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

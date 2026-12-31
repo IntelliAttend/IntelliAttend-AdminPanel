@@ -12,13 +12,14 @@ import type { BatchItem, CampusItem, TermItem } from '../types'
 const CAMPUSES = '/api/v1/campuses'
 const ACADEMICS = '/api/v1/academics'
 
-export const useCampuses = () =>
+export const useCampuses = (enabled = true) =>
   useQuery<CampusItem[]>({
     queryKey: ['admin', 'structure', 'campuses'],
     queryFn: async () => {
       const { data } = await apiClient.get(CAMPUSES)
       return assertArray<CampusItem>((data as { items?: CampusItem[] })?.items, CAMPUSES)
     },
+    enabled,
   })
 
 export const useCreateCampus = () => {
