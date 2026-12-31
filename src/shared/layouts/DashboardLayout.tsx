@@ -500,8 +500,8 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     if (!navigation || navigation.length === 0) {
       const corePaths = [
         '/dashboard/academic',
-        '/dashboard/academic/structure',
         '/dashboard/academic/access',
+        '/dashboard/academic/structure',
         '/dashboard/academic/academics',
         '/dashboard/academic/role-assignments',
         '/profile',
@@ -510,6 +510,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         ? null
         : 'module'
     }
+    if (location.pathname === '/dashboard/academic/access') return null
     if (!isRouteAllowedByNavigation(navPath, navigation, rootDashboardPaths)) return 'permission'
     return null
   })()
