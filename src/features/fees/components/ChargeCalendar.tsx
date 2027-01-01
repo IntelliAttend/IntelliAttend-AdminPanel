@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Box, IconButton, Typography, alpha, useTheme } from '@mui/material'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { FIN_TEAL, compactInr } from './FinancialPrimitives'

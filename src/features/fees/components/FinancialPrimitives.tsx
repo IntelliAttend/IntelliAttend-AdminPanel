@@ -1,5 +1,5 @@
 import React from 'react'
-import { Box, LinearProgress, Tooltip, Typography, alpha, useTheme } from '@mui/material'
+import { Box, Tooltip, Typography, alpha, useTheme } from '@mui/material'
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 
 export const FIN_TEAL = '#0d9488'
@@ -110,7 +110,6 @@ export function CapacityGauge({ value, max, label, takeaway, color = FIN_TEAL }:
   const r = (size - stroke) / 2 - 4
   const circumference = 2 * Math.PI * r
   const arc = circumference * 0.75 // 270° open-bottom arc
-  const offset = arc * (1 - pct / 100)
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
