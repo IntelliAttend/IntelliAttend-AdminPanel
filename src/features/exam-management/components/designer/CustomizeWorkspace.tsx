@@ -1,3 +1,5 @@
+import { useMeContext } from '@hooks/useMeContext'
+import { designDefaults } from '../../design/institutionDefaults'
 /**
  * Customize workspace — the FlowCV-style settings navigator.
  *
@@ -130,6 +132,7 @@ export default function CustomizeWorkspace({
   onNavigate: (path: string) => void
   onDuplicate: () => void
 }) {
+  const { data: me } = useMeContext()
   const [openFooterSlot, setOpenFooterSlot] = useState<string | null>('left_text')
 
   const setPage = (patch: Partial<PageSettings>) =>
@@ -1005,14 +1008,27 @@ export default function CustomizeWorkspace({
                 onChange={(enabled) => setInstitution({ enabled })}
                 disabled={readOnly}
               />
-              <TextField
-                size="small"
-                label="Institution name"
-                value={header.institution.name}
-                disabled={readOnly}
-                onChange={(event) => setInstitution({ name: event.target.value })}
-                fullWidth
-              />
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TextField
+                  size="small"
+                  label="Institution name"
+                  value={header.institution.name}
+                  disabled={readOnly}
+                  onChange={(event) => setInstitution({ name: event.target.value })}
+                  fullWidth
+                />
+                <Button size="small" variant="outlined" disabled={readOnly || !me?.institution}
+                  title="Refresh name and details from the Institution Profile"
+                  onClick={() => {
+                    const defaults = designDefaults(me?.institution ?? null)
+                    setInstitution({
+                      name: defaults.institutionName,
+                      details: defaults.institutionDetails ?? header.institution.details,
+                    })
+                  }}>
+                  Sync
+                </Button>
+              </Stack>
               <TextField
                 size="small"
                 label="Institution details"

@@ -4,6 +4,7 @@ import { createSeedStore } from '../mockData'
 
 const seed = createSeedStore()
 const STYLE_TEMPLATES = seed.templates
+import { useMeContext } from '@hooks/useMeContext'
 import { useDirectoryPeople } from '../hooks/useDirectoryPeople'
 import type {
   CardOrderMock,
@@ -99,6 +100,7 @@ export function useIdCardsStore() {
   const ordersQuery = useOrders()
   const cardsQuery = useCards()
   const directory = useDirectoryPeople()
+  const { data: me } = useMeContext()
 
   const store = useMemo<MockStore>(() => {
     const templateRows = templatesQuery.data ?? []
@@ -106,7 +108,18 @@ export function useIdCardsStore() {
     const cardRows = cardsQuery.data ?? []
     return {
       version: 1,
-      institution: seed.institution,
+      institution: {
+        ...seed.institution,
+        name: me?.institution?.display_name || me?.institution?.name || seed.institution.name,
+        logo: me?.institution?.logo_url || seed.institution.logo,
+        brandColor: me?.institution?.branding?.primary_color || seed.institution.brandColor,
+        tagline: me?.institution?.motto || seed.institution.tagline,
+        website: me?.institution?.website_url || seed.institution.website,
+        contact: me?.institution?.contact_email || seed.institution.contact,
+        phone: me?.institution?.admissions_phone || me?.institution?.contact_phone || seed.institution.phone,
+        address: [me?.institution?.address?.line1, me?.institution?.city, me?.institution?.state]
+          .filter(Boolean).join(', ') || seed.institution.address,
+      },
       templates: templateRows.map(mapTemplate),
       people: directory.people,
       orders: orderRows.map(mapOrder),
@@ -117,7 +130,7 @@ export function useIdCardsStore() {
       readers: [],
       events: [],
     }
-  }, [templatesQuery.data, ordersQuery.data, cardsQuery.data, directory.people])
+  }, [templatesQuery.data, ordersQuery.data, cardsQuery.data, directory.people, me?.institution])
 
   return {
     store,
