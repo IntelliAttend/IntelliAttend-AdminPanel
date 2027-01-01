@@ -26,7 +26,13 @@ function lazyPage(
   })
 }
 
-const AccessConsole = lazyPage(() => import('@features/access/pages/AccessConsole'))
+const AccessHub = lazyPage(() => import('@features/access/pages/AccessHub'))
+const AccessRolesPage = lazyPage(() => import('@features/access/pages/AccessRolesPage'))
+const AccessUsersPage = lazyPage(() => import('@features/access/pages/AccessUsersPage'))
+const AccessEffectivePage = lazyPage(() => import('@features/access/pages/AccessEffectivePage'))
+const AccessAuditPage = lazyPage(() => import('@features/access/pages/AccessAuditPage'))
+const RoleDetail = lazyPage(() => import('@features/access/pages/RoleDetail'))
+const UserDetail = lazyPage(() => import('@features/access/pages/UserDetail'))
 const ForcePasswordChangePage = lazyPage(() => import('@features/auth/pages/ForcePasswordChangePage'))
 const AcceptInvitationPage = lazyPage(() => import('@features/access/pages/AcceptInvitationPage'))
 const HostelOverview = lazyPage(() => import('@features/hostel/pages/HostelOverview'))
@@ -733,7 +739,13 @@ function App() {
               */}
               <Route path="/dashboard" element={<DashboardShell />}>
               <Route index element={<Dashboard />} />
-              <Route path="access" element={<AccessConsole />} />
+              <Route path="access" element={<AccessHub />} />
+              <Route path="access/roles" element={<AccessRolesPage />} />
+              <Route path="access/roles/:roleKey" element={<RoleDetail />} />
+              <Route path="access/users" element={<AccessUsersPage />} />
+              <Route path="access/users/:userId" element={<UserDetail />} />
+              <Route path="access/effective" element={<AccessEffectivePage />} />
+              <Route path="access/audit" element={<AccessAuditPage />} />
               <Route path="academic" element={<FeatureLayout requiredAxis="academic" />}>
                 <Route index                        element={<Dashboard />} />
                 <Route path="access"                element={<Navigate to="/dashboard/access" replace />} />

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Box, TextField, Table, TableBody, TableCell, TableHead, TableRow, Button, Chip } from '@mui/material'
+import { useNavigate } from 'react-router-dom'
 import { useAccessUsers, useAssignments } from '../hooks/useAccessConsole'
 import ProvisionStaffModal from './ProvisionStaffModal'
 import MultiRoleEditorDrawer from './MultiRoleEditorDrawer'
@@ -9,6 +10,7 @@ import InvitationsPanel from './InvitationsPanel'
 import InviteStaffModal from './InviteStaffModal'
 
 export default function UsersTab({ institutionId }: { institutionId: string }) {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [offset, setOffset] = useState(0)
@@ -40,7 +42,11 @@ export default function UsersTab({ institutionId }: { institutionId: string }) {
         <TableBody>
           {(users ?? []).map((u: any) => (
             <TableRow key={u.id}>
-              <TableCell>{u.name}</TableCell>
+              <TableCell>
+                <Button size="small" onClick={() => navigate(`/dashboard/access/users/${u.id}`)} sx={{ textTransform: 'none', p: 0, minWidth: 0 }}>
+                  {u.name}
+                </Button>
+              </TableCell>
               <TableCell>{u.email}</TableCell>
               <TableCell><Chip size="small" label={u.is_active === false ? 'Inactive' : 'Active'} color={u.is_active === false ? 'default' : 'success'} /></TableCell>
               <TableCell>{(assignments ?? []).filter((a:any)=>a.user_id===u.id).map((a:any)=>a.role_key ?? a.persona).join(', ')}</TableCell>
