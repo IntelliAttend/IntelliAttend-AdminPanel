@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Box, Button, TextField, Table, TableBody, TableCell, TableHead, TableRow, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Stack } from '@mui/material'
+import { useNavigate } from 'react-router-dom'
 import { useRoles, useRoleTemplates, usePermissionCatalog, useAccessMutations } from '../hooks/useAccessConsole'
 import TemplatePickerModal from './TemplatePickerModal'
 import RoleDesignerDrawer from './RoleDesignerDrawer'
 import type { InstitutionRole, RoleTemplate } from '../types'
 
 export default function RolesTab({ institutionId }: { institutionId: string }) {
+  const navigate = useNavigate()
   const { data: roles = [] } = useRoles(institutionId)
   const { data: templatesData } = useRoleTemplates(institutionId)
   const { data: catalog } = usePermissionCatalog(institutionId)
@@ -67,7 +69,11 @@ export default function RolesTab({ institutionId }: { institutionId: string }) {
         <TableBody>
           {filtered.map((r: InstitutionRole) => (
             <TableRow key={r.role_key}>
-              <TableCell>{r.name}</TableCell>
+              <TableCell>
+                <Button size="small" onClick={() => navigate(`/dashboard/access/roles/${r.role_key}`)} sx={{ textTransform: 'none', p: 0, minWidth: 0 }}>
+                  {r.name}
+                </Button>
+              </TableCell>
               <TableCell>{r.role_key}</TableCell>
               <TableCell><Chip size="small" label={r.is_system ? 'System' : 'Custom'} color={r.is_system ? 'default' : 'primary'} /></TableCell>
               <TableCell>{r.scope_class}</TableCell>
