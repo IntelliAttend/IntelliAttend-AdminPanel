@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Box, Button, TextField, Table, TableBody, TableCell, TableHead, TableRow, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Stack } from '@mui/material'
+import { Box, Button, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Stack } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
+import ReorderableTable, { type ReorderableTableColumn } from '@shared/components/ReorderableTable'
 import { useRoles, useRoleTemplates, usePermissionCatalog, useAccessMutations } from '../hooks/useAccessConsole'
 import TemplatePickerModal from './TemplatePickerModal'
 import RoleDesignerDrawer from './RoleDesignerDrawer'
@@ -60,37 +61,33 @@ export default function RolesTab({ institutionId }: { institutionId: string }) {
         <Button variant="contained" onClick={() => { setEditing(null); setTemplatePrefill(null); setDrawerOpen(true) }}>Create Custom Role</Button>
         <Button variant="outlined" onClick={() => setPickerOpen(true)}>Start from Template</Button>
       </Box>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Name</TableCell><TableCell>Key</TableCell><TableCell>System</TableCell><TableCell>Scope</TableCell><TableCell>Rank</TableCell><TableCell>Holders</TableCell><TableCell>Actions</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {filtered.map((r: InstitutionRole) => (
-            <TableRow key={r.role_key}>
-              <TableCell>
-                <Button size="small" onClick={() => navigate(`/dashboard/access/roles/${r.role_key}`)} sx={{ textTransform: 'none', p: 0, minWidth: 0 }}>
-                  {r.name}
-                </Button>
-              </TableCell>
-              <TableCell>{r.role_key}</TableCell>
-              <TableCell><Chip size="small" label={r.is_system ? 'System' : 'Custom'} color={r.is_system ? 'default' : 'primary'} /></TableCell>
-              <TableCell>{r.scope_class}</TableCell>
-              <TableCell>{r.rank}</TableCell>
-              <TableCell>{r.holders ?? 0}</TableCell>
-              <TableCell>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ whiteSpace: 'nowrap' }}>
-                  <Button size="small" onClick={() => { setEditing(r); setDrawerOpen(true) }}>Edit</Button>
-                  <Button size="small" onClick={() => { setCloneOpen(r); setCloneKey(r.role_key + '_copy'); setCloneName(r.name + ' (copy)') }}>Clone</Button>
-                  {r.is_system && <Button size="small" onClick={() => mutations.resetRole.mutate(r.role_key)}>Reset</Button>}
-                  <Button size="small" color="error" disabled={r.is_system || (r.holders ?? 0) > 0} onClick={() => mutations.deleteRole.mutate(r.role_key)}>Delete</Button>
-                </Stack>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <ReorderableTable<InstitutionRole>
+        columns={[
+          { id: 'name', label: 'Name', width: 180, render: (r) => (
+            <Button size="small" onClick={(e) => { e.stopPropagation(); navigate(`/dashboard/access/roles/${r.role_key}`) }} sx={{ textTransform: 'none', p: 0, minWidth: 0 }}>
+              {r.name}
+            </Button>
+          ) },
+          { id: 'key', label: 'Key', width: 140, render: (r) => r.role_key },
+          { id: 'system', label: 'System', width: 90, render: (r) => <Chip size="small" label={r.is_system ? 'System' : 'Custom'} color={r.is_system ? 'default' : 'primary'} /> },
+          { id: 'scope', label: 'Scope', width: 110, render: (r) => r.scope_class },
+          { id: 'rank', label: 'Rank', width: 70, render: (r) => r.rank },
+          { id: 'holders', label: 'Holders', width: 80, render: (r) => r.holders ?? 0 },
+          { id: 'actions', label: 'Actions', width: 260, render: (r) => (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+              <Button size="small" onClick={() => { setEditing(r); setDrawerOpen(true) }}>Edit</Button>
+              <Button size="small" onClick={() => { setCloneOpen(r); setCloneKey(r.role_key + '_copy'); setCloneName(r.name + ' (copy)') }}>Clone</Button>
+              {r.is_system && <Button size="small" onClick={() => mutations.resetRole.mutate(r.role_key)}>Reset</Button>}
+              <Button size="small" color="error" disabled={r.is_system || (r.holders ?? 0) > 0} onClick={() => mutations.deleteRole.mutate(r.role_key)}>Delete</Button>
+            </Stack>
+          ) },
+        ] as ReorderableTableColumn<InstitutionRole>[]}
+        rows={filtered}
+        rowKey={(r) => r.role_key}
+        storageKey="access-roles-columns"
+        onRowClick={(r) => navigate(`/dashboard/access/roles/${r.role_key}`)}
+        empty={<Box sx={{ p: 2 }}>No roles found.</Box>}
+      />
       <TemplatePickerModal open={pickerOpen} templates={templates} onClose={() => setPickerOpen(false)} onPick={handlePick} />
       <RoleDesignerDrawer
         open={drawerOpen}

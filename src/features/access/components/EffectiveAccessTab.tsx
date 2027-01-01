@@ -1,22 +1,34 @@
 import { useState } from 'react'
-import { Box, TextField, Typography, Chip, Stack } from '@mui/material'
+import { Box, Card, Chip, Stack, Typography } from '@mui/material'
 import { useAccessUsers, useEffectiveAccess } from '../hooks/useAccessConsole'
+import ReorderableTable, { type ReorderableTableColumn } from '@shared/components/ReorderableTable'
+import type { AccessUser } from '../types'
 
 export default function EffectiveAccessTab({ institutionId }: { institutionId: string }) {
-  const [search, setSearch] = useState('')
   const [userId, setUserId] = useState('')
-  const { data: users = [] } = useAccessUsers(institutionId, { search })
+  const { data: users = [] } = useAccessUsers(institutionId, {})
   const { data: eff } = useEffectiveAccess(institutionId, userId)
+
+  const columns: ReorderableTableColumn<AccessUser>[] = [
+    { id: 'name', label: 'Name', width: 200, render: (u) => u.name },
+    { id: 'email', label: 'Email', width: 260, render: (u) => u.email },
+    { id: 'role', label: 'Role', width: 120, render: (u) => u.role },
+  ]
+
   return (
     <Box>
-      <TextField size="small" placeholder="Search user" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ mb: 2 }} />
-      <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mb: 2 }}>
-        {(users ?? []).slice(0, 10).map((u: any) => (
-          <Chip key={u.id} label={u.name} onClick={() => setUserId(u.id)} color={userId === u.id ? 'primary' : 'default'} />
-        ))}
-      </Stack>
+      <Card sx={{ p: 2, mb: 2 }}>
+        <ReorderableTable<AccessUser>
+          columns={columns}
+          rows={(users ?? []).slice(0, 10)}
+          rowKey={(u) => u.id}
+          storageKey="access-effective-users-columns"
+          onRowClick={(u) => setUserId(u.id)}
+          empty={<Box sx={{ p: 2 }}>No users found.</Box>}
+        />
+      </Card>
       {eff && (
-        <Box>
+        <Card sx={{ p: 2 }}>
           <Typography variant="subtitle2">Roles: {(eff.roles ?? []).join(', ')}</Typography>
           <Typography variant="subtitle2">Permissions: {(eff.permissions ?? []).length}</Typography>
           <Stack direction="row" flexWrap="wrap" gap={0.5} sx={{ mt: 1 }}>
@@ -26,10 +38,7 @@ export default function EffectiveAccessTab({ institutionId }: { institutionId: s
               return <Chip key={p} size="small" label={label} variant="outlined" />
             })}
           </Stack>
-          <Typography variant="subtitle2" sx={{ mt: 1 }}>Capabilities:</Typography>
-          <Stack direction="row" flexWrap="wrap" gap={0.5}>
-          </Stack>
-        </Box>
+        </Card>
       )}
     </Box>
   )
