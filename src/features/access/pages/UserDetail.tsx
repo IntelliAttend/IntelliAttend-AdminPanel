@@ -24,7 +24,7 @@ export default function UserDetail() {
       setLoading(true)
       setError(null)
       try {
-        const users = await accessApi.listUsers({ limit: 500 })
+        const users = await accessApi.listUsers({ limit: 200 })
         const found = (users ?? []).find((u: AccessUser) => u.id === userId) ?? null
         if (!cancelled) setUser(found)
         try {
