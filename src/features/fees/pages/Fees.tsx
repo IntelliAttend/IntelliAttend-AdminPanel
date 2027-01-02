@@ -8,9 +8,11 @@
  */
 
 import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@features/auth/store/authStore'
 import { useMeContext } from '@hooks/useMeContext'
-import { useAccountsList, useAccountsSettings } from '@features/accounts/hooks/useAccounts'
+import apiClient from '@config/apiClient'
+import { useAccountsList } from '@features/accounts/hooks/useAccounts'
 import {
   Alert,
   alpha,
@@ -154,15 +156,19 @@ export default function Fees() {
   const historyTotal = historyRows.reduce((sum, r) => sum + Number(r.amount || 0), 0)
   const headName = (id: string | null | undefined) => feeHeads.find((h) => h.id === id)?.name || ledgerLines.find((l) => l.head_id === id)?.head_name || 'Unallocated / auto'
   const adjustments = transactions?.adjustments ?? []
-  const { data: accountsSettings } = useAccountsSettings()
+  const { data: feePaymentModes } = useQuery<{ payment_modes: string[]; payment_mode_defs: { value: string; label?: string; enabled?: boolean }[] }>({
+    queryKey: ['fees', 'payment-modes'],
+    queryFn: async () => (await apiClient.get('/api/v1/fees/payment-modes')).data,
+    staleTime: 60_000,
+  })
   const { data: accountsList = [] } = useAccountsList()
   const paymentModes = useMemo(() => {
-    const defs = (accountsSettings?.payment_mode_defs ?? []).filter((d) => d.enabled)
+    const defs = (feePaymentModes?.payment_mode_defs ?? []).filter((d) => d.enabled !== false)
     if (defs.length) return defs.map((d) => ({ value: d.value, label: d.label || d.value.replaceAll('_', ' ') }))
-    return (accountsSettings?.payment_modes ?? []).map((v) => ({ value: v, label: v.replaceAll('_', ' ') }))
-  }, [accountsSettings])
+    return (feePaymentModes?.payment_modes ?? []).map((v) => ({ value: v, label: v.replaceAll('_', ' ') }))
+  }, [feePaymentModes])
   const eligibleAccounts = accountsList.filter((a) => a.is_active && ['CASH', 'BANK'].includes(a.account_type))
-  const selectedAccount = eligibleAccounts.length === 1 ? eligibleAccounts[0] : (eligibleAccounts.find((a) => a.id === accountId) ?? (eligibleAccounts.length > 1 ? eligibleAccounts.find((a) => a.id === accountsSettings?.default_bank_account_id) : undefined))
+  const selectedAccount = eligibleAccounts.length === 1 ? eligibleAccounts[0] : (eligibleAccounts.find((a) => a.id === accountId) ?? (eligibleAccounts.length > 1 ? eligibleAccounts[0] : undefined))
   const guardianName = studentInfo?.father_name || studentInfo?.guardian_name || ''
   const guardianPhone = studentInfo?.guardian_phone || studentInfo?.phone || ''
   const enteredAmount = Number(amount) || 0
@@ -211,7 +217,7 @@ export default function Fees() {
     setSplits({})
     setReceivedFromOther(false)
     setReceivedFrom('')
-    setAccountId(accountsSettings?.default_bank_account_id || '')
+    setAccountId(eligibleAccounts[0]?.id || '')
     setReference('')
     setRemarks('')
   }

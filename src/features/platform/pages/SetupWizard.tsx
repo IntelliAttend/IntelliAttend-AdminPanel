@@ -9,9 +9,9 @@
 
 import { useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Checkbox, Chip,
+  Alert, Box, Button, Chip,
   Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel,
-  FormGroup, MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
+  MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
@@ -20,7 +20,7 @@ import {
   useCreateInstitution, usePlatformCatalog, usePlatformCapabilities,
   usePlatformClients, usePlatformFunctions, usePlatformInstitutions,
   usePlatformMatrix, usePlatformOrgPresets, usePlatformSubscription, usePlatformUsers,
-  useTenantLifecycle, useTransition, useSeedStarterKit,
+  useTenantLifecycle, useTransition,
 } from '../api/usePlatform'
 import { apiErrorDetail } from '@shared/lib/apiErrors'
 import GateSteps from '../components/GateSteps'
@@ -128,7 +128,6 @@ export default function SetupWizard() {
   const drafts = useDrafts(institutionId || undefined)
   const lifecycle = useTenantLifecycle(institutionId || null)
   const transition = useTransition(institutionId || 'pending')
-  const seedStarterKit = useSeedStarterKit()
   const handoverState = useHandoverState(institutionId || null)
   const [handoverDone, setHandoverDone] = useState(false)
   const handedOver = Boolean(handoverState.data?.handed_over) || handoverDone
@@ -178,7 +177,7 @@ export default function SetupWizard() {
   }, [draft.data])
 
   // Prefill from the live tenant so an update starts from what it actually
-  // has. This also covers the new-tenant flow: Save draft creates the
+  // has. This also covers the new-tenant flow: Create Draft & Continue creates the
   // institution (with its plan modules seeded), and the subscription that
   // then loads seeds the wizard's module selection — without this the
   // Subscription step shows 0 modules and publishing would disable the
@@ -430,7 +429,7 @@ export default function SetupWizard() {
         await transition.mutateAsync({ action })
       }
       await lifecycle.refetch()
-      setActivation({ tone: 'success', text: 'Readiness passed — tenant is live.' })
+      setActivation({ tone: 'success', text: 'Tenant activated and live. Remaining items (sections, terms, staff, timetable) are post-activation school setup for the Institution Admin.' })
     } catch (e: unknown) {
       setActivation({ tone: 'error', text: apiErrorDetail(e, 'Could not activate the tenant.') })
     }
@@ -586,14 +585,14 @@ export default function SetupWizard() {
       <PageHeader
         breadcrumb="Platform / Setup"
         title={mode === 'new' ? 'New institution setup' : mode === 'update' ? 'Update institution' : 'Change subscription'}
-        subtitle="Stage a complete configuration, preview it as any persona, then publish it in one step."
+        subtitle="Stage a complete configuration across 13 steps, preview it as any persona, then publish, lock, hand over and activate."
         actions={
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" disabled={busy || (mode !== 'new' && !institutionId)}
               onClick={async () => {
                 try { await persistDraft(); setNotice({ text: 'Draft saved.', tone: 'success' }) }
                 catch (e) { setNotice({ text: apiErrorDetail(e, 'Saving the draft failed.'), tone: 'error' }) }
-              }}>Save draft</Button>
+              }}>Create Draft & Continue</Button>
           </Stack>
         }
       />
@@ -621,7 +620,7 @@ export default function SetupWizard() {
         <Stack spacing={3} sx={{ p: 1 }}>
           {step === 0 && (
             <Box>
-              <SectionTitle note="Core decisions are yours; the tenant never changes them.">Setup mode</SectionTitle>
+              <SectionTitle note="Super Admin provisions modules and config; the tenant chooses its institution type and profile while configuring, which lock once active.">Setup mode</SectionTitle>
               <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                 {(['new', 'update', 'subscription'] as Mode[]).map((m) => (
                   <Chip key={m}
@@ -729,7 +728,7 @@ export default function SetupWizard() {
               <Alert severity="info" sx={{ mb: 2, maxWidth: 620 }}>
                 From Step 1: <strong>{String(config.identity?.name || '—')}</strong> ·{' '}
                 {String(config.identity?.institution_type || '—')} · {String(config.identity?.city || '—')},{' '}
-                {String(config.identity?.country || '—')} · {String(config.identity?.contact_email || '—')}
+                {String(config.identity?.country || '—')} · {String(config.identity?.contact_email || '—')}{' '}
                 <Button size="small" sx={{ ml: 1 }} onClick={() => setStep(0)}>Edit in Step 1</Button>
               </Alert>
               <Stack spacing={2} sx={{ maxWidth: 620 }}>
@@ -739,12 +738,9 @@ export default function SetupWizard() {
                   <TextField key={key} label={label} value={String(config.identity?.[key] ?? '')}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, [key]: e.target.value })} />
                 ))}
-                <TextField select label="Progression rule" value={String(config.identity?.progression_rule ?? '')}
-                  onChange={(e) => setConfigValue('identity', { ...config.identity, progression_rule: e.target.value })}>
-                  <MenuItem value="">Default</MenuItem>
-                  <MenuItem value="annual_grade">Annual grade</MenuItem>
-                  <MenuItem value="credit_based">Credit based</MenuItem>
-                </TextField>
+                <Alert severity="info" sx={{ mb: 1 }}>
+                  Progression rule is configured by the institution admin after activation (Institution Settings → Identity & levels).
+                </Alert>
               </Stack>
             </Box>
           )}
@@ -775,10 +771,13 @@ export default function SetupWizard() {
               <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5} sx={{ mb: 2 }}>
                 {moduleRows.map((m: any) => {
                   const code = String(m.code ?? m.module_code ?? m.id)
+                  const reserved = code === 'campus_perimeter'
                   const checked = config.modules.includes(code)
                   return (
                     <Chip key={code} size="small" color={checked ? 'primary' : 'default'}
-                      label={code} onClick={() => setConfigValue('modules',
+                      label={reserved ? `${code} (coming soon)` : code}
+                      disabled={reserved}
+                      onClick={reserved ? undefined : () => setConfigValue('modules',
                         checked ? config.modules.filter((c: string) => c !== code) : [...config.modules, code])} />
                   )
                 })}
@@ -851,19 +850,9 @@ export default function SetupWizard() {
                     <MenuItem key={a} value={a}>{label}</MenuItem>
                   ))}
                 </TextField>
-                <Typography variant="subtitle2" sx={{ mt: 1 }}>Working days</Typography>
-                <FormGroup row>
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                    <FormControlLabel key={d} control={
-                      <Checkbox checked={(config.identity?.working_days || [1,2,3,4,5,6]).includes(i + 1)}
-                        onChange={(e) => {
-                          const days = new Set(config.identity?.working_days || [1,2,3,4,5,6])
-                          if (e.target.checked) days.add(i + 1); else days.delete(i + 1)
-                          setConfigValue('identity', { ...config.identity, working_days: Array.from(days).sort() })
-                        }} />
-                    } label={d} />
-                  ))}
-                </FormGroup>
+                <Alert severity="info" sx={{ mt: 1, mb: 1 }}>
+                  Working days are configured by the institution admin after activation (Settings → Appearance / Institution Settings).
+                </Alert>
                 <TextField select label="Organization preset" value={config.org_preset}
                   onChange={(e) => setConfigValue('org_preset', e.target.value)}>
                   <MenuItem value="">None</MenuItem>
@@ -1000,14 +989,7 @@ export default function SetupWizard() {
                 </Typography>
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2">4 · Readiness & go-live</Typography>
-                <ReadinessPanel
-                  lifecycle={lifecycle.data?.readiness}
-                  seeding={seedStarterKit.isPending}
-                  onSeed={() => seedStarterKit.mutate(institutionId, {
-                    onSuccess: () => setNotice({ text: 'Starter structure seeded — readiness updated.', tone: 'success' }),
-                    onError: (e) => setNotice({ text: apiErrorDetail(e, 'Seeding the starter structure failed.'), tone: 'error' }),
-                  })}
-                />
+                <ReadinessPanel lifecycle={lifecycle.data?.readiness} />
                 <Button variant="outlined" disabled={!institutionId || transition.isPending || lifecycle.isPending}
                   onClick={() => void runActivation()}>
                   Run readiness & activate

@@ -1,3 +1,4 @@
+import { useMeContext } from '@hooks/useMeContext'
 import {
   Box,
   Alert,
@@ -97,6 +98,7 @@ interface SlotDef {
 }
 
 const Timetable: React.FC = () => {
+  const { data: me } = useMeContext()
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const t = useTerminology()
@@ -657,6 +659,7 @@ const Timetable: React.FC = () => {
       const departmentLabel = departmentsByValue.get(selectedDept) || selectedDept
 
       await generateTimetablePdf({
+        institutionLogoUrl: me?.institution?.logo_url,
         departmentLabel,
         section: selectedSec,
         classLevel: selectedClassLevel,

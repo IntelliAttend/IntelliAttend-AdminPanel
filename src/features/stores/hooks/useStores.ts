@@ -57,9 +57,11 @@ export const STORES_CAPABILITIES = {
 
 export function useStoresCapabilities() {
   const capabilities = useAuthStore((state) => state.capabilities)
-  const has = (code: string) => capabilities.includes(code)
+  const permissions = useAuthStore((state) => state.permissions)
+  const has = (code: string) => capabilities.includes(code) || permissions.includes(code.replace(/\./g, ':'))
   return {
     capabilities,
+    permissions,
     has,
     canView: has(STORES_CAPABILITIES.view),
     canManageItems: has(STORES_CAPABILITIES.itemManage),

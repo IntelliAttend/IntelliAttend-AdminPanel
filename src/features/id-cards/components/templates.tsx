@@ -116,6 +116,7 @@ function BaseCard({
             component="img"
             src={institution.logo}
             alt="Institution logo"
+            crossOrigin="anonymous"
             sx={{ width: '11cqw', height: '11cqw', objectFit: 'contain', objectPosition: 'center', borderRadius: '50%', bgcolor: '#fff', mt: '2cqw' }}
           />
           <Typography sx={{ fontSize: '3.7cqw', fontWeight: 800, color: '#fff', lineHeight: 1.08, textAlign: 'center', mt: '1.2cqw' }}>

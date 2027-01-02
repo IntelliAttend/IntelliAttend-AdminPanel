@@ -10,6 +10,7 @@ export const useStudentProfile = () =>
       const { data } = await apiClient.get('/api/v1/student/profile')
       return data
     },
+    retry: false,
   })
 
 export const useStudentTimetable = (weekStart?: string) =>

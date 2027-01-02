@@ -571,6 +571,156 @@ export const useOnboardingSummary = () =>
     staleTime: 5 * 60_000,
   })
 
+export interface InstitutionProfile {
+  id: string
+  name: string
+  legal_name: string
+  display_name: string
+  code: string | null
+  slug: string
+  status: string
+  institution_type: string
+  affiliation_board: string | null
+  affiliation_code: string | null
+  motto: string | null
+  managing_trust_name: string | null
+  established_year: number | null
+  website_url: string | null
+  district: string | null
+  admissions_phone: string | null
+  whatsapp_number: string | null
+  official_codes: Record<string, string>
+  branding?: {
+    logo_url: string | null
+    banner_url: string | null
+    watermark_url: string | null
+    primary_color: string | null
+    suggested_primary_color?: string | null
+    watermark_mode: 'auto' | 'custom' | 'text' | 'off'
+    watermark_opacity: number
+    watermark_placement: 'center' | 'tiled'
+    watermark_apply_to: Record<string, boolean>
+    signature_present?: boolean
+    seal_present?: boolean
+  }
+  legal_locked: boolean
+  contact_email: string | null
+  contact_phone: string | null
+  address_line1: string | null
+  address_line2: string | null
+  city: string | null
+  state: string | null
+  postal_code: string | null
+  country: string
+  timezone: string
+  logo_storage_path?: string
+  logo_url: string | null
+}
+
+export const useInstitutionProfile = () =>
+  useQuery<InstitutionProfile>({
+    queryKey: ['institution', 'profile'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/v1/institution/profile')
+      return data as InstitutionProfile
+    },
+    staleTime: 60_000,
+  })
+
+const invalidateProfile = (qc: ReturnType<typeof useQueryClient>) => {
+  void qc.invalidateQueries({ queryKey: ['institution', 'profile'] })
+  void qc.invalidateQueries({ queryKey: ['me', 'context'] })
+}
+
+export const useUpdateInstitutionProfile = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: Partial<InstitutionProfile>) => {
+      const { data } = await apiClient.put('/api/v1/institution/profile', body)
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useUploadInstitutionLogo = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      const { data } = await apiClient.post('/api/v1/institution/profile/logo', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useRemoveInstitutionLogo = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.delete('/api/v1/institution/profile/logo')
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useUploadInstitutionBanner = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      const { data } = await apiClient.post('/api/v1/institution/profile/banner', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useRemoveInstitutionBanner = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.delete('/api/v1/institution/profile/banner')
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useUploadInstitutionWatermark = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      const { data } = await apiClient.post('/api/v1/institution/profile/watermark', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
+export const useRemoveInstitutionWatermark = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.delete('/api/v1/institution/profile/watermark')
+      return data as InstitutionProfile
+    },
+    onSuccess: () => invalidateProfile(qc),
+  })
+}
+
 export interface SettingsScope {
   scope_type?: string;
   scope_id?: string | null;

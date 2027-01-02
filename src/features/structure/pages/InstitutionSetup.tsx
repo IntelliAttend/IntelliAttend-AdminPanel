@@ -8,6 +8,7 @@
  * the institution is fully ready to run when every step is done.
  */
 import { useEffect, useState } from 'react'
+import { ARCHETYPE_LABELS, BAND_LABELS, BAND_OPTIONS_BY_TYPE, DEFAULTS_BY_TYPE, SUBTYPE_LABELS, SUBTYPE_OPTIONS_BY_TYPE, TYPE_LABELS } from '../../setup/constants'
 import {
   Alert, Box, Button, Checkbox, Chip, Divider, FormControl, FormControlLabel, FormGroup, Grid, InputLabel, LinearProgress, MenuItem,
   Select, Stack, Switch, TextField, Typography,
@@ -32,63 +33,6 @@ const STANDARD_ADMISSION_TYPES: { name: string; desc: string }[] = [
 ]
 const FALLBACK_ADMISSION_TYPES = ['Regular', 'Transfer / Migration', 'Re-admission']
 const STANDARD_QUOTAS = ['General', 'OBC', 'SC', 'ST', 'EWS', 'Convenor / Category A', 'Management / Category B', 'NRI / NRI Sponsored', 'Foreign / OCI / CIWG']
-/** UDISE+ school categories (2025-26) and AISHE programme levels. */
-const BAND_LABELS: Record<string, string> = {
-  pre_primary_only: 'Pre-primary only (UDISE 12)',
-  primary_1_5: 'Primary, classes 1–5 (UDISE 1)',
-  upper_primary_1_8: 'Upper primary, classes 1–8 (UDISE 2)',
-  upper_primary_6_8: 'Upper primary only, classes 6–8 (UDISE 4)',
-  secondary_1_10: 'Secondary, classes 1–10 (UDISE 6)',
-  secondary_6_10: 'Secondary, classes 6–10 (UDISE 7)',
-  secondary_9_10: 'Secondary only, classes 9–10 (UDISE 8)',
-  higher_secondary_1_12: 'Composite K–12, classes 1–12 (UDISE 3)',
-  higher_secondary_6_12: 'Higher secondary, classes 6–12 (UDISE 5)',
-  higher_secondary_9_12: 'Higher secondary, classes 9–12 (UDISE 10)',
-  senior_secondary_11_12: 'Senior secondary / junior college, 11–12 (UDISE 11)',
-  certificate: 'Certificate programme', diploma: 'Diploma programme',
-  pg_diploma: 'PG diploma', undergraduate: 'Undergraduate',
-  postgraduate: 'Postgraduate', integrated: 'Integrated degree', phd: 'Doctoral (PhD)',
-  university_with_colleges: 'University with affiliated colleges',
-  school_coaching: 'School-subject coaching', competitive_exam: 'Competitive exam training',
-  professional_certification: 'Professional certification', skill_training: 'Skill / vocational training',
-}
-const SUBTYPE_LABELS: Record<string, string> = {
-  government: 'Government', aided: 'Aided', private: 'Private', private_unaided: 'Private unaided',
-  engineering: 'Engineering / technology (AICTE)', general_degree: 'General degree (UGC)',
-  professional: 'Professional (medical / law / pharmacy)', polytechnic: 'Polytechnic / diploma',
-  standalone_diploma: 'Standalone diploma institution',
-  constituent_college: 'Constituent college of a university', affiliated_college: 'Affiliated college',
-  central: 'Central university', state: 'State university', deemed: 'Deemed university', university_private: 'Private university',
-  school_subject: 'School subjects', competitive_exam: 'Competitive exams',
-  professional_exam: 'Professional exams', skill_training: 'Skill training',
-}
-const TYPE_LABELS: Record<string, string> = {
-  k12: 'School', college: 'College', university: 'University', coaching: 'Coaching centre',
-}
-const ARCHETYPE_LABELS: Record<string, string> = {
-  k12_school: 'School preset', engineering_college: 'Engineering college preset',
-  university: 'University preset', coaching_center: 'Coaching preset',
-}
-/** The institution chooses which levels it actually serves — the super admin
- * only provisions the broad type. Same vocabulary as the backend band keys. */
-const BAND_OPTIONS_BY_TYPE: Record<string, string[]> = {
-  k12: ['pre_primary_only', 'primary_1_5', 'upper_primary_1_8', 'upper_primary_6_8', 'secondary_1_10', 'secondary_6_10', 'secondary_9_10', 'higher_secondary_1_12', 'higher_secondary_6_12', 'higher_secondary_9_12', 'senior_secondary_11_12'],
-  college: ['certificate', 'diploma', 'pg_diploma', 'undergraduate', 'postgraduate', 'integrated'],
-  university: ['undergraduate', 'postgraduate', 'integrated', 'phd', 'university_with_colleges'],
-  coaching: ['school_coaching', 'competitive_exam', 'professional_certification', 'skill_training'],
-}
-const SUBTYPE_OPTIONS_BY_TYPE: Record<string, string[]> = {
-  k12: ['government', 'aided', 'private', 'private_unaided'],
-  college: ['engineering', 'general_degree', 'professional', 'polytechnic', 'standalone_diploma', 'constituent_college', 'affiliated_college'],
-  university: ['central', 'state', 'deemed', 'university_private'],
-  coaching: ['school_subject', 'competitive_exam', 'professional_exam', 'skill_training'],
-}
-const DEFAULTS_BY_TYPE: Record<string, { terms: string; levels: string; admission: string }> = {
-  k12: { terms: 'Wing / Class–Grade / Section / Term', levels: 'UDISE school categories, annual-grade progression', admission: 'Regular, Transfer / Migration, Re-admission' },
-  college: { terms: 'Department / Program–Branch / Section / Semester', levels: 'AISHE college programmes, credit-based progression', admission: 'Regular, Lateral Entry, Transfer / Migration, Re-admission' },
-  university: { terms: 'Department / Program / Section / Semester', levels: 'UG / PG / doctoral, credit-based progression', admission: 'Regular, Lateral Entry, Transfer / Migration, Re-admission' },
-  coaching: { terms: 'Wing / Batch–Class / Section / Term', levels: 'Batch-based coaching, annual-grade progression', admission: 'Regular, Re-admission' },
-}
 const WEEK_DAYS = [
   { code: 'mon', label: 'Mon' }, { code: 'tue', label: 'Tue' }, { code: 'wed', label: 'Wed' },
   { code: 'thu', label: 'Thu' }, { code: 'fri', label: 'Fri' }, { code: 'sat', label: 'Sat' }, { code: 'sun', label: 'Sun' },
@@ -169,6 +113,9 @@ export default function InstitutionSetup() {
       student_email_domain: str('student_email_domain', ''),
       tenant_archetype: str('tenant_archetype', ''),
       progression_rule: str('progression_rule', String(identity.progression_rule || 'annual_grade')),
+      late_fee_rule: str('late_fee_rule', ''),
+      concession_ceiling: String(typeof s.concession_ceiling === 'number' ? s.concession_ceiling : 0),
+      refund_policy: str('refund_policy', ''),
       capability_template: str('capability_template', 'departmental'),
       tenant_exit_retention_days: String(typeof s.tenant_exit_retention_days === 'number' ? s.tenant_exit_retention_days : 90),
     })
@@ -699,6 +646,39 @@ export default function InstitutionSetup() {
               >
                 Save numbering settings
               </Button>
+            </Panel>
+          </Box>
+
+          <Box sx={{ mt: 2 }} id="fee-policies">
+            <Panel
+              title="Fee policies"
+              subtitle="Late-fee rule, concession ceiling and refund policy. Moved here from super-admin onboarding so each institution owns its own fee policy text."
+            >
+              <Stack spacing={2}>
+                <TextField
+                  fullWidth size="small" label="Late fee rule"
+                  value={draft.late_fee_rule ?? ''}
+                  onChange={(e) => setField('late_fee_rule', e.target.value)}
+                  placeholder="e.g. 1% per month after due date"
+                />
+                <TextField
+                  fullWidth size="small" type="number" label="Concession ceiling (INR)"
+                  value={draft.concession_ceiling ?? '0'}
+                  onChange={(e) => setField('concession_ceiling', e.target.value)}
+                />
+                <TextField
+                  fullWidth size="small" label="Refund policy" multiline minRows={2}
+                  value={draft.refund_policy ?? ''}
+                  onChange={(e) => setField('refund_policy', e.target.value)}
+                  placeholder="e.g. Refunds processed within 15 days as per policy"
+                />
+                <Button
+                  size="small" variant="contained" disabled={updateSettings.isPending}
+                  onClick={() => void saveGroup({ late_fee_rule: draft.late_fee_rule, concession_ceiling: Number(draft.concession_ceiling || 0), refund_policy: draft.refund_policy }, 'Fee policies')}
+                >
+                  Save fee policies
+                </Button>
+              </Stack>
             </Panel>
           </Box>
 

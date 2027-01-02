@@ -140,6 +140,8 @@ const EmployeeSetupPage = lazyPage(() => import('@features/employees/pages/Emplo
 const EmployeeProfilePage = lazyPage(() => import('@features/employees/pages/EmployeeProfilePage'))
 const AdmissionDetail = lazyPage(() => import('@features/admissions/pages/AdmissionDetail'))
 const Structure = lazyPage(() => import('@features/structure/pages/Structure'))
+const InstitutionSetup = lazyPage(() => import('@features/structure/pages/InstitutionSetup'))
+const InstitutionSetupWizard = lazyPage(() => import('@features/setup/pages/SetupWizard'))
 const WorkflowInbox = lazyPage(() => import('@features/workflow/pages/WorkflowInbox'))
 const DocumentSeries = lazyPage(() => import('@features/documents/pages/DocumentSeries'))
 const Fees = lazyPage(() => import('@features/fees/pages/Fees'))
@@ -751,6 +753,9 @@ function App() {
                 <Route path="access"                element={<Navigate to="/dashboard/access" replace />} />
                 <Route path="structure"             element={<Structure />} />
                 <Route path="setup"                 element={<Navigate to="/dashboard/academic/settings" replace />} />
+                <Route path="settings"              element={<InstitutionSetupWizard />} />
+                <Route path="settings/policies"     element={<InstitutionSetup />} />
+                <Route path="settings/:stepKey"     element={<InstitutionSetupWizard />} />
                 <Route path="admissions"            element={<Admissions />} />
                 <Route path="admissions/section-allotment" element={<SectionAllotment />} />
                 <Route path="admissions/edit" element={<AdmissionEditor />} />
@@ -805,7 +810,6 @@ function App() {
 <Route path="sessions"              element={<Sessions />} />
                 <Route path="sessions/:sessionId"   element={<SessionDetail />} />
                 <Route path="attendance"            element={<AdminAttendance />} />
-                <Route path="settings"              element={<Settings />} />
                 <Route path="profile"               element={<Profile />} />
                 <Route path="notifications"         element={<NotificationsList />} />
                 <Route path="notifications/create"      element={<NotificationCreate />} />

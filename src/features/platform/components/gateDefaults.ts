@@ -23,7 +23,7 @@ export const DEFAULT_GATES: any = {
   financial: {
     firms: [
       { code: 'TUITION', name: 'Tuition Trust', taxable: false, gstin: null, bank_ref: null, gateway_ref: null },
-      { code: 'OTHER', name: '', taxable: true, gstin: null, bank_ref: null, gateway_ref: null },
+      { code: 'OTHER', name: '', taxable: false, gstin: null, bank_ref: null, gateway_ref: null },
     ],
     default_gstin: '',
     counters: [

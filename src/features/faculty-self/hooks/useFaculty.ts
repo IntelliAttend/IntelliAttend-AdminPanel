@@ -30,6 +30,7 @@ export const useFacultyProfile = () => {
       return data
     },
     enabled: !!facultyKey,
+    retry: false,
   })
 }
 

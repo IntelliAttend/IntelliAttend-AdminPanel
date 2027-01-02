@@ -27,7 +27,7 @@ import {
   CircularProgress,
 } from '@mui/material'
 import { useApiHeartbeat } from '@shared/hooks/useApiHeartbeat'
-import { isRouteAllowedByNavigation, moduleForPath, resolveNavPath } from '@shared/lib/navAccess'
+import { isRouteAllowedByNavigation, findRouteModule, resolveNavPath } from '@shared/lib/navAccess'
 import { isExamRole } from '@shared/lib/displayRole'
 import { useEffectiveAxis, useMeContext, useMyOrgUnits, type NavItem } from '@hooks/useMeContext'
 import { clearActiveScope, getActiveScope, setActiveScope } from '@config/scope'
@@ -496,7 +496,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     // Once context has resolved, an empty navigation list fails closed —
     // only core setup/overview/profile routes remain reachable.
     const navigation = meContext.navigation as Array<{ route: string }> | undefined
-    const requiredModule = moduleForPath(location.pathname)
+    const requiredModule = findRouteModule(location.pathname, meContext?.route_modules)
     if (requiredModule && !(meContext.modules ?? []).includes(requiredModule)) return 'module'
     if (!navigation || navigation.length === 0) {
       const corePaths = [

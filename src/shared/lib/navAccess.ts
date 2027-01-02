@@ -31,42 +31,10 @@ export function resolveNavPath(
   return aliases.find((alias) => navigation.some((n) => n.route === alias)) ?? pathname
 }
 
-/** Known module-owned route prefixes, used to render the "Module not enabled" gate. */
-const MODULE_ROUTE_PREFIXES: readonly (readonly [string, string])[] = [
-  ['/dashboard/hostel', 'hostel_seats'],
-  ['/dashboard/kitchen', 'kitchen_inventory'],
-  ['/dashboard/accounts', 'accounts'],
-  ['/dashboard/academic/accounts', 'accounts'],
-  ['/dashboard/stores', 'stores'],
-  ['/dashboard/academic/stores', 'stores'],
-  ['/dashboard/academic/transport', 'transport'],
-  ['/dashboard/transport', 'transport'],
-  ['/dashboard/academic/employees', 'employees'],
-  ['/dashboard/academic/admissions', 'admissions'],
-  ['/dashboard/academic/exam-sessions', 'examinations'],
-  ['/dashboard/academic/exam-series', 'examinations'],
-  ['/dashboard/academic/authority-documents', 'examinations'],
-  ['/dashboard/academic/id-cards', 'id_cards'],
-  ['/dashboard/academic/rfid', 'rfid_access'],
-  ['/dashboard/academic/curriculum', 'syllabus'],
-  ['/dashboard/infrastructure/smartboards', 'smartboard'],
-  ['/dashboard/academic/smartboards', 'smartboard'],
-  ['/dashboard/student-expenses', 'student_expenses'],
-]
-
-/** Module key required by a known feature path, or null for core paths. */
-export function moduleForPath(pathname: string): string | null {
-  const path = pathname.replace(/\/+$/, '') || '/'
-  for (const [prefix, module] of MODULE_ROUTE_PREFIXES) {
-    if (path === prefix || path.startsWith(`${prefix}/`)) return module
-  }
-  return null
-}
-
 /**
  * True when `pathname` is covered by at least one navigation route.
- * Fails CLOSED on an empty/undefined navigation list: only the loading state
- * is allowed to bypass the gate (handled by the caller).
+ * An empty/undefined list fails closed; the layout handles the unresolved
+ * context via its own `loading` gate before reaching this check.
  */
 export function isRouteAllowedByNavigation(
   pathname: string,
@@ -84,4 +52,24 @@ export function isRouteAllowedByNavigation(
     if (layoutRoutes.includes(route)) return false
     return path.startsWith(`${route}/`)
   })
+}
+
+/** Longest-prefix match of a URL against the server's `route → module` map. */
+export function findRouteModule(
+  pathname: string,
+  routeModules: Record<string, string> | undefined | null,
+): string | null {
+  if (!routeModules) return null
+  const path = pathname.replace(/\/+$/, '') || '/'
+  let bestModule: string | null = null
+  let bestLength = -1
+  for (const [route, module] of Object.entries(routeModules)) {
+    const prefix = route.replace(/\/+$/, '')
+    if (!prefix || !module) continue
+    if ((path === prefix || path.startsWith(`${prefix}/`)) && prefix.length > bestLength) {
+      bestModule = module
+      bestLength = prefix.length
+    }
+  }
+  return bestModule
 }

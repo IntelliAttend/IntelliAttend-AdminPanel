@@ -38,15 +38,17 @@ const TAB_INDEX: Record<string, number> = {
   campuses: 0, terms: 1, departments: 2, programs: 3, batches: 4, sections: 5, subjects: 6,
 }
 
-export default function Structure() {
+export default function Structure({ onlyTabs, embedded = false }: { onlyTabs?: number[]; embedded?: boolean } = {}) {
   const t = useTerminology()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(() => TAB_INDEX[searchParams.get('tab') ?? ''] ?? 0)
+  const [tab, setTab] = useState(() => onlyTabs?.[0] ?? TAB_INDEX[searchParams.get('tab') ?? ''] ?? 0)
   useEffect(() => {
+    if (onlyTabs) return
     const i = TAB_INDEX[searchParams.get('tab') ?? '']
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- URL param is the source of truth for deep links */
     if (i !== undefined) setTab(i)
-  }, [searchParams])
+  }, [searchParams, onlyTabs])
+  const visible = (i: number) => !onlyTabs || onlyTabs.includes(i)
   const [dialog, setDialog] = useState<'campus' | 'term' | 'batch' | 'program' | 'department' | 'departmentEdit' | 'section' | 'subject' | 'confirm' | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ kind: 'campus' | 'term' | 'department' | 'program' | 'batch' | 'section' | 'subject'; id: string; label: string } | null>(null)
   const [error, setError] = useState('')
@@ -98,7 +100,7 @@ export default function Structure() {
     : []
   const classLevelSource = sectionProgram ? programScopedSettings.data : settings.data
   const classLevels = Array.isArray(classLevelSource?.class_levels)
-    ? (classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+    ? [...(classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
     : []
 
   const saveBlocks = async (next: string[]) => {
@@ -235,44 +237,50 @@ export default function Structure() {
     || deleteSection.isPending || deleteSubject.isPending || deleteProgram.isPending
     || deleteTerm.isPending || deleteBatch.isPending || deactivateCampus.isPending
 
+  const addLabels = ['campus', 'term', t.department.toLowerCase(), t.program.toLowerCase(), 'batch', 'section', 'subject']
+  const openAdd = (i: number) => {
+    setError('')
+    if (i === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
+    if (i === 3) setProgramDept(departments.data?.[0]?.id ?? '')
+    if (i === 5) {
+      setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
+      setSectionClassLevel('')
+    }
+    if (i === 6) setSubjectDept(departments.data?.[0]?.id ?? '')
+    setDialog((['campus', 'term', 'department', 'program', 'batch', 'section', 'subject'] as const)[i])
+  }
+  const addAction = (i: number) => embedded
+    ? <Button size="small" variant="outlined" onClick={() => openAdd(i)}>Add {addLabels[i]}</Button>
+    : undefined
+
   return (
     <Box>
-      <PageHeader
-        title="Institution Structure"
-        subtitle="The full setup inside your institution: campuses, terms, departments, courses, sections, subjects and intake batches. Nothing is deleted silently — removals ask first, in-use records are refused."
-        breadcrumb="Academic / Structure"
-        actions={
-          <Button variant="contained" onClick={() => {
-            setError('')
-            if (tab === 2) { setDeptCode(''); setDeptName(''); setDeptEditId('') }
-            if (tab === 3) setProgramDept(departments.data?.[0]?.id ?? '')
-            if (tab === 5) {
-              setSectionTerm(terms.data?.find((tm) => tm.status === 'active')?.id ?? terms.data?.[0]?.id ?? '')
-              setSectionClassLevel('')
-            }
-            if (tab === 6) setSubjectDept(departments.data?.[0]?.id ?? '')
-            setDialog((['campus', 'term', 'department', 'program', 'batch', 'section', 'subject'] as const)[tab])
-          }}>
-            Add {['campus', 'term', t.department.toLowerCase(), t.program.toLowerCase(), 'batch', 'section', 'subject'][tab]}
-          </Button>
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Institution Structure"
+          subtitle="The full setup inside your institution: campuses, terms, departments, courses, sections, subjects and intake batches. Nothing is deleted silently — removals ask first, in-use records are refused."
+          breadcrumb="Academic / Structure"
+          actions={<Button variant="contained" onClick={() => openAdd(tab)}>Add {addLabels[tab]}</Button>}
+        />
+      )}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
-        <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
-        <Tab label={`${t.terms} (${terms.data?.length ?? 0})`} />
-        <Tab label={`${t.departments ?? 'Departments'} (${departments.data?.length ?? 0})`} />
-        <Tab label={`${t.programs} (${programs.data?.length ?? 0})`} />
-        <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
-        <Tab label={`Sections (${sections.data?.length ?? 0})`} />
-        <Tab label={`Subjects (${subjects.length})`} />
-      </Tabs>
+      {!embedded && (
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
+          <Tab label={`Campuses (${campuses.data?.length ?? 0})`} />
+          <Tab label={`${t.terms} (${terms.data?.length ?? 0})`} />
+          <Tab label={`${t.departments ?? 'Departments'} (${departments.data?.length ?? 0})`} />
+          <Tab label={`${t.programs} (${programs.data?.length ?? 0})`} />
+          <Tab label={`Intake batches (${batches.data?.length ?? 0})`} />
+          <Tab label={`Sections (${sections.data?.length ?? 0})`} />
+          <Tab label={`Subjects (${subjects.length})`} />
+        </Tabs>
+      )}
 
-      {tab === 0 && (
+      {visible(0) && (
         <>
-        <Panel title="Campuses" subtitle="Physical sites of this institution">
+        <Panel title="Campuses" subtitle="Physical sites of this institution" actions={addAction(0)}>
           {campuses.isPending && <InlineLoader label="Loading campuses…" />}
           {campuses.isError && <ErrorState message="Could not load campuses." onRetry={() => void campuses.refetch()} />}
           {campuses.isSuccess && (campuses.data?.length ?? 0) === 0 && (
@@ -361,8 +369,8 @@ export default function Structure() {
         </>
       )}
 
-      {tab === 1 && (
-        <Panel title={`${t.terms}`} subtitle="Dates are authoritative; there is no stale is_current flag">
+      {visible(1) && (
+        <Panel title={`${t.terms}`} subtitle="Dates are authoritative; there is no stale is_current flag" actions={addAction(1)}>
           {terms.isPending && <InlineLoader label="Loading terms…" />}
           {terms.isError && <ErrorState message="Could not load terms." onRetry={() => void terms.refetch()} />}
           {terms.isSuccess && (terms.data?.length ?? 0) === 0 && (
@@ -414,8 +422,8 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 2 && (
-        <Panel title={`${t.departments} / Wings`} subtitle={`Create and manage the tenant's ${t.departments.toLowerCase()} without leaving this screen`}>
+      {visible(2) && (
+        <Panel title={`${t.departments} / Wings`} subtitle={`Create and manage the tenant's ${t.departments.toLowerCase()} without leaving this screen`} actions={addAction(2)}>
           {departments.isPending && <InlineLoader label={`Loading ${t.departments.toLowerCase()}…`} />}
           {departments.isError && <ErrorState message={`Could not load ${t.departments.toLowerCase()}.`} onRetry={() => void departments.refetch()} />}
           {departments.isSuccess && (departments.data?.length ?? 0) === 0 && (
@@ -444,8 +452,8 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 3 && (
-        <Panel title={t.programs} subtitle="Grade for a school, degree branch for a college">
+      {visible(3) && (
+        <Panel title={t.programs} subtitle="Grade for a school, degree branch for a college" actions={addAction(3)}>
           {programs.isPending && <InlineLoader label={`Loading ${t.programs.toLowerCase()}…`} />}
           {programs.isError && <ErrorState message={`Could not load ${t.programs.toLowerCase()}.`} onRetry={() => void programs.refetch()} />}
           {programs.isSuccess && (programs.data?.length ?? 0) === 0 && (
@@ -472,8 +480,8 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 4 && (
-        <Panel title="Intake batches" subtitle="Stable cohorts, not a year in a roll number">
+      {visible(4) && (
+        <Panel title="Intake batches" subtitle="Stable cohorts, not a year in a roll number" actions={addAction(4)}>
           {batches.isPending && <InlineLoader label="Loading batches…" />}
           {batches.isError && <ErrorState message="Could not load batches." onRetry={() => void batches.refetch()} />}
           {batches.isSuccess && (batches.data?.length ?? 0) === 0 && (
@@ -500,8 +508,8 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 5 && (
-        <Panel title="Sections (class groups)" subtitle="Class groups students are placed into, with their course and term">
+      {visible(5) && (
+        <Panel title="Sections (class groups)" subtitle="Class groups students are placed into, with their course and term" actions={addAction(5)}>
           {sections.isPending && <InlineLoader label="Loading sections…" />}
           {sections.isError && <ErrorState message="Could not load sections." onRetry={() => void sections.refetch()} />}
           {sections.isSuccess && (sections.data?.length ?? 0) === 0 && (
@@ -534,8 +542,8 @@ export default function Structure() {
         </Panel>
       )}
 
-      {tab === 6 && (
-        <Panel title="Subjects (curriculum)" subtitle="The curriculum taught under your courses — subjects belong to departments">
+      {visible(6) && (
+        <Panel title="Subjects (curriculum)" subtitle="The curriculum taught under your courses — subjects belong to departments" actions={addAction(6)}>
           {subjectsLoading && <InlineLoader label="Loading subjects…" />}
           {!subjectsLoading && subjects.length === 0 && (
             <EmptyState title="No subjects yet" message="Add the first subject to the curriculum. Enrolled students are taught these." />
@@ -619,7 +627,7 @@ export default function Structure() {
               <>
                 <TextField fullWidth label={`${t.program} ID`} value={programId} onChange={(e) => setProgramId(e.target.value)} helperText="Optional; leave blank for a tenant-scoped id. e.g. G5 or BTECH-CSE" />
                 <TextField fullWidth label={`${t.program} name`} value={programName} onChange={(e) => setProgramName(e.target.value)} />
-                <TextField select fullWidth label={`${t.department} / Wing`} value={programDept}
+                <TextField select fullWidth label={t.department} value={programDept}
                   onChange={(e) => setProgramDept(e.target.value)}
                   helperText={departments.data?.length ? 'Pick a real department created on this tenant' : `Create a ${t.department.toLowerCase()} first`}>
                   <MenuItem value="">Select…</MenuItem>
@@ -662,7 +670,7 @@ export default function Structure() {
               <>
                 <TextField fullWidth label="Subject code" value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)} placeholder="e.g. CS101" />
                 <TextField fullWidth label="Subject name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
-                <TextField select fullWidth label={`${t.department} / Wing (optional)`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}>
+                <TextField select fullWidth label={`${t.department} (optional)`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}>
                   <MenuItem value="">No department</MenuItem>
                   {departments.data?.map((d: DepartmentRecord) => <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>)}
                 </TextField>

@@ -104,12 +104,15 @@ export const accessApi = {
     await apiClient.post(`/api/v1/access/users/${userId}/deactivate`)
   },
   resetPassword: async (userId: string): Promise<ResetPasswordResponse> => {
-    const res = await apiClient.post(`/api/v1/access/users/${userId}/reset-password`)
+    const res = await apiClient.post(`/api/v1/access/users/${userId}/reset-password`, {})
     return res.data as ResetPasswordResponse
   },
   getEffectiveAccess: async (userId: string): Promise<EffectiveAccessResponse> => {
     const res = await apiClient.get('/api/v1/access/effective-access', { params: { user_id: userId } })
     return res.data as EffectiveAccessResponse
+  },
+  setUserCapabilityOverrides: async (userId: string, overrides: Record<string, boolean>): Promise<void> => {
+    await apiClient.put(`/api/v1/access/users/${userId}/capability-overrides`, { overrides })
   },
   getAuditLog: async (params?: Record<string, unknown>): Promise<AuditLogResponseItem[]> => {
     const res = await apiClient.get('/api/v1/access/audit-log', { params })
