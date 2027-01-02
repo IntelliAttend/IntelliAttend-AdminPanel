@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { type User } from '@firebase/auth'
 import { resetQueryCache } from '../config/queryClient'
+import { broadcastAuthEvent } from '../config/authSync'
 
 export type UserRoleValue = 'admin' | 'super_admin' | 'faculty' | 'student' | 'hod' | 'principal' | 'watchman' | 'institution_admin' | 'board' | 'student_expenses_admin'
 
@@ -127,6 +128,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // reset (signOut racing navigation), and AuthBootloader must not
     // silently resurrect a session the user just ended.
     sessionStorage.setItem('ia_explicit_logout', '1')
+    // Tell other tabs to clear their local state; they must not call
+    // auth.signOut() themselves (that would re-trigger a global sign-out storm).
+    broadcastAuthEvent('signed-out')
     // Clear the httpOnly session cookie server-side too (best effort).
     try {
       const base = import.meta.env.VITE_API_BASE_URL ?? ''
