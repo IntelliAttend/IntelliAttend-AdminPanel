@@ -9,9 +9,9 @@
 
 import { useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Checkbox, Chip,
+  Alert, Box, Button, Chip,
   Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel,
-  FormGroup, MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
+  MenuItem, Stack, Step, StepLabel, Stepper, Switch, Table, TableBody, TableCell,
   TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
@@ -738,12 +738,9 @@ export default function SetupWizard() {
                   <TextField key={key} label={label} value={String(config.identity?.[key] ?? '')}
                     onChange={(e) => setConfigValue('identity', { ...config.identity, [key]: e.target.value })} />
                 ))}
-                <TextField select label="Progression rule" value={String(config.identity?.progression_rule ?? '')}
-                  onChange={(e) => setConfigValue('identity', { ...config.identity, progression_rule: e.target.value })}>
-                  <MenuItem value="">Default</MenuItem>
-                  <MenuItem value="annual_grade">Annual grade</MenuItem>
-                  <MenuItem value="credit_based">Credit based</MenuItem>
-                </TextField>
+                <Alert severity="info" sx={{ mb: 1 }}>
+                  Progression rule is configured by the institution admin after activation (Institution Settings → Identity & levels).
+                </Alert>
               </Stack>
             </Box>
           )}
@@ -853,19 +850,9 @@ export default function SetupWizard() {
                     <MenuItem key={a} value={a}>{label}</MenuItem>
                   ))}
                 </TextField>
-                <Typography variant="subtitle2" sx={{ mt: 1 }}>Working days</Typography>
-                <FormGroup row>
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                    <FormControlLabel key={d} control={
-                      <Checkbox checked={(config.identity?.working_days || [1,2,3,4,5,6]).includes(i + 1)}
-                        onChange={(e) => {
-                          const days = new Set(config.identity?.working_days || [1,2,3,4,5,6])
-                          if (e.target.checked) days.add(i + 1); else days.delete(i + 1)
-                          setConfigValue('identity', { ...config.identity, working_days: Array.from(days).sort() })
-                        }} />
-                    } label={d} />
-                  ))}
-                </FormGroup>
+                <Alert severity="info" sx={{ mt: 1, mb: 1 }}>
+                  Working days are configured by the institution admin after activation (Settings → Appearance / Institution Settings).
+                </Alert>
                 <TextField select label="Organization preset" value={config.org_preset}
                   onChange={(e) => setConfigValue('org_preset', e.target.value)}>
                   <MenuItem value="">None</MenuItem>

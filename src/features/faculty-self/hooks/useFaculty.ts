@@ -23,16 +23,13 @@ const useCurrentFacultyKey = (): string => {
 
 export const useFacultyProfile = () => {
   const facultyKey = useCurrentFacultyKey()
-  const role = useAuthStore((s) => s.role)
-  const modules = useAuthStore((s) => (s.claims?.modules as string[] | undefined) ?? [])
-  const hasAttendance = modules.includes('attendance_core') || role === 'faculty' || role === 'hod'
   return useQuery({
     queryKey: ['faculty-profile', facultyKey],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/faculty/sync')
       return data
     },
-    enabled: !!facultyKey && (role === 'faculty' || role === 'hod' || hasAttendance),
+    enabled: !!facultyKey,
     retry: false,
   })
 }

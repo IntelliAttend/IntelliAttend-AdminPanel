@@ -1,6 +1,6 @@
 /* Five-gate onboarding form steps. Staged only — nothing is committed until publish. */
 import {
-  Box, Checkbox, Divider, FormControlLabel, MenuItem, Stack,
+  Alert, Box, Checkbox, Divider, FormControlLabel, MenuItem, Stack,
   TextField, Typography,
 } from '@mui/material'
 import AssetUploadField, { type AssetRefValue } from './AssetUploadField'
@@ -261,18 +261,9 @@ export default function GateSteps({ step, gates, setGates, institutionId, archet
         <StartCounterFields value={gates.financial.counters as StartCounter[]}
           onChange={(counters) => nested('financial', 'counters', counters)} />
         <Divider />
-        <TextField label="Fiscal year start month" type="number" value={gates.financial.policies.fiscal_year_start_month}
-          onChange={(e) => nested('financial', 'policies',
-            { ...gates.financial.policies, fiscal_year_start_month: Number(e.target.value) })} />
-        <TextField label="Late fee rule" value={gates.financial.policies.late_fee_rule}
-          onChange={(e) => nested('financial', 'policies',
-            { ...gates.financial.policies, late_fee_rule: e.target.value })} />
-        <TextField label="Concession ceiling (INR)" type="number" value={gates.financial.policies.concession_ceiling}
-          onChange={(e) => nested('financial', 'policies',
-            { ...gates.financial.policies, concession_ceiling: Number(e.target.value) })} />
-        <TextField label="Refund policy" value={gates.financial.policies.refund_policy}
-          onChange={(e) => nested('financial', 'policies',
-            { ...gates.financial.policies, refund_policy: e.target.value })} />
+        <Alert severity="info" sx={{ mb: 1 }}>
+          Fiscal year, late-fee rule, concession ceiling and refund policy are configured by the institution admin after activation (Institution Settings → Numbering & prefixes / Fee policies).
+        </Alert>
       </Stack>
     </GatePanel>
   )

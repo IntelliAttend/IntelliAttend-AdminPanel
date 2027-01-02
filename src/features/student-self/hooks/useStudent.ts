@@ -1,23 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiClient from '@config/apiClient'
 import { assertArray } from '@shared/lib/responseGuards';
-import { useAuthStore } from '@store/authStore';
 import type { AttendanceDetail, AttendanceSummary, StudentLeaveBalance, StudentLeaveRequest, StudentProfile, StudentResourceItem, StudentTimetableSlot } from '../types'
 
-export const useStudentProfile = () => {
-  const role = useAuthStore((s) => s.role)
-  const modules = useAuthStore((s) => (s.claims?.modules as string[] | undefined) ?? [])
-  const hasAttendance = modules.includes('attendance_core') || role === 'student'
-  return useQuery<StudentProfile>({
+export const useStudentProfile = () =>
+  useQuery<StudentProfile>({
     queryKey: ['student-profile'],
     queryFn: async () => {
       const { data } = await apiClient.get('/api/v1/student/profile')
       return data
     },
-    enabled: role === 'student' || hasAttendance,
     retry: false,
   })
-}
 
 export const useStudentTimetable = (weekStart?: string) =>
   useQuery<StudentTimetableSlot[]>({

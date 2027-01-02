@@ -113,6 +113,9 @@ export default function InstitutionSetup() {
       student_email_domain: str('student_email_domain', ''),
       tenant_archetype: str('tenant_archetype', ''),
       progression_rule: str('progression_rule', String(identity.progression_rule || 'annual_grade')),
+      late_fee_rule: str('late_fee_rule', ''),
+      concession_ceiling: String(typeof s.concession_ceiling === 'number' ? s.concession_ceiling : 0),
+      refund_policy: str('refund_policy', ''),
       capability_template: str('capability_template', 'departmental'),
       tenant_exit_retention_days: String(typeof s.tenant_exit_retention_days === 'number' ? s.tenant_exit_retention_days : 90),
     })
@@ -643,6 +646,39 @@ export default function InstitutionSetup() {
               >
                 Save numbering settings
               </Button>
+            </Panel>
+          </Box>
+
+          <Box sx={{ mt: 2 }} id="fee-policies">
+            <Panel
+              title="Fee policies"
+              subtitle="Late-fee rule, concession ceiling and refund policy. Moved here from super-admin onboarding so each institution owns its own fee policy text."
+            >
+              <Stack spacing={2}>
+                <TextField
+                  fullWidth size="small" label="Late fee rule"
+                  value={draft.late_fee_rule ?? ''}
+                  onChange={(e) => setField('late_fee_rule', e.target.value)}
+                  placeholder="e.g. 1% per month after due date"
+                />
+                <TextField
+                  fullWidth size="small" type="number" label="Concession ceiling (INR)"
+                  value={draft.concession_ceiling ?? '0'}
+                  onChange={(e) => setField('concession_ceiling', e.target.value)}
+                />
+                <TextField
+                  fullWidth size="small" label="Refund policy" multiline minRows={2}
+                  value={draft.refund_policy ?? ''}
+                  onChange={(e) => setField('refund_policy', e.target.value)}
+                  placeholder="e.g. Refunds processed within 15 days as per policy"
+                />
+                <Button
+                  size="small" variant="contained" disabled={updateSettings.isPending}
+                  onClick={() => void saveGroup({ late_fee_rule: draft.late_fee_rule, concession_ceiling: Number(draft.concession_ceiling || 0), refund_policy: draft.refund_policy }, 'Fee policies')}
+                >
+                  Save fee policies
+                </Button>
+              </Stack>
             </Panel>
           </Box>
 
