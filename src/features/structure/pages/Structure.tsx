@@ -100,7 +100,7 @@ export default function Structure({ onlyTabs, embedded = false }: { onlyTabs?: n
     : []
   const classLevelSource = sectionProgram ? programScopedSettings.data : settings.data
   const classLevels = Array.isArray(classLevelSource?.class_levels)
-    ? (classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')
+    ? [...(classLevelSource.class_levels as unknown[]).filter((x): x is string => typeof x === 'string')].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
     : []
 
   const saveBlocks = async (next: string[]) => {

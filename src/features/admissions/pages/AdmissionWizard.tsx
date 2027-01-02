@@ -1090,15 +1090,7 @@ export default function AdmissionWizard() {
                       </Select>
                     </FormControl>
                   </F>
-                  <F sm={3}>
-                    <FormControl fullWidth required={termsForYear.length > 0}>
-                      <InputLabel shrink>Academic term</InputLabel>
-                      <Select displayEmpty label="Academic term" value={termsForYear.some((tm) => tm.id === form.term_id) ? form.term_id : ''} onChange={(e) => setField('term_id', e.target.value)}>
-                        <MenuItem value="" disabled>{termsForYear.length ? 'Select term' : 'No term configured'}</MenuItem>
-                        {termsForYear.map((tm) => <MenuItem key={tm.id} value={tm.id}>{tm.name || `${tm.academic_year} · ${tm.semester}`}</MenuItem>)}
-                      </Select>
-                    </FormControl>
-                  </F>
+                  {/* Academic term auto-derived from the active term for the selected academic year */}
                   <F sm={3}>
                     <FormControl fullWidth required>
                       <InputLabel shrink>Admission type</InputLabel>
@@ -1168,34 +1160,7 @@ export default function AdmissionWizard() {
                       </FormControl>
                     </F>
                   )}
-                  {showBatch && (
-                    <>
-                      <F sm={3}>
-                        <FormControl fullWidth required>
-                          <InputLabel shrink>Intake batch</InputLabel>
-                          <Select displayEmpty label="Intake batch" value={form.batch_id || ''} onChange={(e) => {
-                            const batchId = e.target.value
-                            setField('batch_id', batchId)
-                            const batch = batchesForProgramme.find((b) => String(b.id) === batchId)
-                            if (batch) setField('batch_year', String(batch.admission_year))
-                          }}>
-                            <MenuItem value="" disabled>Select intake batch</MenuItem>
-                            {batchesForProgramme.map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.code} · {b.name}</MenuItem>)}
-                          </Select>
-                        </FormControl>
-                      </F>
-                      <F sm={3}>
-                        <TextField
-                          label="Batch year"
-                          type="number"
-                          value={form.batch_year}
-                          onChange={(e) => setField('batch_year', e.target.value)}
-                          fullWidth
-                          disabled={Boolean(form.batch_id)}
-                        />
-                      </F>
-                    </>
-                  )}
+                  {/* Intake batch and batch year removed — considered under academic year */}
                 </FieldRow>
               </Box>
               <Divider />
