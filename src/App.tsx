@@ -397,20 +397,14 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       // UI-029: each auth event invalidates completions from older events.
       const epoch = useAuthStore.getState().bumpAuthEpoch()
       const live = () => useAuthStore.getState().authEpoch === epoch
-      // Explicit sign-out wins over session restore: if the user just ended
-      // the session, a surviving Firebase user must be signed out again
-      // instead of being bounced back into the app.
+      // Clear legacy explicit-logout markers WITHOUT calling logout():
+      // logout() re-sets this marker, DELETEs the shared httpOnly session
+      // cookie and broadcasts 'signed-out' to every tab. A stale marker in an
+      // idle tab therefore signed out any freshly logged-in user on every
+      // Firebase auth event (cross-tab sync / token refresh). Real sign-out is
+      // handled by handleLogout() + authSync 'signed-out' events.
       if (sessionStorage.getItem('ia_explicit_logout') === '1') {
         sessionStorage.removeItem('ia_explicit_logout')
-        // Do NOT call auth.signOut() here: Firebase sign-out is global across
-        // all tabs, so a stale marker in an idle tab would kick out the tab
-        // where the user just signed in. logout() clears this tab's store and
-        // the httpOnly cookie; other tabs are handled by authSync events.
-        logout()
-        setLoading(false)
-        setAuthReady(true)
-        if (locationRef.current !== '/login' && !isPublicPath(locationRef.current)) navigate('/login')
-        return
       }
       if (user) {
         try {

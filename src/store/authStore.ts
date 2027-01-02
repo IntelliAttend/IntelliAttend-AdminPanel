@@ -124,10 +124,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: () => {
     // UI-029: invalidate any in-flight bootstrap completions immediately.
     get().bumpAuthEpoch()
-    // Explicit-logout marker: the Firebase session may outlive the store
-    // reset (signOut racing navigation), and AuthBootloader must not
-    // silently resurrect a session the user just ended.
-    sessionStorage.setItem('ia_explicit_logout', '1')
+    // Clear any legacy marker; do NOT set a new one. A sessionStorage marker
+    // surviving in an idle tab used to make AuthBootloader call logout()
+    // again on the next Firebase auth event, deleting the shared cookie and
+    // signing out other tabs. Real sign-out is coordinated via authSync.
+    sessionStorage.removeItem('ia_explicit_logout')
     // Tell other tabs to clear their local state; they must not call
     // auth.signOut() themselves (that would re-trigger a global sign-out storm).
     broadcastAuthEvent('signed-out')
