@@ -39,28 +39,48 @@ export default function DateField({
   size, fullWidth = true, placeholder = 'Select date', sx,
 }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [typed, setTyped] = useState('')
   const parsed = parseValue(value)
   const display = parsed
     ? parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : ''
 
+  // Auto-format typed input with hyphens: DD-MM-YYYY
+  const handleTypedChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 8)
+    let formatted = digits
+    if (digits.length > 2) formatted = digits.slice(0, 2) + '-' + digits.slice(2)
+    if (digits.length > 4) formatted = digits.slice(0, 2) + '-' + digits.slice(2, 4) + '-' + digits.slice(4)
+    setTyped(formatted)
+    // If complete DD-MM-YYYY, convert to ISO
+    if (digits.length === 8) {
+      const dd = digits.slice(0, 2)
+      const mm = digits.slice(2, 4)
+      const yyyy = digits.slice(4)
+      const d = new Date(`${yyyy}-${mm}-${dd}T00:00:00`)
+      if (!isNaN(d.getTime())) {
+        onChange(`${yyyy}-${mm}-${dd}`)
+        setTyped('')
+      }
+    }
+  }
+
   return (
     <>
       <TextField
         label={label}
-        value={display}
+        value={typed || display}
         required={required}
         error={error}
-        helperText={helperText}
+        helperText={helperText || (typed ? 'Type DD-MM-YYYY' : undefined)}
         disabled={disabled}
         size={size}
         fullWidth={fullWidth}
         placeholder={placeholder}
+        onChange={(e) => handleTypedChange(e.target.value)}
         sx={{ '& .MuiInputBase-input': { whiteSpace: 'nowrap' }, ...sx }}
         slotProps={{
           input: {
-            readOnly: true,
-            onClick: (e) => { if (!disabled) setAnchor(e.currentTarget as HTMLElement) },
             endAdornment: (
               <InputAdornment position="end">
                 <IconButton
