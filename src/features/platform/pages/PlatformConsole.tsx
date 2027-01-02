@@ -28,6 +28,7 @@ import {
 } from '../api/usePlatform'
 import { CAPABILITY_TO_MODULE, CLIENT_GROUPS, MODULE_GROUPS, groupBy } from '../catalogGroups'
 import apiClient from '@config/apiClient'
+import PlatformMfaEnrollment from '../components/PlatformMfaEnrollment'
 import { EmptyState, ErrorState, InlineLoader, LoadingRows, PageHeader, Panel, StatCard, StatusChip } from '../ui'
 import OrgStructureScreen from './OrgStructureScreen'
 import ReadinessPanel from '../components/ReadinessPanel'
@@ -332,6 +333,7 @@ export default function PlatformConsole() {
 
   return (
     <Box sx={{ maxWidth: 1500, p: { xs: 2, md: 3 } }}>
+      <PlatformMfaEnrollment />
       <PageHeader
         breadcrumb="PLATFORM / CONTROL PLANE"
         title="Platform Console"
@@ -932,6 +934,7 @@ export default function PlatformConsole() {
       {/* 4. SECURITY & ACCESS */}
       {tab === 3 && (
         <Stack spacing={2}>
+          <PlatformMfaEnrollment />
           <PanelState loading={capabilities.isLoading} error={capabilities.error} onRetry={() => capabilities.refetch()}>
             <Card><CardContent>
               <Typography variant="h6" gutterBottom>Capability registry</Typography>

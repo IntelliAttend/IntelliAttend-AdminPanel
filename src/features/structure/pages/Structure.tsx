@@ -627,7 +627,7 @@ export default function Structure({ onlyTabs, embedded = false }: { onlyTabs?: n
               <>
                 <TextField fullWidth label={`${t.program} ID`} value={programId} onChange={(e) => setProgramId(e.target.value)} helperText="Optional; leave blank for a tenant-scoped id. e.g. G5 or BTECH-CSE" />
                 <TextField fullWidth label={`${t.program} name`} value={programName} onChange={(e) => setProgramName(e.target.value)} />
-                <TextField select fullWidth label={`${t.department} / Wing`} value={programDept}
+                <TextField select fullWidth label={t.department} value={programDept}
                   onChange={(e) => setProgramDept(e.target.value)}
                   helperText={departments.data?.length ? 'Pick a real department created on this tenant' : `Create a ${t.department.toLowerCase()} first`}>
                   <MenuItem value="">Select…</MenuItem>
@@ -670,7 +670,7 @@ export default function Structure({ onlyTabs, embedded = false }: { onlyTabs?: n
               <>
                 <TextField fullWidth label="Subject code" value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)} placeholder="e.g. CS101" />
                 <TextField fullWidth label="Subject name" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
-                <TextField select fullWidth label={`${t.department} / Wing (optional)`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}>
+                <TextField select fullWidth label={`${t.department} (optional)`} value={subjectDept} onChange={(e) => setSubjectDept(e.target.value)}>
                   <MenuItem value="">No department</MenuItem>
                   {departments.data?.map((d: DepartmentRecord) => <MenuItem key={d.id} value={d.id}>{d.name} ({d.code})</MenuItem>)}
                 </TextField>

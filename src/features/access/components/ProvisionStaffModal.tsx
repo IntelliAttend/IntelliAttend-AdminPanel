@@ -27,7 +27,7 @@ export default function ProvisionStaffModal({ open, onClose, institutionId }: { 
       accessApi.listHostels().catch(() => []).then(() => {}) // noop
     })
     // use /campuses endpoint if available
-    fetch('/api/v1/institution/campuses').then(r => r.json()).then((d) => { if (!cancelled && Array.isArray(d)) setCampuses(d) }).catch(() => {})
+    fetch('/api/v1/campuses').then(r => r.json()).then((d) => { if (!cancelled && Array.isArray(d)) setCampuses(d) }).catch(() => { setCampuses([]) })
     return () => { cancelled = true }
   }, [])
 
@@ -65,12 +65,19 @@ export default function ProvisionStaffModal({ open, onClose, institutionId }: { 
             </Select>
           </FormControl>
           {needsCampus && (
-            <FormControl fullWidth sx={{ mt: 1 }}>
-              <InputLabel>Campus</InputLabel>
-              <Select multiple value={campusIds} label="Campus" onChange={(e) => setCampusIds(e.target.value as string[])}>
-                {campuses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
-              </Select>
-            </FormControl>
+            <>
+              <FormControl fullWidth sx={{ mt: 1 }}>
+                <InputLabel>Campus</InputLabel>
+                <Select multiple value={campusIds} label="Campus" onChange={(e) => setCampusIds(e.target.value as string[])}>
+                  {campuses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+                </Select>
+              </FormControl>
+              {campuses.length === 0 && (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  No campuses loaded. Create one under Structure → Campuses first.
+                </Alert>
+              )}
+            </>
           )}
           {isHigh && <FormControlLabel control={<Checkbox checked={confirmHigh} onChange={(e) => setConfirmHigh(e.target.checked)} />} label="I confirm high-privilege provisioning" />}
         </DialogContent>
