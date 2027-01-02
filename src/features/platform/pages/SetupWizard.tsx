@@ -372,7 +372,7 @@ export default function SetupWizard() {
     return errs
   }
 
-  const goNext = () => {
+  const goNext = async () => {
     const errs = validateCurrentStep()
     // Errors are stamped with their step: they render only while the
     // operator is still on that step, never carried across steps.
@@ -380,6 +380,20 @@ export default function SetupWizard() {
     if (errs.length > 0) {
       setNotice({ text: errs[0], tone: 'error' })
       return
+    }
+    // Uploads attach to an existing institution record. If the operator used
+    // Next instead of Save draft, create the institution + draft now so the
+    // upload buttons on the Legal/Branding/DPDP steps are enabled.
+    if (!institutionId && mode === 'new') {
+      try {
+        await persistDraft()
+      } catch (e) {
+        setNotice({
+          text: apiErrorDetail(e, 'Could not save the draft — uploads stay disabled until it is saved.'),
+          tone: 'error',
+        })
+        return
+      }
     }
     setCompletedSteps((prev) => (prev.includes(step) ? prev : [...prev, step]))
     setNotice(null)
@@ -609,6 +623,20 @@ export default function SetupWizard() {
       </Panel>
 
       {notice && <Alert severity={notice.tone} sx={{ mb: 2 }}>{notice.text}</Alert>}
+      {step >= 2 && !institutionId && mode === 'new' && (
+        <Alert severity="info" sx={{ mb: 2 }} action={
+          <Button size="small" disabled={busy} onClick={async () => {
+            try {
+              await persistDraft()
+              setNotice({ text: 'Draft saved — uploads are now enabled.', tone: 'success' })
+            } catch (e) {
+              setNotice({ text: apiErrorDetail(e, 'Saving the draft failed.'), tone: 'error' })
+            }
+          }}>Save draft to enable uploads</Button>
+        }>
+          Save the draft once so the institution record exists — file uploads attach to that record.
+        </Alert>
+      )}
       {stepErrors.step === step && stepErrors.errs.length > 0 && (
         <Alert severity="error" sx={{ mb: 2 }}>
           <Stack spacing={0.25}>
