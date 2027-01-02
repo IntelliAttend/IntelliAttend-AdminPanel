@@ -40,6 +40,8 @@ const ALLOWLIST = [
   { file: 'features/idcard-platform/pages/IdCardPlatformUserAccess.tsx', snippet: "<MenuItem key={user.id} value={user.id}>{user.name} · {user.role} · {user.email}</MenuItem>", count: 1, tag: 'display-label' },
   { file: 'features/profile/pages/Profile.tsx', snippet: ": role === 'faculty'", count: 1, tag: 'display-label' },
   { file: 'features/profile/pages/Profile.tsx', snippet: ": role === 'student'", count: 1, tag: 'display-label' },
+  // UserDetail — display role badge
+  { file: 'features/access/pages/UserDetail.tsx', snippet: '<Chip size="small" label={user.role} variant="outlined" />', count: 1, tag: 'display-label' },
 ];
 
 const PATTERNS = [
