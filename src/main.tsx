@@ -5,17 +5,17 @@ import App from './App.tsx'
 // import './config/mockApi'  // disabled — using real API
 
 import { BrowserRouter } from 'react-router-dom'
+import * as Sentry from '@sentry/react'
 
 (window as Window & { __INTELLIATTEND_SHA__?: string }).__INTELLIATTEND_SHA__ =
   import.meta.env.VITE_GIT_SHA || 'unknown'
 
-// Optional GlitchTip / Sentry error tracking — strictly lazy, no-op when DSN is empty.
+// Optional GlitchTip / Sentry error tracking — no-op when DSN is empty.
+// Initialised synchronously before render so boot/render errors are captured.
 const errorTrackingDsn = import.meta.env.VITE_GLITCHTIP_DSN || import.meta.env.VITE_SENTRY_DSN
 if (errorTrackingDsn) {
-  import('@sentry/react').then((Sentry) => {
-    // @sentry/react v11 has default PII collection disabled.
-    Sentry.init({ dsn: errorTrackingDsn, tracesSampleRate: 0.05 })
-  })
+  // @sentry/react v11 has default PII collection disabled.
+  Sentry.init({ dsn: errorTrackingDsn, tracesSampleRate: 0.05 })
 }
 
 // Clear stale mock token — forces real Firebase login
