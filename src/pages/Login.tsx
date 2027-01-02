@@ -4,6 +4,7 @@ import { auth } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore, type UserRole } from '../store/authStore';
 import { resetQueryCache } from '../config/queryClient';
+import { broadcastAuthEvent } from '../config/authSync';
 import { hasAdminConsoleRead, isExamBranch } from '@shared/lib/rbac';
 import { AuthUI } from '@/components/ui/auth-ui';
 
@@ -181,6 +182,9 @@ const Login: React.FC = () => {
 
       // Step 5: Synchronize local state
       sessionStorage.removeItem('ia_explicit_logout');
+      // Clear stale explicit-logout markers in other tabs so Firebase's
+      // cross-tab auth sync does not sign this fresh session back out.
+      broadcastAuthEvent('signed-in');
       await resetQueryCache();
       setUser(fbUser);
       setToken(idToken);

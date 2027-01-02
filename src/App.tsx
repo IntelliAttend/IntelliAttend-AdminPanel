@@ -10,7 +10,8 @@ import { auth } from '@shared/lib/firebase'
 import WebSocketService from '@shared/services/websocketService'
 import { ThemeContextProvider } from '@shared/theme/ThemeContext'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClient } from './config/queryClient'
+import { queryClient, resetQueryCache } from './config/queryClient'
+import { subscribeAuthEvents } from './config/authSync'
 import { onIdTokenChanged, getIdTokenResult } from '@firebase/auth'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, Outlet } from 'react-router-dom'
@@ -306,14 +307,37 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation()
   const locationRef = useRef(location.pathname)
 
-  useEffect(() => {
-    locationRef.current = location.pathname
-  }, [location.pathname])
-
   // Public tokenized pages reachable signed-out: online application portal,
   // full onboarding links, and the short WhatsApp tap-to-open links (/o/…).
   const isPublicPath = (path: string) =>
     path.startsWith('/apply/') || path.startsWith('/onboard/') || path.startsWith('/o/')
+
+  useEffect(() => {
+    locationRef.current = location.pathname
+  }, [location.pathname])
+
+  useEffect(() => {
+    return subscribeAuthEvents((message) => {
+      if (message.type === 'signed-in') {
+        // A sign-in in another tab supersedes any stale explicit-logout marker.
+        sessionStorage.removeItem('ia_explicit_logout')
+        return
+      }
+      // Explicit sign-out in another tab: clear local state without calling
+      // auth.signOut() again (Firebase already signed out globally).
+      sessionStorage.removeItem('ia_explicit_logout')
+      useAuthStore.getState().bumpAuthEpoch()
+      void resetQueryCache()
+      useAuthStore.setState({
+        user: null, role: null, token: null, loading: false,
+        authReady: true, sessionExpired: false, claims: undefined,
+        avatarUrl: null, permissions: [],
+      })
+      if (locationRef.current !== '/login' && !isPublicPath(locationRef.current)) {
+        navigate('/login', { replace: true })
+      }
+    })
+  }, [navigate])
 
   useEffect(() => {
     setLoading(true)
@@ -373,19 +397,14 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       // UI-029: each auth event invalidates completions from older events.
       const epoch = useAuthStore.getState().bumpAuthEpoch()
       const live = () => useAuthStore.getState().authEpoch === epoch
-      // Explicit sign-out wins over session restore: if the user just ended
-      // the session, a surviving Firebase user must be signed out again
-      // instead of being bounced back into the app.
+      // Clear legacy explicit-logout markers WITHOUT calling logout():
+      // logout() re-sets this marker, DELETEs the shared httpOnly session
+      // cookie and broadcasts 'signed-out' to every tab. A stale marker in an
+      // idle tab therefore signed out any freshly logged-in user on every
+      // Firebase auth event (cross-tab sync / token refresh). Real sign-out is
+      // handled by handleLogout() + authSync 'signed-out' events.
       if (sessionStorage.getItem('ia_explicit_logout') === '1') {
         sessionStorage.removeItem('ia_explicit_logout')
-        if (user) {
-          try { await auth.signOut() } catch { /* store already cleared */ }
-        }
-        logout()
-        setLoading(false)
-        setAuthReady(true)
-        if (locationRef.current !== '/login' && !isPublicPath(locationRef.current)) navigate('/login')
-        return
       }
       if (user) {
         try {
@@ -488,17 +507,18 @@ const AuthBootloader = ({ children }: { children: React.ReactNode }) => {
       } else {
         // The public QR verification page must stay reachable without a login.
         // Public routes (online application portal) stay reachable signed-out.
+        // Identity is memory-only (no ia_admin_user key), so a short grace
+        // confirms a genuine sign-out instead of bouncing on transient null
+        // Firebase events during token refresh / cross-tab sync.
         const isPublic = isPublicPath(locationRef.current)
-        const hadLocalSession = !!localStorage.getItem('ia_admin_user')
-        // Only redirect on a genuine signed-out state (no cached session).
-        // Transient Firebase null events around sign-in/token refresh must not
-        // destroy an active session; 401 interceptor handles real expiry.
-        if (!hadLocalSession && locationRef.current !== '/login' && !isPublic) {
+        window.setTimeout(() => {
+          if (!live() || auth.currentUser) return
+          if (locationRef.current === '/login' || isPublic) return
           useAuthStore.setState({
             user: null, role: null, token: null, claims: undefined, permissions: [], avatarUrl: null,
           })
           navigate('/login')
-        }
+        }, 1500)
       }
       // CRITICAL: setLoading(false) + setAuthReady(true) must both fire whether
       // the user was found or not. ProtectedRoute blocks all route evaluation
