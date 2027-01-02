@@ -4,6 +4,7 @@ import {
   TextField, Typography,
 } from '@mui/material'
 import AssetUploadField, { type AssetRefValue } from './AssetUploadField'
+import DateField from '@shared/components/DateField'
 import GatePanel from './GatePanel'
 import SecretRefField, { type VaultRefValue } from './SecretRefField'
 import StartCounterFields, { type StartCounter } from './StartCounterFields'
@@ -34,23 +35,47 @@ const RETENTION_LABELS: Record<string, string> = {
   academic_tc: 'Transfer certificates — retention',
 }
 
-/** ISO datetime stored in gate payloads, edited via a native picker. */
+/** ISO datetime stored in gate payloads, edited with the IntelliAttend themed calendar. */
 function IsoDateTimeField({ label, value, onChange }: {
   label: string
   value: string | null | undefined
   onChange: (next: string | null) => void
 }) {
-  const localValue = value ? value.slice(0, 16) : ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const parsed = value ? new Date(value) : null
+  const valid = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
+  const datePart = valid
+    ? `${valid.getFullYear()}-${pad(valid.getMonth() + 1)}-${pad(valid.getDate())}`
+    : ''
+  const timePart = valid ? `${pad(valid.getHours())}:${pad(valid.getMinutes())}` : '12:00'
+
+  const commit = (date: string, time: string) => {
+    if (!date) { onChange(null); return }
+    const next = new Date(`${date}T${time || '12:00'}:00`)
+    onChange(Number.isNaN(next.getTime()) ? null : next.toISOString())
+  }
+
   return (
-    <TextField label={label} type="datetime-local" value={localValue}
-      slotProps={{ inputLabel: { shrink: true } }}
-      helperText="Pick the date and time — stored automatically in ISO format."
-      onChange={(e) => {
-        const raw = e.target.value
-        if (!raw) { onChange(null); return }
-        const parsed = new Date(raw)
-        onChange(Number.isNaN(parsed.getTime()) ? null : parsed.toISOString())
-      }} />
+    <Stack spacing={1}>
+      <DateField
+        label={label}
+        value={datePart}
+        onChange={(date) => commit(date, timePart)}
+        helperText="Pick the date and time — stored automatically in ISO format."
+      />
+      <TextField
+        label="Time"
+        type="time"
+        size="small"
+        value={datePart ? timePart : ''}
+        disabled={!datePart}
+        slotProps={{
+          inputLabel: { shrink: true },
+          input: { sx: { maxWidth: 180 } },
+        }}
+        onChange={(e) => commit(datePart, e.target.value)}
+      />
+    </Stack>
   )
 }
 
