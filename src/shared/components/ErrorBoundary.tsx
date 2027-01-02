@@ -1,5 +1,6 @@
 import React from 'react'
 import { Box, Typography, Button } from '@mui/material'
+import * as Sentry from '@sentry/react'
 
 interface ErrorBoundaryProps {
   children: React.ReactNode
@@ -20,6 +21,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, error }
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    Sentry.captureException(error, { extra: { componentStack: info.componentStack } })
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
